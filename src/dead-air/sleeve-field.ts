@@ -1,5 +1,6 @@
 import { tape, save } from './profile'
 import { contacts } from './story'
+import { ticketSong, ticketTitle, takes } from './ticket-audio'
 import { type Tide } from './tide'
 import { nights } from './sleeve-stories'
 import { listens, approachSound, available } from './sleeve-locations'
@@ -116,18 +117,25 @@ export const stopScore = () => {
   playing = -1
   deck.stop()
 }
+function score(id: number) {
+  if (id === 6 && tape.ticket43) return ticketSong(tape.ticket43)
+  const q = s.scenes[id]
+  return q?.mix ? { id, bpm: q.bpm, pattern: q.pattern } : undefined
+}
+const songName = (id: number) =>
+  id === 6 ? ticketTitle[lang] + ' · ' + takes[tape.ticket43 - 1][lang] : nights[id].name[lang]
 export function switchScore(id: number) {
-  if (!s.scenes[id]?.mix) return
+  if (!score(id)) return
   const resume = playing !== id || externalRadio()
   stopScore()
   if (resume) {
     radio(false)
     playing = id
   }
-  say((resume ? t('Кассета', 'Kassette', 'Tape') : t('Стоп', 'Stopp', 'Stop')) + ' · ' + nights[id].name[lang])
+  say((resume ? t('Кассета', 'Kassette', 'Tape') : t('Стоп', 'Stopp', 'Stop')) + ' · ' + songName(id))
 }
 export function tapeTrack(g: Tide) {
-  const q = s.scenes[playing]
+  const q = score(playing)
   const output = sound.output
   if (
     !q ||
@@ -141,22 +149,20 @@ export function tapeTrack(g: Tide) {
     if (deck.playing) deck.stop()
     return false
   }
-  if (!deck.playing) deck.run({ id: playing, bpm: q.bpm, pattern: q.pattern }, output)
+  if (!deck.playing) deck.run(q, output)
   return deck.playing
 }
 function tapeShelf() {
-  const songs = nights
-    .map((n, id) =>
-      !s.scenes[id].mix
-        ? ''
-        : btn(
-            'trackscore' + id,
-            icon(playing === id ? 'pause' : 'play') + n.name[lang],
-            playing === id ? 'chosen' : '',
-            'aria-pressed="' + (playing === id) + '"'
-          )
-    )
-    .join('')
+  const songs = Array.from({ length: 7 }, (_, id) =>
+    !score(id)
+      ? ''
+      : btn(
+          'trackscore' + id,
+          icon(playing === id ? 'pause' : 'play') + songName(id),
+          playing === id ? 'chosen' : '',
+          'aria-pressed="' + (playing === id) + '"'
+        )
+  ).join('')
   return songs
     ? `<div class="record-shelf"><strong>${t('Твои кассеты', 'Deine Tapes', 'Your tapes')}</strong>${songs}</div>`
     : ''

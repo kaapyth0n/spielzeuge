@@ -23,6 +23,7 @@ import { cameraRig } from './port-camera'
 import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
 import { crowd } from './port-crowd'
+import { boarding } from './port-boarding'
 import { skyline } from './port-train'
 import { metro } from './port-metro'
 import * as T from 'three'
@@ -167,8 +168,7 @@ export function createView(canvas: HTMLCanvasElement) {
   })
   const partners = [0, 1, 2, 6, 7, 8].map(unit)
   for (const a of partners) scene.add(a.root)
-  const followers = [6, 1, 8].map(unit)
-  for (const h of followers) scene.add(h.root)
+  const welcome = boarding(scene, bus, reduced)
   const drones = patrolView(scene, reduced)
   const arrowPath = guideLights()
   const weather = squall(scene)
@@ -220,10 +220,12 @@ export function createView(canvas: HTMLCanvasElement) {
       city.update(t, dark, p)
     }
     if (pulse.parent !== set) {
-      set.add(pulse, ...heroes.map((h) => h.root), ...followers.map((h) => h.root), ...markers.map((m) => m.group))
+      set.add(pulse, ...heroes.map((h) => h.root), ...markers.map((m) => m.group))
     }
     const returning = take?.object === 'vera' && arrived(p)
+    const rider = take?.rider !== undefined && !p.below && !bit(p.saved, take.rider)
     const speaking =
+      rider ||
       returning ||
       (take &&
         markers[take.site]?.npc &&
@@ -234,11 +236,25 @@ export function createView(canvas: HTMLCanvasElement) {
       stage.resume()
       follow(game, pitch, dt)
     }
+    const greeting = welcome(
+      game,
+      camera,
+      set,
+      dt,
+      take,
+      low,
+      rider && take
+        ? (actor, position) => {
+            stage.exchange(actor, position, hero, p, { ...take, shot: 'close' }, t, dialogueSight)
+          }
+        : undefined
+    )
     arrowPath(
       game,
       set,
       reduced,
-      !!isCat(game) ||
+      greeting ||
+        !!isCat(game) ||
         catClose(game) ||
         game.loft.active ||
         game.battle.active ||
@@ -303,7 +319,7 @@ export function createView(canvas: HTMLCanvasElement) {
       firstBearing = p.bearing
       formationOrigin = game.tail
     }
-    const group = formation(game, firstBearing)
+    const group = p.out >= 0 ? formation(game, firstBearing) : []
     partners.forEach((v, i) => {
       v.root.visible = p.out === i && !!group[0]
       if (v.root.visible)
@@ -317,26 +333,17 @@ export function createView(canvas: HTMLCanvasElement) {
           p
         )
     })
-    followers.forEach((f, i) => {
-      const q = group[i]
-      f.root.visible = p.out < 0 && !!q && dist(p, q) < 46
-      if (f.root.visible) {
-        const next = group[i + 1] || p
-        const yaw = turn(f.root.rotation.y, Math.atan2(next.x - q.x, next.z - q.z), 1 - Math.exp(-dt * 9))
-        stand(f, q, yaw, game.waiting || game.range < 2.22 ? 'idle' : 'run', t * 60 + i * 15, dt, p)
-      }
-    })
     markers.forEach(({ group, update, npc }, i) => {
       const q = sites[i],
         d = dist(q, p)
-      group.visible = !take && d < 54 && game.visible(i) && !(q.secret && bit(p.found, i))
+      group.visible = !greeting && !take && d < 54 && game.visible(i) && !(q.secret && bit(p.found, i))
       if (group.visible) {
         const safe = (i < 3 && bit(p.saved, i)) || game.active(i)
         update(t, d, safe, i === game.destination, reduced)
       }
       if (npc) {
         npc.root.visible = d < 34 && q.actor !== crew.hero && q.actor !== p.out
-        if (npc.root.visible && speaking && take && i === take.site) {
+        if (npc.root.visible && speaking && !rider && take && i === take.site) {
           npc.root.position.set(q.x, 0.045, q.z)
           stage.exchange(npc, q, hero, p, take, t, dialogueSight)
         } else if (npc.root.visible)

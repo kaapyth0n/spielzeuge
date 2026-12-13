@@ -1,6 +1,11 @@
+import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
 import { fieldLabel } from './port-strike'
 import { controls } from './port-machine'
-import { admission } from './port-indoors'
+import { admission, furniture } from './port-indoors'
+import { broadcasts, mixerEntry } from './port-airwaves-ui'
+import { studioVoice } from './port-airwaves-lines'
+export { studioVoice }
+export { finalMix } from './port-airwaves-ui'
 import type { Cue } from './port-relics'
 import { rendezvous } from './port-walks'
 import { stationInfo, undergroundPanel } from './port-underground'
@@ -102,32 +107,6 @@ export const voices = () => [
     'A ferry ticket. The back is still warm from the cell.'
   ),
 ]
-const endings = () => [
-  [
-    t('Открытая частота', 'Offene Frequenz', 'Open frequency'),
-    t(
-      'В эфир уходят имена. Семьи находят друг друга по голосу. Вместе с ними слушает патруль. На мостах снова загораются красные огни.',
-      'Namen gehen auf Sendung. Familien erkennen Stimmen. Die Patrouille hört mit. Auf den Brücken leuchten wieder rote Lichter.',
-      'Names go out on the air. Families recognize one another’s voices. Patrols listen too. Red lights come back on at the bridges.'
-    ),
-  ],
-  [
-    t('Белый шум', 'Weißes Rauschen', 'White noise'),
-    t(
-      'Ника стирает списки. В графе «пассажиры» Руслан рисует звёзды. Пока гудит передатчик, патрули слышат только море.',
-      'Nika löscht die Listen. Bei „Fahrgäste“ zeichnet Ruslan Sterne. Solange der Sender läuft, hören die Patrouillen nur das Meer.',
-      'Nika erases the manifests. Under “Passengers” Ruslan draws stars. As long as the transmitter runs, patrols hear only the sea.'
-    ),
-  ],
-  [
-    t('Хор сорока двух', 'Chor der 42', 'Choir of forty-two'),
-    t(
-      'Три записи накладываются друг на друга. В паузах слышен приказ затопить тоннель. Гром выходит в эфир и называет своё имя. На рассвете патрули садятся на воду.',
-      'Drei Bänder laufen gleichzeitig. Dazwischen hört man den Befehl, den Tunnel zu fluten. Grom nennt seinen Namen im Radio. Im Morgengrauen landen die Patrouillen auf dem Wasser.',
-      'Three recordings overlap. In the gaps you hear the order to flood the tunnel. Grom gives his name on air. At dawn the patrols settle on the water.'
-    ),
-  ],
-]
 export const closeLabel = () => t('На улицу', 'Zur Straße', 'Back outside')
 export const echoCount = (g: Tide) => countBits((g.p.found >> 14) & 7)
 export function info(g: Tide, id: number) {
@@ -182,9 +161,21 @@ export function atSite(g: Tide, id: number) {
   if (id < 3) {
     if (rescuedAlready)
       words = t(
-        'Здесь больше никто не стучит. Только ветер и тихая музыка из автобуса.',
-        'Niemand klopft mehr. Nur Wind und leise Musik aus dem Bus.',
-        'No more tapping. Only wind and music drifting from the bus.'
+        [
+          'На полу светлый круг. Здесь всегда стояла кружка Лады.',
+          'На сцене сохнет море, за кулисами ждёт ещё один закат.',
+          'У стены двери с подушками. Последнюю забрали с собой.',
+        ][id],
+        [
+          'Ein heller Kreis am Boden. Da stand immer Ladas Tasse.',
+          'Das Meer trocknet auf der Bühne. Hinter den Kulissen wartet der nächste Sonnenuntergang.',
+          'An der Wand stehen Türen mit Kissen. Die letzte haben sie mitgenommen.',
+        ][id],
+        [
+          'A pale ring on the floor. Lada always put her cup here.',
+          'The sea is drying on stage. Another sunset waits in the wings.',
+          'Doors with pillows stand against the wall. They took the last one along.',
+        ][id]
       )
     else if (p.escort === id)
       words = t(
@@ -193,17 +184,35 @@ export function atSite(g: Tide, id: number) {
         'All here. Lead us to the green cross.'
       )
     else if (!busy) {
+      words = [
+        t(
+          'Там Лада и ещё десять человек. Два удара по трубе, и она откроет. Третий стук слышу впервые.',
+          'Da sind Lada und zehn andere. Klopf zweimal ans Rohr, dann öffnet sie. Der dritte Schlag ist neu.',
+          'Lada and ten others are in there. Tap twice on the pipe and she’ll open up. I’ve never heard that third knock before.'
+        ),
+        t(
+          'Майя просит подождать до конца сцены. Играют эвакуацию. Слушай, по-моему, они и правда идут к выходу.',
+          'Maya will noch die Szene zu Ende spielen. Sie proben die Evakuierung. Hör mal, ich glaub, sie gehen wirklich zum Ausgang.',
+          'Maya wants to finish the scene. They’re acting out an evacuation. Listen. I think they’re really heading for the exit.'
+        ),
+        t(
+          'Егор снял с петель все двери в доке. Идём тихо, ночная смена спит на них.',
+          'Egor hat alle Türen am Dock ausgehängt. Leise, die Nachtschicht schläft darauf.',
+          'Egor took every door off its hinges at the dock. Quiet now, the night shift is sleeping on them.'
+        ),
+      ][id]
       option(
         'lead',
         t('Вывести группу', 'Gruppe führen', 'Lead group') + ' · ' + counts[id] + ' / 1 ϟ',
         true,
         cells(p) > 0
       )
+      choices += passengerButton(id, bit(p.knocks, id))
       choices += desc(
         t(
-          'Батарея вернётся в конце пути. Дроны ищут группы. За углом они потеряют след. B — ждать или следовать.',
-          'Du bekommst die Zelle am Ziel zurück. Drohnen suchen Gruppen. Geh um die Ecke, um sie abzuschütteln. B zum Warten oder Folgen.',
-          'Get your cell back on arrival. Drones track groups. Slip around a corner to lose them. B to wait or follow.'
+          'Когда дойдёте, батарея вернётся. От дрона скройся за углом.',
+          'Am Ziel bekommst du die Zelle zurück. Versteck dich vor der Drohne hinter einer Ecke.',
+          'You get the cell back at the finish. Turn a corner to lose a drone.'
         )
       )
     }
@@ -249,38 +258,8 @@ export function atSite(g: Tide, id: number) {
       )
     )
   if (id === 7) {
-    if (rescued(p) >= 25) {
-      words = t(
-        'Красная клавиша для имён. Белая для помех. Что услышат завтра люди на берегу?',
-        'Rot für Namen. Weiß für Rauschen. Was hört man morgen am Ufer?',
-        'Red for names. White for static. What will they hear across the bay tomorrow?'
-      )
-      const labels = endings()
-      option('cast0', labels[0][0], true)
-      choices += desc(
-        t(
-          'В эфир пойдут все имена. Патрули услышат их тоже.',
-          'Alle Namen werden gesendet. Die Patrouillen hören mit.',
-          'Broadcast every name. Patrols will hear them too.'
-        )
-      )
-      option('cast1', labels[1][0])
-      choices += desc(
-        t(
-          'Скрыть списки. Ночью патрули будут слепы.',
-          'Listen verbergen. Nachts sind die Patrouillen blind.',
-          'Hide the lists. Patrols go blind at night.'
-        )
-      )
-      option('cast2', labels[2][0] + ' · 42/42 + ♫ 3/3', false, p.saved === 7 && echoCount(g) === 3)
-      choices += desc(
-        t(
-          'Предать огласке приказ о затоплении. Остановить патрули.',
-          'Den Flutbefehl öffentlich machen. Patrouillen stoppen.',
-          'Expose the order to flood the tunnel. End all patrols.'
-        )
-      )
-    }
+    words = studioVoice(g)
+    choices += broadcasts(g)
     option('people', icon('heart') + t('Встретиться с командой', 'Crew treffen', 'Meet the crew'))
     option('archive', icon('cassette') + t('Архив • Восемь глав', 'Archiv • Acht Kapitel', 'Archive • Eight chapters'))
   }
@@ -317,6 +296,7 @@ export function atSite(g: Tide, id: number) {
     choices = sub.choices
   } else if (id >= 14 && !bit(p.found, id))
     option('keep', t('Забрать', 'Nehmen', 'Collect') + ' · ' + (id >= 17 ? '+1 ϟ' : '♫') + ' +40 ₡', true)
+  choices += localPassengers(p, id)
   if (s.actor !== undefined && s.actor !== g.crew.hero && p.out !== s.actor)
     option('date' + s.actor, icon('heart') + contacts[s.actor][0][lang])
   if (s.mode) {
@@ -326,7 +306,7 @@ export function atSite(g: Tide, id: number) {
       ? t('Убрать патруль', 'Patrouille abziehen', 'Clear patrol')
       : '+1 ϟ'
     option('contest', icon('pad') + tracks[s.mode][1][lang] + ' · ' + reward)
-    choices += desc(tracks[s.mode][2][lang])
+    if (id >= 3 || rescuedAlready) choices += desc(tracks[s.mode][2][lang])
     if (id === 8)
       choices += desc(
         bit(p.cleared, 8)
@@ -367,19 +347,48 @@ function spoken(g: Tide, id: number, title: string, words: string, choices: stri
  </article>`
 }
 export function lineCard(g: Tide, cue: Cue) {
-  return spoken(g, cue.person, cue.title[lang], cue.line[lang], controls(g, cue))
-}
-export function finalMix(g: Tide) {
-  const [title, msg] = endings()[g.p.ending]
-  return `<article class="port-talk pr-finale"><small>89.9 FM / ${rescued(
-    g.p
-  )} / 42</small><h2>${title}</h2><p data-voice>${msg}</p>${btn(
-    'closeport',
-    t('Остаться в городе', 'In der Stadt bleiben', 'Stay in the city'),
-    'hot'
-  )}</article>`
+  const extra = g.p.room === 7 && furniture(g)?.id === 'mixer' ? mixerEntry(g) : ''
+  return spoken(g, cue.person, cue.title[lang], cue.line[lang], controls(g, cue) + extra)
 }
 export function briefing(g: Tide) {
+  const { p } = g
+  const situation =
+    p.escort >= 0
+      ? passengerName(p.escort) +
+        ' · ' +
+        t(
+          'Все идут за тобой. Ищи зелёный крест.',
+          'Alle folgen dir. Suche das grüne Kreuz.',
+          'Everyone’s following you. Look for a green cross.'
+        )
+      : p.saved && !(p.entered & 1) && !p.radio.bus && p.ending < 0 && p.saved !== 7 && !(p.saved & (p.saved - 1))
+      ? p.landing
+        ? t(
+            'В перекличке одно имя звучит дважды. Во второй раз его произносит женщина. В студии Ника сохранила её голос.',
+            'Ein Name fällt beim Appell zweimal. Beim zweiten Mal spricht eine Frau. Nika hat ihre Stimme im Studio aufgenommen.',
+            'One name comes up twice at roll call. A woman says it the second time. Nika kept her voice on tape at the studio.'
+          )
+        : t(
+            'На месте у окна в автобусе табличка «Занято». Под ней мокрый билет. Ника просит послушать звонок в студии.',
+            'Am Fensterplatz im Bus steht „Besetzt“. Darunter liegt ein nasser Fahrschein. Nika will dir im Studio einen Anruf vorspielen.',
+            'A sign on the window seat says RESERVED. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.'
+          )
+      : p.saved || p.entered & 1 || p.radio.bus
+      ? studioVoice(g)
+      : t(
+          'Укрытия выходят на связь по очереди. Из цеха отвечает Лада. Кого поведёшь к автобусу первым?',
+          'Die Schutzräume melden sich nacheinander. Lada funkt aus dem Werk. Wen bringst du zuerst zum Bus?',
+          'The shelters are checking in. Lada is calling from the works. Who will you take to the bus first?'
+        )
+  return `<article class="port-talk pr-diary"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(g)}
+ <p data-voice>${situation}</p>${diary(g)}
+ ${btn('howto', t('Памятка по городу', 'Stadthilfe', 'City guide'))}
+ ${btn('field', fieldLabel())}
+ ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}
+ ${btn('closeport', closeLabel(), 'hot')}</article>`
+}
+export function guideBook(g: Tide) {
+  const touch = matchMedia('(pointer:coarse)').matches
   const p = g.p,
     a = g.crew.relations
   const perks = [
@@ -390,16 +399,13 @@ export function briefing(g: Tide) {
     t('западный мост', 'Westbrücke', 'west bridge'),
     t('частый импульс', 'schnellerer Puls', 'faster pulse'),
   ]
-  return `<article class="port-talk"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(
-    g
-  )}<div data-voice>${voices()[7]}</div>
- ${btn('field', fieldLabel())}
- ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}
+  return `<article class="port-talk"><h2 data-voice>${t('Памятка по городу', 'Stadthilfe', 'City guide')}</h2>
+  ${btn('pguide', t('В журнал', 'Zum Logbuch', 'Back to log'))}
  ${desc(
    t(
-     'Загляни в студию или в «Соль» без спутников. Подойди к предмету и нажми E. На улице включай приёмник клавишей T.',
-     'Besuche das Studio oder den Imbiss Salz alleine. Geh zu einem Gegenstand und drücke E. Draußen schaltet T den Empfänger ein.',
-     'Visit the studio or Salt on your own. Approach something and press E. Outdoors, press T for the receiver.'
+     'Загляни в студию или в «Соль» без спутников. Встань у предмета и выбери его название. На улице включи FM.',
+     'Besuche das Studio oder den Imbiss Salz alleine. Geh zu einem Gegenstand und wähle seinen Namen. Draußen kannst du FM einschalten.',
+     'Visit the studio or Salt on your own. Stand by an object and select its name. Outdoors, switch on FM.'
    )
  )}
  ${desc(
@@ -410,11 +416,17 @@ export function briefing(g: Tide) {
    )
  )}
  ${desc(
-   t(
-     'WASD или стрелки — ход. Тяни за вид или жми Q/R, чтобы повернуть камеру. E — действие. Shift — бег. M — карта.',
-     'WASD oder Pfeile zum Laufen. Ziehen oder Q/R dreht die Kamera. E für Aktionen. Shift rennt. M öffnet die Karte.',
-     'WASD or arrows to move. Drag or press Q/R to orbit. E to interact. Shift to sprint. M for map.'
-   )
+   touch
+     ? t(
+         'Стик слева под пальцем. Для бега отклони его до края. Веди пальцем по улице, чтобы повернуть камеру. Коснись радара, чтобы раскрыть карту.',
+         'Der Stick ist links. Zum Sprinten bis an den Rand ziehen. Wische über die Straße, um dich umzusehen. Tippe auf das Radar für die Karte.',
+         'The stick is on the left. Push to the rim to sprint. Drag over the street to look around. Tap the radar for the map.'
+       )
+     : t(
+         'WASD или стрелки — ход. Тяни за вид или жми Q/R, чтобы повернуть камеру. E — действие. Shift — бег. M — карта.',
+         'WASD oder Pfeile zum Laufen. Ziehen oder Q/R dreht die Kamera. E für Aktionen. Shift rennt. M öffnet die Karte.',
+         'WASD or arrows to move. Drag or press Q/R to orbit. E to interact. Shift to sprint. M for map.'
+       )
  )}
  ${desc(
    t(
@@ -425,10 +437,18 @@ export function briefing(g: Tide) {
  )}
  ${desc(
    t(
-     'Пробел — импульс. Ищи тайники в радиусе 24 м. Подпусти дрон на 9 м и оглуши или выбеги из красного круга. Веди людей пешком. Если отстанут на 9 м, начнут звать. B — ждать или следовать.',
-     'Leertaste für Puls. Verstecke im Umkreis von 24 m finden. Drohnen unter 9 m betäuben oder aus dem roten Kreis sprinten. Zu Fuß eskortieren. Ab 9 m Rückstand ruft die Gruppe. B zum Warten oder Folgen.',
-     'Space pulses. Detect caches within 24 m. Stun a drone within 9 m or sprint out of the red ring. Escort on foot. People call out if they fall 9 m behind. B to wait or follow.'
-   )
+     `Импульс находит тайники в радиусе ${g.cacheRadius} м. Когда дрон близко, кнопка загорается. Оглуши его или выбеги из красного круга. На эскорте иди пешком. Если люди отстанут, они позовут тебя.`,
+     `Ein Puls findet Verstecke im Umkreis von ${g.cacheRadius} m. Die Taste leuchtet auf, wenn eine Drohne nah ist. Betäube sie oder lauf aus dem roten Kreis. Geht zu Fuß. Die Gruppe ruft, wenn sie zurückbleibt.`,
+     `A pulse reveals caches within ${g.cacheRadius} m. The button lights up when a drone is close. Stun it or sprint out of the red ring. Escort on foot. People call out if they fall behind.`
+   ) +
+     ' ' +
+     (touch
+       ? t('Кнопка «Ждать» останавливает группу.', '„Warten“ hält die Gruppe an.', 'Tap Wait to stop the group.')
+       : t(
+           'Пробел — импульс, B — ждать, T — радио.',
+           'Leertaste für Puls, B zum Warten, T für Radio.',
+           'Space to pulse, B to wait, T for radio.'
+         ))
  )}
  ${desc(
    t(

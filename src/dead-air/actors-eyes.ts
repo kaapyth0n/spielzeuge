@@ -19,7 +19,8 @@ const eyes: Record<number, number[]> = {
 export function paintEyes(g: Pattern, p: Portrait, head: Bone, lid: Bone, pupil: Bone, f: Features) {
   const { id, man, profile } = p
   const [a, b, cy, angle, top, bottom, r, hue, root, weight, lift] = eyes[id]
-  const visor = id === 6
+  const iris = !g.civilian ? hue : id === 1 ? 0x477487 : id === 6 ? 0x80552c : 0x3c5961
+  const visor = id === 6 && !g.civilian
   const shadow = visor ? 0x1f2444 : man ? 0x662f32 : 0x973b50
   const liner = man ? 0x24101d : 0x150d23
   const brow = man
@@ -48,7 +49,7 @@ export function paintEyes(g: Pattern, p: Portrait, head: Bone, lid: Bone, pupil:
     const pt = (t: number, y: number, d = 0): V => [s * x(t), y, z(t, y) + d]
     const bnd = (t: number, v: number) => pt(t, high(t) + (low(t) - high(t)) * v, 0.126 - 0.106 * (v * 2 - 1) ** 2)
     g.rim = 0.024
-    g.eye(hue, lid, pupil, head, bnd, s * x(man ? 0.493 : 0.484), cy + (man ? 0.37 : 0.36), r)
+    g.eye(iris, lid, pupil, head, bnd, s * x(man ? 0.493 : 0.484), cy + (man ? 0.37 : 0.36), r)
     // Tight dark edge of the upper eyelid, then a soft shaded crease.
     const band = (
       tone: number,

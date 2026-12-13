@@ -1,4 +1,4 @@
-import { dist } from './port'
+import { dist, lineOfSight } from './port'
 import { armed, reach, sightDistance, strikingRadius } from './port-patrol'
 import { line, type Text } from './story'
 import type { Tide } from './tide'
@@ -10,29 +10,37 @@ export function patrolTip(game: Tide): Text | undefined {
   if (d.phase === 'signal') return
   if (d.phase === 'search')
     return line('× Дрон потерял след', '× Drohne hat die Spur verloren', '× Drone lost sight of you')
-  if (d.phase === 'mark') {
-    if (d.group) return line('Дрон заметил группу', 'Drohne sieht die Gruppe', 'Drone spotted the group')
+  if (!armed(d)) return
+  const pulseReady = !game.cooldown || kit.ready(game)
+  const linked = !d.group || kit.linked(game)
+  if (kit.mirror && linked) return line('Зеркало держит удар', 'Spiegel aktiv', 'Mirror ready to deflect')
+  if (pulseReady && kit.pulse === 1 && linked)
+    return line('Включи зеркало!', 'Spiegel einschalten!', 'Raise the mirror!')
+  // A single call to action through acquisition and pursuit. The pulse
+  // button lights up on entry into range instead of interrupting the line.
+  if (d.phase !== 'charge') {
+    if (d.group) return line('Прикрой группу', 'Schütze die Gruppe', 'Cover the group')
     if (p.job >= 0)
       return line('Груз замечен · за угол!', 'Fracht entdeckt · in Deckung!', 'Cargo spotted · take cover!')
     if (p.escort >= 0)
       return line('Конвой замечен · за угол!', 'Konvoi entdeckt · in Deckung!', 'Convoy spotted · take cover!')
     return line('Сигнал выдал тебя · за угол!', 'Signal geortet · in Deckung!', 'Ping traced · take cover!')
   }
-  if (!armed(d)) return
-  const pulseReady = !game.cooldown || kit.ready(game)
-  const linked = !d.group || kit.linked(game)
-  if (kit.mirror && linked) return line('Зеркало держит удар', 'Spiegel aktiv', 'Mirror ready to deflect')
-  if (d.phase === 'charge' && !d.group)
-    return line('Рывком из круга!', 'Raus aus dem Kreis!', 'Sprint out of the ring!')
-  if (pulseReady && !kit.pulse && dist(p, d) < game.radius)
-    return d.group
-      ? line('Прикрой группу · импульс!', 'Gruppe schützen · Puls!', 'Shield the group · pulse!')
-      : line('Дрон в радиусе · импульс!', 'Drohne in Reichweite · Puls!', 'Drone in range · pulse!')
-  if (pulseReady && kit.pulse === 1 && linked)
-    return line('Включи зеркало!', 'Spiegel einschalten!', 'Raise the mirror!')
-  if (d.group)
-    return line('Группа в луче · ищи укрытие!', 'Gruppe im Licht · Deckung!', 'Group in the beam · find cover!')
-  return line('Скройся за углом!', 'Um die Ecke!', 'Break sight at a corner!')
+  if (!d.group) return line('Рывком из круга!', 'Raus aus dem Kreis!', 'Sprint out of the ring!')
+  if (canStun(game)) return line('Прикрой группу · импульс!', 'Gruppe schützen · Puls!', 'Cover the group · pulse!')
+  return line('Группа в луче · ищи укрытие!', 'Gruppe im Licht · Deckung!', 'Group in the beam · find cover!')
+}
+
+export function canStun(game: Tide) {
+  const d = game.patrol.lead
+  return !!(
+    d &&
+    armed(d) &&
+    !game.kit.pulse &&
+    (!game.cooldown || game.kit.ready(game)) &&
+    dist(game.p, d) < game.radius &&
+    lineOfSight(game.p, d)
+  )
 }
 
 export function patrolMap(c: CanvasRenderingContext2D, game: Tide, style: 'hud' | 'city' | 'flat') {

@@ -9,6 +9,9 @@ export function restore() {
     purr: 0,
     pawBest: 0,
     pawGift: false,
+    ticket43: 0,
+    ticketStamps: 0,
+    homeTape: false,
     express: 0,
     xp: 0,
     clue: 0,
@@ -28,6 +31,13 @@ export function restore() {
     data.kit = readKit(data.kit)
     data.purr = data.clue === 5 && Number.isInteger(data.purr) && data.purr > 0 && data.purr <= 3 ? data.purr : 0
     data.pawGift = data.clue === 5 && data.pawGift === true
+    data.ticket43 = data.purr && (data.ticket43 === 1 || data.ticket43 === 2) ? data.ticket43 : 0
+    data.ticketStamps = data.ticket43
+      ? 3
+      : data.purr && Number.isInteger(data.ticketStamps) && data.ticketStamps >= 0 && data.ticketStamps <= 3
+      ? data.ticketStamps
+      : 0
+    data.homeTape = data.homeTape === true || data.ending === 2
     data.pawBest =
       data.purr && Number.isInteger(data.pawBest) && data.pawBest > 0 && data.pawBest <= 3000 ? data.pawBest : 0
     data.express = Number.isInteger(data.express) && data.express >= 0 && data.express <= 18 ? data.express : 0
@@ -63,5 +73,9 @@ export const save = () => {
 }
 export const rank = () => 1 + Math.floor(tape.xp / 300)
 export const bonded = () => tape.relations.filter((x) => x === 3).length
+// A broken promise suspends active help, never the skills or progress
+// already earned on a previous visit. A saved broadcast remains replayable.
+export const crewCount = () =>
+  tape.relations.filter((level, id) => level === 3 && tape.sleeve.scenes[id].trust !== 1).length
 export const gear = (m: Mode) => (['drive', 'side', 'top'].includes(m) ? 0 : m === 'run' || m === 'fly' ? 1 : 2)
 export const power = (m: Mode) => Math.min(5, tape.gear[gear(m)] + Number(rank() >= 3) + Number(bonded() > 0))

@@ -1,6 +1,7 @@
 import { $, btn, fx, lang, say, sound, t } from './ui'
 import { tape, save } from './profile'
 import { line } from './story'
+import { calls, ticketTitle, lostPiano } from './ticket-audio'
 import { dist, type Point } from './port'
 import { Tide } from './tide'
 import { chart, type View } from './port-hud'
@@ -30,23 +31,6 @@ export function pawLoadout() {
         '</div>'
     : ''
 }
-const calls = [
-  line(
-    '«Руслан, придержи двери. Мне ещё два пролёта с этим пианино».',
-    '„Ruslan, halt die Tür auf. Noch zwei Treppen mit dem Klavier.“',
-    '“Ruslan, hold the doors. Two more flights with this piano.”'
-  ),
-  line(
-    '«Не объявляй мою остановку. Хочу ещё немного послушать, как она играет».',
-    '„Sag meine Haltestelle nicht an. Ich will ihr noch ein bisschen zuhören.“',
-    '“Skip my stop. I want to hear her play a little longer.”'
-  ),
-  line(
-    '«Последняя. Никто не вышел. Пришлось ехать по кругу до рассвета».',
-    '„Endstation. Niemand stieg aus. Wir fuhren bis zum Morgen im Kreis.“',
-    '“End of the line. Nobody got off. Had to keep going round till dawn.”'
-  ),
-]
 const messages: Record<TrailNote, ReturnType<typeof line>> = {
   home: line(
     'Ищи след. Замри, чтобы увидеть его.',
@@ -81,17 +65,7 @@ export function replayMouse(i: number) {
     // three phrases so the order the player catches them in is audible.
     const wave = (playback = bus(out, 0.42))
     const t = out.context.currentTime
-    const notes = [
-      [57, 64, 69, 72, 76, 74],
-      [53, 60, 65, 69, 72, 71],
-      [52, 59, 64, 68, 71, 69],
-    ][i]
-    notes.forEach((v, j) => {
-      const at = t + j * 0.227,
-        hz = 440 * 2 ** ((v - 69) / 12)
-      tone(wave, at, hz, 0.92, 0.16, { pan: (j - 2.5) * 0.11, wave: 'triangle', cut: 1800, endCut: 530, attack: 0.004 })
-      tone(wave, at, hz * 2.005, 0.46, 0.042, { pan: (j - 2.5) * 0.11, attack: 0.002 })
-    })
+    lostPiano(wave, t, i)
   } catch {}
 }
 
@@ -210,9 +184,9 @@ export function catMenu() {
   )
   const text = won
     ? t(
-        'Руслан дарит тебе брелок из кабины. Выбери один.',
-        'Ruslan schenkt dir einen Anhänger. Such einen aus.',
-        'Ruslan offers you a charm from his cab. Pick one.'
+        'Возьми брелок. Руслан ждёт в вагоне 07 с билетом №43.',
+        'Such dir einen Anhänger aus. Ruslan wartet mit Fahrschein 43 in Wagen 07.',
+        'Choose a charm. Ruslan is waiting in Car 07 with ticket 43.'
       )
     : lost
     ? t('Камера отключилась. На плёнке осталось', 'Die Kamera ist aus. Gerettet', 'Camera offline. You recovered') +
@@ -257,7 +231,18 @@ export function catMenu() {
        '</div>'
      : ''
  }
- ${old && !won ? '<p>' + award[count - 1][lang] + '</p>' : ''}
+ ${
+   old && !won
+     ? btn(
+         'carriage1',
+         t('К Руслану', 'Zu Ruslan', 'Visit Ruslan') + ' · ' + ticketTitle[lang] + (tape.ticket43 ? ' ✓' : ''),
+         'pr-wave-log'
+       ) +
+       '<p>' +
+       award[count - 1][lang] +
+       '</p>'
+     : ''
+ }
  ${tape.pawBest ? '<small>' + run() + ' · ' + (tape.pawBest / 100).toFixed(2) + seconds() + '</small>' : ''}
  </article>`
 }
@@ -305,7 +290,16 @@ export function claim(i: number) {
   }
   save()
   fx('coin')
-  say(award[i][lang])
+  say(
+    award[i][lang] +
+      (first
+        ? t(
+            '. Руслан зовёт в вагон 07. У него билет сорок три.',
+            '. Ruslan wartet in Wagen 07 mit Fahrschein 43.',
+            '. Meet Ruslan in Car 07. He has ticket forty-three.'
+          )
+        : '')
+  )
 }
 export function catTick(elapsed: number, input: Omit<Paws, 'jump'>) {
   if (!remote) return

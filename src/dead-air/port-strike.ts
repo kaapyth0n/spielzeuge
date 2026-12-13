@@ -266,7 +266,8 @@ export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
     $('.pr-crush i').style.width = clamp100(hp) + '%'
   }
   const jump = water >= 0 && !close && !p.radio.on
-  if (close && !b.active) {
+  // Passing a gang on the way to a shelter must not steal the selected route.
+  if (close && !b.active && (p.course === b.near + 1 || b.provoked > 0)) {
     set('#pr-hint', packs[b.near].name[lang])
     set(
       '#pr-tip',

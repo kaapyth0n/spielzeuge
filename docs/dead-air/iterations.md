@@ -122,6 +122,16 @@ The port camera freezes the actual scene. Reflections, occlusion and selective f
 
 **Recheck.** On 1,800 scripted trajectories from 18 to 240 Hz the largest measured displacement over an uninterrupted contact was 0.68 mm. The route crossed two moving decks and returned to land. Checked 114 paired jump trajectories, 38 rescues and recovery of 30 old checkpoints. Checked 29 meshes, expression in three languages and 2,076 clothing poses per browser. The PNG tests sample four screen sizes on Chrome and WebKit. A separate local Chrome check measured approximately 60 fps at the starting intersection on a Mac with both 1440 × 810 and 390 × 844 viewports. Physical mobile frame rates and prolonged play still need measuring.
 
+## 13 · A name on the manifest
+
+**Review.** In two touch runs the first call vanished after 1.35 seconds. The radio remembered it as heard. A brawl prompt took over the route to the works. A locked studio option gave away a late discovery, returning to the desk could overwrite the ending and a perfect relationship score could imply romance even after an explicit choice of friendship. The council considered delaying the first transmission until after the first escort. The earlier, shorter version keeps the immediate studio branch and leaves the window-seat story to the player.
+
+**Changes.** A received message has its own persistent state. Reading time accrues on the street and a player can replay a missed call. The diary introduces the three speakers and records where they landed. Each one has a prop, a rhythm, an optional exchange and a useful response. A party now checks in visibly. Passing a street fight leaves the active destination alone. Civilian pursuits have route-specific limits of one, two or three starts in a rolling 20 seconds. A lit pulse control and two distinct warning phases replace the rapid succession of instructions.
+
+The final broadcast uses the same three rhythms. Its eight beats carry both the people actually brought home and the space left for a reply. The tape keeps its witnesses and city consequences. The carriage and illustrated archive now remember friendship, romance and broken promises separately. Ginger’s field recording can become a song for a trip across the port.
+
+**Recheck.** Five touch runs with near-continuous motion recorded 6.93–7.20 seconds of the opening call. In a separate fast interruption, reopening the diary, changing language and listening after a reload worked. The three routes were checked against 24 starting times each. Without a pulse, the first route had 15 clean runs instead of 11. The cinema had 14 clean runs with a pulse instead of 12. The dock retained its harder tuning. Simulations exercised 64 packed destination combinations, 18 staged arrivals, 15,360 mixer configurations and 149 broadcasts. Three approaches preserve a distinction between an old ending with incomplete history, a recording made now and a later Choir transmission. These are scripted tests, not evidence that a first-time player understands all the clues.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

@@ -42,7 +42,8 @@ import { limit } from './surge-model'
 import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
 import { relayHint } from './relay-race'
 import './surge.css'
-import { tape, rank, power, bonded, save } from './profile'
+import { tape, rank, power, crewCount, save } from './profile'
+import { greeting, bondLabel } from './sleeve-bonds'
 import { chapters, tracks, modes, contacts, places, endings, line, type Text } from './story'
 import {
   $,
@@ -231,7 +232,7 @@ function story() {
     )
   const need = ch && [0, 3, 7].includes(tape.chapter) && tape.unlocked <= tape.chapter
   return `<section class="hub">
-    <div class="station">${kicker(t('Пиратское радио', 'Piratensender', 'Pirate radio') + ' / 89.9')}
+    <div class="station">${kicker(t('Архив • Реконструкция', 'Archiv • Rekonstruktion', 'Archive • Reconstruction'))}
     ${group()}<div class="tabs">
     ${btn('people', icon('heart') + t('Свидания', 'Dates', 'Dates'))}
     ${btn('mods', icon('disc') + t('Прокачка', 'Upgrades', 'Upgrades'))}
@@ -248,7 +249,17 @@ function story() {
     ${kicker(ch ? two(tape.chapter + 1) + ' / 08　' + track()[1][lang] : t('Финал', 'Finale', 'Finale'))}${title(
     mission
   )}
-    <div class="speech">${portrait(actor)}<div><strong>${who(actor)}</strong><p data-voice>${call}</p></div></div>
+    <div class="speech">${portrait(actor)}<div><strong>${who(actor)}</strong><p data-voice>${
+    !tape.chapter
+      ? '<span class="nt-channel">' +
+        t(
+          'Версия событий по записям 89,9.',
+          'Rekonstruiert aus den Mitschnitten von 89,9.',
+          'Reassembled from the 89.9 tapes.'
+        ) +
+        '</span> '
+      : ''
+  }${call}</p></div></div>
     ${
       tape.attempts
         ? hint(
@@ -326,6 +337,23 @@ function tuning() {
       .join('')}</div>
     ${pla('tuned', t('Принять', 'Empfangen', 'Receive') + ' +50 ₡', solved ? '' : 'disabled')}</section>`
 }
+function affinity(id: number, label = false) {
+  const q = tape.sleeve.scenes[id],
+    n = tape.relations[id]
+  const state = bondLabel(q)?.[lang]
+  const score = q.heart === 2 ? '♥' : '◆'
+  const value = score.repeat(n) + (q.heart === 2 ? '♡' : '◇').repeat(3 - n)
+  const count = t('Знакомство', 'Vertrautheit', 'Bond') + ' ' + n + ' / 3'
+  return `<span aria-label="${[count, state].filter(Boolean).join(' · ')}" class="nt-gauge${
+    q.trust === 1 ? ' upset' : ''
+  }"><span aria-hidden="true">${value}</span>${
+    state
+      ? '<span class="nt-kind">' +
+        (label && q.pledge && !q.cut ? state + (q.pledge === 1 ? ' A' : ' B') : state) +
+        '</span>'
+      : ''
+  }</span>`
+}
 function dates() {
   return `<section class="panel roster">${kicker(
     '89.9 / ' + t('После полуночи', 'Nach Mitternacht', 'After midnight')
@@ -333,19 +361,14 @@ function dates() {
     ${btn('crate', icon('cassette') + t('Вагон 07', 'Wagen 07', 'Car 07'), 'nt-roster')}
     <div class="people">${contacts
       .map((c, i) =>
-        btn(
-          'date' + i,
-          `${portrait(i)}<strong>${who(i)}, ${c[2]}</strong>${c[1][lang]}<b>${'♥'.repeat(
-            tape.relations[i]
-          )}${'♡'.repeat(3 - tape.relations[i])}</b>`
-        )
+        btn('date' + i, `${portrait(i)}<strong>${who(i)}, ${c[2]}</strong>${c[1][lang]}<b>${affinity(i)}</b>`)
       )
       .join('')}</div>
     ${hint(
       t(
-        'Первое близкое знакомство даёт +1 ко всем навыкам. Для особого финала нужны два.',
-        'Die erste enge Bindung gibt +1 auf alle Fähigkeiten. Zwei öffnen ein besonderes Ende.',
-        'Your first close bond gives +1 to all skills. Two unlock a special ending.'
+        'Первое знакомство на 3/3 даёт +1 к навыкам. Двое помогут в финале. Дружбы достаточно.',
+        'Die erste Bindung auf 3/3 gibt +1 auf alle Fähigkeiten. Zwei helfen im Finale. Freundschaft reicht.',
+        'Your first 3/3 bond gives +1 to skills. Two can help in the finale. Friendship counts.'
       )
     )}
   </section>`
@@ -353,55 +376,53 @@ function dates() {
 function date() {
   const c = contacts[contact],
     v = tape.relations[contact]
+  const q = tape.sleeve.scenes[contact]
+  const cabin = pla(
+    'carriage' + contact,
+    q.trust === 1
+      ? t('Попробовать помириться', 'Versöhnung versuchen', 'Try to make up')
+      : t('Вагон 07', 'Wagen 07', 'Car 07') + ' · ' + nights[contact].name[lang]
+  )
   const choices =
-    v === 0
+    q.cut || v === 3
+      ? cabin + btn('people', t('К команде', 'Zur Crew', 'Back to crew'))
+      : v === 0
       ? places.map((p, i) => btn('place' + i, p[lang])).join('')
       : v === 1
       ? (contact % 2 ? [1, 0] : [0, 1]).map((i) => btn('answer' + i, c[i === 0 ? 5 : 6][lang])).join('')
-      : v === 2
-      ? btn(
+      : btn(
           'arrange' + contact,
-          t('Свести самим · бесплатно', 'Selbst mischen · gratis', 'Mix it ourselves · free'),
+          t('Сыграть вместе · бесплатно', 'Zusammen spielen · gratis', 'Play together · free'),
           'hot'
         ) +
         btn(
           'gift',
-          t('Записать наш микстейп', 'Unser Mixtape aufnehmen', 'Record our mixtape') + ' · 50 ₡',
+          t('Подарить кассету', 'Kassette schenken', 'Give a mixtape') + ' · 50 ₡',
           '',
           tape.cash < 50 ? 'disabled' : ''
         ) +
-        (tape.cash < 50
-          ? hint(
-              t(
-                'Заработай кредиты в аркаде или кампании.',
-                'Verdiene Credits in Arcade oder Kampagne.',
-                'Earn credits in the arcade or campaign.'
-              )
-            )
-          : '')
-      : pla('carriage' + contact, t('Вагон 07', 'Wagen 07', 'Car 07') + ' · ' + nights[contact].name[lang]) +
-        btn('people', t('К команде', 'Zur Crew', 'Back to crew'))
+        (q.pledge ? cabin : '')
   const sayThis =
     reply?.[lang] ??
-    (v === 0
+    (q.cut || v === 3
+      ? greeting(contact, q)[lang]
+      : v === 0
       ? c[3][lang]
       : v === 1
       ? c[4][lang]
-      : v === 2
-      ? t(
-          'У меня есть чистая кассета. Запишем что-нибудь только для нас двоих?',
-          'Ich habe eine leere Kassette. Nehmen wir etwas nur für uns auf?',
-          'I have a blank tape. Can we record something just for us?'
-        )
-      : c[7][lang])
+      : t(
+          'У меня есть чистая кассета. Сыграешь на синте, если я покажу как?',
+          'Ich habe eine leere Kassette. Spielst du Synth, wenn ich dir zeige, wie?',
+          'I’ve got a blank tape. Will you play synth if I show you how?'
+        ))
   return `<section class="panel encounter">${portrait(contact)}<article>${group()}${kicker(
     c[1][lang] + ' / ' + c[2]
   )}${title(who(contact))}
-    <strong class="hearts">${'♥'.repeat(v)}${'♡'.repeat(3 - v)}</strong>
+    <strong class="hearts">${affinity(contact, true)}</strong>
     <p data-voice>${sayThis}</p><div class="choices">${
     reply
       ? btn('talk', t('Я слушаю', 'Ich höre zu', 'I’m listening'))
-      : (session === 'field' ? strollLabel(contact) : '') + choices
+      : (session === 'field' && q.trust !== 1 ? strollLabel(contact) : '') + choices
   }</div></article></section>`
 }
 function mods() {
@@ -439,8 +460,11 @@ function mods() {
 }
 function finale() {
   const i = tape.ending
+  const allies = crewCount()
+  const replay = allies < 2 && tape.homeTape
+  const absent = tape.sleeve.scenes.findIndex((q) => q.trust === 1)
   return `<section class="panel ending">
-    ${kicker('06.00 / 89.9 FM')}${title(
+    ${kicker(t('Архив', 'Archiv', 'Archive') + ' • 06.00 / 89.9 FM')}${title(
     i < 0
       ? t('Решай', 'Deine Wahl', 'Your call')
       : [
@@ -455,10 +479,25 @@ function finale() {
       ${btn('ending1', t('Запустить насосы', 'Pumpen einschalten', 'Start the pumps'))}
       ${btn(
         'ending2',
-        t('Позвать друзей', 'Freunde rufen', 'Call the crew') + ' · ♥ ' + bonded() + '/2',
+        replay
+          ? t('Домой • Повтор', 'Nach Hause • Wiederholung', 'Home • Replay')
+          : t('Позвать друзей', 'Freunde rufen', 'Call the crew') + ' · ◆ ' + Math.min(2, allies) + '/2',
         '',
-        bonded() < 2 ? 'disabled' : ''
-      )}</div>`
+        allies < 2 && !replay ? 'disabled' : ''
+      )}${
+            allies < 2
+              ? btn(
+                  absent >= 0 ? 'carriage' + absent : 'people',
+                  absent >= 0
+                    ? who(absent) + ' · ' + t('Помириться', 'Versöhnen', 'Make up')
+                    : t(
+                        'Дружба · нужна пара знакомых на 3/3',
+                        'Freundschaft · zweimal 3/3 nötig',
+                        'Friends · two bonds at 3/3 needed'
+                      )
+                )
+              : ''
+          }</div>`
         : `<p data-voice>${endings[i][lang]}</p><div class="tabs">${btn(
             'choose',
             t('Другой финал', 'Anderes Ende', 'Other ending')
@@ -784,7 +823,7 @@ function make(mode: Mode, setup: Setup) {
   )
 }
 function bar() {
-  chrome(screen, screen === 'carriage' && lounge.mixing ? 'off' : scene(), online(), paused)
+  chrome(screen, screen === 'carriage' && lounge.quiet ? 'off' : scene(), online(), paused)
   if (screen === 'home') frequency.tools()
 }
 function render(reset = false) {
@@ -831,7 +870,7 @@ function render(reset = false) {
 let portWords = ''
 function launchNight(i: number, mix = false) {
   lounge.open(i, meetStatus(), mix)
-  go('carriage', mix ? t('Микшер', 'Mixer', 'Mixer') : '')
+  go('carriage')
 }
 function depart(exit: Exit, i = 0) {
   if (exit === 'lost') {
@@ -1125,6 +1164,8 @@ function back() {
   }
   if (screen === 'home') return
   if (screen === 'carriage') {
+    if (lounge.requesting) return go('date')
+    if (lounge.backToTable()) return bar()
     if (lounge.mixing) {
       lounge.action('retire', 0)
       bar()
@@ -1179,9 +1220,12 @@ function action(el: HTMLElement) {
   if (film.active && film.action(act)) return
   if (screen === 'world' && portAction(raw, label)) return
   if (screen === 'carriage') {
-    const mixing = lounge.mixing
+    const quiet = lounge.quiet
+    const duet = lounge.requesting
+    if (duet && act === 'retire') return go('date')
     if (lounge.action(act, i)) {
-      if (mixing !== lounge.mixing) bar()
+      if (duet && act === 'press' && !lounge.mixing) return go('date')
+      if (quiet !== lounge.quiet) bar()
       return
     }
     if (['mute', 'radio', 'listen'].includes(act)) lounge.suspend()
@@ -1448,7 +1492,13 @@ function action(el: HTMLElement) {
     case 'answer':
     case 'gift': {
       const v = tape.relations[contact]
-      if (act === 'gift' && (tape.cash < 50 || v !== 2)) return
+      if (
+        screen !== 'date' ||
+        tape.sleeve.scenes[contact].cut ||
+        v !== ['place', 'answer', 'gift'].indexOf(act) ||
+        (act === 'gift' && tape.cash < 50)
+      )
+        return
       if (act === 'place' && i !== contact % 3) {
         reply = nights[contact].place
         tape.sleeve.scenes[contact].slight |= 1
@@ -1495,7 +1545,8 @@ function action(el: HTMLElement) {
       go('end')
       break
     case 'ending':
-      if (i !== 2 || bonded() >= 2) {
+      if (i !== 2 || crewCount() >= 2 || tape.homeTape) {
+        if (i === 2) tape.homeTape = true
         tape.ending = i
         save()
         go('end')
@@ -1539,6 +1590,7 @@ window.addEventListener('keydown', (e) => {
     else back()
   }
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
+  if (screen === 'carriage') lounge.key(e)
   if (screen === 'home' && (!$('#player iframe') || $('#player').hidden)) frequency.key(e)
 })
 bindControls(inGame, publish)

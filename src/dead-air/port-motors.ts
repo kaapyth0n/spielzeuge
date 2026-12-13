@@ -1,3 +1,4 @@
+import { passengers } from './port-passengers'
 import * as T from 'three'
 import { Batch, sides } from './architecture-mesh'
 import type { Point } from './port'
@@ -201,7 +202,9 @@ export function motors(scene: T.Scene) {
     last = p.clock
     residents ??= scene.getObjectByName('Port residents')
     people.length = 0
-    people.push(p, ...game.crowd)
+    people.push(p)
+    if (p.out >= 0 && game.tail) people.push(game.tail)
+    for (const q of passengers(game).members) if (q.y < 0.29) people.push(q)
     for (const fighter of game.battle.street.leaving.values()) people.push(fighter)
     if (game.battle.active || game.battle.outcome) {
       for (const fighter of game.battle.enemies)

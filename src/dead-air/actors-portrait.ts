@@ -144,6 +144,6 @@ export function portrait(
   smile(g, p, head, features)
   if (id === 7) whiskers(g, features, head)
   g.at(head)
-  if (id === 6 || id === 8) shades(g, id)
+  if (!g.civilian && (id === 6 || id === 8)) shades(g, id)
   paintEyes(g, p, head, lids, pupils, features)
 }

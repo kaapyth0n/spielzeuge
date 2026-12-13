@@ -52,7 +52,8 @@ import {
 } from './port-strike'
 import './port-strike.css'
 import { memoryPhoto } from './port-machine'
-import { changeRoom, labels } from './port-indoors'
+import { pressDesk, leaveDesk } from './port-airwaves-ui'
+import { changeRoom, labels, furniture } from './port-indoors'
 import { propsFor } from './port-theatre'
 import { isRoomId } from './room-plan'
 import { floorGuide, roomObjective } from './port-room-map'
@@ -61,8 +62,10 @@ import { listen, radioToggle, tune, radioObjective } from './port-probe'
 import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
 import { contacts } from './story'
-import { eventFor } from './port-stories'
-import { patrolTip } from './port-patrol-hud'
+import { passengers } from './port-passengers'
+import { strikeSign, callSign, routeLabel, passengerPage, allCalls } from './port-signals'
+import { callFrom, eventFor, receiveCall } from './port-stories'
+import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
 import { waterTip, subwayLabel } from './port-underground'
 import './world.css'
@@ -76,6 +79,7 @@ import {
   atSite,
   bikeLabel,
   briefing,
+  guideBook,
   closeLabel,
   directory,
   finalMix,
@@ -103,6 +107,9 @@ type Page =
   | 'inspect'
   | 'manual'
   | 'map'
+  | 'rider'
+  | 'inbox'
+  | 'rules'
   | 'guide'
   | 'talk'
   | 'broadcast'
@@ -122,17 +129,40 @@ let notice: Notice | undefined,
 let regroup = -1,
   savedAt = 0,
   display = 0
+let rider = 0,
+  reply = -1,
+  from: Page = 'talk'
 let transmission: ReturnType<typeof eventFor>,
   nextCue = 0,
-  cueUntil = 0
+  shown = 0,
+  previousFrame = 0
+function logLight() {
+  const b = $('[data-port=guide]')
+  const unread = !!(p.inbox & ~p.heard)
+  if (b.dataset.log === lang + Number(unread)) return
+  b.dataset.log = lang + Number(unread)
+  b.classList.toggle('pr-unheard', unread)
+  b.setAttribute('aria-label', guide() + (unread ? t('. Новый звонок', '. Neuer Anruf', '. New call') : ''))
+}
+function ack(id: number) {
+  if (!(p.inbox & (1 << id))) return
+  p.heard |= 1 << id
+  logLight()
+  checkpoint()
+}
 function air() {
   const box = $('#pr-air')
   const now = p.clock
-  if (
+  const delta = Math.min(0.18, Math.max(0, now - previousFrame))
+  previousFrame = now
+  logLight()
+  const obstructed = !!(
+    scene ||
+    !ready ||
     p.room ||
     game.battle.active ||
     game.battle.outcome ||
-    game.battle.near >= 0 ||
+    game.loft.active ||
     game.leap.elevated ||
     (!p.below && buoy(p) >= 0) ||
     (!p.below && p.radio.on) ||
@@ -143,26 +173,50 @@ function air() {
     p.train >= 0 ||
     (game.inWater && game.swell > 0.58) ||
     (!p.below && !!game.patrol.lead)
-  ) {
+  )
+  if (obstructed) {
     box.hidden = true
     return
   }
-  if (now >= nextCue && now > 6) {
+  // The carrier remains in the log after a hand-off, changing floors
+  // or accepting another job. Never resume stale directions in a new room.
+  if (
+    transmission &&
+    ((transmission.id === 30 && (p.ride || p.entered & 1 || p.out >= 0 || p.escort >= 0 || p.job >= 0 || p.saved)) ||
+      now > nextCue ||
+      transmission.id < 7 !== p.below)
+  )
+    transmission = undefined
+  if (!transmission && now >= nextCue && (now > 1.3 || p.inbox)) {
     const cue = eventFor(game)
     nextCue = now + (cue ? 19 : 0.6)
     if (cue) {
-      p.heard |= 1 << cue.id
       transmission = cue
-      cueUntil = now + Math.min(11, 4 + cue.line[lang].length / 21)
+      receiveCall(game, cue)
+      shown = 0
+      box.dataset.cue = ''
+      if (cue.id === 30) callSign(0)
       say(cue.line[lang])
+      logLight()
+      checkpoint()
     }
   }
   const cue = transmission
-  box.hidden =
-    !cue ||
-    now > cueUntil ||
-    (cue.id === 30 && (p.room !== 0 || p.ride || p.out >= 0 || p.escort >= 0 || p.job >= 0 || !!(p.entered & 1)))
-  if (cue && !box.hidden && box.dataset.cue !== cue.id + lang) {
+  if (!cue) {
+    box.hidden = true
+    return
+  }
+  const dwell = Math.min(12, 3.8 + cue.line[lang].length / 17)
+  if (!box.hidden && box.dataset.cue === cue.id + lang) shown += delta
+  if (shown >= dwell) {
+    ack(cue.id)
+    transmission = undefined
+    box.hidden = true
+    return
+  }
+  box.hidden = false
+  if (box.dataset.cue !== cue.id + lang) {
+    shown = 0
     box.dataset.cue = cue.id + lang
     box.innerHTML =
       portrait(cue.person) +
@@ -171,7 +225,7 @@ function air() {
       '　/　89.9</small><span>' +
       cue.line[lang] +
       '</span>' +
-      (cue.id === 30 ? btn('trace', t('Путь в студию', 'Weg zum Studio', 'Route to studio'), 'pr-trace') : '') +
+      (cue.id === 30 ? btn('trace', routeLabel(), 'pr-trace') : '') +
       '</div>'
   }
 }
@@ -206,6 +260,10 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  if (scene === 'broadcast') {
+    leaveDesk()
+    scene = ''
+  }
   if (camera) {
     view?.finishPortrait()
     camera = undefined
@@ -313,13 +371,7 @@ function message() {
   if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
   if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
   if (p.room) return sites[p.room].name[lang]
-  return p.clock < 8
-    ? t(
-        'Три укрытия. Сорок два человека. Веди их к автобусу.',
-        'Drei Schutzräume. Zweiundvierzig Menschen. Bring sie zum Bus.',
-        'Three shelters. Forty-two people. Get them to the bus.'
-      )
-    : mapTitle(game)
+  return p.clock < 1.3 && !p.inbox ? t('Аврора. Приём.', 'Aurora, bitte kommen.', 'Aurora, come in.') : mapTitle(game)
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
@@ -506,8 +558,12 @@ function mapHtml() {
  ${directory(game)}
  </div></div>`
 }
+function riderShot() {
+  return !!view && from === 'talk' && site === rider && !bit(p.saved, rider)
+}
 function modal(next: Page, speak = true) {
   if (next === 'photo' && (!view || p.room || remote)) return
+  if (scene === 'broadcast' && next !== 'broadcast') leaveDesk()
   const prior = camera
   // Freeze motion at the shutter, including keys held before entry. Keys
   // pressed inside the camera only belong to the camera. Blur drops both.
@@ -559,6 +615,12 @@ function modal(next: Page, speak = true) {
           ? handBook(game)
           : scene === 'inspect'
           ? things.card()
+          : scene === 'rider'
+          ? passengerPage(game, rider, reply, riderShot())
+          : scene === 'inbox'
+          ? allCalls(game)
+          : scene === 'rules'
+          ? guideBook(game)
           : scene === 'talk'
           ? atSite(game, site)
           : scene === 'broadcast'
@@ -596,6 +658,11 @@ function modal(next: Page, speak = true) {
   if ($('#pr-dialog [data-script]')) {
     $('#port').classList.add('pr-take')
     take = things.script(site, scene === 'inspect')
+    if (take && scene === 'rider') {
+      take.rider = rider
+      take.answer = reply >= 0 ? reply : rider
+      take.shot = 'close'
+    }
     if (take?.object === 'vera' && $('[data-script]').dataset.script === '-2') {
       const photo = document.createElement('img')
       photo.src = '/dead-air/art/reunion.webp'
@@ -660,6 +727,9 @@ export function portAction(raw: string, label: string) {
   }
   if (
     [
+      'backrider',
+      'logcalls',
+      'howto',
       'film',
       'closeport',
       'postlog',
@@ -693,7 +763,9 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(raw)
+    /^(rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
+      raw
+    )
   ) {
     command(raw, label)
     return true
@@ -723,6 +795,51 @@ function command(raw: string, label = '') {
   }
   if (act !== 'sprint') fx('select')
   switch (act) {
+    case 'howto':
+      modal('rules')
+      return
+    case 'logcalls':
+      modal('inbox')
+      return
+    case 'replayfm':
+      if ((scene === 'guide' || scene === 'inbox') && i < 31 && bit(p.inbox, i)) {
+        if (transmission?.id === i) transmission = undefined
+        ack(i)
+        const button = $('[data-action="replayfm' + i + '"]')
+        if (button) button.textContent = button.textContent?.replace('● ', '↻ ') || ''
+        say(callFrom(game, i).line[lang])
+      }
+      return
+    case 'rider':
+      if (i > 2 || !(scene === 'talk' || scene === 'guide' || scene === 'rider')) return
+      if (scene !== 'rider') from = scene
+      rider = i
+      reply = -1
+      if (!riderShot()) callSign(rider)
+      modal('rider')
+      return
+    case 'backrider':
+      if (scene === 'rider') modal(from)
+      return
+    case 'taplisten':
+      if (scene !== 'rider') return
+      if (!riderShot()) callSign(rider)
+      if (reply !== rider) reply = -1
+      say(label)
+      modal('rider', false)
+      return
+    case 'tapback':
+      if (scene !== 'rider' || bit(p.knocks, rider) || i > 2) return
+      if (!riderShot()) callSign(rider, i)
+      reply = i
+      if (i === rider) p.knocks |= 1 << i
+      modal('rider')
+      return
+    case 'lend':
+      if (scene !== 'rider' || i !== rider || !bit(p.saved & p.knocks, i)) return
+      p.favours |= 1 << i
+      modal('rider')
+      return
     case 'catlog':
       if (tape.clue !== 5) {
         scene = ''
@@ -846,7 +963,8 @@ function command(raw: string, label = '') {
     case 'trace':
       p.course = 0
       if (p.room || p.out >= 0 || p.job >= 0 || p.escort >= 0 || p.train >= 0) return
-      cueUntil = 0
+      if (transmission?.id === 30 || scene === 'guide' || scene === 'inbox') ack(30)
+      transmission = undefined
       p.target = p.radio.bus && !p.radio.relay ? 9 : 7
       modal('', false)
       refresh()
@@ -1007,13 +1125,14 @@ function command(raw: string, label = '') {
       game.dispatch(i)
       modal('', false)
       return
-    case 'cast':
-      if (rescued(p) < 25 || (i === 2 && (p.saved !== 7 || echoCount(game) < 3))) return
-      p.ending = i
-      p.target = game.goal()
-      if (i === 1) p.power &= ~64
-      modal('broadcast')
+    case 'cast': {
+      const door = scene === 'talk' && site === 7
+      const desk = scene === 'inspect' && p.room === 7 && furniture(game)?.id === 'mixer'
+      if (scene !== 'broadcast' && !door && !desk) return
+      const spoken = pressDesk(game, i, (speak) => modal('broadcast', speak))
+      if (spoken) say(spoken)
       return
+    }
   }
   refresh()
   checkpoint()
@@ -1104,7 +1223,7 @@ function pad() {
         // A selects the primary action and the D-pad moves between options.
         const buttons = Array.from(
           document.querySelectorAll<HTMLButtonElement>('.pr-sheet button:enabled:not(.pr-close)')
-        )
+        ).filter((b) => b.getClientRects().length)
         const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
         if (now & 2) modal('')
         else if (now & 1) buttons[Math.max(idx, 0)]?.click()
@@ -1168,6 +1287,12 @@ export function runPort(elapsed: number) {
     }
     if (take && view) {
       take.dt = clamp(elapsed / 1000, 0.001, 0.12)
+      if (scene === 'rider') {
+        const first = 0.72,
+          second = first + ((reply >= 0 ? reply : rider) + 1) * 0.5
+        if (take.elapsed < first && take.elapsed + take.dt >= first) strikeSign(rider, 0)
+        if (take.elapsed < second && take.elapsed + take.dt >= second) strikeSign(rider, 1)
+      }
       take.elapsed += take.dt
       repaint()
     }
@@ -1282,7 +1407,8 @@ function refresh() {
   const angle = Math.atan2(ahead.x - p.x, p.z - ahead.z) - p.bearing
   $('#pr-next svg').style.transform = 'rotate(' + angle + 'rad)'
   set('#pr-hint', mapTitle(game) + '  /  ' + Math.round(d) + t(' м', ' m', ' m'))
-  let tip = go() + ' · M'
+  const touch = matchMedia('(pointer:coarse)').matches
+  let tip = go() + (touch ? '' : ' · M')
   if (!p.saved && p.clock < 20)
     tip = matchMedia('(pointer:coarse)').matches
       ? t('Слева ходьба · справа камера', 'Links laufen · rechts Kamera', 'Left to move · right to look')
@@ -1298,9 +1424,13 @@ function refresh() {
       ' m'
   else if (rescued(p) >= 25 && p.ending < 0)
     tip = t('Эфир доступен · Студия', 'Sendebereit · Studio', 'Ready to broadcast · Studio')
+  else if (p.ending === 2) tip = t('Порт свободен', 'Hafen frei', 'Port free')
   else if (p.ending >= 0 && p.saved === 7)
-    tip = echoCount(game) < 3 ? t('Найди три голоса', 'Finde drei Stimmen', 'Find three voices') : go()
-  else if (p.saved) tip = savedLabel() + ' ' + rescued(p) + '/42　·　' + guide() + ' H'
+    tip =
+      echoCount(game) < 3
+        ? t('Найди три голоса', 'Finde drei Stimmen', 'Find three voices')
+        : t('Хор · Студия', 'Chor · Studio', 'Choir · Studio')
+  else if (p.saved) tip = savedLabel() + ' ' + rescued(p) + '/42　·　' + guide() + (touch ? '' : ' H')
   if (p.ride && p.job < 0)
     tip = matchMedia('(pointer:coarse)').matches
       ? t('В стороны — руль · вниз — тормоз', 'Seitwärts lenken · unten bremsen', 'Steer sideways · down to brake')
@@ -1356,8 +1486,24 @@ function refresh() {
   )
   const pulseButton = $('[data-port=pulse]')
   pulseButton.hidden = false
+  pulseButton.classList.toggle('pr-intercept', canStun(game))
   pulseButton.classList.toggle('cooling', cooling)
   pulseButton.style.setProperty('--charge', Math.max(0, 100 - (game.cooldown * 100) / game.pulsePeriod) + '%')
+  const checkin = passengers(game).event
+  $('#port').classList.toggle(
+    'pr-roll',
+    !!checkin &&
+      !scene &&
+      !p.ride &&
+      !p.below &&
+      !p.room &&
+      !p.radio.on &&
+      !game.battle.active &&
+      !game.leap.air &&
+      p.clock - checkin.start < 3.8 &&
+      dist(p, checkin.hero) < 0.09 &&
+      Math.abs(checkin.bearing - p.bearing) < 0.035
+  )
   const hint = patrolTip(game)
   const threat = !!hint && !!game.patrol.threat
   const msg = threat

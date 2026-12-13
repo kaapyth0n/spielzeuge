@@ -3,6 +3,9 @@ import { tape, save } from './profile'
 import { contacts } from './story'
 import { strolls } from './port-walks'
 import { nights } from './sleeve-stories'
+import { duet, grievance, repaired, peace } from './sleeve-bonds'
+import { Ticket, ticketButton } from './sleeve-ticket'
+import { ticketTitle } from './ticket-audio'
 import { canCall, collection, both, signature, choose, reconcile } from './sleeve'
 import { sample } from './sleeve-field'
 import { Tracks } from './sleeve-audio'
@@ -58,7 +61,9 @@ export function album() {
       <small>0${id + 1}　/　${who(id)} · ${contacts[id][2]}</small>
       <strong>${n.name[lang]}</strong>
       <b>${
-        active
+        id === 1 && tape.purr && !tape.ticket43 && q.trust !== 1
+          ? ticketTitle[lang]
+          : active
           ? icon('radio') + ' ' + dial()
           : q.heart
           ? heart(id) + ' ' + kind(q.heart)
@@ -89,6 +94,9 @@ export function album() {
 
 export class NightBooth {
   private stage?: NightStage
+  private ticket?: Ticket
+  private request = false
+  private arrival = true
   private id = 0
   private data!: Status
   private page: Page = 'first'
@@ -108,6 +116,12 @@ export class NightBooth {
   private get q() {
     return s.scenes[this.id]
   }
+  get quiet() {
+    return this.mixing || !!this.ticket
+  }
+  get requesting() {
+    return this.mixing && this.request
+  }
   get mixing() {
     return this.page === 'mix'
   }
@@ -115,8 +129,12 @@ export class NightBooth {
     this.id = id
     this.data = status
     this.info = ''
+    this.request = false
+    this.arrival = true
+    this.ticket?.stop()
+    this.ticket = undefined
     this.page = this.q.cut ? 'final' : this.q.pledge ? 'dock' : 'first'
-    if (edit) this.enterMix()
+    if (edit) this.enterMix(true)
   }
   markup() {
     return `<section class="night-seat">
@@ -131,20 +149,18 @@ export class NightBooth {
   private intro() {
     const { q, n, data, id } = this
     const old =
-      q.slight & 2
-        ? n.listen[lang]
-        : data.walk & (1 << id)
-        ? strolls[id][data.answers & (1 << id) ? 4 : 2][lang]
-        : id === 5 && data.vera
+      q.slight & 2 ? n.listen[lang] : data.walk & (1 << id) ? strolls[id][data.answers & (1 << id) ? 4 : 2][lang] : ''
+    const opening =
+      id === 1 && tape.ticketStamps === 3
         ? t(
-            'Вера заняла нам столик у окна.',
-            'Vera hat uns die Plätze am Fenster freigehalten.',
-            'Vera saved us the window seats.'
+            'Теперь я знаю, для кого был билет. Но у меня до сих пор рука тянется пересчитать салон. Запишешь со мной одну вещь?',
+            'Jetzt weiß ich, für wen der Fahrschein war. Trotzdem zähle ich immer noch alle durch. Nimmst du etwas mit mir auf?',
+            'I know who the ticket was for now. I still feel the urge to count everyone on board. Record something with me?'
           )
-        : ''
+        : n.open[lang]
     this.pose(0, 'sad')
     return (
-      phrase((old ? old + ' ' : '') + n.open[lang]) +
+      phrase((old ? old + ' ' : '') + opening) +
       aside(t('Что пообещаешь?', 'Was versprichst du?', 'What will you promise?')) +
       n.vow.map((v, i) => btn('pledge' + (i + 1), `<b>${label(i + 1)}</b>${v[lang]}`, 'nt-choice')).join('') +
       footer(mix() + list())
@@ -182,7 +198,19 @@ export class NightBooth {
           : t('Обещание', 'Versprochen', 'Promise') + ' ' + label(q.pledge) + '　/　' + n.vow[q.pledge - 1][lang]
       ) +
       aside(
-        found === 3
+        found === 3 && q.trust === 1
+          ? both(q)
+            ? t(
+                'Обе ленты слышны. Дай мне наушник.',
+                'Beide Spuren sind drin. Gib mir den Hörer.',
+                'Both tapes are in the mix. Pass me an earbud.'
+              )
+            : t(
+                'В микшере включи по ноте на A и B. Запиши кассету.',
+                'Im Mixer je eine Note auf A und B einschalten. Dann aufnehmen.',
+                'Play one note on A and one on B in the mixer. Record the tape.'
+              )
+          : found === 3
           ? t(
               'Обе ленты здесь. Для третьего финала найди общий ритм в микшере.',
               'Beide Bänder sind da. Mische sie für die dritte Option.',
@@ -246,19 +274,21 @@ export class NightBooth {
     const keep = q.pledge === k || k === 3
     this.pose(2, keep ? 'warm' : 'guarded')
     return (
-      phrase(n.action[k - 1][lang] + '?') +
+      phrase(k === 3 ? duet[this.id][lang] : n.action[k - 1][lang] + '?') +
       aside(
         (keep
-          ? t('Обещание сдержано.', 'Versprechen gehalten.', 'You kept your word.')
+          ? t('Ты сдержишь обещание.', 'Du hältst dein Wort.', 'You’ll keep your promise.')
           : t(
-              'Ты меняешь обещание. Помощь будет недоступна, пока не помиритесь.',
-              'Du brichst dein Versprechen. Keine Hilfe bis zur Versöhnung.',
-              'This breaks your promise. No support until you make up.'
+              'Обещание будет нарушено. До примирения без вызова по рации и помощи в финале.',
+              'Du brichst dein Wort. Bis zur Versöhnung keine Hilfe per Funk oder im Finale.',
+              'You’ll break your promise. No radio backup or help in the finale until you make up.'
             )) +
           '　+' +
           fee(k) +
           ' ₡ · ' +
-          t('Помощь раз в ', 'Hilfe alle ', 'Support every ') +
+          (keep
+            ? t('Помощь раз в ', 'Hilfe alle ', 'Support every ')
+            : t('После примирения раз в ', 'Danach alle ', 'Afterwards every ')) +
           timeText(k)
       ) +
       aside(
@@ -274,12 +304,12 @@ export class NightBooth {
     const line = n.ending[q.cut - 1][lang]
     if (q.trust === 1)
       return (
-        phrase(line) +
+        phrase(grievance(id, q)[lang]) +
         aside(
           t(
-            'Мне казалось, мы договаривались о другом. Хочу услышать обе ленты вместе.',
-            'Wir hatten doch etwas anderes abgemacht. Ich will beide Bänder zusammen hören.',
-            'I thought we had a deal. I want to hear both tapes together.'
+            'Сведём обе записи? Я хочу услышать их рядом.',
+            'Mischen wir beide Aufnahmen? Ich will sie zusammen hören.',
+            'Can we mix both recordings? I want to hear them together.'
           )
         ) +
         btn('dock', t('Попробовать помириться', 'Versöhnung versuchen', 'Try to make up'), 'hot') +
@@ -287,15 +317,21 @@ export class NightBooth {
       )
     if (!q.heart)
       return (
-        phrase(line) +
-        aside(t('Уже рассвет. Остаться?', 'Es dämmert. Noch bleiben?', 'It’s nearly dawn. Stay?')) +
-        btn('heart2', '♥　' + t('Да. Поближе', 'Ja. Ganz nah', 'Yes. A little closer'), 'hot') +
-        btn('heart1', t('Как друзья', 'Als Freunde', 'As friends')) +
-        footer(list())
+        phrase(repaired(q) ? peace(id)[lang] : line) +
+        aside(
+          t(
+            'Уже рассвет. Встретимся снова?',
+            'Es wird hell. Sehen wir uns wieder?',
+            'Nearly dawn. Shall we meet again?'
+          )
+        ) +
+        btn('heart1', '◆　' + t('Как друзья', 'Als Freunde', 'As friends')) +
+        btn('heart2', '♥　' + t('Да, на свидании', 'Ja, zum Date', 'Yes, on a date')) +
+        footer(btn('crate', t('Решить позже', 'Später entscheiden', 'Decide later'), 'nt-ghost'))
       )
     return (
       phrase((q.heart === 1 ? n.pal : n.tender)[lang]) +
-      aside(line) +
+      aside(repaired(q) ? peace(id)[lang] : line) +
       `<div class="nt-bond">${heart(id)}　${kind(q.heart)}　·　Y　/　${timeText(q.cut)}<strong>${
         n.help[lang]
       }</strong></div>` +
@@ -308,6 +344,10 @@ export class NightBooth {
   private story() {
     const { page, n, id } = this
     let content: string
+    if (this.ticket) {
+      this.pose(this.ticket.saved ? 4 : 3, this.ticket.saved ? 'warm' : 'calm')
+      return `<div class="nt-sheet nt-ticket"><small>07　/　${ticketTitle[lang]}</small>${this.ticket.draw()}</div>`
+    }
     if (page === 'mix') {
       this.pose(3, 'calm')
       content = this.desk.draw()
@@ -328,15 +368,34 @@ export class NightBooth {
           : page === 'confirm'
           ? this.confirm()
           : this.end()
+    const context = page === 'first' || page === 'dock' || page === 'final'
+    const witness =
+      id === 5 && this.data.vera
+        ? t(
+            'Вера заняла нам столик у окна.',
+            'Vera hat uns die Plätze am Fenster freigehalten.',
+            'Vera saved us the window seats.'
+          )
+        : id === 1 && tape.clue === 5 && !tape.purr
+        ? t(
+            'Рыжий опять спит у меня на плече. Гром починил ему камеру.',
+            'Der Kater schläft wieder auf meiner Schulter. Grom hat seine Kamera repariert.',
+            'Ginger’s asleep on my shoulder again. Grom fixed his camera.'
+          )
+        : ''
+    if (this.arrival && context && witness && this.q.trust !== 1)
+      content = content.replace('<p data-voice>', '<p data-voice><span class="nt-memory">' + witness + '</span> ')
+    if (context && id === 1 && tape.purr) content += ticketButton()
     return `<div class="nt-sheet">
      <small>89.9　/　0${id + 1}　·　${this.info || (this.mixing ? mixTitle() : who(id))}</small>
      <h1>${n.name[lang]}</h1>
      ${content}</div>`
   }
-  private enterMix() {
+  private enterMix(request = false) {
+    this.request = request
     this.before = this.page
     this.page = 'mix'
-    this.desk.open(this.id)
+    this.desk.open(this.id, request)
     radio(false)
   }
   private bond(n: number) {
@@ -354,21 +413,84 @@ export class NightBooth {
     this.words = $('#car-story [data-voice]')?.innerText || ''
     return this.words || mixTitle()
   }
+  key(e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
+    if (this.ticket && ['1', '2', '3'].includes(e.key)) {
+      const button = document.querySelectorAll<HTMLButtonElement>('.tk-card')[Number(e.key) - 1]
+      if (button) {
+        e.preventDefault()
+        button.click()
+      }
+      return
+    }
+    if (this.requesting && /^[1-8]$/.test(e.key)) {
+      e.preventDefault()
+      const pad = $<HTMLButtonElement>('[data-action="note' + (15 + Number(e.key)) + '"]')
+      pad?.focus()
+      pad?.click()
+      return
+    }
+    if (!this.mixing || !e.code.startsWith('Arrow')) return
+    const here = (e.target as HTMLElement)?.dataset?.action
+    if (!here?.startsWith('note')) return
+    const i = Number(here.slice(4))
+    const row = Math.floor(i / 8),
+      col = i % 8
+    const delta = e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowDown' ? 8 : -8
+    const next = Math.abs(delta) === 1 ? row * 8 + ((col + delta + 8) % 8) : i + delta
+    let dest = document.querySelector<HTMLButtonElement>('[data-action="note' + next + '"]')
+    if (!dest && delta === 8) dest = document.querySelector<HTMLButtonElement>('.mx-bottom button:not([disabled])')
+    if (!dest && delta === -8) dest = document.querySelector<HTMLButtonElement>('.mx-tools button')
+    e.preventDefault()
+    dest?.focus()
+  }
+  backToTable() {
+    if (!this.ticket && ['confirm', 'decision', 'hear'].includes(this.page)) {
+      this.page = this.page === 'confirm' ? 'decision' : 'dock'
+      this.refresh()
+      return true
+    }
+    if (!this.ticket) return false
+    this.ticket.stop()
+    this.ticket = undefined
+    this.refresh()
+    return true
+  }
   refresh() {
     const article = $('#car-story')
     if (!article) return
+    const keyFocused = article.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')
     article.innerHTML = this.story()
     article.scrollTop = 0
-    say((this.info ? this.info + '. ' : '') + this.voice())
+    if (keyFocused)
+      article
+        .querySelector<HTMLElement>('[aria-pressed=true]:enabled, button:not([disabled])')
+        ?.focus({ preventScroll: true })
+    const words = this.voice()
+    if (!this.requesting) say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words)
   }
   action(act: string, i: number) {
+    if (this.ticket) {
+      if (act === 'unticket') return this.backToTable()
+      if (this.ticket.act(act, i)) {
+        this.refresh()
+        return true
+      }
+      return false
+    }
     if (this.mixing) {
-      if (act === 'spin') radio(false)
+      if (act === 'spin' || act === 'guidebeat') radio(false)
       if (this.desk.action(act, i)) return true
     }
     const { q, id } = this
     this.info = ''
     switch (act) {
+      case 'ticket':
+        if (id !== 1 || !tape.purr) return false
+        this.ticket = new Ticket()
+        this.ticket.open()
+        radio(false)
+        break
       case 'pledge':
         if (!q.pledge && [1, 2].includes(i)) {
           q.pledge = i
@@ -392,8 +514,14 @@ export class NightBooth {
         break
       case 'press':
         if (!this.mixing || !this.desk.save(q)) return true
-        if (!q.pledge && tape.relations[id] === 2) this.bond(3)
-        else if (q.pledge) this.bond(2)
+        if (this.request && tape.relations[id] === 2 && !q.cut) {
+          this.bond(3)
+          this.request = false
+          this.page = this.before
+          save()
+          fx('coin')
+          return true
+        } else if (q.pledge) this.bond(2)
         this.info = t('Записано', 'Aufgenommen', 'Recorded')
         this.page =
           this.before === 'decision' || (q.pledge && !q.cut && signature(q, id))
@@ -417,7 +545,7 @@ export class NightBooth {
         break
       case 'commit':
         if (choose(s, id, this.selected)) {
-          this.bond(3)
+          this.bond(q.trust === 1 ? 2 : 3)
           tape.cash += fee(this.selected)
           this.info = '+' + fee(this.selected) + ' ₡'
           this.page = 'final'
@@ -426,12 +554,13 @@ export class NightBooth {
         break
       case 'reconcile':
         if (reconcile(s, id)) {
+          this.bond(3)
           this.page = 'final'
           fx('coin')
         }
         break
       case 'heart':
-        if (!q.heart && canCall(q)) {
+        if (!q.heart && canCall(q) && (i === 1 || i === 2)) {
           q.heart = i
           s.selected = id
           fx('coin')
@@ -443,11 +572,13 @@ export class NightBooth {
       default:
         return false
     }
+    this.arrival = false
     save()
     this.refresh()
     return true
   }
   suspend() {
+    this.ticket?.stop()
     this.rails.stop()
     if (this.mixing && this.desk.active) {
       this.desk.stop()
@@ -460,6 +591,8 @@ export class NightBooth {
     const canvas = $<HTMLCanvasElement>('#overnight')
     this.canvas = canvas
     this.voice()
+    if (this.requesting && matchMedia('(pointer:fine)').matches)
+      $<HTMLButtonElement>('.mx-target button')?.focus({ preventScroll: true })
     void import('./night-stage')
       .then(({ night }) => {
         if (!canvas.isConnected || this.canvas !== canvas) return
@@ -473,7 +606,7 @@ export class NightBooth {
   }
   frame(dt: number) {
     this.desk.pulse()
-    this.rails.roll(this.mixing || externalRadio() || document.hidden ? undefined : sound.output)
+    this.rails.roll(this.quiet || externalRadio() || document.hidden ? undefined : sound.output)
     if (this.stage && this.canvas) {
       try {
         if (!this.stage.step(dt, this.words, this.mood, this.shot)) this.unmountStage()
@@ -494,6 +627,8 @@ export class NightBooth {
     this.canvas = undefined
   }
   dispose() {
+    this.ticket?.stop()
+    this.ticket = undefined
     this.rails.stop()
     this.unmount()
     this.desk.stop()

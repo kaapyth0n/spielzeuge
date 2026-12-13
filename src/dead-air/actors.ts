@@ -1,3 +1,4 @@
+import { rider } from './port-riders'
 import { outer } from './body-coat'
 import { waist, trousers, shoes } from './body-trousers'
 import { tailoredArm } from './body-arm'
@@ -86,14 +87,14 @@ export function actionPose(actor: ReturnType<typeof createActor>, ticks: number,
   actor.action(ticks, state)
 }
 
-export function createResident(look: number) {
-  return humanoid(uniforms[look % uniforms.length][0], look % uniforms.length)
+export function createResident(look: number, close = false) {
+  return humanoid(uniforms[look % uniforms.length][0], look % uniforms.length, false, close)
 }
 
 export type Gesture = Pose | 'talk' | 'hail' | 'listen'
 
-function humanoid(id: number, look?: number, street = false) {
-  const key = street ? 32 + id : look === undefined ? id : 10 + look
+function humanoid(id: number, look?: number, street = false, close = false) {
+  const key = street ? 32 + id : look === undefined ? id : (close ? 64 : 10) + look
   const big = cast[id][7]
   const root = new Group()
   const bones: Bone[] = []
@@ -113,7 +114,7 @@ function humanoid(id: number, look?: number, street = false) {
   const pupils = joint(eyes, 0, 0, 0)
   const ends = joint(locks, 0, -8, -9)
   const ribbon = joint(pelvis, -15.4, 0, -11.5)
-  const face = look === undefined && !isGuard(id) ? features(head, joint) : undefined
+  const face = (close || look === undefined) && !isGuard(id) ? features(head, joint) : undefined
   const limbs = sides.map((s) => {
     const shoulder = joint(chest, s * (19.8 + big * 5), 30, 0)
     const elbow = joint(shoulder, 0, -28, 0)
@@ -164,6 +165,7 @@ function humanoid(id: number, look?: number, street = false) {
     }
     sculptHead(g, id, head, locks, eyes, pupils, face)
     if (look !== undefined) streetHair(g, id, look, locks)
+    if (close && look !== undefined) rider(g, look, head, chest)
     for (const limb of limbs) {
       const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } = limb
       if (hero) {
@@ -179,7 +181,10 @@ function humanoid(id: number, look?: number, street = false) {
         thigh(g, id, s)
         g.at(knee)
         calf(g, id, s)
-      } else streetLimbs(g, id, look, s, shoulder, elbow, wrist, hip, knee)
+      } else {
+        streetLimbs(g, id, look, s, shoulder, elbow, wrist, hip, knee, close)
+        if (close) glove(g, id, s, wrist, fingers, hand)
+      }
       g.at(ankle)
       if (hero) shoes(g, id)
       else boot(g, id)

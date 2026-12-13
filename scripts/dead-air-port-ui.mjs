@@ -252,12 +252,28 @@ async function check(base, lang, width, height, flat, missing = false) {
     await click('exit')
     await pass('', 1)
     assert.equal((await get()).x, -31)
-    await setup({ x: 10, z: 50, saved: 7, found: 7 << 14 })
+    // The first programme is final. Check both choices on separate
+    // checkpoints and append the Choir to the private transmission.
     for (const i of [0, 1, 2]) {
+      if (i < 2) await setup({ x: 10, z: 50, saved: 7, found: 7 << 14 })
       await command('interact')
+      if (i === 2) assert.equal(await page.locator('[data-action=cast0],[data-action=cast1]').count(), 0)
       await click('cast' + i)
       await panel()
+      assert.equal((await get()).ending, i === 2 ? 1 : -1)
+      for (let n = 0; n < 3 && (await page.locator('[data-action=cast6]').count()); n++) await click('cast6')
+      await click('cast7')
+      await click('cast' + (20 + i))
+      await click('cast8')
+      await click('cast17')
+      await click('cast18')
+      await panel()
       assert.equal((await get()).ending, i)
+      if (i === 2)
+        assert.deepEqual(
+          (await get()).airwaves.tapes.map((r) => r.mode),
+          [1, 2]
+        )
       await click('closeport')
     }
   } else {

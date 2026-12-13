@@ -1,0 +1,379 @@
+#pr-dialog .pr-sheet:has(.af-desk) {
+  width: min(100%, 680px);
+  border-top: 2px solid #65ffec;
+  padding: clamp(14px, 2.8vw, 29px);
+  background: repeating-linear-gradient(transparent 0 3px, #06031715 3px 4px),
+    radial-gradient(ellipse at 92% -16%, #37315b 0, transparent 58%), #111022f7;
+  box-shadow: 0 12px 64px #010219cd, inset 0 0 0 4px #fff1;
+}
+.af-desk {
+  font: 550 16px/1.49 'Manrope Variable', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+.af-desk header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-right: 18px;
+}
+.af-desk header small {
+  font: 600 12px/1.33 var(--mono);
+  color: #68fff5;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.af-desk header small::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 9px;
+  background: currentColor;
+  box-shadow: 0 0 13px currentColor;
+}
+.af-desk[data-air='air'] header small {
+  color: #ff749f;
+}
+.af-desk header h2 {
+  font-size: clamp(20px, 3vw, 32px);
+  outline: none;
+}
+.af-desk p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.af-desk .af-info {
+  font-size: 0.87em;
+  color: #d5c9e6;
+}
+.af-board {
+  background: #080717;
+  border: 1px solid #4f4167;
+  padding: clamp(6px, 1vw, 12px);
+  box-shadow: inset 0 4px 10px #020007;
+  border-radius: 4px;
+  display: grid;
+  gap: 6px;
+}
+.af-board .af-strip {
+  display: grid;
+  grid-template-columns: minmax(64px, 17%) 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 7px;
+  font: 600 14px/1.1 var(--mono);
+  color: var(--ink);
+  min-width: 0;
+}
+.af-row0 {
+  --ink: #6debf1;
+}
+.af-row1 {
+  --ink: #ffaacc;
+}
+.af-row2 {
+  --ink: #ffc374;
+}
+.af-row3 {
+  --ink: #ddcaff;
+}
+.af-strip .af-name {
+  font-size: clamp(11px, 1.8vw, 14px);
+  overflow-wrap: anywhere;
+}
+.af-strip small {
+  font: 500 0.85em/1.3 'Manrope Variable', sans-serif;
+  color: #cbbedb;
+  display: block;
+  margin-top: 3px;
+}
+.af-board .adjusted .af-name {
+  text-shadow: 0 0 9px var(--ink);
+}
+.af-cells {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.af-cells i {
+  display: grid;
+  place-content: center;
+  height: 34px;
+  background: #201b36;
+  border-bottom: 3px solid #342948;
+  color: #bcadcf;
+  font-style: normal;
+}
+.af-row3 .af-cells i {
+  height: 24px;
+  background: none;
+  border: 0;
+}
+.af-cells .on {
+  color: #0d0a1e;
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 70%, black);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--ink) 20%, transparent);
+  font-size: 17px;
+}
+.af-row3 .af-cells .on {
+  color: var(--ink);
+  border: 1px solid currentColor;
+}
+.af-cells i.clipped {
+  color: #fff;
+  background: repeating-linear-gradient(135deg, #921e52 0 5px, #be2951 5px 10px);
+  border-color: #ff658d;
+  font-size: 18px;
+}
+.af-desk button {
+  min-width: 0;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.af-desk .af-turn {
+  width: 100%;
+  height: 42px;
+  font-size: 22px;
+  color: var(--ink);
+  background: #201b34;
+  padding: 0;
+  border-color: #534869;
+}
+.af-desk .af-turn:hover,
+.af-desk .af-turn:active {
+  background: var(--ink);
+  color: #160e24;
+}
+.af-desk button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 1px;
+}
+.af-notice {
+  font: 600 14px/1.4 var(--mono);
+  color: #ff99bd;
+  min-height: 2.7em;
+}
+.af-notice.clear {
+  color: #68fff5;
+}
+.af-buttons,
+.af-foot {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.af-foot {
+  border-top: 1px solid #67597b;
+  padding-top: 11px;
+  justify-content: space-between;
+  align-items: center;
+}
+.af-buttons button {
+  flex: 1 1 124px;
+}
+.af-desk .af-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr);
+  gap: 17px;
+  text-align: left;
+}
+.af-desk .af-pick span {
+  font: 600 0.94em/1.25 'Manrope Variable', sans-serif;
+}
+.af-pick strong,
+.af-speaker,
+.af-repairs strong {
+  color: var(--ink);
+}
+.af-speaker {
+  font: 400 18px/1.2 var(--face);
+}
+.af-repairs {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9em;
+  border-inline-start: 2px solid #d5c6e7;
+  padding-left: 13px;
+}
+.af-desk:not([data-air='mix']) .af-strip {
+  grid-template-columns: minmax(64px, 17%) 0 minmax(0, 1fr) 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .af-playing .af-cells i {
+    animation: af-scan 0.262s var(--at) linear;
+  }
+  @keyframes af-scan {
+    0%,
+    40% {
+      background: #fff;
+      box-shadow: 0 0 12px #fff;
+      color: #0c0921;
+    }
+  }
+}
+@media (max-width: 550px), (max-height: 550px) {
+  .af-desk {
+    gap: 10px;
+    font-size: 14px;
+  }
+  #pr-dialog .pr-sheet:has(.af-desk) {
+    padding: 13px;
+  }
+  .af-desk button {
+    font-size: 14px;
+    padding: 0.65em;
+  }
+  .af-board {
+    gap: 4px;
+    padding: 5px;
+  }
+  .af-cells {
+    gap: 2px;
+  }
+  .af-cells i {
+    font-size: 12px;
+    height: 29px;
+  }
+  .af-cells i.clipped {
+    font-size: 15px;
+  }
+  .af-board .af-strip {
+    grid-template-columns: 61px 36px minmax(0, 1fr) 36px;
+    gap: 4px;
+  }
+  .af-board .af-turn {
+    padding: 0;
+    height: 39px;
+    font-size: 20px;
+  }
+  .af-strip .af-name {
+    font-size: 11px;
+  }
+  .af-desk .af-pick {
+    gap: 9px;
+  }
+  .af-notice {
+    font-size: 12px;
+  }
+  .af-buttons {
+    gap: 6px;
+  }
+  .af-buttons button {
+    flex-basis: 102px;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 650px) {
+  #pr-dialog .pr-sheet:has(.af-desk) {
+    width: min(100%, 860px);
+  }
+  .af-desk[data-air='mix'] {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(370px, 1.85fr);
+    gap: 8px 18px;
+  }
+  .af-desk[data-air='mix'] .af-board {
+    grid-column: 2;
+    grid-row: 1/5;
+    margin-right: 31px;
+  }
+  .af-desk[data-air='mix'] .af-buttons,
+  .af-desk[data-air='mix'] .af-foot {
+    grid-column: 1/-1;
+  }
+  .af-desk[data-air='mix'] .af-foot {
+    padding-top: 5px;
+  }
+}
+.af-desk .af-coast {
+  margin: 0;
+  min-width: 0;
+}
+.af-coast svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.af-coast figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 5px 0 0;
+  color: #e7d8f1;
+  font: 500 12px/1.26 var(--mono);
+}
+.af-city-notes {
+  opacity: 0.68;
+}
+.af-desk:not([data-air='mix']) .af-board {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  gap: 3px;
+}
+.af-desk:not([data-air='mix']) .af-name small {
+  display: none;
+}
+.af-desk:not([data-air='mix']) .af-cells i {
+  height: 14px;
+  font-size: 11px;
+  border-bottom: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .af-city-notes {
+    animation: af-light 0.368s var(--one) ease-out, af-light 0.368s var(--two) ease-out;
+  }
+  @keyframes af-light {
+    0%,
+    32% {
+      opacity: 1;
+      filter: brightness(1.35) drop-shadow(0 1px 5px #ffe2cc);
+    }
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 650px) {
+  .af-desk:is([data-air='air'], [data-air='reply']) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1fr);
+    gap: 10px 20px;
+    align-items: start;
+  }
+  .af-desk:is([data-air='air'], [data-air='reply']) header,
+  .af-desk:is([data-air='air'], [data-air='reply']) [data-voice],
+  .af-desk:is([data-air='air'], [data-air='reply']) .af-speaker {
+    grid-column: 1;
+  }
+  .af-desk .af-coast {
+    grid-column: 2;
+    grid-row: 1/3;
+    margin-right: 28px;
+  }
+  .af-desk:not([data-air='mix']) .af-board {
+    grid-column: 2;
+    grid-row: 3;
+    margin-right: 28px;
+  }
+  .af-desk .af-repairs,
+  .af-desk .af-buttons,
+  .af-desk[data-air='reply'] > button {
+    grid-column: 1/-1;
+  }
+}
+.af-desk[data-air='reply'] .af-buttons button.hot {
+  flex-grow: 1.75;
+}
+@media (max-width: 350px) {
+  .af-desk[data-air='reply'] .af-buttons button.hot {
+    flex-basis: 100%;
+  }
+  .af-desk[data-air='reply'] {
+    gap: 8px;
+  }
+}

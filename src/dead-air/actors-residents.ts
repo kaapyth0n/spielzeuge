@@ -72,6 +72,51 @@ export function streetCoat(g: Pattern, id: number, look: number) {
     12,
     0.87
   )
+  // A stand collar and a stitched rear yoke hide the open edge under a
+  // swinging satchel. These are most visible boarding the coach.
+  if (!scarf && look !== 15) {
+    g.loft(
+      p,
+      [
+        [31, 13.2 * w, 9.42],
+        [36, 12.41 * w, 10.43],
+        [41.73, 9.38 * w, 8.52],
+      ],
+      10
+    )
+    g.loft(
+      stripe,
+      [
+        [40.2, 10.31 * w, 9.23],
+        [41.37, 9.74 * w, 8.96],
+      ],
+      10
+    )
+  }
+  g.line(
+    coat,
+    [
+      [-18 * w, 29, -5.75],
+      [-13 * w, 30.42, -10.71],
+      [-5, 30.1, -11.72],
+      [9, 30.14, -11.27],
+      [18 * w, 30, -5.63],
+    ],
+    [1.32, 3.8, 4.51, 4.41, 1.45],
+    [0, 0, -1],
+    0.54
+  )
+  g.line(
+    p,
+    [
+      [-17 * w, 26.83, -7.12],
+      [-12 * w, 26.67, -12.17],
+      [-2, 25.64, -13.37],
+      [9, 26.11, -12.61],
+      [18 * w, 27.28, -7.32],
+    ],
+    [0.13, 0.48, 0.56, 0.58, 0.21]
+  )
   if (zip) {
     g.line(
       ink,
@@ -133,8 +178,8 @@ export function streetCoat(g: Pattern, id: number, look: number) {
     g.loft(
       ink,
       [
-        [1, 17.65 * w, 14.2],
-        [6.43, 17 * w, 13.6],
+        [1, 19.55 * w, 15.92, -0.5],
+        [6.43, 18.19 * w, 14.94, -0.4],
       ],
       10,
       0.78
@@ -304,7 +349,8 @@ export function streetLimbs(
   elbow: Bone,
   wrist: Bone,
   hip: Bone,
-  knee: Bone
+  knee: Bone,
+  tailored = false
 ) {
   const [skin, , , , coat, stripe, , big] = cast[id]
   const p = fabrics[look]
@@ -356,18 +402,20 @@ export function streetLimbs(
     ],
     9
   )
-  g.at(wrist)
-  g.loft(
-    bare ? skin : ink,
-    [
-      [-10.6, 1.31 * w, 2.77 * w, 0, -s],
-      [-8, 2.66 * w, 4.1 * w],
-      [-4, 3.1 * w, 4.44 * w],
-      [1.8, 2.66 * w, 3.4 * w],
-    ],
-    8
-  )
-  g.gem(bare ? skin : ink, [-s * 1.83, -5.7, 3.71], 1.64, 3.2, 1.7)
+  if (!tailored) {
+    g.at(wrist)
+    g.loft(
+      bare ? skin : ink,
+      [
+        [-10.6, 1.31 * w, 2.77 * w, 0, -s],
+        [-8, 2.66 * w, 4.1 * w],
+        [-4, 3.1 * w, 4.44 * w],
+        [1.8, 2.66 * w, 3.4 * w],
+      ],
+      8
+    )
+    g.gem(bare ? skin : ink, [-s * 1.83, -5.7, 3.71], 1.64, 3.2, 1.7)
+  }
   const r = baggy ? 8.21 : 6.42
   g.at(hip)
   g.loft(

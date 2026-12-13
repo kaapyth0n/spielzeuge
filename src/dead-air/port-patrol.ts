@@ -267,7 +267,10 @@ export class Patrol {
     if (this.lead && (!guards.includes(this.lead) || peace || (!job && !this.signal))) this.dismiss()
     if (this.lead?.stun) this.finish(2.4, 4)
     if (this.lead && safe && armed(this.lead)) this.finish(1.7, 3)
-    const canBegin = job && !safe && !this.lead && !this.rest && this.sorties.length < 3
+    // Fewer passes near the works and cinema. The docks and timed
+    // deliveries keep the full challenge even when visited first.
+    const limit = p.escort < 0 ? 3 : p.escort + 1
+    const canBegin = job && !safe && !this.lead && !this.rest && this.sorties.length < limit
     this.scanning = canBegin
     let select: Guard | undefined,
       rear = false,

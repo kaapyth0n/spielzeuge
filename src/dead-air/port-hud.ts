@@ -1,3 +1,4 @@
+import { boardingZoom, passengerMap } from './port-passenger-map'
 import { finishGlass } from './port-strike-finale'
 import { heights, wingGlass } from './loft-chart'
 import { listens, onMap } from './sleeve-locations'
@@ -41,7 +42,8 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   if (p.room) return layout(c, g, style)
   const hud = style === 'hud',
     city = style === 'city'
-  const scale = city ? w / (p.below ? 128 : 202) : hud ? w / 76 : Math.min(w, h) / 49
+  const reception = style === 'flat' ? boardingZoom(g) : 1
+  const scale = city ? w / (p.below ? 128 : 202) : hud ? w / 76 : (Math.min(w, h) / 49) * reception
   const a = city ? 0 : p.bearing
   const center = city ? pt(0, 0) : p
   c.fillStyle = city ? '#100f27' : '#12112c'
@@ -145,6 +147,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
       }
     }
     sites.forEach((s, i) => {
+      if (reception > 1.12 && (i === 3 || i === 4)) return
       if (!g.visible(i) || (s.secret && bit(p.found, i))) return
       const target = !g.p.course && g.destination === i,
         safe = (i < 3 && bit(p.saved, i)) || g.active(i)
@@ -163,7 +166,8 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
       c.restore()
     })
     kitMap(c, g, style)
-    for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
+    if (style === 'flat') passengerMap(c, g)
+    if (style !== 'flat' || p.out >= 0) for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
   }
   heights(c, g, style)
   arrow(
@@ -171,7 +175,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     '#fff',
     p.x,
     p.z,
-    city ? 3.1 : hud ? 2.36 : 1.36,
+    city ? 3.1 : hud ? 2.36 : 1.36 / Math.sqrt(reception),
     g.loft.gliding && !city && style === 'flat' ? Math.PI - p.yaw : p.bearing
   )
   c.restore()

@@ -2,7 +2,8 @@ import { Group, type Scene } from 'three'
 import { contact } from './port-light'
 import { createResident, residentCount, type Gesture } from './actors'
 import { clamp, dist, lineOfSight, mix, open, pt, sites, turn, type Point } from './port'
-import { bit, night, type Tide } from './tide'
+import { night, type Tide } from './tide'
+import { passengers, passengersOnly } from './port-passengers'
 import { packs, release } from './quay-types'
 
 type Stop = [x: number, z: number, wait?: number, yaw?: number]
@@ -51,15 +52,7 @@ function circuit(look: number, stops: Stop[], phase: number, speed: number, expr
 
 function routines() {
   const list: Shift[] = []
-  function meeting(
-    x: number,
-    z: number,
-    angle: number,
-    look: number,
-    other: number,
-    where: 'market' | 'refuge' | 'bus' | 'clinic' | 'club',
-    group = 0
-  ) {
+  function meeting(x: number, z: number, angle: number, look: number, other: number, where: 'market' | 'club') {
     for (let i = 0; i < 2; i++) {
       const yaw = angle + i * Math.PI
       const q = pt(x - Math.sin(yaw) * 0.81, z - Math.cos(yaw) * 0.81)
@@ -67,17 +60,10 @@ function routines() {
         look: i ? other : look,
         sample(game) {
           const { p } = game
-          if (where === 'refuge' && (bit(p.saved, group) || p.escort === group)) return
-          if (where === 'bus' && !bit(p.saved, group)) return
-          if (where === 'clinic' && (!game.active(4) || !p.saved)) return
           if (where === 'club' && night(p) < 0.42) return
           const elapsed = (p.clock + x * 2.73 + z * 3.21 + 1000) % 12
           if (where === 'market' && night(p) > 0.77) {
             return onDuty(q, z > 0 ? Math.PI : 0, i ? 'listen' : 'idle')
-          }
-          // People in the rescued groups recognise the driver on return.
-          if (dist(p, q) < 5.4 && (where === 'bus' || where === 'refuge') && elapsed < (i ? 4.7 : 6.4)) {
-            return onDuty(q, bearing(q, p), i ? 'talk' : 'hail')
           }
           const talking = elapsed >= i * 6 && elapsed < i * 6 + 4.9
           return onDuty(q, yaw, talking ? 'talk' : elapsed % 6 > 4.9 ? 'listen' : 'idle')
@@ -208,16 +194,6 @@ function routines() {
   )
   meeting(12.6, 49.2, 1.32, 4, 1, 'club')
   meeting(-28.5, 40.1, 1.26, 5, 2, 'club')
-  meeting(-28, -40.6, 1.91, 2, 5, 'clinic')
-  for (const [group, x, z] of [
-    [0, 7.3, 39],
-    [1, 18.5, 39.8],
-    [2, 12.62, 41.55],
-  ]) {
-    const home = sites[group]
-    meeting(home.x + 2.8, home.z + (group ? 0.4 : -0.5), 1.22, group * 2, group * 2 + 1, 'refuge', group)
-    meeting(x, z, 1.2 + group * 0.27, group * 2, group * 2 + 1, 'bus', group)
-  }
   return list
 }
 
@@ -280,7 +256,15 @@ export function crowd(scene: Scene) {
     last = p.clock
     for (const actor of group.children) actor.visible = false
     const avoid: Space[] = [...landmarks, { ...pt(p.x, p.z), radius: p.ride ? 1.76 : 1.06 }]
-    for (const member of game.crowd) avoid.push({ ...member, radius: 0.97 })
+    const party = passengers(game)
+    if (p.out >= 0 && game.tail) avoid.push({ ...game.tail, radius: 0.97 })
+    let nearby = 0
+    for (const member of party.members)
+      if (dist(p, member) < 33) {
+        avoid.push({ ...pt(member.x, member.z), radius: 0.94 })
+        nearby++
+      }
+    if (party.event?.place === 0) avoid.push({ x: 13, z: 38.83, radius: 2.16 })
     if (scene.userData.stoppedTraffic) avoid.push(...scene.userData.stoppedTraffic)
     const b = game.battle,
       finish = b.outcome
@@ -288,7 +272,8 @@ export function crowd(scene: Scene) {
     const pier = b.pack === 3
     if (focus) for (const a of b.enemies) if (a.pack === b.pack) avoid.push({ ...pt(a.x, a.z), radius: 1.04 })
     for (const a of b.street.leaving.values()) avoid.push({ ...pt(a.x, a.z), radius: 0.96 })
-    const reserved = new Set(Array.from(live.values(), (a) => a.look))
+    const reserved = new Set(passengersOnly)
+    for (const a of live.values()) reserved.add(a.look)
     const candidates: { shift: Shift; target: Moment; d: number; index: number }[] = []
     for (const [index, shift] of shifts.entries()) {
       const target = shift.sample(game)
@@ -301,13 +286,13 @@ export function crowd(scene: Scene) {
     candidates.sort((a, b) => a.d - b.d)
     const seen = new Set<Shift>()
     for (const { shift, target, index } of candidates) {
-      if (seen.size >= 8) break
+      if (seen.size >= Math.min(7, 11 - nearby)) break
       const old = live.get(shift)
       // Let the actual building occlude close pedestrians. The chase camera
       // often sees round a corner before the player reaches it.
       const here = old?.pos ?? target
       const reacts = focus && (old?.cover || dist(focus, here) < (pier ? 15 : 9.2) || dist(here, p) < 7.8)
-      const cover = reacts && focus ? (old?.cover ?? refuge(here, focus, pier, index, game.bridge)) : undefined
+      const cover = reacts && focus ? old?.cover ?? refuge(here, focus, pier, index, game.bridge) : undefined
       const returning = !!(old && !cover && (old.cover || old.returning) && dist(old.pos, target) > 0.3)
       if (cover && focus) {
         const run = !!old && dist(here, cover) > 0.66
@@ -338,7 +323,7 @@ export function crowd(scene: Scene) {
         yaw = bearing(q, p)
         pose = game.scan ? 'listen' : 'guard'
       }
-      // Nearest eight live and eight returning actors always fit the pool.
+      // A face in the evacuation register never belongs to a passer-by.
       let look = old?.look ?? (shift.look + index * 7) % residentCount
       if (!old) {
         if (reserved.size >= residentCount) continue

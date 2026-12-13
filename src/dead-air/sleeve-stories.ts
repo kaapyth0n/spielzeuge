@@ -60,9 +60,9 @@ export const nights: Night[] = [
     ],
     ending: [
       l(
-        'Два щелчка. Я тяну руку через рычаг, а ты уже здесь. На зелёный мы так и не тронулись.',
-        'Zwei Klicks. Ich greife über den Schalthebel und du bist schon da. Als es grün wird, bleiben wir stehen.',
-        'Two clicks. I reach across the gear stick and you’re there. The light turns green. Neither of us moves.'
+        'Два щелчка. На зелёный я ещё улыбалась, как дура. На финише, в общем-то, тоже.',
+        'Zwei Klicks. Bei Grün grinste ich immer noch wie blöd. Im Ziel eigentlich auch.',
+        'Two clicks. Light went green and I was still grinning like a fool. Still was at the finish, too.'
       ),
       l(
         'Мне дали фальстарт. Я так рванула, когда реванула трибуна, что судья до сих пор ищет флажок.',
@@ -132,9 +132,9 @@ export const nights: Night[] = [
     ],
     ending: [
       l(
-        'Сегодня я первый раз за тридцать лет проехал мимо депо во сне. Спасибо, что не разбудили.',
-        'Zum ersten Mal seit dreißig Jahren habe ich das Depot verschlafen. Danke, dass ihr mich schlafen ließt.',
-        'First time in thirty years I slept through my stop at the depot. Thanks for letting me.'
+        'Сегодня я впервые проспал свою остановку. Выходит, от депо до дома мне как раз хватает выспаться.',
+        'Heute habe ich zum ersten Mal meine Haltestelle verschlafen. Vom Depot nach Hause ist es genau ein Nickerchen.',
+        'Slept through my stop for the first time today. Turns out it’s exactly one nap from the depot to my place.'
       ),
       l(
         'За ночь поступило пятьдесят вызовов. Восьмеро просто хотели, чтобы я знал, что они дома.',

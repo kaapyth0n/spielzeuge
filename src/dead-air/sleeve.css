@@ -541,3 +541,99 @@
   flex: auto;
   width: auto;
 }
+.nt-channel,
+.nt-memory {
+  display: block;
+  color: var(--honey);
+  font-size: 0.87em;
+  margin-bottom: 0.3em;
+}
+.nt-gauge {
+  font-family: var(--mono);
+  letter-spacing: 0.07em;
+  color: var(--cyan);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.45em;
+  justify-content: center;
+  align-items: center;
+}
+.nt-gauge.upset {
+  color: #ffb29c;
+}
+.nt-kind {
+  font: 600 0.85em/1.1 'Manrope Variable', sans-serif;
+  letter-spacing: 0;
+}
+.nt-gauge:has(.nt-kind) span:first-child {
+  flex-shrink: 0;
+}
+.people .nt-gauge {
+  display: grid;
+  gap: 0.18em;
+}
+.people .nt-kind {
+  font-size: 0.74em;
+}
+.mx-row.mx-target {
+  outline: 2px solid #44ece0;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.mx-row.mx-target strong {
+  color: var(--paper);
+}
+.mx-row button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -1px;
+  z-index: 2;
+}
+@media (max-width: 670px) and (max-height: 740px) {
+  .night-seat:has(.mx-target) {
+    grid-template-rows: 23vh minmax(0, 1fr);
+  }
+  #car-story:has(.mx-target) {
+    padding: 10px 14px;
+  }
+  .nt-sheet:has(.mx-target) {
+    gap: 6px;
+  }
+  .nt-sheet:has(.mx-target) .mx-board {
+    gap: 6px;
+  }
+  .nt-sheet:has(.mx-target) .mx-cell {
+    min-height: 34px;
+  }
+  .nt-sheet:has(.mx-target) .mx-status {
+    font-size: 13px;
+  }
+  .on-date #stage .encounter {
+    margin-top: 24vh;
+  }
+  .on-date #stage .encounter p {
+    font-size: 15px;
+    line-height: 1.35;
+    margin: 12px 0;
+  }
+  .on-date #stage .encounter button {
+    font-size: 14px;
+    padding: 0.56em 0.7em;
+    min-height: 38px;
+  }
+  .on-date #stage .encounter .choices {
+    gap: 6px;
+  }
+}
+.mx-guide[aria-pressed='true'] {
+  border-color: var(--honey);
+  color: var(--honey);
+}
+.mx-cell.written:before,
+.mx-cell.echo.sounding:before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--honey);
+  border: 1px solid #392542;
+  box-shadow: 0 0 6px #ffae3c;
+}

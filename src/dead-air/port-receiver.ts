@@ -119,11 +119,19 @@ export function handBook(g: Tide) {
   const s = probe(g)
   return `<article class="pr-rules"><h2>FM · ${scannerName()}</h2>
   <strong>${s.title[lang]}</strong><p data-voice>${s.objective[lang]}</p>${evidence(g)}
-  <p>${t(
-    'Ника услышала голос сестры на линии, которая три года пролежала под водой. В студии осталась кассета. В «Соли» проверь чек у стойки.',
-    'Nika hat ihre Schwester auf einer seit drei Jahren überfluteten Leitung gehört. Eine Kassette liegt im Studio. Such im Imbiss Salz den Bon am Tresen.',
-    'Nika heard her sister on a line that spent three years underwater. There’s a tape at the studio. Check the receipt on the counter at Salt.'
-  )}</p>
+  <p>${
+    !(g.p.entered & 1) && !g.p.radio.bus
+      ? t(
+          'На пустой частоте слышны три удара. В студии есть кассета. В закусочной у стойки лежит чей-то чек.',
+          'Auf der freien Frequenz sind drei Schläge zu hören. Im Studio liegt eine Kassette, im Imbiss ein Bon am Tresen.',
+          'Three knocks on an empty frequency. There’s a cassette at the studio and a receipt on the diner counter.'
+        )
+      : t(
+          'Ника услышала голос сестры на линии, которая три года пролежала под водой. В студии осталась кассета. В «Соли» проверь чек у стойки.',
+          'Nika hat ihre Schwester auf einer seit drei Jahren überfluteten Leitung gehört. Eine Kassette liegt im Studio. Such im Imbiss Salz den Bon am Tresen.',
+          'Nika heard her sister on a line that spent three years underwater. There’s a tape at the studio. Check the receipt on the counter at Salt.'
+        )
+  }</p>
   <ol>
   <li>${t(
     'Выйди на улицу пешком. Кнопка FM включает приёмник. Перетащи шкалу или нажимай Z и X. Одна риска равна 0,1 МГц.',

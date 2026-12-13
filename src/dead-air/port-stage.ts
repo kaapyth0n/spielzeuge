@@ -12,6 +12,8 @@ import type { Tide } from './tide'
 // The simulation pauses during a conversation. A separate local clock keeps
 // the actors' breath, eye contact and the framing of a line moving.
 export type Take = {
+  rider?: number
+  answer?: number
   site: number
   object?: string
   preview?: number
@@ -222,15 +224,14 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
         dist(at, person) < 4.2
           ? Math.atan2(at.x - person.x, at.z - person.z)
           : id === 8
-            ? -0.91
-            : id === 1
-              ? 0.46
-              : id === 7
-                ? 0.64
-                : 1.1
+          ? -0.91
+          : id === 1
+          ? 0.46
+          : id === 7
+          ? 0.64
+          : 1.1
       const angle = npc.root.rotation.y
-      npc.root.rotation.y =
-        angle + (1 - Math.exp(-5 * dt)) * Math.atan2(Math.sin(goal - angle), Math.cos(goal - angle))
+      npc.root.rotation.y = angle + (1 - Math.exp(-5 * dt)) * Math.atan2(Math.sin(goal - angle), Math.cos(goal - angle))
       npc.animate(dist(at, person) < 2.78 ? 'listen' : 'idle', time * 60 + 81, {
         dt,
         speed: 0,

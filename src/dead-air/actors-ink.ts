@@ -155,7 +155,7 @@ export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
           s
         )
     }
-  if (id === 2) {
+  if (id === 2 && !g.civilian) {
     // Ink dragon curling round the right cheekbone, with a second
     // negative-space turn and a gold inlay at the eye.
     const dye = 0x392340
@@ -334,7 +334,7 @@ export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
       )
     }
   }
-  if (id === 1) {
+  if (id === 1 && !g.civilian) {
     line(0x77372f, [
       [10.1, 14.43, 0],
       [8.42, 12.88, 0.27],
@@ -413,7 +413,7 @@ export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
         ])
       }
     }
-  } else {
+  } else if (!g.civilian) {
     line(0x763031, [
       [5.34, 22.12, 0],
       [6.67, 18.65, 0.42],

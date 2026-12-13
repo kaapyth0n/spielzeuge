@@ -90,9 +90,9 @@ export const chapters: { mode: Mode; voice: number; story: Text }[] = [
     mode: 'brawl',
     voice: 5,
     story: line(
-      'Три года назад море съело нижний город. Сегодня в эфир вышла моя сестра. Она всё ещё ждёт автобус на дне залива. Отбей у портовых её кассету.',
-      'Vor drei Jahren verschlang das Meer die Unterstadt. Heute hörte ich meine Schwester im Radio. Sie wartet noch auf den Bus am Meeresgrund. Hol ihr Band von der Hafenbande.',
-      'Three years ago the sea ate the lower city. Tonight my sister called the station. She’s still waiting for a bus at the bottom of the bay. Get her tape from the dock gang.'
+      'Три года после потопа. На линии со дна знакомый голос. «Ника, оставь место у окна». Запись моей сестры? Забери кассету у портовых.',
+      'Drei Jahre nach der Flut. Eine vertraute Stimme aus der Tiefe. „Nika, halt mir einen Fensterplatz frei.“ Eine Aufnahme meiner Schwester? Hol das Band von der Hafenbande.',
+      'Three years since the flood. A familiar voice from the deep. “Nika, save me a window seat.” A recording of my sister? Get the tape back from the dock gang.'
     ),
   },
   {
@@ -126,9 +126,9 @@ export const chapters: { mode: Mode; voice: number; story: Text }[] = [
     mode: 'duel',
     voice: 4,
     story: line(
-      'Я заварил тот шлюз. Приказ был — спасать верхний город. Теперь ключ у чемпиона смены. Он признаёт только одно право. Два раунда из трёх.',
-      'Ich habe die Schleuse zugeschweißt. Befehl von oben. Der Schichtmeister trägt den Schlüssel. Er kennt nur ein Gesetz. Zwei von drei Runden.',
-      'I welded the lock shut. Orders were to save the upper city. The shift champion wears the key. He respects one law. Best of three.'
+      'Я заварил шлюз снаружи. Думал, спасаю верхний город. Теперь ключ у чемпиона смены. Он признаёт только одно право. Два раунда из трёх.',
+      'Ich hab die Schleuse von außen zugeschweißt. Ich dachte, ich rette die Oberstadt. Der Schichtmeister trägt den Schlüssel. Er kennt nur ein Gesetz. Zwei von drei Runden.',
+      'I welded the lock shut from outside. Thought I was saving the upper city. The shift champion wears the key. He respects one law. Best of three.'
     ),
   },
   {
@@ -153,9 +153,9 @@ export const chapters: { mode: Mode; voice: number; story: Text }[] = [
     mode: 'fly',
     voice: 5,
     story: line(
-      'Сестра стучит в микрофон. Три коротких, как в детстве. Над шлюзом висит последний Глушитель. Сними его, и весь город услышит их голоса.',
-      'Meine Schwester klopft dreimal ans Mikro. Wie früher. Der letzte Störsender hängt über der Schleuse. Hol ihn runter, dann hört die ganze Stadt zu.',
-      'Three taps on the mic. My sister’s code since we were kids. One last Jammer over the lock. Bring it down so the whole city hears them.'
+      'Три коротких, как в детстве. Я так хочу, чтобы это была она. Над шлюзом висит последний Глушитель. Сними его, и весь город услышит их голоса.',
+      'Dreimal kurz. Wie früher. Ich hoffe so sehr, dass sie es ist. Der letzte Störsender hängt über der Schleuse. Hol ihn runter, dann hört die ganze Stadt zu.',
+      'Three short taps, just like when we were kids. I hope it’s really her. One last Jammer over the lock. Bring it down so the whole city hears them.'
     ),
   },
 ]
@@ -287,9 +287,9 @@ export const contacts = [
     line('Трижды постучу.', 'Ich klopfe dreimal.', 'I’ll knock three times.'),
     line('Включу запись.', 'Ich spiele das Band ab.', 'I’ll play a tape.'),
     line(
-      'Тук. Тук. Тук. Теперь ты знаешь, как я целуюсь в прямом эфире.',
-      'Klopf. Klopf. Klopf. Jetzt weißt du, wie ich live im Radio küsse.',
-      'Tap. Tap. Tap. Now you know how I kiss on live radio.'
+      'Тук. Тук. Тук. Значит, чай. А если постучишь в четвёртый раз, я попрошу поцелуй.',
+      'Klopf. Klopf. Klopf. Das heißt Tee. Klopfst du noch einmal, bitte ich um einen Kuss.',
+      'Tap. Tap. Tap. That means tea. One more tap and I’ll ask for a kiss.'
     ),
   ],
 ] as const

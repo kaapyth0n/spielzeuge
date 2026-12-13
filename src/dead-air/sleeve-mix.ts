@@ -2,6 +2,7 @@ import { type Pressing, initialPattern, playable, answerAfter, fitsPhrase, speed
 import { type Song, Disc, masterTape } from './sleeve-audio'
 import { listens } from './sleeve-locations'
 import { tape } from './profile'
+import { fitsRequest, requests, requestedNotes } from './sleeve-bonds'
 import { $, t, lang, btn, icon, fx, say, sound } from './ui'
 
 const remembered = tape.sleeve
@@ -49,7 +50,12 @@ export class TapeDesk {
   private exportId = 0
   private working = false
   private cursor = -1
-  open(id: number) {
+  private request = false
+  private score = false
+  private demo = false
+  open(id: number, request = false) {
+    this.score = false
+    this.request = request
     this.stop()
     const { mix, pattern, bpm } = remembered.scenes[id],
       found = collection(remembered, id)
@@ -59,7 +65,7 @@ export class TapeDesk {
     this.remember = []
   }
   private label() {
-    return this.disc.playing ? t('Стоп', 'Stopp', 'Stop') : t('Слушать', 'Anhören', 'Play')
+    return this.active && !this.demo ? t('Стоп', 'Stopp', 'Stop') : t('Слушать', 'Anhören', 'Play')
   }
   get active() {
     return this.disc.playing
@@ -69,10 +75,61 @@ export class TapeDesk {
     this.working = false
     this.cursor = -1
     this.hold = 0
+    this.demo = false
     this.disc.stop()
   }
   private allowed(i: number) {
     return i < 3 || !!(collection(remembered, this.song.id) & (1 << (i - 3)))
+  }
+  get ready() {
+    return playable(this.song.pattern) && (!this.request || fitsRequest(this.song.id, this.song.pattern))
+  }
+  guidance() {
+    const { pattern, id } = this.song
+    if (!playable(pattern))
+      return t('Нужны хотя бы две дорожки.', 'Mindestens zwei Spuren.', 'Use at least two tracks.')
+    if (this.request) {
+      const part = requests[id]
+      if (this.ready)
+        return t('Точно! Запишем на плёнку?', 'Genau! Nehmen wir das auf?', 'That’s it! Shall we put it on tape?')
+      if (this.demo && !this.score)
+        return t(
+          'Слушай синт. Следи за золотыми точками.',
+          'Hör auf den Synth. Achte auf die goldenen Punkte.',
+          'Listen for the synth. Watch for the gold dots.'
+        )
+      if (!this.score)
+        return (
+          part.cue[lang] +
+          ' ' +
+          t('Повтори пример на синте.', 'Spiel das Beispiel auf dem Synth nach.', 'Copy the demo on the synth.')
+        )
+      return (
+        t('Синт. Оставь только шаги ', 'Synth. Nur diese Schritte anlassen ', 'Synth. Only play steps ') +
+        part.hits.join(',\u00a0') +
+        '.'
+      )
+    }
+    const scene = remembered.scenes[id]
+    if (scene.trust === 1 && collection(remembered, id) === 3) {
+      return pattern[3] && pattern[4]
+        ? t(
+            'Слышны обе ленты. Запиши их и поделись наушниками.',
+            'Beide Bänder sind zu hören. Nimm sie auf und teile die Kopfhörer.',
+            'Both tapes are audible. Record them and share the earphones.'
+          )
+        : t(
+            'Для примирения включи хотя бы по одной ноте на A и B.',
+            'Zum Versöhnen mindestens je eine Note auf A und B einschalten.',
+            'To make up, play at least one note each on A and B.'
+          )
+    }
+    if (collection(remembered, id) === 3 && !scene.cut) return clue(id, pattern)
+    return t(
+      'Светящиеся кнопки звучат. Выбери темп и нажми запись.',
+      'Leuchtende Tasten erklingen. Tempo wählen und aufnehmen.',
+      'Lit pads play. Pick a tempo and press record.'
+    )
   }
   draw() {
     const { pattern, id, bpm } = this.song
@@ -81,36 +138,49 @@ export class TapeDesk {
      <div class="mx-tools">
        ${btn(
          'spin',
-         icon(this.active ? 'pause' : 'play') + this.label(),
+         icon(this.active && !this.demo ? 'pause' : 'play') + this.label(),
          'mx-listen',
-         'aria-pressed="' + this.active + '"'
+         'aria-pressed="' + (this.active && !this.demo) + '"'
        )}
-       ${btn(
-         'tempo',
-         speed[bpm] + ' BPM',
-         '',
-         'aria-label="' + t('Сменить темп', 'Tempo wechseln', 'Change tempo') + ' · ' + speed[bpm] + '"'
-       )}
+       ${
+         this.request
+           ? btn(
+               'guidebeat',
+               this.demo ? t('Стоп', 'Stopp', 'Stop') : t('Пример', 'Beispiel', 'Demo'),
+               'mx-guide',
+               'aria-pressed="' + this.demo + '"'
+             )
+           : btn(
+               'tempo',
+               speed[bpm] + ' BPM',
+               '',
+               'aria-label="' + t('Сменить темп', 'Tempo wechseln', 'Change tempo') + ' · ' + speed[bpm] + '"'
+             )
+       }
        ${btn(
          'undo',
          '↶',
          '',
          'aria-label="' + t('Отменить шаг', 'Rückgängig', 'Undo step') + '" ' + (this.remember.length ? '' : 'disabled')
        )}
-       ${btn('pattern', t('Рифф', 'Riff', 'Riff'))}
+       ${
+         this.request
+           ? btn('shownotes', t('Ноты', 'Noten', 'Notes'), 'mx-guide', 'aria-pressed="' + this.score + '"')
+           : btn('pattern', t('Рифф', 'Riff', 'Riff'))
+       }
      </div>
      <div class="mx-matrix">
        <div class="mx-row mx-count"><span>07　/　${bpm + 1}</span>${Array.from(
       { length: 8 },
       (_, j) => `<b>${j + 1}</b>`
     ).join('')}</div>
-       ${pattern
+       ${(this.request ? pattern.slice(0, 3) : pattern)
          .map((v, row) => {
            const enabled = this.allowed(row),
              name = trackName(row, id)
-           return `<div class="mx-row ${enabled ? '' : 'locked'}" style="--channel:${
-             ['#f6578c', '#9e96ff', '#44ece0', '#ffbe55', '#ffe895'][row]
-           }">
+           return `<div class="mx-row ${
+             enabled ? (this.request && row === 2 ? 'mx-target' : '') : 'locked'
+           }" style="--channel:${['#f6578c', '#9e96ff', '#44ece0', '#ffbe55', '#ffe895'][row]}">
          <strong>${row === 3 ? 'A · ' : row === 4 ? 'B · ' : ''}${name}</strong>
          ${
            !enabled
@@ -123,7 +193,12 @@ export class TapeDesk {
                  btn(
                    'note' + (row * 8 + j),
                    '',
-                   'mx-cell',
+                   'mx-cell' +
+                     (row === 2 && (this.score || this.demo) && requests[id].hits.includes(j + 1)
+                       ? this.score
+                         ? ' written'
+                         : ' echo'
+                       : ''),
                    'aria-pressed="' + !!(v & (1 << j)) + '" aria-label="' + name + ' · ' + beat(j) + '"'
                  )
                ).join('')
@@ -132,27 +207,17 @@ export class TapeDesk {
          })
          .join('')}
      </div>
-     <div class="mx-status" role="status">${
-       collection(remembered, id) === 3 && playable(pattern) && !remembered.scenes[id].cut
-         ? clue(id, pattern)
-         : playable(pattern)
-         ? t(
-             'Светящиеся кнопки звучат. Выбери темп и нажми запись.',
-             'Leuchtende Tasten erklingen. Tempo wählen und aufnehmen.',
-             'Lit pads play. Pick a tempo and press record.'
-           )
-         : t('Нужны хотя бы две дорожки.', 'Mindestens zwei Spuren.', 'Use at least two tracks.')
-     }</div>
+     <div class="mx-status" role="status" data-voice>${this.guidance()}</div>
      <div class="mx-bottom">
       ${btn(
         'press',
         icon('cassette') +
           (saved ? t('Перезаписать', 'Neu aufnehmen', 'Re-record') : t('Записать', 'Aufnehmen', 'Record')),
         'hot',
-        playable(pattern) ? '' : 'disabled'
+        this.ready ? '' : 'disabled'
       )}
       ${
-        typeof OfflineAudioContext === 'undefined'
+        this.request || typeof OfflineAudioContext === 'undefined'
           ? ''
           : btn(
               'copywav',
@@ -164,11 +229,12 @@ export class TapeDesk {
                 (!this.working && playable(pattern) ? '' : 'disabled')
             )
       }
-      ${btn('retire', t('Готово', 'Fertig', 'Done'))}
+      ${btn('retire', this.request ? t('Назад', 'Zurück', 'Back') : t('Готово', 'Fertig', 'Done'))}
      </div></div>`
   }
   private preview() {
-    this.disc.run(this.song, sound.output)
+    const preview = this.demo ? { ...this.song, pattern: [0x11, 0, requestedNotes(this.song.id), 0, 0] } : this.song
+    this.disc.run(preview, sound.output)
     this.hold = sound.output ? 0 : 24
     this.cursor = -1
   }
@@ -201,11 +267,26 @@ export class TapeDesk {
   action(act: string, i: number) {
     const { id, pattern } = this.song
     switch (act) {
+      case 'shownotes':
+        if (!this.request) return false
+        this.score = !this.score
+        say(this.guidance())
+        break
+      case 'guidebeat':
+        if (!this.request) return false
+        if (this.active && this.demo) this.stop()
+        else {
+          this.demo = true
+          this.preview()
+        }
+        say(this.active ? t('Пример', 'Beispiel', 'Demo') : t('Стоп', 'Stopp', 'Stop'))
+        break
       case 'spin':
-        if (this.active) {
-          this.disc.stop()
-          this.cursor = -1
-        } else this.preview()
+        if (this.active && !this.demo) this.stop()
+        else {
+          this.demo = false
+          this.preview()
+        }
         say(this.active ? t('Слушаем', 'Wiedergabe', 'Playing') : t('Стоп', 'Stopp', 'Stop'))
         break
       case 'tempo':
@@ -217,10 +298,12 @@ export class TapeDesk {
         const row = Math.floor(i / 8),
           col = i % 8
         if (!this.allowed(row) || row > 4) return false
+        if (this.demo) this.stop()
         this.store()
         pattern[row] ^= 1 << col
         const on = !!(pattern[row] & (1 << col))
-        if (!this.active) {
+        if (this.request && this.ready) say(this.guidance())
+        else if (!this.active) {
           fx(on ? 'snap' : 'select')
           say(trackName(row, id) + ' · ' + beat(col) + ' · ' + (on ? t('Да', 'An', 'On') : t('Нет', 'Aus', 'Off')))
         }
@@ -276,7 +359,7 @@ export class TapeDesk {
     }
   }
   save(q: Pressing) {
-    if (!playable(this.song.pattern)) return false
+    if (!this.ready) return false
     q.pattern = this.song.pattern.slice()
     q.mix = 1
     q.bpm = this.song.bpm

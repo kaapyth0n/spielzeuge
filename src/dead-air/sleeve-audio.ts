@@ -1,5 +1,6 @@
 import { tone, drumKit, bus, play } from './synth'
 import { speed } from './sleeve'
+import { ticketBand } from './ticket-audio'
 
 // Two deliberately synthetic vowels on the same tuned resonator, a clipped
 // pickup and the sound of the relay. The material is entirely local.
@@ -117,11 +118,13 @@ export function fieldNote(out: AudioNode, kit: Kit, id: number, t: number) {
         })
   }
 }
-export type Song = { id: number; bpm: number; pattern: number[] }
+export type Song = { id: number; bpm: number; pattern: number[]; ticket?: number }
 const keys = [0, -2, 3, 5, -4, 2]
 const roots = [33, 29, 36, 31, 33, 26, 29, 28]
 const lead = [12, 19, 24, 27, 19, 15, 22, 17]
 export function instruments(out: AudioNode, song: Song) {
+  const step = 30 / speed[song.bpm]
+  if (song.ticket) return ticketBand(out, song.ticket, step)
   const ctx = out.context,
     kit = drumKit(ctx)
   const drum = bus(out, 0.8),
@@ -131,7 +134,6 @@ export function instruments(out: AudioNode, song: Song) {
   const send = bus(out, 0.354, -0.43)
   solo.connect(delay)
   delay.connect(send)
-  const step = 30 / speed[song.bpm]
   delay.delayTime.value = step * 1.5
   const playStep = (n: number, t: number) => {
     const col = n % 8,

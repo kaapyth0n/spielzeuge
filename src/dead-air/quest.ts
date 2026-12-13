@@ -104,9 +104,9 @@ const steps = [
   ],
 ] as const
 const found = line(
-  'Руслан забрал кота. Из депо Рыжий носит домой заводных мышей. Попробуем поймать их вместе?',
-  'Ruslan hat seinen Kater wieder. Er bringt Blechmäuse aus dem Depot mit. Gehen wir zusammen auf die Jagd?',
-  'Ruslan got his cat back. Ginger brings clockwork mice home from the depot. Shall we catch them together?'
+  'Руслан забрал Рыжего. Гром вернул камеру на ошейник. Теперь видно, откуда кот таскает заводных мышей. Из депо!',
+  'Ruslan hat seinen Kater wieder. Grom hat die Kamera am Halsband befestigt. Jetzt sehen wir, woher die Blechmäuse kommen. Aus dem Depot!',
+  'Ruslan took Ginger home. Grom fixed the camera back on his collar. Now we know where those clockwork mice come from. The depot!'
 )
 let examined = -1
 // Six close sounds from the objects under the studio lens. The mast
@@ -206,6 +206,9 @@ export function quest(field = false) {
       ${
         complete
           ? btn('collar', t('Играть за Рыжего', 'Kater steuern', 'Play as Ginger'), 'hot') +
+            (tape.purr
+              ? btn('carriage1', t('Руслан · Билет 43', 'Ruslan · Fahrschein 43', 'Ruslan · Ticket 43'))
+              : '') +
             (field
               ? btn('world', t('В порт', 'Zum Hafen', 'Port'))
               : btn('story', t('В студию', 'Zum Studio', 'Back to studio'))) +

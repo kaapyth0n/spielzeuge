@@ -1,4 +1,5 @@
 import { guard, patrol, patrols, Patrol } from './port-patrol'
+import { emptyAirwaves, readAirwaves, repair } from './port-airwaves'
 import { berth } from './port-reunion'
 import { StreetKit } from './kit-control'
 import { Leap, recoverBank } from './port-leap'
@@ -45,12 +46,19 @@ export const fresh = () => ({
   memories: 0,
   answers: 0,
   heard: 0,
+  inbox: 0,
+  lastCall: -1,
+  romanticCalls: 0,
+  landing: 0, // 2 bits per group. 0 bus (incl. legacy saves), 1 clinic, 2 ferry, 3 metro
+  knocks: 0,
+  favours: 0,
   found: 0,
   power: 0,
   cleared: 0,
   saved: 0,
   packages: 0,
   ending: -1,
+  airwaves: emptyAirwaves(),
   target: 0,
   escort: -1,
   job: -1,
@@ -93,19 +101,30 @@ export type Crew = {
   xp: number
   kit?: number
   purr?: number
+  sleeve?: { scenes: { heart: number; trust?: number }[] }
 }
 export function readPort(): Port {
   const p = fresh()
   try {
     const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
+    obj.inbox = (obj.inbox | obj.heard) & 0x7fffffff
+    if (!Number.isInteger(obj.lastCall) || obj.lastCall < 0 || obj.lastCall > 30 || !(obj.inbox & (1 << obj.lastCall)))
+      obj.lastCall = -1
+    obj.romanticCalls &= obj.inbox
+    obj.landing &= 63
+    obj.knocks &= 7
+    obj.favours &= obj.saved & 7
     obj.radio = readRadioSave(obj.radio)
     obj.loft = readLoft(obj.loft)
+    if (!Number.isInteger(obj.ending) || obj.ending < -1 || obj.ending > 2) obj.ending = -1
+    obj.airwaves = readAirwaves(obj.airwaves, obj)
+    if (repair(obj, 0)) obj.wired |= 112
     if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 25 || obj.course === 8) obj.course = 0
     if (!Number.isInteger(obj.berth) || obj.berth < 0 || obj.berth > 2 || !obj.radio.vera || !(obj.victory & 8))
       obj.berth = 0
     if (
       !Object.entries(p).every(([key, v]) =>
-        key === 'radio' || key === 'loft'
+        key === 'radio' || key === 'loft' || key === 'airwaves'
           ? true
           : Array.isArray(v)
           ? Array.isArray(obj[key]) &&
@@ -162,6 +181,10 @@ export function readPort(): Port {
   }
 }
 export const bit = (n: number, i: number) => !!(n & (1 << i))
+function landed(p: Port, group: number, stop: number) {
+  const pos = group * 2
+  return (p.landing & ~(3 << pos)) | (stop << pos)
+}
 export const rescued = (p: Port) => counts.reduce((s, n, i) => s + (bit(p.saved, i) ? n : 0), 0)
 export const countBits = (n: number) => {
   let b = 0
@@ -355,6 +378,9 @@ export class Tide {
   get bridge() {
     return bit(this.p.power, 5)
   }
+  get cacheRadius() {
+    return repair(this.p, 1) ? 42 : 24
+  }
   get radius() {
     return (
       9 +
@@ -465,6 +491,7 @@ export class Tide {
           )
         )
       } else if (dist(p, sites[this.destination]) <= 3.3) {
+        p.landing = landed(p, p.train, 3)
         p.saved |= 1 << p.train
         p.train = -1
         p.trainUsed = true
@@ -480,7 +507,7 @@ export class Tide {
       }
     }
     if (this.inWater && this.swell > 0.58) {
-      p.integrity -= dt * (p.keepsakes & 8 ? 8 : 16)
+      p.integrity -= dt * (p.keepsakes & 8 ? 8 : 16) * (bit(p.favours, 2) ? 0.6 : 1)
       this.flash = 0.22
       this.damage = 5
       if (p.integrity <= 0) {
@@ -614,9 +641,9 @@ export class Tide {
     this.grace = 3
     this.inform(
       report(
-        'Не отрывайся от группы. Веди к зелёному кресту.',
-        'Bleib bei der Gruppe. Zum grünen Kreuz.',
-        'Stay close. Lead the group to a green cross.',
+        ['Лада', 'Майя', 'Егор'][id] + ' · Мы за тобой. Ищи зелёный крест.',
+        ['Lada', 'Maya', 'Egor'][id] + ' · Wir folgen dir. Zum grünen Kreuz.',
+        ['Lada', 'Maya', 'Egor'][id] + ' · Right behind you. Look for a green cross.',
         'select'
       )
     )
@@ -633,6 +660,8 @@ export class Tide {
       return
     p.course = 0
     this.patrol.dismiss()
+    const group = p.escort
+    p.landing = landed(p, group, dock ? 2 : id === 4 ? 1 : 0)
     p.saved |= 1 << p.escort
     this.gain(240, 150)
     p.escort = -1
@@ -641,7 +670,23 @@ export class Tide {
     p.integrity = 100
     p.target = this.goal()
     this.inform(
-      report('Перекличка окончена. Все здесь!', 'Appell beendet. Alle da!', 'Roll call complete. Everyone made it!')
+      report(
+        [
+          'Лада · Все одиннадцать. Слышишь? Опять стучат.',
+          'Майя · Четырнадцать. Весь театр в сборе!',
+          'Егор · Семнадцать. Теперь можно спать.',
+        ][group],
+        [
+          'Lada · Alle elf. Hörst du? Es klopft wieder.',
+          'Maya · Vierzehn. Die ganze Truppe ist da!',
+          'Egor · Siebzehn. Endlich schlafen.',
+        ][group],
+        [
+          'Lada · All eleven. Hear that? More tapping.',
+          'Maya · Fourteen. The whole cast made it!',
+          'Egor · Seventeen. Now we can sleep.',
+        ][group]
+      )
     )
   }
   discover(id: number) {
@@ -660,7 +705,12 @@ export class Tide {
     if (id > 2) p.reserve++
   }
   deliveryTime(job: number) {
-    return [51, 48, 38][job] + (this.crew.relations[2] === 3 ? 8 : 0) + (this.p.keepsakes & 4 ? 5 : 0)
+    return (
+      [51, 48, 38][job] +
+      (bit(this.p.favours, 1) ? 4 : 0) +
+      (this.crew.relations[2] === 3 ? 8 : 0) +
+      (this.p.keepsakes & 4 ? 5 : 0)
+    )
   }
   delivery(job: number) {
     const p = this.p
@@ -715,8 +765,16 @@ export class Tide {
     p.target = this.goal()
     this.waiting = false
   }
+  // A passenger can volunteer at a receiving point. Each favour applies
+  // to a specific situation, even if the group came home by train.
   get pulsePeriod() {
-    return 8 - this.crew.gear[1] * 0.6 - Number(this.crew.relations[5] === 3) * 1.5 + this.kit.extraPeriod
+    return (
+      8 -
+      this.crew.gear[1] * 0.6 -
+      Number(this.crew.relations[5] === 3) * 1.5 +
+      this.kit.extraPeriod -
+      Number(bit(this.p.favours, 0) && this.p.escort >= 0)
+    )
   }
   pulse() {
     if (this.p.room || this.battle.outcome) return
@@ -775,7 +833,8 @@ export class Tide {
     this.leap.start(this, dt, !!input.jump && (!this.battle.active || this.battle.speed > 0.1))
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
-    if (this.sprint) {
+    const towline = repair(p, 2) && !p.ride && !this.battle.active && (p.below || Math.abs(p.z) < 14)
+    if (this.sprint && !towline) {
       this.stamina = Math.max(0, this.stamina - dt * this.kit.cost(this) * (c.purr === 1 ? 0.78 : 1))
       if (this.stamina === 0) this.exhaustion = true
     } else {
@@ -903,7 +962,10 @@ export class Tide {
         } else this.inform(report('Есть! Дальше.', 'Weiter!', 'Delivered. Next stop.'))
       }
     }
-    if (!p.below) for (let i = 14; i < 19; i++) if (dist(sites[i], p) < (this.scan > 0 ? 24 : 7)) p.known |= 1 << i
+    if (!p.below) {
+      const reveal = this.scan > 0 ? this.cacheRadius : 7
+      for (let i = 14; i < 19; i++) if (dist(sites[i], p) < reveal) p.known |= 1 << i
+    }
     this.damage = Math.max(0, this.damage - dt)
     if (!this.damage && !this.battle.active) p.integrity = Math.min(100, p.integrity + dt * (p.escort >= 0 ? 1 : 3))
     radioTick(this, dt)
@@ -919,7 +981,12 @@ export class Tide {
       p.van.unshift(tail)
     }
     if (this.waiting) return
-    let step = (p.out >= 0 ? 5.1 : this.kit.tow ? 7.7 : 4.15 + Number(this.crew.relations[1] === 3) * 0.65) * dt
+    let step =
+      (p.out >= 0
+        ? 5.1
+        : this.kit.tow
+        ? 7.7
+        : 4.15 + Number(this.crew.relations[1] === 3) * 0.65 + (p.ending === 0 ? 0.95 : 0)) * dt
     while (step > 0 && p.van.length > 2 && this.range > 2.2) {
       tail = this.tail
       const target = p.van[1],

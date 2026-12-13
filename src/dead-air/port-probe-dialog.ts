@@ -35,15 +35,37 @@ function host(g: Tide, id: string): RadioTalk {
   const r = g.p.radio,
     n = stage(r)
   if (id === 'nika') {
+    if (n === 3 && (g.p.berth || g.p.keepsakes & 16))
+      return page(
+        g,
+        id,
+        g.p.berth
+          ? line(
+              'Вера принесла отбитую ручку от кружки. Три года носила в кармане. Ты представляешь, сколько раз она перекладывала её из куртки в куртку?',
+              'Vera hat den abgebrochenen Henkel mitgebracht. Drei Jahre lang in der Tasche. Stell dir vor, wie oft sie ihn von einer Jacke in die andere gesteckt hat.',
+              'Vera brought the broken mug handle back. Three years in her pocket. Imagine how often she moved it from one jacket to another.'
+            )
+          : line(
+              'Вера сама сошла на пирс. Попросила принести её кружку. Вернись к нам, мы ещё не решили, куда подключить генератор.',
+              'Vera ist selbst an Land gegangen. Ich soll ihre Tasse holen. Komm zurück, wir müssen noch über den Generator entscheiden.',
+              'Vera stepped ashore by herself. I came to get her mug. Come back to the pier, we still need to decide about the generator.'
+            ),
+        choice(
+          'tea',
+          'Как ты отличаешь её кружку?',
+          'Woran erkennst du ihre Tasse?',
+          'How can you tell which mug is hers?'
+        )
+      )
     if (n === 3)
       return page(
         g,
         id,
         r.vera === 1
           ? line(
-              'Она просила оставить на ночь свет в кухне. Говорит, с баржи наше окно видно. Уже полчаса сижу у выключателя.',
-              'Ich soll das Küchenlicht anlassen. Vom Schiff aus sieht sie unser Fenster. Ich sitze schon eine halbe Stunde am Schalter.',
-              'She asked me to leave the kitchen light on. She can see our window from the barge. I’ve been sitting by the switch for half an hour.'
+              'Она просила оставить свет в кухне. С баржи наше окно видно. Я поставила на подоконник две кружки. Вера говорит, моя синяя.',
+              'Ich soll das Küchenlicht anlassen. Vom Schiff aus sieht sie unser Fenster. Ich habe zwei Tassen hingestellt. Vera behauptet, meine sei blau.',
+              'She asked me to leave the kitchen light on. She can see our window from the barge. I put two mugs on the sill. Vera says mine’s blue.'
             )
           : line(
               'Мы проговорили до рассвета. Знаешь, из-за чего поругались? Она всё ещё считает, что моя кружка синяя.',
@@ -80,9 +102,9 @@ function host(g: Tide, id: string): RadioTalk {
       g,
       id,
       line(
-        'Сегодня с могилы Веры я принесла пустую вазу. Дома включила радио, а там сестра просит оставить ей место у окна.',
-        'Ich kam mit einer leeren Vase von Veras Grab. Dann drehte ich das Radio auf. Meine Schwester bat um einen Platz am Fenster.',
-        'I brought an empty vase home from Vera’s grave today. I turned on the radio and my sister asked me to save her a window seat.'
+        'Сегодня с могилы Веры я принесла вазу. Мы похоронили пустой ящик. А дома включила радио и слышу, как сестра просит оставить ей место у окна.',
+        'Heute holte ich die Vase von Veras Grab. Wir hatten eine leere Kiste beerdigt. Zu Hause hörte ich meine Schwester im Radio. Sie bat um einen Fensterplatz.',
+        'I brought the vase home from Vera’s grave today. We buried an empty box. I turned on the radio and heard my sister asking me to save her a window seat.'
       ),
       choice('knocks', 'Что за стук на плёнке?', 'Was klopft da auf dem Band?', 'What’s that tapping on the tape?'),
       explain
@@ -414,6 +436,12 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
   const { radio: r } = g.p
   const answer = (ru: string, de: string, en: string) => page(g, id, line(ru, de, en), close)
   const ruslan = face(g, id) === 1
+  if (key === 'tea' && (g.p.berth || g.p.keepsakes & 16))
+    return answer(
+      'Обе белые. Но Вера всегда стучала ложкой по краю. У неё на ободке целая азбука.',
+      'Beide sind weiß. Vera hat immer mit dem Löffel an den Rand geklopft. In ihrer Tasse steht ein ganzes Alphabet.',
+      'Both white. Vera was always tapping the rim with her spoon. Hers has a whole alphabet of little chips.'
+    )
   if (key === 'tea')
     return answer(
       'Обе белые. Но я ведь не собираюсь ей уступать.',
