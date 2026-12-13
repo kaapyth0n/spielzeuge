@@ -96,6 +96,7 @@ export const fresh = () => ({
   course: 0,
   victory: 0,
   ferries: 0,
+  lifted: false,
   radio: readRadioSave(undefined),
   loft: readLoft(),
 })
@@ -121,6 +122,7 @@ export function readPort(): Port {
     obj.listensOnFoot &= 15
     tidyStreet(obj)
     obj.daywalk = readDaywalk(obj.daywalk)
+    obj.lifted = obj.lifted === true
     obj.landing &= 63
     obj.knocks &= 7
     obj.favours &= obj.saved & 7

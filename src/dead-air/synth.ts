@@ -415,6 +415,10 @@ class Deck {
 }
 
 const gap: Record<Fx, number> = {
+  brace: 0.24,
+  slipstream: 0.34,
+  catapult: 0.34,
+  swallow: 0.34,
   rupture: 0.078,
   reactor: 0.41,
   splash: 0.25,
@@ -513,10 +517,13 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
       play(out, kit.hat, t, 0.17, 1.22)
       for (const f of [733, 1103, 1558, 2108]) tone(out, t, f, 0.18, 0.057, { to: f * 0.94, glide: 0.13 })
       break
+    case 'brace':
+    case 'slipstream':
     case 'rush':
       play(out, kit.hat, t, 0.119, 0.5)
       tone(out, t, 130, 0.18, 0.127, { wave: 'triangle', to: 505, glide: 0.161, attack: 0.073, hold: 0.04 })
       break
+    case 'catapult':
     case 'knockout':
     case 'heavy':
       play(out, kit.snare, t, 0.248, 0.72)
@@ -528,6 +535,7 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
       tone(out, t, 297, 0.1, 0.152, { to: 185, glide: 0.056 })
       tone(out, t + 0.06, 576, 0.14, 0.118, { to: 332, glide: 0.065 })
       break
+    case 'swallow':
     case 'sling':
       play(out, kit.crash, t, 0.13, 1.63)
       tone(out, t, 338, 0.29, 0.135, { wave: 'triangle', to: 1401, glide: 0.246, pan: 0.24 })

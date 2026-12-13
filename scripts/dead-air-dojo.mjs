@@ -81,6 +81,22 @@ async function run(lang, width, height, flat = false) {
     }
     assert.equal(await layer(), flat ? 'canvas' : 'webgl')
     await tick(0, 3)
+    if (touch) {
+      const key = page.locator('[data-bit="48"]')
+      assert.ok(await key.isVisible())
+      assert.ok(
+        await key.evaluate((e) => {
+          const b = e.getBoundingClientRect()
+          return (
+            b.x > 0 &&
+            b.y >= 0 &&
+            b.right <= innerWidth &&
+            b.bottom <= innerHeight &&
+            document.elementFromPoint(b.x + b.width * 0.5, b.y + b.height * 0.5) === e
+          )
+        })
+      )
+    }
     await snap('gym')
     await click('pause')
     await snap('help')
@@ -130,6 +146,12 @@ async function run(lang, width, height, flat = false) {
         [48, 1],
         [0, 48],
       ],
+      [
+        [16, 1],
+        [0, 13],
+        [32, 1],
+        [0, 16],
+      ],
     ]
     for (const [index, lesson] of tasks.entries()) {
       if (index) await click('drillNext')
@@ -149,7 +171,12 @@ async function run(lang, width, height, flat = false) {
     await snap('brawl')
     assert.equal(await layer(), flat ? 'canvas' : 'webgl')
     assert.deepEqual(errors, [])
-    console.log(lang, width, await layer(), '9 hands-on lessons, no rewards in practice and 3-way street battle passed')
+    console.log(
+      lang,
+      width,
+      await layer(),
+      '10 hands-on lessons, no rewards in practice and 3-way street battle passed'
+    )
   } catch (e) {
     await snap('error')
     console.log(errors.slice(-3))

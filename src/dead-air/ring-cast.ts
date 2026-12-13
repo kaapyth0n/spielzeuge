@@ -1,3 +1,4 @@
+import { keepsake } from './ring-cast-mercy'
 import { relay } from './ring-cast-relay'
 import type { Scene, SkinnedMesh, BufferGeometry } from 'three'
 import { createActor, createFighter } from './actors'
@@ -10,10 +11,11 @@ import { lightRig } from './ring-cast-ink'
 
 export function company(scene: Scene, duel: boolean, low: boolean) {
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const gift = duel ? undefined : keepsake(scene)
   const uniforms = new Map<number, BufferGeometry>()
   function outfit(f: Fighter) {
     const id = f.id
-    const a = id < 3 ? createActor(id) : createFighter(id)
+    const a = id < 3 ? createActor(id) : createFighter(id, low && !duel)
     const { root, body } = a
     const mesh = body.pelvis.parent as SkinnedMesh
     if (id < 3) {
@@ -28,12 +30,13 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
     const marks = feedback(scene, body, f, duel, low || reduce)
     const echoes = low || reduce ? undefined : exposure(scene, mesh, f)
     return {
+      body,
       draw(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0, offset = 0) {
-        const beat = play(field, elapsed, victor, transition)
+        const beat = play(field, elapsed, victor, transition, offset)
         if (!beat) return
         const { cue, damage, shield, flare } = beat
         ink.update(f, elapsed, damage, cue.charge, flare, shield)
-        marks.draw(elapsed, beat)
+        marks.draw(elapsed, beat, offset)
         gear?.draw(elapsed, offset)
         echoes?.draw(elapsed, cue)
       },
@@ -62,10 +65,16 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
       }
       a.draw(field, elapsed, victor, transition, offset)
     }
+    if (gift) {
+      const boss = field.find((f) => f.id === 5 && f.graceBeat)
+      const player = boss && field.find((f) => f.id < 3 && f.graceBeat)
+      gift.update(boss, boss && actors.get(boss)?.body, player && actors.get(player)?.body)
+    }
   }
   return {
     update,
     dispose: () => {
+      gift?.dispose()
       for (const a of actors.values()) a.dispose()
       actors.clear()
       for (const part of uniforms.values()) part.dispose()

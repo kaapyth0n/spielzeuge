@@ -245,6 +245,12 @@ async function check(base, lang, id, width, height, flat, missing = false) {
       const after = await latest()
       assert.ok(after.every((s) => !heard.includes(s)))
       assert.equal(after.length, 2, JSON.stringify(after))
+      await seed({ ...common, lifted: true, fitted: 192, street: 192 })
+      const kindness = await latest()
+      assert.equal(kindness.length, 2, JSON.stringify(kindness))
+      assert.match(kindness[0], /Смотритель|Wächter|Warden/i)
+      assert.ok(kindness.every((s) => ![...heard, ...after].includes(s)))
+      assert.equal((await get()).lifted, true)
       await seed({ ...common, ride: true })
       assert.deepEqual(await latest(), [])
       // Lev and the clinic use independent buttons when they share the same doorway.

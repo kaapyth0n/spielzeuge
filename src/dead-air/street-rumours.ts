@@ -11,6 +11,20 @@ const words = (g: Tide, id: number): Exchange => {
   const p = g.p
   switch (id) {
     case 0:
+      if (p.lifted)
+        return [
+          3,
+          l(
+            'Смотритель с утра у трапа. Всех по одному за руку выводит.',
+            'Der Wächter steht seit heute früh am Steg. Hilft jedem einzeln von Bord.',
+            'The Warden’s been on the gangway since dawn, helping folks off one by one.'
+          ),
+          l(
+            'Кто-то и ему вчера руку протянул.',
+            'Gestern hat auch ihm jemand die Hand gereicht.',
+            'Someone gave him a hand last night, too.'
+          ),
+        ]
       if (plan(p.fitted, 3) === 3)
         return [
           1,

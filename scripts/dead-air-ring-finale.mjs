@@ -51,7 +51,7 @@ function end(run, kind, won) {
   const { game, tick } = run
   const frames = []
   let shutter = 0
-  for (let i = 0; i < 180 && !game.result; i++) {
+  for (let i = 0; i < 345 && !game.result; i++) {
     const { elapsed, ending, transition, field } = game.view()
     if (ending) {
       assert.equal(ending.kind, kind)
@@ -61,7 +61,11 @@ function end(run, kind, won) {
     }
     tick(A | B, D, R)
   }
-  assert.ok(frames.length >= 60 && frames.length <= 106, 'short complete ending')
+  if (kind === 'tape') {
+    assert.ok(frames.length >= 256 && frames.length <= 276)
+    assert.equal(game.result?.lifted, 0, 'held attacks cannot offer help')
+    assert.match(game.result.transmission.de, /Nika/)
+  } else assert.ok(frames.length >= 60 && frames.length <= 106, 'short complete ending')
   assert.ok(shutter >= 9 && shutter <= 25, 'photo window')
   assert.equal(game.result?.won, won)
   assert.equal(game.shutter, false)
@@ -142,7 +146,7 @@ for (const count of [1, 2, 3]) {
     assert.ok((cleared ? boss : team[0]).fall)
     end(run, cleared ? 'tape' : 'down', cleared)
     if (cleared) {
-      for (const id of ['rupture', 'crowd', 'coin']) assert.ok(events.some((e) => e[0] === id))
+      for (const id of ['rupture', 'crowd', 'taps', 'reactor', 'slag']) assert.ok(events.some((e) => e[0] === id))
     }
   }
 }
@@ -190,6 +194,63 @@ for (const count of [1, 2, 3]) {
   assert.equal(game.result, undefined)
   assert.ok(!game.shutter)
   assert.equal(events.filter((e) => e[0] === 'rupture').length, 2)
+  assert.equal(events.filter((e) => e[0] === 'reactor').length, 1)
+  for (const g of field.slice(2)) Object.assign(g, { hp: 1, y: 315 })
+  game.pulse(315)
+  tick()
+  const scene = game.view().ending
+  assert.notEqual(scene.target, boss)
+  assert.equal(scene.offer.warden, boss)
+  for (let i = 0; i < 380 && !game.result; i++) tick(i >= 65 ? B : 0)
+  assert.equal(game.result.lifted, 1)
+  assert.ok(boss.graceBeat >= 120)
+  assert.ok(Math.abs(Math.abs(boss.x - p.x) - 70) < 0.01)
+  assert.equal(events.filter((e) => e[0] === 'reactor').length, 1)
+}
+for (const player of [0, 1, 2, -1, -2, -3, -4]) {
+  const { team, game, tick, field, events } = fixture(false, 3, 2)
+  const boss = field[3]
+  field.slice(3).forEach((f) => Object.assign(f, { hp: 1, y: 300, stun: 77 }))
+  team.forEach((f) => Object.assign(f, { y: 240 }))
+  game.pulse(300)
+  tick()
+  const times = []
+  for (let i = 0; i < 400 && !game.result; i++) {
+    const { ending, transition } = game.view()
+    const age = ending.length - transition
+    const cmd =
+      player === -1
+        ? B
+        : player === -2
+        ? age >= 80 && age < 90
+          ? B
+          : 0
+        : player === -3
+        ? age >= 140
+          ? B
+          : 0
+        : player === -4
+        ? age >= 82
+          ? A | B
+          : 0
+        : age >= 131
+        ? B
+        : 0
+    tick(...team.map((_, j) => (player < 0 || j === player ? cmd : 0)))
+    if (boss.graceBeat > 0) times.push(boss.graceBeat)
+  }
+  assert.equal(game.result.lifted, Math.max(0, player + 1))
+  assert.equal(events.filter((e) => e[0] === 'taps').length, 1)
+  assert.equal(events.filter((e) => e[0] === 'reactor').length, 1)
+  if (player >= 0) {
+    const hero = team[player]
+    assert.equal(hero.y, boss.y)
+    assert.equal(hero.dir, -boss.dir)
+    assert.ok(times.length >= 120 && times.every((n, i) => n === i + 1))
+    assert.ok(Math.abs(Math.abs(boss.x - hero.x) - 70) < 0.01)
+    assert.equal(hero.graceX, boss.x)
+    assert.equal(boss.graceY, hero.y)
+  } else assert.equal(times.length, 0)
 }
 {
   // An ordinary block transition revives the squad only after impact.

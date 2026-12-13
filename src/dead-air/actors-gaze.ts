@@ -46,6 +46,25 @@ export const illustration = `
   vec3 unvarnish(vec3 lit,vec3 base,vec3 pos,vec3 normal,float facing,float key,float kind,vec2 eyeUV) {
     vec3 p=pos-vec3(0.,148.,1.5);
     float ax=abs(p.x);
+    // 0.392 marks the hard lacquer on the fighting rigs, 0.397 the
+    // inset lenses. The same reflection rolls over a turning shoulder in
+    // both renderers, without requiring an extra material or a light.
+    if(kind>.3915 && kind<.3975){
+      if(kind>.3965)return mix(lit,base,.68)+base*.41;
+      float enamel=smoothstep(.02,.31,max(base.r,max(base.g,base.b)));
+      float roll=dot(normal,vec3(-.23,.86,.46));
+      float upper=smoothstep(.48,.84,roll);
+      float band=1.-smoothstep(.013,.079,abs(roll-.541));
+      float thread=1.-smoothstep(.008,.028,abs(roll-.352));
+      float edge=1.-smoothstep(.067,.37,facing);
+      float shine=smoothstep(.08,.74,key);
+      vec3 neon=mix(vec3(.92,.094,.16),vec3(.11,.76,1.),smoothstep(-.4,.51,normal.x));
+      vec3 color=lit*(.79+.18*upper+.15*shine);
+      float rim=edge*(.24+.19*upper)+.08*thread+.17*band;
+      color+=(.66+.34*enamel)*(neon*rim+.14*base*upper);
+      color+=vec3(.95,.74,.5)*(.136*band+.049*thread+.17*smoothstep(.86,.95,key));
+      return color;
+    }
     if(eyeUV.x<0.)return clamp(mix(lit,base,.65),0.,1.3);
     if(kind<-.6 && kind> -2.5) {
       float plane=smoothstep(-.129,.032,key);

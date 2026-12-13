@@ -1,3 +1,4 @@
+import { invite, last, gift, approachTime, voice } from './ring-offer'
 import type { Lang } from './engine'
 import { label } from './ring-panel'
 import type { Fighter } from './street-fight'
@@ -54,9 +55,14 @@ export function finishShot(c: Ctx, end: Ending, winner: Fighter | undefined, rem
   const ceiling = winner ? winner.y - (winner.id === 5 ? 128 : end.kind === 'round' ? 181 : 104) : 180
   const maximum = clamp((ceiling - 85) / (329 - ceiling), 0.075, 0.44)
   const power = Math.min(maximum, next ? 0.117 : target.id === 5 ? 0.42 : end.kind === 'round' ? 0.245 : 0.32)
-  const zoom = 1 + power * inOut * (1 - ease(230, 366, width))
-  const dx = -clamp(centre * zoom - 320, 0, 640 * (zoom - 1)),
-    dy = 329 * (1 - zoom)
+  const offer = end.offer
+  const settle = offer ? ease(14, 53, age) : 0
+  const close = offer?.helper ? ease(offer.start + 6, offer.start + approachTime + 22, age) : 0
+  const zoom = lerp(1 + power * inOut * (1 - ease(230, 366, width)), 1.24 + 0.64 * close, settle)
+  const pair = offer?.helper ? (offer.warden.x + offer.helper.x) * 0.5 : 0
+  const centreX = offer ? lerp(centre, lerp(offer.warden.x, pair, close), settle) : centre
+  const dx = -clamp(centreX * zoom - 320, 0, 640 * (zoom - 1))
+  const dy = lerp(329 * (1 - zoom), clamp(217 - ((offer?.warden.y ?? 290) - 27) * zoom, 360 * (1 - zoom), 0), close)
   const focus = next ? 0 : ease(7, 33, age) * (1 - ease(end.length - 15, end.length, age))
   c.translate(dx, dy)
   c.scale(zoom, zoom)
@@ -278,6 +284,7 @@ export function inkImpact(c: Ctx, f: Fighter, t: number, offset: number, unit: n
       )
   }
   landing(c, f, ground, unit, reduced)
+  if (f.id === 5 && ground >= 3 && ground < 57) relay(c, f.x, f.y - 26, ground - 3, impact.direction, reduced)
 }
 
 function headline(c: Ctx, title: string, detail: string, y: number, color: string, p: number, reduced: boolean) {
@@ -350,28 +357,63 @@ export function finalCall(
   if (end.kind === 'advance') {
     headline(c, words(lang, 'ВПЕРЁД', 'WEITER', 'GO') + ' ➜', stage, 56, blue, p * (1 - ease(70, 101, age)), reduced)
   } else if (end.kind === 'tape') {
-    const f = end.target
-    const arc = ease(cut, 51, age)
-    const x = lerp((f?.x ?? 320) * shot.zoom + shot.dx, 93, arc)
-    const y = lerp(((f?.y ?? 230) - 27) * shot.zoom + shot.dy, 51, arc) - 32 * Math.sin(arc * pi)
-    if (age >= cut) {
-      c.save()
-      c.translate(reduced ? 93 : x, reduced ? 51 : y)
-      c.scale(1 + 1.2 * arc, 1 + 1.2 * arc)
-      if (!reduced) c.rotate((arc - 1) * pi * 2)
-      halo(c, 0, 0, 24, gold)
-      cassette(c, 0, 0)
-      c.restore()
+    const offer = end.offer,
+      f = offer?.warden ?? end.target
+    const helper = offer?.helper
+    const take = helper && offer ? offer.start + approachTime + gift : last + 10
+    const arc = ease(take, take + 35, age)
+    if (age < take) {
+      const inView = offer && !helper && age >= invite && age <= last
+      const strength = offer?.pressure || 0
+      const fade = helper ? 1 - ease(0, 40, age - (offer?.start ?? 0)) : 1 - ease(last - 7, last, age)
+      const title = words(lang, 'РЕЛЕ РАЗБИТО', 'RELAIS ZERSTÖRT', 'RELAY DOWN')
+      const detail = helper
+        ? label(helper, lang) + '   /   89.9'
+        : words(lang, 'СМОТРИТЕЛЬ', 'DER WÄCHTER', 'THE WARDEN')
+      headline(c, title, detail, 46, blue, p * fade, reduced)
+      if (inView) {
+        const x = 201,
+          y = 109
+        box(c, '#090927e3', 178, 89, 284, 40)
+        box(c, blue, 178, 89, (284 * (last - age)) / (last - invite), 2)
+        c.lineWidth = 3
+        c.strokeStyle = gold
+        c.beginPath()
+        c.arc(x, y, 14, -pi / 2, -pi / 2 + 2 * pi * strength)
+        c.stroke()
+        text(c, 'B', x, y, gold, 16)
+        text(
+          c,
+          words(lang, 'ДЕРЖИ · ПРОТЯНУТЬ РУКУ', 'HALTEN · HAND REICHEN', 'HOLD · OFFER A HAND'),
+          335,
+          y,
+          white,
+          15
+        )
+      }
+    } else {
+      const px = helper ? ((f?.x ?? 320) + helper.x) * 0.5 : f?.x ?? 320
+      const x = lerp(px * shot.zoom + shot.dx, 93, arc)
+      const y = lerp(((f?.y ?? 230) - 30) * shot.zoom + shot.dy, 51, arc) - 32 * Math.sin(arc * pi)
+      if (!helper) {
+        c.save()
+        c.translate(reduced ? 93 : x, reduced ? 51 : y)
+        c.scale(1 + 1.2 * arc, 1 + 1.2 * arc)
+        if (!reduced) c.rotate((arc - 1) * pi * 2)
+        halo(c, 0, 0, 24, gold)
+        cassette(c, 0, 0)
+        c.restore()
+      }
+      headline(
+        c,
+        words(lang, 'КАССЕТА ВАША', 'KASSETTE GEBORGEN', 'TAPE RECOVERED'),
+        voice(lang),
+        48,
+        gold,
+        ease(0, 11, age - take),
+        reduced
+      )
     }
-    headline(
-      c,
-      words(lang, 'КАССЕТА ВАША', 'KASSETTE GEBORGEN', 'TAPE RECOVERED'),
-      stage,
-      48,
-      gold,
-      ease(39, 51, age),
-      reduced
-    )
   } else if (end.kind === 'round' && winner) {
     const name = words(lang, 'ПОБЕДА ' + winnerName, winnerName + ' GEWINNT', winnerName + ' WINS')
     headline(c, end.timed ? time : ko, name, 46, trim[winner.id], p, reduced)
@@ -379,4 +421,42 @@ export function finalCall(
     const title = end.kind === 'draw' ? words(lang, 'НИЧЬЯ', 'REMIS', 'DRAW') : end.timed ? time : ko
     headline(c, title, stage, 48, rose, p, reduced)
   }
+}
+
+// Two timed charges under the porcelain shoulder plates. The body stays on the quay.
+function relay(c: Ctx, x: number, y: number, t: number, dir: number, reduced: boolean) {
+  c.save()
+  c.translate(x, y)
+  c.globalAlpha = 1 - ease(16, 54, t)
+  if (reduced) {
+    halo(c, 0, 0, 37, blue)
+    c.restore()
+    return
+  }
+  for (let burst = 0; burst < 3; burst++) {
+    const a = t - [0, 6, 15][burst]
+    if (a < 0 || a >= 30) continue
+    c.save()
+    c.translate([0, 24, -28][burst] * dir, [0, -17, -4][burst])
+    const r = (1 - (1 - a / 30) ** 3) * (burst ? 60 : 102),
+      shade = burst === 1 ? gold : blue
+    c.globalAlpha *= 1 - ease(4, 29, a)
+    c.globalCompositeOperation = 'lighter'
+    halo(c, 0, 0, 12 + r, shade)
+    c.lineWidth = 3 * (1 - a / 30)
+    c.strokeStyle = shade
+    c.beginPath()
+    c.ellipse(0, 12, r, Math.max(1, r * 0.19), 0, 0, pi * 2)
+    c.stroke()
+    for (let i = 0; i < 18; i++) {
+      const phi = i * 0.35 + burst * 1.7
+      const k = r * (0.37 + noise(i) * 1.02)
+      const bx = Math.cos(phi) * k,
+        by = Math.sin(phi) * k * (Math.sin(phi) > 0 ? 0.24 : 0.95) - a * 1.08
+      const u = ease(0, 16, a)
+      path(c, i % 3 ? shade : white, bx, by, bx * u - 2, by * u, bx * u, by * u + 3, bx * u + 1, by * u - 1)
+    }
+    c.restore()
+  }
+  c.restore()
 }

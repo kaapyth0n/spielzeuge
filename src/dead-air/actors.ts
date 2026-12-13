@@ -84,10 +84,23 @@ export function createActor(id: number) {
   return humanoid(cast[id] ? id : 0)
 }
 
-// Keep the taller, more detailed street opponents separate from the
-// orthographic arcade profiles and their tightly packed atlas.
-export function createFighter(id: number) {
-  return humanoid(isGuard(id) ? id : 3, undefined, true)
+// Street fights and the ring share opponents, including the compact rig.
+// The legacy side-scroller skins stay independent of these cache keys.
+const fighterKey = (id: number, compact: boolean) => (compact ? 48 : 32) + id
+export function createFighter(model: number, compact = false) {
+  const id = isGuard(model) ? model : 3
+  const actor = humanoid(id, undefined, true, false, compact)
+  const mesh = actor.body.pelvis.parent as SkinnedMesh
+  function detail(lower: boolean) {
+    if (compact === lower) return
+    const key = fighterKey(id, lower)
+    // Geometry is authored in the bind pose. Build a missing distance
+    // level once on a clean rig, never on a bent arm during a strike.
+    if (!models.has(key)) humanoid(id, undefined, true, false, lower).dispose()
+    mesh.geometry = models.get(key)!
+    compact = lower
+  }
+  return { ...actor, detail }
 }
 
 export function actionPose(actor: ReturnType<typeof createActor>, ticks: number, state: ActionMotion) {
@@ -100,8 +113,8 @@ export function createResident(look: number, close = false) {
 
 export type Gesture = Pose | 'talk' | 'hail' | 'listen'
 
-function humanoid(id: number, look?: number, street = false, close = false) {
-  const key = street ? 32 + id : look === undefined ? id : (close ? 64 : 10) + look
+function humanoid(id: number, look?: number, street = false, close = false, compact = false) {
+  const key = street ? fighterKey(id, compact) : look === undefined ? id : (close ? 64 : 10) + look
   const big = cast[id][7]
   const root = new Group()
   const bones: Bone[] = []
@@ -121,7 +134,7 @@ function humanoid(id: number, look?: number, street = false, close = false) {
   const pupils = joint(eyes, 0, 0, 0)
   const ends = joint(locks, 0, -8, -9)
   const ribbon = joint(pelvis, -15.4, 0, -11.5)
-  const face = (close || look === undefined) && !isGuard(id) ? features(head, joint) : undefined
+  const face = street || ((close || look === undefined) && !isGuard(id)) ? features(head, joint) : undefined
   const limbs = sides.map((s) => {
     const shoulder = joint(chest, s * (19.8 + big * 5), 30, 0)
     const elbow = joint(shoulder, 0, -28, 0)
@@ -148,7 +161,8 @@ function humanoid(id: number, look?: number, street = false, close = false) {
     }
     const hero = look === undefined && principal(id)
     g.at(pelvis)
-    if (hero) {
+    if (street) kit(g, id, body, compact)
+    else if (hero) {
       waist(g, id)
       g.at(chest)
       outer(g, id, body)
@@ -170,14 +184,15 @@ function humanoid(id: number, look?: number, street = false, close = false) {
       g.at(chest)
       streetCoat(g, id, look)
     }
-    if (look === undefined) sculptHead(g, id, head, locks, eyes, pupils, face)
-    else {
+    if (!street && look === undefined) sculptHead(g, id, head, locks, eyes, pupils, face)
+    else if (look !== undefined) {
       residentHead(g, look, head, eyes, pupils, face)
       hairdo(g, look, head, locks, close)
       if (close) rider(g, look, chest)
     }
     for (const limb of limbs) {
       const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } = limb
+      if (street) continue
       if (hero) {
         tailoredArm(g, id, body, limb)
         trousers(g, id, body, limb)
@@ -208,7 +223,6 @@ function humanoid(id: number, look?: number, street = false, close = false) {
       g.bindSeam(knee, ankle, (y) => (-y - 34) * 0.049)
       g.bindSeam(ankle, knee, (y) => y * 0.051)
     }
-    if (street) kit(g, id, body)
     g.bindSeam(chest, pelvis, (y) => (12 - y) * 0.043)
     g.bindSeam(locks, ends, (y) => (-y - 6) / 15)
     g.bindSeam(pelvis, ribbon, (y, x, z) => (x < -10 && z < -13.1 ? -y / 9 : 0))

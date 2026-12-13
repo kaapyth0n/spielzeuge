@@ -190,7 +190,7 @@ function marker(scene: T.Scene) {
 }
 
 export function encounter(scene: T.Scene) {
-  const enemies = new Map<number, Rig>()
+  const enemies = new Map<number, ReturnType<typeof createFighter>>()
   const marks = relayMarks(scene)
   const tell = telegraph(scene),
     hit = sparks(scene)
@@ -258,7 +258,7 @@ export function encounter(scene: T.Scene) {
         continue
       }
       if (!rig) {
-        rig = createFighter(e.model)
+        rig = createFighter(e.model, dist(p, e) > 10)
         rig.root.add(contact(1.48, 1.14))
         scene.add(rig.root)
         enemies.set(e.key, rig)
@@ -267,6 +267,7 @@ export function encounter(scene: T.Scene) {
       rig.root.visible = !!departing || e.hp > 0 || e.move === 'down'
       if (!rig.root.visible) continue
       const { root } = rig
+      rig.detail(!active && dist(p, e) > 10)
       root.position.set(e.x, 0.04, e.z)
       root.rotation.y = e.yaw
       const time = p.clock * 60 + 17 * e.key

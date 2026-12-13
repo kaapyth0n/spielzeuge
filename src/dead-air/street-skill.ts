@@ -23,6 +23,54 @@ export const names = (lang: Lang) => ({
 export function mark(f: Fighter, amount: number) {
   f.charge = clamp(f.charge + amount, 0, 100)
 }
+// Release A after a confirmed ground hit, then tap B on its own.
+// Keeping the command disjoint from A+B lets players save the charge.
+export function signatureReady(f: Fighter) {
+  const s = f.swing
+  return !!(
+    f.hp &&
+    !f.ai &&
+    !f.skill &&
+    !f.z &&
+    !f.stun &&
+    !f.grabbed &&
+    s?.landed &&
+    s.move !== 'dash' &&
+    !s.counter &&
+    s.tick < s.length &&
+    f.charge >= 36
+  )
+}
+
+export function signature(f: Fighter) {
+  const skill: Skill = f.id === 0 ? 'elbow' : f.id === 1 ? 'throw' : 'uppercut'
+  windUp(f, skill)
+  mark(f, moves[skill].cost - 36)
+  const s = f.swing!
+  s.signature = true
+  s.wind = 11
+  s.length = [35, 40, 36][f.id]
+  if (f.id === 0) s.move = 'dash'
+  f.signatures++
+}
+
+// Armor is committed, directional and visible. A normal CPU jab is just
+// a jab. Runners can also be interrupted throughout their approach.
+export function armored(f: Fighter) {
+  const s = f.swing
+  if (!f.ai || !f.hp || !s || s.counter || f.stun || s.tick >= s.wind + 3) return false
+  if (f.id === 5) return s.tick >= s.wind - 23
+  if (f.id === 4) return s.tick >= s.wind - 24
+  if (f.id === 3) return false
+  if (s.brace) return s.tick >= s.wind - 17
+  return s.tick >= s.wind - (s.move === 'dash' ? 18 : s.move === 'kick' ? 18 : 10)
+}
+
+export function crossing(f: Fighter) {
+  const s = f.swing
+  return !!(s?.move === 'dash' && (s.signature || s.volley) && s.tick >= s.wind - 2 && s.tick < s.wind + 15)
+}
+
 export function approach(
   f: Fighter,
   aim: Fighter | undefined,
@@ -36,7 +84,8 @@ export function approach(
   if (f.z) return edge & A ? 'air' : undefined
   // Chords may be entered within the existing input buffer, in either
   // order. Holding a chord does not continuously spend earned charge.
-  if (edge & (A | B) && (keys & (A | B)) === (A | B) && f.charge >= 24) return f.charge >= 100 ? 'super' : 'elbow'
+  if ((keys & (A | B)) === (A | B))
+    return edge & (A | B) && f.charge >= 24 ? (f.charge >= 100 ? 'super' : 'elbow') : undefined
   if (edge & B && keys & back && !f.dash && f.charge >= 14) return 'roll'
   if (
     edge & B &&
@@ -73,7 +122,7 @@ export function windUp(f: Fighter, skill: Skill, ordered = false) {
   }
   f.attacks++
   f.technique++
-  if (skill === 'throw' || skill === 'roll') f.dash = skill === 'throw' ? 60 : 44
+  if (skill === 'throw' || skill === 'roll') f.dash = skill === 'throw' ? 78 : 44
   if (skill === 'super') f.safe = 12
   if (f.ai) f.wait = d.length + 30
 }
@@ -90,10 +139,13 @@ export function stepSkill(f: Fighter, u: number) {
     if (at === 10 || at === 20) s.hit.clear()
     if (at >= -3 && at <= 21) f.x += f.dir * 1.28 * u
   }
-  if (skill === 'elbow' && at >= -4 && at < 3) f.x += f.dir * 2.7 * u
+  if (s.signature && skill === 'elbow') {
+    if (at >= -2 && at < 12) f.x += f.dir * 8.15 * u
+    if (at === 14 && s.landed) f.dir *= -1
+  } else if (skill === 'elbow' && at >= -4 && at < 3) f.x += f.dir * 2.7 * u
   if (skill === 'sweep' && at < 0) f.x += f.dir * 0.7 * u
-  if (skill === 'throw' && s.tick === 33 && s.landed) f.dir *= -1
-  if (skill === 'air' && at < 7) {
+  if (skill === 'throw' && at === 25 && s.landed) f.dir *= -1
+  if (skill === 'air' && at < 7 && !(s.bounce && s.landed)) {
     f.x += f.dir * 1.75 * u
     if (f.z > 0) f.vz = Math.min(f.vz, -5.7)
   }
@@ -115,12 +167,26 @@ export function arc(f: Fighter, u: number) {
     return true
   }
   f.grabbed = undefined
-  f.vx = -lead.dir * 8.15 * u
+  // A third fighter or a lane pulse can cut a throw short. Drop the
+  // victim at the interrupted position instead of launching them from
+  // the floor as though the thrower had completed the move.
+  if (!lead.hp || lead.skill !== 'throw' || !lead.swing) {
+    f.vx = 0
+    f.vz = -1
+    f.catapult = -1
+    f.knocked = f.juggle = 0
+    f.stun = 8
+    f.safe = 18
+    return false
+  }
+  const catapult = lead.swing.signature
+  f.catapult = catapult ? lead.index : -1
+  f.vx = -lead.dir * (catapult ? 14.4 : 8.15) * u
   f.vz = 4.2
   f.z = Math.max(1, f.z)
   f.stun = 17
   f.juggle = 17
-  f.knocked = 19
+  f.knocked = catapult ? 27 : 19
   f.safe = 6
   return false
 }
@@ -130,7 +196,11 @@ export function rush(f: Fighter) {
   const age = s.tick - s.wind
   return (
     age >= 0 &&
-    (f.skill === 'super' ? age < 25 && age % 10 < 5 : f.skill !== 'roll' && age < (f.skill === 'throw' ? 3 : 6))
+    (s.signature && f.skill === 'elbow'
+      ? age < 12
+      : f.skill === 'super'
+      ? age < 25 && age % 10 < 5
+      : f.skill !== 'roll' && age < (f.skill === 'throw' ? 3 : 6))
   )
 }
 export function danger(f: Fighter) {
@@ -144,8 +214,9 @@ export function rising(f: Fighter, u: number) {
   f.safe = 6
 }
 export function collision(f: Fighter, field: Fighter[], duel: boolean, u: number) {
-  if (!f.knocked || duel || f.grabbed) return
+  if (!f.knocked || f.grabbed) return
   f.knocked--
+  if (duel) return
   const victim = field.find(
     (g) =>
       g !== f &&
@@ -160,8 +231,8 @@ export function collision(f: Fighter, field: Fighter[], duel: boolean, u: number
   victim.stun = 18
   victim.safe = 20
   victim.vx = f.vx * 0.71
-  victim.swing = undefined
-  victim.hp = Math.max(1, victim.hp - 18)
+  victim.swing = victim.skill = undefined
+  victim.hp = Math.max(1, victim.hp - (f.catapult >= 0 ? 32 : 18))
   f.knocked = 0
   return victim
 }

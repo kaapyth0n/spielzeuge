@@ -1,3 +1,7 @@
+import { Offer, line as offered, voice, last, approachTime, gift } from './ring-offer'
+import { styleName } from './ring-style'
+import { ringside } from './ring-log'
+import { planDuel, planStreet, punish, remember, watch, type Read } from './street-read'
 import { finishSheet } from './ring-sheet'
 import { ease, followThrough, knockDown, settle, type Ending, type Fall } from './ring-impact'
 import { finishShot, finalCall, inkImpact, spriteFall, response } from './ring-finale'
@@ -6,6 +10,10 @@ import { Dojo } from './street-gym'
 import { booth } from './ring-view'
 import {
   approach,
+  armored,
+  crossing,
+  signature,
+  signatureReady,
   arc,
   collision,
   danger,
@@ -51,6 +59,11 @@ type Call =
   | 'crush'
   | 'save'
   | 'read'
+  | 'wall'
+  | 'cover'
+  | 'second'
+  | 'signature'
+  | 'empty'
 interface Swing {
   move: Move
   tick: number
@@ -60,10 +73,24 @@ interface Swing {
   counter: boolean
   linked: boolean
   landed: boolean
+  bounce?: boolean
+  brace?: boolean
+  signature?: boolean
+  volley?: 1 | 2
+  cover?: number
+  counterFor?: number
 }
 export type Skill = 'uppercut' | 'sweep' | 'elbow' | 'throw' | 'super' | 'roll' | 'air'
 export interface Fighter {
   skill?: Skill
+  plan: number
+  answer: boolean
+  laneKey: number
+  signatures: number
+  habit: string
+  repeats: number
+  catapult: number
+  helping: number
   fall?: Fall
   breach?: { tick: number; x: number; y: number; dir: number }
   juggle: number
@@ -107,6 +134,10 @@ export interface Fighter {
   chain: number
   combo: number
   keep: number
+  graceBeat?: number
+  graceSide?: number
+  graceX?: number
+  graceY?: number
   death: number
   rounds: number
   score: number
@@ -133,6 +164,14 @@ interface Spark {
 function fighter(id: number, index: number, hp: number, x: number, y: number, ai: boolean): Fighter {
   return {
     index,
+    plan: 0,
+    answer: false,
+    laneKey: 0,
+    signatures: 0,
+    habit: '',
+    repeats: 0,
+    catapult: -1,
+    helping: -1,
     fall: undefined,
     breach: undefined,
     id,
@@ -212,24 +251,35 @@ function pose(f: Fighter): Pose {
   return f.run ? 'run' : 'idle'
 }
 
-export function fight(duel: boolean, setup: Setup): Game {
+export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
   const { count, hero, fx, power, level } = setup
   const dice = rng(setup.seed)
   const glitter = rng(setup.seed ^ 899)
   const art = painter(duel ? 'duel' : 'brawl', hero, Math.max(2, count))
   const unit = duel ? 1.65 : 1
+  // On a single axis the middle seat is exposed on both sides. Share
+  // the opening among the three controllers over successive rounds.
+  const layout = duel && count === 3 ? (Math.imul(setup.seed, 0x9e3779b1) >>> 16) % 3 : 0
+  const seat = (i: number, round: number) => [141, 499, 320][count === 3 ? (i + layout + round - 1) % 3 : i]
+  const history: Read[] = []
+  let seen: Read
   const team = Array.from({ length: duel ? Math.max(count, 2) : count }, (_, i) => {
     const hp = duel ? (i >= count ? 228 + level * 4 : 231 + power * 9) : 164 + power * 10
     return fighter(
       (hero + i) % 3,
       i,
       hp,
-      duel ? [141, 499, 320][i] : 124 - i * 34,
+      duel ? seat(i, 1) : 124 - i * 34,
       duel ? 319 : 269 + (i % 2 ? 40 : -i * 14),
       i >= count
     )
   })
+  if (duel && count === 1) team[1].plan = Math.floor(dice() * 3)
   let field = [...team]
+  // Resolve movement and simultaneous contacts by physical slot in the
+  // three-way ring. Controller IDs still index input, scores and revives.
+  const bySeat = (a: Fighter, b: Fighter) => seat(a.index, round) - seat(b.index, round)
+  let order = duel && count === 3 ? [...team].sort((a, b) => a.x - b.x) : field
   let wave = 0,
     round = 1,
     elapsed = 0,
@@ -265,7 +315,7 @@ export function fight(duel: boolean, setup: Setup): Game {
       return age >= open && age <= Math.min(flight - 1, open + 10)
     },
   })
-  const screen = booth(duel)
+  ringside(game, () => ({ field, alarm, lane, round, wave, stop, ending: ending?.kind }))
   const sheet = finishSheet()
   game.dispose = screen.dispose
   const dojo = setup.practice && duel && count === 1 ? new Dojo(field, () => fx('coin')) : undefined
@@ -275,6 +325,7 @@ export function fight(duel: boolean, setup: Setup): Game {
     waveTime = alarm = 0
     repair = null
     field = [...team]
+    order = field
     const n = [2, 3, 3][wave] + count - 1
     for (let i = 0; i < n; i++) {
       const id = wave === 2 && i === 0 ? 5 : 3 + ((wave + i) % 2)
@@ -302,12 +353,12 @@ export function fight(duel: boolean, setup: Setup): Game {
     }
   }
 
-  function nearest(f: Fighter) {
+  function nearest(f: Fighter, side = 0) {
     let target: Fighter | undefined,
       distance = Infinity
-    for (const g of field) {
+    for (const g of order) {
       if (g === f || !g.hp || (!duel && g.ai === f.ai)) continue
-      const d = Math.abs(g.x - f.x) + Math.abs(g.y - f.y) * 1.6
+      const d = Math.abs(g.x - f.x) + Math.abs(g.y - f.y) * 1.6 + (side && (g.x - f.x) * side < 0 ? 640 : 0)
       if (d < distance) {
         distance = d
         target = g
@@ -317,51 +368,8 @@ export function fight(duel: boolean, setup: Setup): Game {
   }
 
   function brain(f: Fighter, g: Fighter) {
-    const dx = g.x - f.x,
-      dy = g.y - f.y
-    const dist = Math.abs(dx)
-    const forward = dx > 0 ? R : L
-    const back = dx > 0 ? L : R
     if (f.swing || f.stun || f.grabbed) return 0
-    if (duel) {
-      // Read the opponent's last exchanges. Retreat out of the follow-up,
-      // cover the approach, or commit to a punish that can itself be parried.
-      if (f.punish) return dist < 112 ? A : forward
-      if (f.z) return f.vz < -3 && dist < 110 ? A : forward
-      if (g.swing?.move === 'dash' && g.swing.tick >= 7 && g.swing.tick <= 12 && dist < 220 && f.broken)
-        return U | forward
-      if (f.retreat) {
-        f.retreat--
-        if (dist < 133 && f.retreat > 14 && f.x > 75 && f.x < 565) return back
-        return D
-      }
-      if (dist > 195) return forward
-      if (f.wait && dist < 128) return D
-      if (!f.wait && !f.dash && !g.z && (g.guard || dist > 132 || g.combo >= 2)) return B
-      if (dist > 101) {
-        if (g.swing && g.combo >= 2 && !f.wait && dist < 123) {
-          f.retreat = 16
-          return D
-        }
-        return forward
-      }
-      if (g.swing && g.swing.tick < g.swing.wind && g.swing.move !== 'dash' && !f.wait && dice() < 0.42) {
-        f.retreat = 14
-        return D
-      }
-      return A
-    }
-    // Runners angle in from a flank. Shield carriers cover the front while
-    // advancing, then expose themselves as they recover from a missed kick.
-    if (f.retreat) {
-      f.retreat--
-      if (f.id === 3 && dist < 95) return back | (f.y < 280 ? D : U)
-    }
-    const flank = f.id === 3 && dist > 115 ? (f.index % 2 ? 31 : -31) : 0
-    const step = (Math.abs(dy + flank) > 5 ? (dy + flank < 0 ? U : D) : 0) | (dist > 43 ? forward : 0)
-    if (Math.abs(dy) > 20 || f.wait) return step
-    if ((f.id === 5 || f.id === 3) && !f.dash && dist > 65 && dist < 125) return B
-    return dist < 63 ? A : step
+    return duel ? planDuel(f, g.x - f.x, seen) : planStreet(f, g, field)
   }
 
   function begin(f: Fighter, move: Move, counter = false, linked = false) {
@@ -376,7 +384,9 @@ export function fight(duel: boolean, setup: Setup): Game {
     const wind = counter
       ? 1
       : f.z
-      ? 7
+      ? f.ai
+        ? 18
+        : 7
       : !f.ai
       ? dash
         ? duel
@@ -387,10 +397,10 @@ export function fight(duel: boolean, setup: Setup): Game {
         : 6
       : duel
       ? dash
-        ? 32
+        ? 29 + f.plan * 3
         : move === 'kick'
-        ? 29
-        : 22
+        ? 27 + f.plan
+        : 20 + f.plan * 2
       : f.id === 5
       ? f.fury
         ? 23
@@ -403,11 +413,38 @@ export function fight(duel: boolean, setup: Setup): Game {
     const recovery = f.ai ? (dash ? 35 : f.id === 4 ? 37 : 26) : dash ? 27 : move === 'kick' ? 25 : 16
     f.swing = { move, tick: 0, wind, length: wind + recovery, hit: new Set(), counter, linked, landed: false }
     f.attacks++
+    if (!f.ai) {
+      if (counter) {
+        f.repeats = 0
+        f.habit = 'counter'
+      } else remember(f, dash ? 'dash' : 'basic')
+    }
+    if (f.ai && duel && !dojo && seen.repeats >= 2) {
+      f.swing.brace = true
+      call(f, 'read')
+    }
+    if (f.id === 5 && f.fury && dash) {
+      f.swing.volley = 1
+      f.swing.wind = 32
+      f.swing.length = 32 + 17
+    }
     if (f.ai) {
       f.wait = wind + recovery + Math.floor(dice() * 11) + (duel ? 7 : f.fury ? 1 : 14)
       f.retreat = duel ? (dice() < 0.4 ? 30 : 0) : f.id === 3 ? 19 : 0
-      fx('select')
+      fx('brace')
     }
+  }
+
+  function secondPass(f: Fighter, dir: number) {
+    f.answer = false
+    f.dir = dir
+    begin(f, 'dash')
+    const s = f.swing!
+    s.volley = 2
+    s.wind = 28
+    s.length = s.wind + 42
+    f.wait = s.length + 14
+    call(f, 'second')
   }
 
   function threat(f: Fighter) {
@@ -431,6 +468,17 @@ export function fight(duel: boolean, setup: Setup): Game {
   function fallen(f: Fighter) {
     const hit = settle(f, offset)
     if (f.id === 5 && f.fall?.kind === 'throw' && f.death === f.fall.duration + 2) fx('rupture')
+    if (f.id === 5 && f.fall) {
+      const age = f.death - f.fall.duration
+      if (age === 5) {
+        fx('reactor')
+        shake = Math.max(shake, 6)
+      }
+      if (age === 18) {
+        fx('slag')
+        burst(f.x, f.y - 26, gold, 15)
+      }
+    }
     if (!hit) return
     const toss = f.fall?.kind === 'throw'
     const boss = f.id === 5
@@ -448,9 +496,13 @@ export function fight(duel: boolean, setup: Setup): Game {
     f.x += f.vx
     if (f.grabbed && arc(f, unit)) return
     if (!f.swing) f.skill = undefined
-    const g = nearest(f)
+    const side = duel && count === 3 && keys & (A | B | D) ? Number(!!(keys & R)) - Number(!!(keys & L)) : 0
+    const g = nearest(f, side)
     if (f.ai) keys = dojo ? dojo.bot() : g ? brain(f, g) : 0
     const down = keys & ~f.previous
+    const vertical = keys & (U | D)
+    f.laneKey = !vertical ? 0 : (f.previous & (U | D)) === vertical ? f.laneKey + 1 : 1
+    const crossingLane = !duel && !!(vertical && (keys & (L | R) || f.laneKey > 5))
     f.previous = keys
     f.run = false
     if (!f.guard && f.strain > 0) f.strain = Math.max(0, f.strain - 0.67)
@@ -476,8 +528,29 @@ export function fight(duel: boolean, setup: Setup): Game {
       f.vz = f.z ? f.vz - 0.65 : 0
       if (!f.z) f.airHits = f.juggle = 0
     }
+    if (f.knocked && f.catapult >= 0 && Math.abs(f.vx) > 1 && (f.x <= 31 * unit || f.x >= 640 - 31 * unit)) {
+      const owner = field[f.catapult]
+      f.vx *= -0.58
+      f.stun = Math.max(f.stun, 28)
+      f.knocked = 0
+      f.juggle = 17
+      f.vz = 4.8
+      f.z = Math.max(1, f.z)
+      f.safe = 3
+      if (owner) {
+        owner.score += 160
+        call(owner, 'wall')
+      }
+      burst(f.x, f.y - 26 * unit, gold, 18)
+      fx('heavy')
+    }
     const sent = collision(f, field, duel, unit)
     if (sent) {
+      if (f.catapult >= 0 && field[f.catapult]) {
+        const owner = field[f.catapult]
+        owner.score += 320
+        call(owner, 'wall')
+      }
       burst(sent.x, sent.y - 41, gold, 15)
       fx('hit')
       shake = 6
@@ -493,6 +566,10 @@ export function fight(duel: boolean, setup: Setup): Game {
       burst(f.x, f.y - 42, rose, 24)
       f.breach = { tick: elapsed, x: f.x + offset, y: f.y, dir: f.dir }
       fx('rupture')
+    }
+    if (f.answer && !f.z && g && !f.swing) {
+      secondPass(f, g.x >= f.x ? 1 : -1)
+      return
     }
     const dx = Number(!!(keys & R)) - Number(!!(keys & L))
     const dy = Number(!!(keys & D)) - Number(!!(keys & U))
@@ -513,32 +590,52 @@ export function fight(duel: boolean, setup: Setup): Game {
     if (helper) {
       f.tapB = 0
       f.guard = true
-      helper.helper = f.index
+      if (helper.helper === -1) helper.helper = f.index
+      f.helping = helper.index
       f.touched = true
       return
     }
-    const incoming = !duel && !f.ai && down & B && !f.dash ? threat(f) : undefined
-    if (incoming) {
-      f.dir = incoming.x > f.x ? 1 : -1
+    const counter = !duel && !f.ai && !!(down & B) && !(keys & A) && !f.dash && !f.z
+    const incoming = counter ? threat(f) : undefined
+    const ally =
+      counter && !incoming && count > 1
+        ? team.find((h) => {
+            if (!h.hp || h === f || Math.abs(h.x - f.x) > 88) return false
+            const danger = threat(h)
+            return danger && Math.abs(danger.y - f.y) <= 24 && Math.abs(danger.x - f.x) <= 130
+          })
+        : undefined
+    const attacker = incoming ?? (ally && threat(ally))
+    if (attacker) {
+      f.dir = attacker.x > f.x ? 1 : -1
       f.tapB = 0
       f.safe = 19
       begin(f, 'dash', true)
+      f.swing!.counterFor = attacker.index
+      f.swing!.cover = ally?.index
+    } else if (down & B && !(keys & (A | L | R | U | D)) && signatureReady(f)) {
+      signature(f)
+      call(f, 'signature')
+      fx((['slipstream', 'catapult', 'swallow'] as const)[f.id])
+      return
     }
     // A thumb arriving up to four frames late can complete a chord before
     // the first hit becomes active. Do not cancel a counter, or an aerial.
     const committed = f.swing
     if (committed && !f.ai && !committed.counter && !f.z && !f.skill && committed.tick <= 4) {
       const convert = down & (A | B) && (keys & (A | B)) === (A | B) && f.charge >= 24
-      const tilt = down & (U | D) && keys & A && committed.move !== 'dash'
+      const tilt = !crossingLane && down & (U | D) && keys & A && committed.move !== 'dash'
       if (convert || tilt) {
         if (committed.move === 'dash') f.dash = 0
         if (tilt) f.tapA = 0
         const follow = convert ? (f.charge >= 100 ? 'super' : 'elbow') : down & U ? 'uppercut' : 'sweep'
+        remember(f, follow)
         windUp(f, follow, committed.linked)
         fx('rush')
         return
       }
     }
+    const diving = !!(f.swing?.signature && f.skill === 'uppercut' && f.z)
     const linked = (!f.skill || f.skill === 'uppercut') && !f.ai && f.tapA && f.swing && linkWindow(f.swing)
     if (
       linked ||
@@ -549,22 +646,22 @@ export function fight(duel: boolean, setup: Setup): Game {
       if (g && (duel || f.ai || Math.abs(g.x - f.x) < 65 || !dx)) f.dir = g.x >= f.x ? 1 : -1
       else if (dx) f.dir = dx
       if (!f.ai && down & A && keys & U && f.vz >= 8.56 && f.z > 0 && f.z < 54) f.z = f.vz = 0
-      let selected = approach(f, g, duel, keys, down)
-      if (!dojo && g && f.ai && !f.z && !f.wait && duel && !f.punish) {
-        const dist = Math.abs(g.x - f.x)
-        // The CPU remembers repeated passivity and whiffs. It can only
-        // change plan after its current animation has actually recovered.
-        if (g.guard && g.strain > 17 && dist < 75) selected = 'throw'
-        else if (dist < 119 && g.rhythm >= 3 && !f.feint) {
-          f.feint = 170
-          if (g.z) selected = 'uppercut'
-          else if (g.swing && g.swing.tick > g.swing.wind) selected = 'sweep'
-          else if (f.charge >= 24) selected = 'elbow'
-          if (selected) call(f, 'read')
-        } else if (dist < 107 && f.charge >= 100 && f.hp < f.max * 0.55) selected = 'super'
+      const chord = !f.ai && (keys & (A | B)) === (A | B)
+      let selected = approach(f, g, duel, crossingLane ? keys & ~(U | D) : keys, down | (diving && linked ? A : 0))
+      if (chord && !selected) {
+        if (f.charge < 24 && down & (A | B)) call(f, 'empty')
+        f.tapA = f.tapB = 0
+        keys &= ~(A | B)
+      }
+      if (!dojo && g && f.ai && !f.z && !f.wait && duel && !f.punish && !(keys & U)) {
+        selected = punish(f, Math.abs(g.x - f.x), seen)
+        if (selected) call(f, 'read')
       }
       if (selected) {
+        if (!f.ai) remember(f, selected)
         windUp(f, selected, !!linked)
+        if (f.ai && duel && seen.repeats >= 2) f.swing!.brace = true
+        if (diving && selected === 'air') f.swing!.bounce = true
         if (selected === 'super' || selected === 'roll') fx('boost')
         if (selected === 'uppercut' || selected === 'air' || selected === 'sweep') fx('rush')
         return
@@ -576,7 +673,7 @@ export function fight(duel: boolean, setup: Setup): Game {
           fx('jump')
         } else if (keys & D) {
           f.guard = true
-          if (!f.lock && (f.ai ? g && g.combo >= 2 : down & D)) {
+          if (!f.lock && (f.ai ? !dojo && (seen.combo >= 2 || seen.repeats >= 2) : down & D)) {
             f.parry = windowTicks
             f.lock = 30
           }
@@ -599,7 +696,7 @@ export function fight(duel: boolean, setup: Setup): Game {
         f.tapA = f.punish = 0
         f.combo++
         f.keep = 57
-      } else if (f.id === 4 && !f.wait) f.guard = true
+      } else if (f.id === 4 && f.wait <= 16 && !f.z) f.guard = true
     }
     let pace = duel
       ? f.ai
@@ -622,7 +719,10 @@ export function fight(duel: boolean, setup: Setup): Game {
         if (s.tick <= s.wind && !f.ai && g && Math.abs(g.x - f.x) > 40 * unit) f.x += f.dir * 1.25 * unit
         pace *= f.z ? 0.95 : 0.41
       }
-      if (s.tick >= s.length) f.swing = undefined
+      if (s.tick >= s.length) {
+        f.swing = undefined
+        if (s.volley === 1 && f.hp && !f.stun) secondPass(f, -f.dir)
+      }
     }
     if (dx || (!duel && dy)) {
       f.run = true
@@ -639,20 +739,21 @@ export function fight(duel: boolean, setup: Setup): Game {
       kick = s.move === 'kick'
     const active = s.tick - s.wind
     if (special ? !rush(f) : active < 0 || active >= activeTime(s)) return
-    for (const g of field) {
+    for (const g of order) {
       if (!g.hp || g === f || s.hit.has(g) || g.safe || g.grabbed || (!duel && f.ai === g.ai)) continue
       const dx = (g.x - f.x) * f.dir
-      const reachX = special ? moves[special].reach : kick ? 71 : 64
+      const reachX = s.signature ? 76 : special ? moves[special].reach : kick ? 71 : 64
       if (dx < -(dash ? 24 : 12) * unit || dx > reachX * unit || Math.abs(f.y - g.y) > 24) continue
       const high = special === 'uppercut' || g.juggle > 0
       if (
         f.z - g.z > (special === 'air' ? 67 : 56) ||
-        g.z - f.z > (special === 'throw' || special === 'sweep' ? 15 : dash ? 63 : high ? 111 : 78)
+        g.z - f.z >
+          (special === 'throw' || special === 'sweep' ? 15 : special === 'elbow' ? 55 : dash ? 63 : high ? 111 : 78)
       )
         continue
       s.hit.add(g)
       const facing = (f.x - g.x) * g.dir >= -6
-      const pierce = special === 'throw' || special === 'elbow' || dash
+      const pierce = special === 'throw' || special === 'elbow' || dash || (g.id === 4 && special === 'sweep')
       const crush = g.guard && facing && !pierce && g.strain >= 66
       const guard = g.guard && facing && !pierce && !crush
       if (guard && g.parry) {
@@ -668,14 +769,21 @@ export function fight(duel: boolean, setup: Setup): Game {
         stop = 5
         return
       }
-      const windup = g.swing && g.swing.tick < g.swing.wind + activeTime(g.swing)
       const armor =
-        g.ai && windup && !s.counter && special !== 'super' && special !== 'throw' && (duel || (g.id >= 4 && !pierce))
+        armored(g) &&
+        facing &&
+        !s.counter &&
+        !s.signature &&
+        special !== 'super' &&
+        (duel ? special !== 'throw' : !pierce)
       const broken = (pierce || crush) && g.guard
       let damage = strikePower[s.move] + (s.linked ? 9 : 0) + (s.counter ? 28 : 0)
       if (f.ai) damage = duel ? (dash ? 33 : kick ? 29 : 21) : f.id === 5 ? (f.fury ? 42 : 36) : f.id === 4 ? 28 : 19
       else damage += power
       if (special) damage = moves[special].damage + (s.linked ? 9 : 0) + (f.ai ? 0 : power)
+      if (s.signature) damage = [34, 41, 27][f.id] + power
+      if (s.counter && s.counterFor !== undefined && s.counterFor !== g.index) damage = 19 + power
+      const opening = !s.landed
       if (g.juggle > 0) {
         damage = Math.round(damage * (g.airHits > 0 ? 0.68 : 1.12))
         if (g.airHits >= 2) damage = Math.min(10, damage)
@@ -702,19 +810,39 @@ export function fight(duel: boolean, setup: Setup): Game {
       g.vx = f.dir * (guard || armor ? 0.3 : !g.hp ? 8 : kick || dash ? 5.8 : 1.55) * unit
       if (!guard && !armor) {
         s.landed = true
+        if (g.swing?.volley === 1 && s.counter && g.hp) g.answer = true
+        if (special === 'throw' || special === 'super' || s.signature) g.answer = false
+        if (s.bounce && opening) {
+          f.vz = 4.2
+          f.z = Math.max(1, f.z)
+          f.vx = -3.8 * unit
+        }
         g.swing = undefined
         g.stun = s.counter || broken ? 27 : dash || kick ? 17 : 10
         g.safe = duel ? 11 : !g.ai ? 27 : 8
         g.hits = g.combo = g.punish = 0
         if (duel && g.ai) {
           g.wait = 0
-          g.retreat = 16
+          g.retreat = [0, 10, 16, 30][Math.floor(dice() * 4)]
         }
         f.hits++
         f.peak = Math.max(f.peak, f.hits)
         if (s.counter) f.counters++
         f.chain = 74
-        if (special !== 'super') charge(f, s.counter ? 21 : s.linked ? 22 : 14)
+        // Charging once per committed attack prevents elbow loops in a
+        // crowd, while leaving each partner's timed follow-up valuable.
+        if (opening && !s.signature && special !== 'super' && special !== 'elbow')
+          charge(f, s.counter ? 21 : s.linked ? 22 : 14)
+        if (s.cover !== undefined && s.counterFor === g.index) {
+          const ally = team[s.cover]
+          if (ally?.hp) {
+            f.assist++
+            ally.safe = Math.max(ally.safe, 16)
+            charge(ally, 14)
+            f.score += 200
+            call(f, 'cover')
+          }
+        }
         charge(g, 6)
         f.rhythm = special || s.counter || s.linked ? 0 : Math.min(5, f.rhythm + 1)
         if (g.juggle) {
@@ -743,6 +871,11 @@ export function fight(duel: boolean, setup: Setup): Game {
         g.linkBy = f.index
         if (special === 'uppercut' && g.hp && !g.airHits) {
           rising(g, unit)
+          if (s.signature) {
+            f.vz = 6.7 * Math.sqrt(unit)
+            f.z = 1
+            g.juggle = g.stun = 28
+          }
           g.vx = f.dir * 1.16
           burst(g.x, g.y - 66 * unit, gold, 18)
         }
@@ -779,11 +912,11 @@ export function fight(duel: boolean, setup: Setup): Game {
   }
 
   function separate() {
-    for (let i = 0; i < field.length; i++) {
-      const f = field[i]
+    for (let i = 0; i < order.length; i++) {
+      const f = order[i]
       if (!f.hp) continue
-      for (const g of field.slice(i + 1)) {
-        if (!g.hp || g.grabbed || f.grabbed || Math.abs(f.z - g.z) > 51) continue
+      for (const g of order.slice(i + 1)) {
+        if (!g.hp || g.grabbed || f.grabbed || crossing(f) || crossing(g) || Math.abs(f.z - g.z) > 51) continue
         const dy = Math.abs(f.y - g.y)
         if (dy > 16) continue
         const gap = (duel ? 52 : 30) - Math.abs(f.x - g.x)
@@ -832,7 +965,7 @@ export function fight(duel: boolean, setup: Setup): Game {
       mark = active[index]
       lane = mark.y
       alarm = 76
-      fx('select')
+      fx('snap')
     }
     if (alarm && !--alarm) {
       shake = 5
@@ -843,10 +976,12 @@ export function fight(duel: boolean, setup: Setup): Game {
           mark.score += 300
           call(mark, 'bait')
         }
-        f.hp = Math.max(0, f.hp - (f.ai ? 24 : 22))
+        f.answer = false
+        const overload = f.id === 5 && f.fury
+        f.hp = Math.max(0, f.hp - (overload ? 42 : f.ai ? 24 : 22))
         f.swing = undefined
-        f.stun = 12
-        f.safe = 25
+        f.stun = overload ? 58 : 12
+        f.safe = overload ? 6 : 25
         burst(f.x, f.y - 26, rose, 22)
         if (!f.hp) drop(f)
       }
@@ -895,9 +1030,28 @@ export function fight(duel: boolean, setup: Setup): Game {
     done = true
     game.result = {
       won,
+      ...(duel && won && victor ? { champion: victor.index } : {}),
+      ...(won && ending?.offer
+        ? (() => {
+            const lifted = (ending.offer.helper?.index ?? -1) + 1
+            const msg = (lang: Lang) =>
+              (count > 1 && lifted
+                ? words(
+                    lang,
+                    'Кассету из рук Смотрителя берёт P' + lifted + '.',
+                    'P' + lifted + ' nimmt die Kassette vom Wächter.',
+                    'P' + lifted + ' takes the tape from the Warden.'
+                  )
+                : offered(lang, !!lifted)) +
+              ' ' +
+              voice(lang)
+            return { lifted, transmission: { ru: msg('ru'), de: msg('de'), en: msg('en') } }
+          })()
+        : {}),
       highlights: team.slice(0, count).map((f) => {
         const clue = (lang: Lang) => {
           const peak = words(lang, 'Серия', 'Kombo', 'Combo') + ' ×' + f.peak
+          if (duel && count > 1) return words(lang, 'Раунды', 'Runden', 'Rounds') + ' ' + f.rounds + ' · ' + peak
           if (!duel && count > 1) return peak + ' · ' + words(lang, 'Помощь', 'Hilfen', 'Assists') + ' ' + f.assist
           return peak + ' · ' + words(lang, 'Контрудары', 'Konter', 'Counters') + ' ' + f.counters
         }
@@ -915,20 +1069,24 @@ export function fight(duel: boolean, setup: Setup): Game {
 
   function reset() {
     victor = ending = undefined
+    history.length = 0
     timer = 0
     round++
+    if (count === 3) order.sort(bySeat)
     team.forEach((f, i) => {
-      const start = fighter(f.id, i, f.max, [141, 499, 320][i], 319, f.ai)
+      const start = fighter(f.id, i, f.max, seat(i, round), 319, f.ai)
       Object.assign(f, start, {
         skill: undefined,
         grabbed: undefined,
         swing: undefined,
         call: undefined,
+        plan: f.ai ? (f.plan + 1 + Math.floor(dice() * 2)) % 3 : 0,
         rounds: f.rounds,
         score: f.score,
         peak: f.peak,
         counters: f.counters,
         technique: f.technique,
+        signatures: f.signatures,
       })
     })
   }
@@ -942,8 +1100,10 @@ export function fight(duel: boolean, setup: Setup): Game {
         ? field.find((f) => f.hp && f.index === target?.fall?.by) ??
           field.find((f) => f.hp && f.ai === (kind === 'down'))
         : undefined)
-    transition = { round: 82, advance: 112, tape: 94, down: 80, timeout: 68, draw: 68 }[kind]
+    transition = { round: 82, advance: 112, tape: last + 100, down: 80, timeout: 68, draw: 68 }[kind]
     ending = { kind, target, timed, offset, length: transition }
+    const warden = kind === 'tape' ? field.find((f) => f.id === 5) : undefined
+    if (warden) ending.offer = new Offer(warden)
     alarm = 0
     repair = null
   }
@@ -991,7 +1151,7 @@ export function fight(duel: boolean, setup: Setup): Game {
     }
   }
 
-  function curtain(scene: Ending) {
+  function curtain(scene: Ending, keys: number[]) {
     transition--
     const age = scene.length - transition
     buffer.fill(0)
@@ -999,7 +1159,22 @@ export function fight(duel: boolean, setup: Setup): Game {
     if (scene.kind === 'advance') return advance(scene, age)
     for (const f of field) if (f.hp) followThrough(f, unit)
     if (age === (scene.target?.fall?.duration ?? 9) + 4) fx('crowd')
-    if (scene.kind === 'tape' && age === 51) fx('coin')
+    const offer = scene.offer
+    if (offer) {
+      const pan = offer.pan(age)
+      if (pan) {
+        offset += pan
+        for (const f of [...field, ...behind]) f.x -= pan
+        for (const p of sparks) p.x -= pan
+      }
+      offer.step(age, team, keys, fx)
+      if (offer.start === age) {
+        const extra = Math.max(0, approachTime + gift + 100 - transition)
+        transition += extra
+        scene.length += extra
+        victor = offer.helper
+      }
+    }
     if (transition) return
     if (scene.kind === 'round' && victor) {
       if (victor.rounds >= 2) finish(!victor.ai)
@@ -1026,29 +1201,37 @@ export function fight(duel: boolean, setup: Setup): Game {
       p.ttl--
     }
     sparks = sparks.filter((p) => p.ttl > 0)
-    if (ending) return curtain(ending)
+    if (ending) return curtain(ending, keys)
     // A brief beat between duel rounds. The main engine supplies the first count-in.
     if (dojo) dojo.before(field)
     else timer++
     if (duel && round > 1 && timer < 53) return
     for (const f of team) {
       f.touched = false
-      f.helper = -1
+      f.helper = f.helping = -1
     }
-    for (const f of field) update(f, (keys[f.index] || 0) | (buffer[f.index] || 0))
+    if (duel && count === 1) {
+      history.push(watch(team[0]))
+      if (history.length > 11) history.shift()
+      seen = history[0]
+    }
+    for (const f of order) update(f, (keys[f.index] || 0) | (buffer[f.index] || 0))
     for (const f of team) {
       if (f.hp || f.saved) continue
-      const ally = team[f.helper]
-      if (ally && ally.touched && ally.hp) {
-        if (++f.stand >= 39) {
+      const helpers = team.filter((member) => member.helping === f.index && member.touched && member.hp)
+      if (helpers.length) {
+        f.stand += helpers.length
+        if (f.stand >= 39) {
           f.hp = Math.floor(f.max * 0.38)
           f.saved = true
           f.stand = f.stun = f.death = f.knocked = f.juggle = f.z = f.vz = 0
           f.safe = 70
           f.grabbed = f.swing = f.fall = undefined
-          ally.assist++
-          ally.score += 300
-          charge(ally, 30)
+          for (const ally of helpers) {
+            ally.assist++
+            ally.score += 300
+            charge(ally, 30)
+          }
           call(f, 'save')
           burst(f.x, f.y - 49, blue, 28)
           fx('coin')
@@ -1062,7 +1245,7 @@ export function fight(duel: boolean, setup: Setup): Game {
       hazards()
     }
     // Rotate first contact to avoid consistently favouring a particular controller.
-    for (let i = 0; i < field.length; i++) strike(field[(i + elapsed) % field.length])
+    for (let i = 0; i < order.length; i++) strike(order[(i + elapsed) % order.length])
     if (dojo) {
       dojo.after(field)
       return
@@ -1084,8 +1267,18 @@ export function fight(duel: boolean, setup: Setup): Game {
     else if (field.every((f) => !f.ai || !f.hp)) end(wave === 2 ? 'tape' : 'advance')
   }
 
-  function feedback(kind: Call, lang: Lang) {
+  function feedback(kind: Call, lang: Lang, id = 0) {
     switch (kind) {
+      case 'empty':
+        return words(lang, 'НУЖНО 24', '24 NÖTIG', 'NEED 24')
+      case 'signature':
+        return styleName(id, lang).toUpperCase()
+      case 'cover':
+        return words(lang, 'ПРИКРЫТИЕ', 'DECKUNG', 'COVER')
+      case 'wall':
+        return words(lang, 'В СТЕНУ', 'WANDTREFFER', 'WALL HIT')
+      case 'second':
+        return words(lang, 'ОБРАТНЫЙ ХОД', 'RÜCKSTOSS', 'RETURN PASS')
       case 'parry':
         return words(lang, 'ПАРИРОВАНО · A', 'PARIERT · A', 'PARRY · A')
       case 'counter':
@@ -1172,11 +1365,19 @@ export function fight(duel: boolean, setup: Setup): Game {
         path(c, dark, x - 20, y + 10, x - 14, y - 12, x + 20, y - 12, x + 14, y + 10)
         box(c, col, x - 19, y + 9, 36, 3)
         box(c, white, x - 19, y + 9, (36 * s.tick) / s.wind, 3)
-        text(c, symbol, x, y, col, 19)
+        if (armored(f)) {
+          path(c, '#e1baff', x - 24, y - 6, x - 16, y - 6, x - 16, y + 1, x - 20, y + 6, x - 24, y + 1)
+        }
+        text(c, s?.volley === 2 ? '↶' : symbol, x, y, col, 19)
+      } else if (signatureReady(f) && s) {
+        const [x, y] = place(27, 11) ?? [clamp(f.x, 27, 613), Math.max(63, upper)]
+        box(c, dark, x - 26, y - 11, 52, 22)
+        box(c, rose, x - 26, y + 9, 52 * Math.min(1, (s.length - s.tick) / 16), 3)
+        text(c, '› B ‹', x, y, '#ffb4db', 16)
       } else if (f.call && !f.z && f.call.life > 0) {
         const { kind, life } = f.call
         if (Math.abs((seen.get(kind) ?? -650) - f.x) > 102) {
-          const msg = feedback(kind, lang)
+          const msg = feedback(kind, lang, f.id)
           const w = 4 + msg.length * 3.82
           const at = place(w, 7, (37 - life) / 5)
           if (at) {
@@ -1200,6 +1401,13 @@ export function fight(duel: boolean, setup: Setup): Game {
   }
 
   function guide(lang: Lang) {
+    const main = team[setup.view ?? 0] ?? team[0]
+    if (!alarm && signatureReady(main) && !main.signatures)
+      return (
+        words(lang, 'ОТПУСТИ A · НАЖМИ B', 'A LOSLASSEN · B DRÜCKEN', 'RELEASE A · TAP B') +
+        '　/　' +
+        styleName(main.id, lang).toUpperCase()
+      )
     if (!alarm && team.some((f) => f.hp && !f.ai && f.charge >= 100) && elapsed % 260 < 118)
       return words(
         lang,
@@ -1212,6 +1420,7 @@ export function fight(duel: boolean, setup: Setup): Game {
         return words(lang, 'A · НАНЕСИ ОТВЕТНЫЙ УДАР', 'A · JETZT KONTERN', 'A · STRIKE BACK NOW')
       if (team.some((f) => f.ai && danger(f) && f.swing && f.swing.tick <= f.swing.wind))
         return words(lang, '↑ · ПЕРЕПРЫГНИ АТАКУ', '↑ · ANGRIFF ÜBERSPRINGEN', '↑ · JUMP THE ATTACK')
+      if (main.counters && timer > 390) return ''
       return words(
         lang,
         '↓ НА ЖЁЛТЫЙ · ↑ НА КРАСНЫЙ · B ПРОБИВАЕТ БЛОК',
@@ -1233,6 +1442,9 @@ export function fight(duel: boolean, setup: Setup): Game {
         'WEICH AUS UND LOCKE GEGNER INS ROT',
         'DODGE THE PULSE · LURE ENEMIES ONTO RED'
       )
+    if (field.some((f) => f.id === 5 && f.swing?.volley === 1))
+      return words(lang, 'ДВОЙНОЙ РЫВОК · СМЕНИ ПОЛОСУ', 'DOPPELSPRINT · SPUR WECHSELN', 'DOUBLE RUSH · SWITCH LANES')
+    if (main.counters && timer > 410) return ''
     if (wave === 2)
       return words(
         lang,
@@ -1287,8 +1499,8 @@ export function fight(duel: boolean, setup: Setup): Game {
       }
       c.save()
       if (f.safe > 0 && f.safe % 5 < 2) c.globalAlpha = 0.68
-      const win = !!victor && !f.stun && !f.z && (f === victor || (!duel && !f.ai && !victor.ai))
-      if (!(win || s) || !sheet.draw(c, f, unit, transition))
+      const win = f.graceBeat !== 0 && !!victor && !f.stun && !f.z && (f === victor || (!duel && !f.ai && !victor.ai))
+      if (!(win || s || f.graceBeat || f.grabbed) || !sheet.draw(c, f, unit, transition))
         art.sprite(c, f.id, stance, frame, f.x, y, size, f.dir, !f.z)
       c.restore()
       if (s && s.tick >= s.wind && s.tick < s.wind + 5) {
@@ -1302,7 +1514,7 @@ export function fight(duel: boolean, setup: Setup): Game {
       }
     }
     if (ending) return
-    if (f.guard) {
+    if (f.guard && !stage3) {
       c.strokeStyle = f.parry ? gold : blue
       c.lineWidth = f.parry ? 5 : 2
       c.beginPath()
@@ -1375,7 +1587,7 @@ export function fight(duel: boolean, setup: Setup): Game {
     if (!ending && !dojo) {
       box(c, '#0b081ddb', 0, 343, 640, 17)
       const note = guide(lang)
-      text(c, note, 320, 352, alarm ? gold : white, Math.min(12, 996 / note.length))
+      if (note) text(c, note, 320, 352, alarm ? gold : white, Math.min(12, 996 / note.length))
     }
     if (ending && shot) finalCall(c, ending, victor, transition, lang, stage, reduced, shot)
     else if (duel && round > 1 && timer < 53) banner(c, stage, 134, gold)

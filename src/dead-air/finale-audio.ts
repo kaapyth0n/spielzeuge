@@ -16,6 +16,10 @@ export const cues = {
   whistle: 0.094,
   china: 0.164,
   cable: 0.32,
+  brace: 0.147,
+  slipstream: 0.36,
+  catapult: 0.43,
+  swallow: 0.344,
 } satisfies Partial<Record<Fx, number>>
 export type Cue = keyof typeof cues
 export function cinematic(key: Fx): key is Cue {

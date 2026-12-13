@@ -1,3 +1,5 @@
+import { runner, dock, signal, box, accent } from './ring-cast-style'
+import { carried, lift } from './ring-cast-carry'
 import { bell, clamp, empty, mix, pose, ramp, read, towards, type Frame } from './actors-pose'
 import { sample } from './actors-moves'
 import type { Fighter } from './street-fight'
@@ -31,11 +33,10 @@ const kira = pose(
   [-15, 0, 35, 19, -9, 0, -17],
   [20, 0, -18, 0, 64, 0, 64]
 )
-const stances = [vega, ruslan, kira]
+const stances = [vega, ruslan, kira, runner, dock, signal]
 export function stance(out: Frame, f: Fighter, t: number) {
   const n = f.id
-  if (n >= 3) sample(out, n, { move: 'ready', progress: 0, dt: 0 }, t / 60)
-  else read(out, stances[n])
+  read(out, stances[n])
   const time = t * [0.149, 0.113, 0.163, 0.182, 0.087, 0.102][n] + n * 2.17 + f.index * 0.72
   const bounce = Math.sin(time)
   const weave = Math.cos(time * 0.48)
@@ -218,6 +219,17 @@ const slam = pose(
   [-16, 0, 29, 42, 102, 0, 115],
   [17, 0, -33, 0, 161, 0, 155]
 )
+// Same body as slam, expressed after changing the lead side. Unwrap the
+// heading here to keep the shoulders continuous when gameplay changes dir.
+const release = pose(
+  [1, 64, 15, 18, 59, -5],
+  [47, 16, 12],
+  [24, 9, 3],
+  [-23, 58, 46, -1, -0.8, -0.22, 31, 0.87],
+  [13, 81, 69, 0.81, -1, 0.53, -7, 0.79],
+  [-16, 0, 33, 0, 19, 0, 25],
+  [17, 0, -29, 42, 78, 0, 65]
+)
 const grab = pose(
   [-2, 53, 2, 21, 9, 2],
   [59, 18, -3],
@@ -235,24 +247,6 @@ const tuck = pose(
   [24, 49, 41, 1, -0.79, 0.22, 14, 0.53],
   [-17, 18, 12, 41, -17, -8, -23],
   [17, 12, 9, 49, 22, 8, 29]
-)
-const folded = pose(
-  [1, 39, 1, 7, 17, 2],
-  [54, 13, -2],
-  [76, 4, -2],
-  [-24, 25, 34, -1, -0.33, 0.23, -7, 0.41],
-  [29, 26, 26, 0.93, -0.59, 0.23, 18, 0.37],
-  [-17, 19, 11, 51, -11, -6, -27],
-  [17, 41, 24, 22, 18, 9, 26]
-)
-const tossed = pose(
-  [3, 42, 4, -9, 4, 9],
-  [-17, -19, 11],
-  [-19, -18, 26],
-  [-38, 54, -41, -0.82, -0.43, -0.33, 16, 0.91],
-  [35, 14, -3, 0.82, -0.58, -0.34, 6, 0.87],
-  [-17, 7, 56, -26, -18, -12, -24],
-  [19, 9, 48, 31, 22, 17, 36]
 )
 const floating = pose(
   [1, 69, -6, -19, -6, 7],
@@ -292,10 +286,7 @@ const salute = pose(
 )
 
 export function tossedBy(out: Frame, age: number) {
-  const t = clamp(age / 16)
-  read(out, grab, folded, ramp(0, 0.27, t))
-  towards(out, tossed, ramp(0.38, 0.93, t))
-  return 157 * ramp(0.03, 0.93, t)
+  return carried(out, age)
 }
 export function aider(out: Frame, t: number) {
   read(out, kneel)
@@ -404,7 +395,7 @@ const recalled = empty(),
 function legacy(
   out: Frame,
   f: Fighter,
-  stroke: 'jab' | 'cross' | 'kick' | 'heavy' | 'sweep',
+  stroke: 'jab' | 'kick' | 'heavy' | 'sweep',
   pre: number,
   post: number,
   air = false
@@ -506,7 +497,15 @@ function track(out: Frame, cue: Cue, range: number, rise: number) {
   if (cue.point === 'boot') out[6][6] += 18 * close
   if (cue.point !== 'elbow' && cue.point !== 'shoulder') {
     if (range < 123) {
-      const hit = clamp(range - (cue.point === 'boot' ? 6 : 9), 43, 113)
+      const hit = clamp(range - (cue.point === 'boot' ? 17 : 10), 43, 113)
+      // Let the shoulder follow the jab at its maximum simulation reach.
+      // Keep the arm lengths invariant even on the last pixel of contact.
+      if (cue.arc === 'jab') {
+        const reach = clamp((range - 94) / 21) * k
+        out[0][2] += 8 * reach
+        out[1][0] += 5 * reach
+        target[1] -= 3 * reach
+      }
       target[2] = mix(target[2], Math.min(target[2], hit), k)
     }
     if (cue.arc !== 'dive') target[1] += k * clamp(rise, -63, 43)
@@ -537,23 +536,19 @@ export function strike(out: Frame, cue: Cue, f: Fighter, range: number, rise: nu
     if (s.landed || s.hit.size) {
       towards(out, overhead, ramp(0, 8, at))
       towards(out, slam, ramp(8, 17, at))
-      out[3][2] -= 9 * Math.sin(at * 0.26)
-      out[4][1] += 12 * bell(1, 6, 9, at)
-      // The controller flips facing at tick 33. Recover through the same
-      // heading so the foot pivot remains continuous across that change.
-      if (s.hit.values().next().value?.fall ? at >= 25 : tick >= 33) read(out, rest)
-      else if (at > 17) {
-        const w = ramp(17, 25, at)
-        towards(out, rest, w)
-        out[0][4] += 180 * w
-        out[1][1] += 180 * w
-        out[2][1] += 180 * w
-        for (const j of [3, 4, 5, 6]) out[j][2] *= 1 - 2 * w
-        for (const j of [5, 6] as const) {
-          out[j][4] += 180 * w
-          out[j][6] += 180 * w
-        }
+      const other = s.hit.values().next().value
+      const age = other?.grabbed?.age ?? (other?.fall?.kind === 'throw' ? other.death : at)
+      if (age <= 16) {
+        lift(out, f, age)
+        // Put the lead knee round the shoulder and catch the weight on
+        // the other heel. The back foot remains a pivot through the lift.
+        out[5][0] = mix(out[5][0], 17, ramp(7, 14, age))
+        out[6][0] = mix(out[6][0], -16, ramp(11, 17, age))
+        out[5][1] += 16 * bell(6, 10, 13, age)
+        out[6][1] += 11 * bell(12, 14, 17, age)
       }
+      cue.turn = 1 - ramp(17, 25, at)
+      if (at >= 17) read(out, release, rest, ramp(17, 26, at))
     } else towards(out, rest, ramp(0.15, 0.83, post))
   } else if (f.skill === 'roll') {
     const t = clamp(at / 14)
@@ -611,22 +606,9 @@ export function strike(out: Frame, cue: Cue, f: Fighter, range: number, rise: nu
     cue.turn = ramp(0.35, 0.91, pre) * (1 - ramp(10, 18, at))
   } else if (s.move === 'jab' || s.move === 'cross') {
     const jab = s.move === 'jab'
-    legacy(out, f, s.move, pre, post)
+    box(out, f, jab, pre, post)
     cue.arc = s.move
     cue.point = jab ? 'lead' : 'rear'
-    const hand = out[jab ? 3 : 4]
-    const strike = bell(0.54, 0.98, 1.61, cycle)
-    if (id === 0 && jab) hand[7] += 0.84 * strike
-    if (id === 1) {
-      out[0][1] -= 6 * strike
-      out[1][0] += 7 * strike
-      hand[1] -= (jab ? 15 : 4) * strike
-    }
-    if (id === 2) {
-      hand[6] += 42 * strike
-      hand[7] += (jab ? 0.21 : 0.73) * strike
-      out[0][2] += 3 * strike
-    }
   } else if (id === 4) {
     legacy(out, f, 'heavy', pre, post)
     cue.arc = 'smash'
@@ -653,5 +635,6 @@ export function strike(out: Frame, cue: Cue, f: Fighter, range: number, rise: nu
     cue.point = 'boot'
     cue.arc = 'roundhouse'
   }
+  accent(out, cue, f, at)
   track(out, cue, range, rise)
 }

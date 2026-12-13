@@ -123,7 +123,9 @@ export function bindControls(playing: () => boolean, changed: () => void) {
     document.querySelectorAll<HTMLElement>('[data-bit]').forEach((el) =>
       el.classList.toggle(
         'pressed',
-        active.some((v) => !!(v & Number(el.dataset.bit)))
+        active.some((v) =>
+          v === 48 || el.dataset.bit === '48' ? v === Number(el.dataset.bit) : !!(v & Number(el.dataset.bit))
+        )
       )
     )
     changed()

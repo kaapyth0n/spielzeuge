@@ -64,7 +64,8 @@ export function exposure(scene: Scene, source: SkinnedMesh, f: Fighter) {
   return {
     draw(t: number, cue: Cue) {
       const roll = cue.arc === 'roll'
-      const enabled = roll || cue.arc === 'dash' || (f.skill === 'super' && f.swing && cue.arc !== 'none')
+      const enabled =
+        roll || f.swing?.signature || cue.arc === 'dash' || (f.skill === 'super' && f.swing && cue.arc !== 'none')
       if (!enabled) {
         for (const s of sheets) s.body.visible = false
         return

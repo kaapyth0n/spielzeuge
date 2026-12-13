@@ -168,6 +168,7 @@ export function streetPerformance(r: Body, id: number, bones: Bone[], live: Retu
     trails?.clear()
     for (const { shoulder } of r.limbs) shoulder.position.z = 0
     if (face) {
+      if (id >= 3 && id <= 5) face.jaw.rotation.x = 0
       for (const b of face.brows) b.rotation.z = 0
       for (const { hand } of r.limbs)
         if (hand) {
@@ -325,6 +326,16 @@ export function streetPerformance(r: Body, id: number, bones: Bone[], live: Retu
       if (face) {
         const shut = move === 'down' && progress > 0.135 && (v.ko || progress < 0.67)
         setLids(eyes, face, shut ? 0.041 : hurt(move) ? 0.42 : move === 'charge' ? 0.64 : 0.83)
+        // The jaw of each street mask is a hinged plate. Its opening
+        // peaks with the attack, then settles quietly during recovery.
+        if (id >= 3 && id <= 5) {
+          const accent = strike(move)
+            ? 1 - ramp(0, 0.26, Math.abs(progress - contactOf(v)))
+            : hurt(move) && !shut
+            ? 1 - progress
+            : 0
+          face.jaw.rotation.x = accent * (id === 5 ? 0.167 : id === 3 ? 0.113 : 0.063)
+        }
         for (let i = 0; i < 2; i++) face.brows[i].rotation.z = (i ? 1 : -1) * (hurt(move) ? -0.13 : 0.11)
       }
       // The roots follow the head; the ends follow torso acceleration a

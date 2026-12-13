@@ -25,9 +25,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Зона отчуждения', 'Sperrzone', 'Exclusion zone'),
     line('Уличная драка', 'Straßenkampf', 'Beat ’em up'),
     line(
-      'Выдержи три волны. A серия · B контрудар на жёлтой вспышке. Удерживай B рядом с павшим другом. Приёмы в паузе.',
-      'Drei Wellen. A Kombo · bei Gelb B zum Kontern. Halte B neben einem gefallenen Partner. Techniken im Pausenmenü.',
-      'Survive three waves. A combo · B counter on yellow. Hold B by a downed partner to revive. See moves in pause.'
+      'Выдержи три волны. A серия · B контрудар на жёлтой вспышке. Удерживай B рядом с павшим другом. После попадания отпусти A и нажми B.',
+      'Drei Wellen. A Kombo · bei Gelb B zum Kontern. Halte B neben einem gefallenen Partner. Nach Treffer A loslassen, B drücken.',
+      'Survive three waves. A combo · B counter on yellow. Hold B by a downed partner to revive. After a hit, release A and tap B.'
     ),
   ],
   side: [
@@ -52,9 +52,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Стальной круг', 'Stahlring', 'Steel ring'),
     line('Файтинг', 'Duell', 'Fighting'),
     line(
-      'Два раунда до победы. A серия · B рывок · ↓ на жёлтый, ↑ на красный. Полный заряд и A+B дают три удара. Список приёмов в паузе.',
-      'Gewinne zwei Runden. A Kombo · B Sprint · ↓ bei Gelb, ↑ bei Rot. Volle Energie und A+B für drei Treffer. Techniken im Pausenmenü.',
-      'Win two rounds. A combo · B rush · ↓ on yellow, ↑ on red. A+B at full charge for three hits. Pause for the move list.'
+      'Два раунда до победы. A серия · B рывок · ↓ на жёлтый, ↑ на красный. Полный заряд и A+B дают три удара. После попадания A → B.',
+      'Gewinne zwei Runden. A Kombo · B Sprint · ↓ bei Gelb, ↑ bei Rot. Volle Energie und A+B für drei Treffer. Nach Treffer A → B.',
+      'Win two rounds. A combo · B rush · ↓ on yellow, ↑ on red. A+B at full charge for three hits. On hit, A → B.'
     ),
   ],
   top: [

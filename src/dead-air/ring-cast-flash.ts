@@ -1,3 +1,4 @@
+import { armored } from './street-skill'
 import { Color, Vector3, type Bone, type Scene } from 'three'
 import { bell, clamp, mix, ramp } from './actors-pose'
 import type { Body } from './actors-motion'
@@ -7,6 +8,7 @@ import { brush, type Trace } from './ring-cast-brush'
 
 type Beat = NonNullable<ReturnType<ReturnType<typeof performance>>>
 const tau = Math.PI * 2
+const metal = new Color(0xc69cff)
 const azure = new Color(0x49efff),
   gold = new Color(0xffbf39),
   ivory = new Color(0xfffce6),
@@ -33,6 +35,7 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
   const hand = new Vector3(),
     crest = new Vector3(),
     bonePoint = new Vector3(),
+    contact = new Vector3(),
     flash = new Vector3()
   let stamp = -99,
     step = -99,
@@ -89,7 +92,20 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
     const draw = cue.pre
     const amount = ramp(0.09, 0.47, draw) * (1 - ramp(0.58, 0.93, draw))
     if (amount < 0.01) return
-    const a = amount * (superMove ? 1 : cue.charge * 0.75)
+    const a = amount * (superMove ? 1 : cue.charge * (f.ai ? 1.07 : 0.75))
+    if (f.ai && f.swing?.volley) {
+      const n = f.swing.volley
+      const color = n === 1 ? gold : hot
+      for (let j = 0; j < n; j++) {
+        const d = 0.39 + 0.115 * j
+        const part: Trace = (out, k, w) => {
+          const q = k * 5.31 + t * 0.076
+          out.set(hand.x + (d + w) * Math.cos(q), hand.y + (d + w) * Math.sin(q), hand.z - 0.04)
+        }
+        band(part, color, a, 0.03, 0, 0, 1)
+        band(part, ivory, a * 0.89, 0.009, 0.02, 0.11, 0.92)
+      }
+    }
     pool(hand.x, hand.y, hand.z, 0.33, 0.32, tint, 0.47 * a)
     star(hand, pale, 0.65 * a, 0.16 + Math.sin(t * 0.61) * 0.05, t * 0.061, 4)
     for (let j = 0; j < 2; j++) coil(hand, tint, 0.28 - 0.07 * j, t * 0.23 + j * Math.PI, a, 1)
@@ -108,7 +124,9 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
     const counter = f.swing?.counter
     const col = counter ? gold : tint
     const k = ramp(0, 11, age)
-    const size = (counter ? 0.39 : f.skill === 'super' && beat.cue.beat === 2 ? 0.41 : 0.28) * (0.78 + 0.42 * k)
+    const size =
+      (f.swing?.signature ? 0.44 : counter ? 0.39 : f.skill === 'super' && beat.cue.beat === 2 ? 0.41 : 0.28) *
+      (0.78 + 0.42 * k)
     star(flash, col, 1 - ramp(0, 6, age), size, 0.17 + beat.cue.beat * 0.4, 9)
     const bloom: Trace = (p, u, w) => {
       const a = 0.27 + u * 5.79
@@ -117,6 +135,30 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
     }
     band(bloom, col, 0.71 * (1 - k), 0.03, 0, 0, 0.81, 26)
     band(bloom, ivory, 0.93 * (1 - k), 0.013, 0.018, 0.34, 1, 19)
+  }
+  // A segmented lilac shell identifies the exact protected frames. It
+  // follows the chest on a lunge; the yellow timing cue stays independent.
+  function armor(beat: Beat, t: number) {
+    if (!armored(f)) return
+    const light = beat.shield * beat.damage
+    const p = locate(bonePoint, r.chest, 0, 20, 5, 0.31)
+    const w = f.id === 4 ? 0.47 : 0.36
+    const turn = Math.sin(t * 0.21) * 0.015
+    for (let i = 0; i < 3; i++) {
+      const trace: Trace = (q, u, d) => {
+        const a = (i - 1) * 0.68 + (u - 0.5) * 0.57 + turn
+        const reach = w + d
+        q.set(p.x + reach * Math.cos(a), p.y + reach * 1.35 * Math.sin(a), p.z - 0.03)
+      }
+      band(trace, metal, 0.27 + light * 0.43, 0.077, 0, 0, 1, 7, 0.16)
+      band(trace, metal, 0.92, 0.032, 0.011, 0, 1, 7, 0.16)
+      band(trace, ivory, 0.93, 0.011, 0.036, 0.03, 0.91, 6, 0.12)
+    }
+    if (light) {
+      p.x += w
+      p.z = 0.49
+      star(p, metal, light, 0.3, 0.38, 6)
+    }
   }
   function pressure(beat: Beat, t: number) {
     const { cue, damage } = beat
@@ -168,7 +210,7 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
   function stream(beat: Beat, t: number) {
     const { cue } = beat
     const roll = cue.arc === 'roll'
-    const dash = cue.arc === 'dash'
+    const dash = cue.arc === 'dash' || (f.swing?.signature && f.skill === 'elbow')
     const s = f.swing
     if (!s || (!roll && !dash && f.skill !== 'super')) return
     const at = s.tick - s.wind
@@ -239,6 +281,10 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
       }
       out.set(x, Math.max(0.038, y + (z - 0.45) * slope), z)
     }
+    if (f.swing?.signature) {
+      band(path, pale, pulse * 0.8, 0.014, -width * 1.78, k * 0.68, 0.95)
+      band(path, tint, pulse * 0.74, 0.027, width * 1.4, k * 0.54, 0.89)
+    }
     paint(path, width, pulse * (wide ? 0.91 : 0.86), k * 0.58, 1, wide ? 28 : 17)
   }
   function eclipse(t: number, amount: number, boss: boolean) {
@@ -287,7 +333,7 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
     }
   }
   return {
-    draw(t: number, beat: Beat) {
+    draw(t: number, beat: Beat, offset: number) {
       const { cue, change, mirror } = beat
       mesh.position.copy(root.position)
       mesh.scale.set(root.scale.x * f.dir, root.scale.y, root.scale.z)
@@ -306,13 +352,14 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
       const s = f.swing
       if (cue.point === 'boot') locate(hand, rear.ankle, 0, -6, 16)
       else if (cue.point === 'elbow') locate(hand, rear.elbow)
-      else if (cue.point === 'shoulder') locate(hand, lead.wrist, 0, -7)
+      else if (cue.point === 'shoulder') locate(hand, lead.shoulder, 0, 1, 7)
       else locate(hand, (cue.point === 'lead' ? lead : rear).wrist, 0, -8)
       if (cue.post <= 0 || !crest.lengthSq()) crest.copy(hand)
       if (s && s.hit.size > hits && cue.arc !== 'grip' && cue.arc !== 'none' && cue.pre > 0.93) {
         flash.copy(hand)
-        flash.x += 0.057
-        flash.z = 0.63
+        contact.x = root.position.x + offset / (duel ? 90 : 54) + (hand.x + 0.029) * f.dir * root.scale.x
+        contact.y = root.position.y + hand.y * root.scale.y
+        contact.z = root.position.z + 0.61 * root.scale.z
         stamp = t
         hits = s.hit.size
       }
@@ -320,9 +367,21 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
         if (f.fury) eclipse(t, 0.74 + 0.21 * Math.sin(t * 0.16), true)
         else if (f.skill === 'super' && s) eclipse(t, cue.charge, false)
         if (cue.arc !== 'none' && cue.arc !== 'parry') charge(beat, t)
+        armor(beat, t)
         pressure(beat, t)
         stream(beat, t)
         slash(beat)
+        const grip = f.skill === 'throw' && s?.landed
+        if (grip) {
+          const age = s.tick - s.wind
+          const amount = bell(0, 8, 17, age)
+          const shape: Trace = (v, u, w) => {
+            const a = (0.035 + 0.93 * u) * Math.PI
+            v.set((0.85 + w) * Math.cos(a), 0.8 + (1.15 + w) * Math.sin(a), -0.46 + 0.22 * u)
+          }
+          paint(shape, s.signature ? 0.103 : 0.062, amount * 0.79, clamp((age - 9) / 15), clamp((age + 1) / 14))
+          if (age < 7) star(hand, pale, 1 - ramp(1, 7, age), 0.17, 0.77, 5)
+        }
         ground(beat, t)
         if (f.touched || (f.call?.kind === 'save' && f.call.life > 18)) {
           for (let j = 0; j < 7; j++) {
@@ -332,7 +391,14 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
           }
         }
       }
-      detonate(t, beat)
+      if (t - stamp <= 10) {
+        flash.copy(contact).sub(root.position)
+        flash.x -= offset / (duel ? 90 : 54)
+        flash.divide(mesh.scale)
+        flash.y += (0.61 - flash.z) * slope
+        flash.z = 0.61
+        detonate(t, beat)
+      }
       b.finish()
     },
     dispose: b.dispose,

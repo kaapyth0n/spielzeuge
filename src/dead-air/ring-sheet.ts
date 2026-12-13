@@ -3,7 +3,7 @@ import type { Fighter } from './street-fight'
 
 // A single, optional sheet for machines without WebGL. Each pose has a
 // fixed anchor at the moving root, so both renderers share the same flight.
-export const cell = { width: 158, height: 184, x: 79, y: 123, scale: 1.04, columns: 12 }
+export const cell = { width: 158, height: 184, x: 79, y: 123, scale: 1.04, columns: 18 }
 export const sequence = {
   stagger: [0, 0.34],
   sweep: [0, 0.33, 0.54],
@@ -16,6 +16,9 @@ export const sequence = {
   toss: [-5, 0, 4, 8, 11, 15, 18, 22],
   upper: [0, 4, 10],
   low: [0, 4, 10],
+  held: [0, 3, 6, 8, 11, 14, 16],
+  offer: [4, 9, 15, 21, 28, 34, 41, 49, 56, 66, 79, 98],
+  turn: [4, 13, 19],
 }
 type Clip = keyof typeof sequence
 export const poses = (Object.keys(sequence) as Clip[]).flatMap((name) => sequence[name].map((at) => ({ name, at })))
@@ -35,6 +38,11 @@ function index(name: Clip, at: number) {
 }
 
 function frame(f: Fighter, remaining: number) {
+  if (f.graceBeat) {
+    const roll = f.id === 5 && f.fall?.direction === f.graceSide && f.graceBeat < 23
+    return index(roll ? 'turn' : 'offer', f.graceBeat)
+  }
+  if (f.grabbed) return index('held', f.grabbed.age)
   if (f.hp) {
     const s = f.swing
     if (s) {
@@ -57,6 +65,35 @@ function frame(f: Fighter, remaining: number) {
   return index(kind === 'sweep' ? 'sweep' : 'stagger', t)
 }
 
+// Keep the little tape attached to the baked wrist even on machines that
+// cannot open a WebGL context. Transfer to the receiving hand at frame 48.
+function label(c: Ctx, f: Fighter, t: number) {
+  const giving = f.id === 5
+  if (t <= 14 || giving !== t < 48) return
+  const lift = Math.max(0, Math.min(1, (t - 18) / 20))
+  const take = Math.max(0, Math.min(1, (t - 49) / 7))
+  const cradle = Math.max(0, Math.min(1, (t - 56) / 21))
+  const x = giving ? 12 + 17 * lift : 35 - 11 * take - 8 * cradle,
+    y = giving ? 20 + 11 * lift : 38 + 9 * take + 3 * cradle
+  c.save()
+  c.translate(x, -y)
+  c.rotate(giving ? 0.17 : -0.13)
+  if (t > 35 && t < 52) {
+    c.fillStyle = '#ffbe4838'
+    c.beginPath()
+    c.arc(0, 0, 9, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.fillStyle = '#ffd064'
+  c.fillRect(-5, -3, 10, 6)
+  c.fillStyle = '#2e1728'
+  c.fillRect(-4, -2, 8, 3)
+  c.fillStyle = '#e3fff8'
+  c.fillRect(-3, -1, 2, 1.5)
+  c.fillRect(1, -1, 2, 1.5)
+  c.restore()
+}
+
 export function finishSheet() {
   let img: HTMLImageElement | undefined
   return {
@@ -64,7 +101,7 @@ export function finishSheet() {
       if (img || typeof Image === 'undefined') return
       img = new Image()
       img.decoding = 'async'
-      img.src = '/dead-air/actors/ring.webp?cast=12'
+      img.src = '/dead-air/actors/ring.webp?cast=16'
     },
     draw(c: Ctx, f: Fighter, unit: number, remaining: number) {
       const { x, y, width, height, columns, scale } = cell
@@ -76,7 +113,8 @@ export function finishSheet() {
       c.save()
       c.imageSmoothingEnabled = true
       c.translate(f.x, f.y)
-      c.scale(f.dir * size, size)
+      const side = f.graceBeat === 0 && f.id === 5 && f.fall ? -f.fall.direction : f.dir
+      c.scale(side * size, size)
       if (!f.z) {
         c.save()
         c.scale(1, -0.28)
@@ -105,6 +143,7 @@ export function finishSheet() {
         width,
         height
       )
+      if (f.graceBeat) label(c, f, f.graceBeat)
       c.restore()
       return true
     },

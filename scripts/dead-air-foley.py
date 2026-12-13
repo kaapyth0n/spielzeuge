@@ -290,6 +290,42 @@ def neighbours():
     bass.save('cable', .92)
 
 
+def ring():
+    # Buckle creak, sleeves pulled taut, feet sliding on wet concrete.
+    start=Stage(.42)
+    start.wind(.002,.25,195,460,.029,.063,-.17,64)
+    start.wind(.032,.19,945,2850,.042,.062,.14,42)
+    start.wind(.073,.29,365,716,.028,.052,.23,28)
+    start.plate(.084,.107,426,.025,.19)
+    start.thump(.089,.49,187,94,.025,.046)
+    start.room(.18,.16)
+    start.save('brace')
+    # A sweeping flank pass, a low body check and a rising two-note kick.
+    for i,name in enumerate(['slipstream','catapult','swallow']):
+        s=Stage(.85)
+        s.wind(.005,.46,160,601,.021,.063,-.27,37)
+        s.wind(.051,.16,939,3741,.063,.071,-.33,30)
+        if i==0:
+            for j in range(10):
+                s.wind(.023*j,.27,174+59*j,1033+170*j,.023,.052,(j-4)*.148,23)
+            s.thump(.162,.45,460,100,.032,.107,.36)
+        if i==1:
+            s.plate(.078,.38,268,.073,-.33)
+            s.thump(.082,.83,264,78,.028,.098)
+            s.thump(.146,.56,163,53,.037,.123,.27)
+            s.wind(.116,.26,116,590,.011,.087,.33,17)
+            s.wind(.192,.24,380,1642,.024,.054,.43,30)
+        if i==2:
+            for j,f in enumerate((220,330)):
+                t=.05+.086*j
+                v=axis(.53)
+                s.put(t,.23*np.sin(TAU*(v*f+.83*np.exp(-30*v)))*env(v,.014,.119),j*.55-.28)
+                s.wind(t,.24,270+510*j,1211+1132*j,.025,.058,j*.61-.28,44)
+                s.thump(t,.54,270,120,.018,.052)
+        s.room(.17,.18)
+        s.save(name,.78)
+
+
 if __name__ == "__main__":
     seam()
     detonation()
@@ -310,3 +346,4 @@ if __name__ == "__main__":
     taps.room(.127, .19)
     taps.save("taps")
     neighbours()
+    ring()

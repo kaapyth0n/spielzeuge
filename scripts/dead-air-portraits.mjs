@@ -19,7 +19,7 @@ const lines = ['Идём домой. Я вижу огни!', 'Wir sind da. Siehs
 const casts = []
 const range = (a) => Math.max(...a) - Math.min(...a)
 const loss = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length
-function inspect(actor, name) {
+function inspect(actor, name, mask) {
   const skin = actor.body.pelvis.parent
   const { geometry: g, skeleton } = skin
   const { skinIndex, skinWeight, uv, position } = g.attributes
@@ -50,7 +50,19 @@ function inspect(actor, name) {
       assert.equal(skeleton.bones[skinIndex.getY(i)], actor.body.pupils)
     }
   }
-  if (actor.body.face) {
+  if (mask !== undefined) {
+    // All three masks have an articulated jaw and a shutter or eyelid.
+    // Only the open helmet exposes a human iris. None exposes lips.
+    const { face, eyes } = actor.body
+    assert.ok(face && used.has(face.jaw), name + ' / hinged mask')
+    assert.ok(used.has(eyes), name + ' / aperture')
+    if (mask === 3) assert.ok(eye > 120, name + ' / iris patch')
+    if (mask !== 4)
+      assert.ok(
+        face.brows.every((b) => used.has(b)),
+        name + ' / brow'
+      )
+  } else if (actor.body.face) {
     assert.ok(eye > 120, name + ' iris patch')
     const { jaw, upper, lower, brows, corners } = actor.body.face
     for (const bone of [jaw, upper, lower, ...brows, ...corners]) assert.ok(used.has(bone), name + ' / ' + bone.name)
@@ -119,7 +131,7 @@ for (const id of faces) {
 for (const id of [3, 4, 5]) {
   for (const make of [actors.createFighter, actors.createActor]) {
     const actor = make(id)
-    inspect(actor, make.name + ' ' + id)
+    inspect(actor, make.name + ' ' + id, make === actors.createFighter ? id : undefined)
     actor.dispose()
   }
 }

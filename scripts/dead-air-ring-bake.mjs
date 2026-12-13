@@ -87,8 +87,17 @@ try {
       for (const [j, { name, at }] of poses.entries()) {
         const ticks = duration[name]
         const won = name === 'win'
+        const give = name === 'offer' || name === 'turn'
+        const held = name === 'held'
+        const partner = fighter(1, 1, 100, 390, 269, false)
+        partner.dir = -1
         const attack = { toss: 'throw', upper: 'uppercut', low: 'sweep' }[name]
-        f.hp = won || attack ? 100 : 0
+        f.hp = won || attack || held || (give && id !== 5) ? 100 : 0
+        f.grabbed = held ? { by: partner, age: at } : undefined
+        f.graceBeat = give ? at : undefined
+        f.graceSide = 1
+        f.graceX = 390
+        f.graceY = 269
         f.swing = f.skill = undefined
         if (attack) {
           windUp(f, attack)
@@ -99,6 +108,14 @@ try {
         f.stand = name === 'stand' ? at : 0
         f.death = f.hp ? 0 : name === 'stand' ? 80 : name === 'rest' ? ticks + at : ticks * at
         f.z = !f.hp && f.death < ticks ? 54 : 0
+        if (give && !f.hp) {
+          f.fall = { kind: 'stagger', duration: 17, direction: name === 'turn' ? 1 : -1 }
+          f.death = 64
+        }
+        if (held) {
+          partner.x = f.x + 46 * Math.cos((at * Math.PI) / 16)
+          f.z = 12 + 60 * Math.sin((at * Math.PI) / 16)
+        }
         const elapsed = 100 + j * 24
         play([f], elapsed, won ? f : undefined, won ? 82 - at : 0)
         ink.update(f, elapsed, 0, 0, 0, 0)

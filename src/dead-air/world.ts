@@ -305,6 +305,13 @@ export function locateRecord(i: number) {
 export const partner = () => game.p.out
 export const strollLabel = (id: number) => inviteWalk(game, id)
 export const walkWith = (id: number) => game.stroll(id)
+export function rememberHand() {
+  if (p.lifted) return
+  p.lifted = true
+  try {
+    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
+  } catch {}
+}
 export function fieldWin() {
   if (site >= 0) {
     game.win(site)

@@ -39,10 +39,11 @@ export function corner(
     path(c, '#38243d', 49, 33, 179, 33, 175, 40, 45, 40)
     const p = f.charge * 1.3
     path(c, full ? white : f.charge >= 24 ? gold : rose, 49, 33, 49 + p, 33, 45 + p, 40, 45, 40)
-    for (const n of [14, 24, 50, 75]) {
+    for (const n of [14, 24, 36, 50, 75]) {
       const x = 49 + n * 1.3
       path(c, '#281333ca', x, 33, x + 1, 33, x - 3, 40, x - 4, 40)
     }
+    path(c, '#ff93cd', 94, 41, 98, 41, 96, 44)
     box(c, '#ffffff44', 201, 34, 41, 5)
     box(c, f.dash ? '#9282af' : blue, 201, 34, 41 * (1 - f.dash / 90), 5)
     if (f.strain) {
@@ -69,12 +70,12 @@ export function corner(
   }
   path(c, '#09061ae6', 274, 4, 366, 4, 346, 45, 294, 45)
   path(c, gold, 294, 44, 346, 44, 345, 46, 295, 46)
-  const caption = dojo ? dojo.page + 1 + '/9' : stage
+  const caption = dojo ? dojo.page + 1 + '/10' : stage
   text(c, caption, 320, 14, gold, 11)
   text(c, dojo ? (dojo.good ? '✓' : '∞') : String(clock), 320, 32, dojo?.good ? blue : clock < 10 ? rose : white, 21)
   if (dojo) {
-    for (let i = 0; i < 9; i++) {
-      const x = 267 + i * 12
+    for (let i = 0; i < 10; i++) {
+      const x = 260 + i * 12
       box(c, '#120929d4', x, 49, 12, 6)
       box(c, dojo.passed & (1 << i) ? blue : i === dojo.page ? gold : '#63486d', x + 2, 50, 9, 4)
     }

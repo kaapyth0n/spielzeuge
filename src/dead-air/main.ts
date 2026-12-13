@@ -1,3 +1,5 @@
+import { quickTip } from './ring-coach'
+import { styleName, styleHint } from './ring-style'
 import { pawLoadout } from './ginger-link'
 import { kitAction, kitPanel } from './kit-ui'
 import '@fontsource/russo-one/latin-400.css'
@@ -22,6 +24,7 @@ import {
   portBack,
   portAction,
   fieldWin,
+  rememberHand,
   quitPort,
   resetInput,
   runPort,
@@ -34,6 +37,7 @@ import { streets } from './streets'
 import { races, type Race } from './races'
 import { Feed } from './race-feed'
 import { Cassette } from './race-vhs'
+import { FilmRoom } from './ring-player'
 import { LastFrame } from './last-frame'
 import { club, stamp } from './race-lap'
 import { shoot } from './shoot'
@@ -98,6 +102,7 @@ const stage = $('#stage')
 const feed = new Feed()
 const film = new Cassette()
 const still = new LastFrame()
+const bout = new FilmRoom(() => render())
 let clubTrack = true
 let pair = false
 let redLine = false
@@ -134,7 +139,9 @@ function toggleTeam() {
 let fighter = 0
 const isRing = () => selected === 'brawl' || selected === 'duel'
 function movesHelp() {
+  const player = session === 'local' ? fighter : online() ? wire.room?.slot ?? 0 : tape.hero
   return `<div class="moves-help">
+  <span>A → B　${styleName(player, lang)} · 36</span><span>${styleHint(player, lang)}</span>
   <span>↑ + A　${t('Апперкот → ещё A', 'Aufwärtshaken → A', 'Launcher → A')}</span>
   <span>↓ + A　${t('Подсечка', 'Feger', 'Sweep')}</span>
   <span>→ + B　${t('Бросок вблизи', 'Nahwurf', 'Throw up close')}</span>
@@ -544,7 +551,8 @@ function card(button: string, n: number) {
       ? clubPick()
       : isRing() && screen === 'arcade'
       ? `<div class="ring-pick">${
-          btn('fighter', 'P1 · ' + who(fighter) + ' ↻') + btn('gym', t('Тренировка', 'Training', 'Training'))
+          btn('fighter', 'P1 · ' + who(fighter) + ' · ' + styleName(fighter, lang) + ' ↻') +
+          btn('gym', t('Тренировка', 'Training', 'Training'))
         }</div>`
       : ''
   }${button}
@@ -637,7 +645,7 @@ function playing() {
     t('Карта и вызов группы', 'Karte und Ruf', 'Map and rally'),
   ]
   const button = (bit: number, label: string) =>
-    `<button data-bit="${bit}" aria-label="${names[Math.log2(bit)]}" ${
+    `<button data-bit="${bit}" aria-label="${bit === 48 ? 'A + B' : names[Math.log2(bit)]}" ${
       selected === 'surge' && (bit === 16 || bit === 32)
         ? 'data-call="' + (bit === 16 ? t('Рывок', 'Sprint', 'Dash') : t('Щит', 'Schild', 'Shield')) + '"'
         : ''
@@ -651,7 +659,7 @@ function playing() {
     <div class="pad">
       <div class="dpad">${button(1, '◀')}${button(4, '▲')}${button(8, '▼')}${button(2, '▶')}</div>
       ${selected === 'surge' ? '<div class="surge-call">' + button(64, '⌖') + '</div>' : ''}
-      <div class="ab">${button(32, 'B')}${button(16, 'A')}</div>
+      <div class="ab">${isRing() ? button(48, 'A+B') : ''}${button(32, 'B')}${button(16, 'A')}</div>
     </div>
     ${game?.dojo ? drillNav() : ''}
     <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${game?.dojo ? '' : subtitle()} ${controls(
@@ -744,12 +752,23 @@ function report() {
   </div>`
 }
 function results() {
+  if (bout.active) return bout.markup()
   if (film.active) return film.markup()
   const win = score.won
   const best = Math.max(...score.scores)
   return still.markup(`<section class="panel middle result">
     ${kicker(track()[0][lang])}
-    <h1 data-voice>${win ? t('Победа', 'Gewonnen', 'Victory') : t('Сбой сигнала', 'Signalverlust', 'Signal lost')}</h1>
+    <h1 data-voice>${
+      score.champion !== undefined && score.scores.length > 1
+        ? t(
+            'Победа P' + (1 + score.champion),
+            'P' + (1 + score.champion) + ' gewinnt',
+            'P' + (1 + score.champion) + ' wins'
+          )
+        : win
+        ? t('Победа', 'Gewonnen', 'Victory')
+        : t('Сбой сигнала', 'Signalverlust', 'Signal lost')
+    }</h1>
     ${report()}
     ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
     ${
@@ -771,9 +790,11 @@ function results() {
     ${score.scores
       .map(
         (n, i) =>
-          `<div class="score ${n === best ? 'high' : ''}"><span>P${i + 1} ${
-            online() && wire.room!.slot === i ? '◀' : ''
-          }</span>${score.highlights?.[i] ? `<small>${score.highlights[i][lang]}</small>` : ''}<b>${n}</b></div>`
+          `<div class="score ${
+            (score.champion === undefined ? n === best : score.champion === i) ? 'high' : ''
+          }"><span>P${i + 1} ${online() && wire.room!.slot === i ? '◀' : ''}</span>${
+            score.highlights?.[i] ? `<small>${score.highlights[i][lang]}</small>` : ''
+          }<b>${n}</b></div>`
       )
       .join('')}
     ${hint('+' + bonus + ' XP　 /　 +' + Math.round(bonus * 0.75) + ' ₡')}
@@ -795,6 +816,7 @@ function results() {
         ? btn('reel', icon('cassette') + t('Повтор и фотосъёмка', 'Wiederholung & Fotos', 'Replay and photo mode'))
         : ''
     }
+    ${bout.button()}
     ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
   </section>`)
 }
@@ -833,12 +855,13 @@ function render(reset = false) {
   shell.dataset.screen = screen
   shell.classList.toggle('on-shift', selected === 'surge')
   shell.classList.toggle('has-vhs', film.active)
+  shell.classList.toggle('has-review', bout.active)
   const onDate = screen === 'date' && tape.relations[contact] > 0
   shell.classList.toggle('on-date', onDate)
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
   bar()
   stage.innerHTML = views[screen]()
-  if (screen === 'result') still.print()
+  if (screen === 'result' && !bout.active) still.print()
   if (screen === 'home') frequency.mount()
   const selector = $<HTMLSelectElement>('#match-selector')
   if (selector)
@@ -866,6 +889,7 @@ function render(reset = false) {
   } else preview = undefined
   if (screen !== 'play' && (!preview || selected !== 'drive')) feed.close()
   if (screen === 'play') paint()
+  if (bout.active) bout.showFrame(0)
   if (film.active) film.show(0)
 }
 let portWords = ''
@@ -908,6 +932,7 @@ function go(next: Screen, words = '') {
   hideStereo()
   if (screen === 'home' && next !== 'home') frequency.close()
   if (next !== 'result') still.clear()
+  if (next !== 'result' && next !== 'play') bout.unload()
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'world' && next !== 'world') quitPort()
   if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
@@ -926,7 +951,7 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
   const personal = session === 'local' && count() === 1 && selected === 'drive' && clubTrack
   if (personal) seed = club
   game?.dispose?.()
-  game = make(selected, {
+  const config = {
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
@@ -935,7 +960,10 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
     team: team(),
     seed,
     fx,
-  })
+  }
+  game = make(selected, config)
+  bout.unload()
+  if (isRing()) bout.load(game, selected === 'duel', config)
   film.unload()
   if (selected === 'drive') {
     feed.enter(game, personal, wire.room?.slot)
@@ -948,6 +976,14 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
 function finish(result: Result) {
   lastRace = game && 'race' in game ? (game.race as Race) : undefined
   if (session === 'field' && result.won) fieldWin()
+  if (result.lifted && result.won && selected === 'brawl') rememberHand()
+  if (bout.tape && isRing() && !result.won) {
+    const c = bout.tape.last(bout.tape.slot)
+    if (c?.target === bout.tape.slot) {
+      const tip = (l: typeof lang) => quickTip(c, selected === 'duel', l)
+      result.transmission = { ru: tip('ru'), de: tip('de'), en: tip('en') }
+    }
+  }
   score = result
   const localBest = online() ? result.scores[wire.room!.slot] : Math.max(...result.scores)
   if (game && selected === 'surge') {
@@ -977,6 +1013,7 @@ function advance(input: number[]) {
     return
   }
   game.tick(input)
+  bout.tape?.record(game, input)
   still.step()
   if (selected === 'drive') {
     feed.tick()
@@ -1057,13 +1094,21 @@ function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
   const blocked = !!stereo
-  menuPad.step(screen, inGame(), !!game?.dojo, back, pause, stereo?.pad)
+  menuPad.step(
+    bout.live ? 'play' : screen,
+    inGame() || bout.live,
+    !!game?.dojo,
+    back,
+    bout.live ? () => bout.suspend() : pause,
+    stereo?.pad
+  )
   if ((blocked || stereo) && !online()) {
     requestAnimationFrame(frame)
     return
   }
   if (screen === 'home') frequency.frame(elapsed / 1000)
-  if (film.active) film.show(elapsed)
+  if (bout.active) bout.showFrame(elapsed)
+  else if (film.active) film.show(elapsed)
   else if (screen === 'world') runPort(elapsed)
   else if (screen === 'carriage') lounge.frame(elapsed / 1000)
   else if (inGame()) {
@@ -1161,6 +1206,10 @@ function pause() {
   say(paused ? t('Пауза', 'Pause', 'Pause') : track()[0][lang])
 }
 function back() {
+  if (bout.active) {
+    bout.action('rvexit')
+    return
+  }
   if (film.active) {
     film.stop()
     render()
@@ -1228,6 +1277,11 @@ function action(el: HTMLElement) {
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
   if (screen === 'home' && frequency.action(act, i, render)) return
   if (film.active && film.action(act)) return
+  if (screen === 'result' && act === 'reviewbout') {
+    bout.start(score.won)
+    return
+  }
+  if (bout.active && bout.action(act)) return
   if (screen === 'world' && portAction(raw, label)) return
   if (screen === 'carriage') {
     const quiet = lounge.quiet
@@ -1585,6 +1639,7 @@ function showStereo() {
   if (!online()) feed.quiet()
   clearKeys()
   film.suspend()
+  bout.suspend()
   const host = $('#player')
   host.dataset.online = String(online() && inGame())
   host.hidden = false
@@ -1600,6 +1655,7 @@ shell.addEventListener('click', (event) => {
 })
 shell.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement
+  if (bout.active && input.id === 'rv-find') bout.scrub(input.valueAsNumber)
   if (film.active && input.id === 'vhs-seek') film.scrub(input.valueAsNumber)
   if (input.id === 'code')
     input.value = code = input.value
@@ -1620,12 +1676,13 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault()
     return $('[data-action=radio]')?.click()
   }
+  if (bout.active) bout.key(e)
   if (e.code === 'Escape') back()
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
   if (screen === 'carriage') lounge.key(e)
   if (screen === 'home') frequency.key(e)
 })
-bindControls(() => !stereo && inGame(), publish)
+bindControls(() => !stereo && (inGame() || bout.live), publish)
 window.addEventListener('blur', () => {
   clearKeys()
   publish()
@@ -1636,6 +1693,7 @@ document.addEventListener('visibilitychange', () => {
     feed.quiet()
     lounge.suspend()
     film.suspend()
+    bout.suspend()
     if (inGame() && !online()) pause()
     clearKeys()
     publish()
@@ -1651,6 +1709,7 @@ window.addEventListener('pagehide', () => {
   lounge.dispose()
   feed.close()
   film.stop()
+  bout.close()
   checkpoint()
   clearKeys()
   stop()

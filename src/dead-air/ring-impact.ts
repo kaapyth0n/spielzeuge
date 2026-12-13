@@ -21,6 +21,7 @@ export interface Fall {
 }
 
 export interface Ending {
+  offer?: import('./ring-offer').Offer
   kind: 'round' | 'advance' | 'tape' | 'down' | 'timeout' | 'draw'
   length: number
   target?: Fighter

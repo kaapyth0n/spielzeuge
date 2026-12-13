@@ -60,18 +60,19 @@ try {
     assert.equal((await save()).cash, before + 50)
   }
 
-  async function checkTouchPad() {
+  async function checkTouchPad(combat) {
     // Tap each control before advancing the countdown. Observe the actual
     // pointer handler, including reset on release, in each phone orientation.
-    await page.evaluate(() => {
+    await page.evaluate((combat) => {
       const log = (window.pressLog = [])
       const read = () => {
         log.push(document.querySelector('.pad .pressed')?.dataset.bit)
-        if (log.length === 6) window.removeEventListener('pointerdown', read)
+        if (log.length === (combat ? 7 : 6)) window.removeEventListener('pointerdown', read)
       }
       window.addEventListener('pointerdown', read)
-    })
+    }, combat)
     const bits = ['1', '2', '4', '8', '16', '32']
+    if (combat) bits.push('48')
     for (const bit of bits) await page.locator('[data-bit="' + bit + '"]').tap()
     assert.deepEqual(await page.evaluate(() => window.pressLog), bits)
     assert.equal(await page.locator('.pad .pressed').count(), 0)
@@ -81,10 +82,11 @@ try {
     await click('launch')
     assert.equal(await screen(), 'play')
     if (mobile) {
-      assert.equal(await page.locator('.pad button:visible').count(), 6)
+      const combat = ['idle', 'brawl', 'duel'].includes(mode)
+      assert.equal(await page.locator('.pad button:visible').count(), combat ? 7 : 6)
       const bounds = await page.locator('#game').boundingBox()
       assert.ok(bounds.width >= 300 && bounds.height > 155, 'playfield too small: ' + JSON.stringify(bounds))
-      if (['brawl', 'top', 'drive'].includes(mode)) await checkTouchPad()
+      if (['brawl', 'duel', 'top', 'drive'].includes(mode)) await checkTouchPad(combat)
     }
     if (mode === 'idle') {
       await click('pause')

@@ -1,88 +1,17 @@
+import { mercy, risingAway } from './ring-cast-mercy'
+import { reaction } from './ring-cast-reaction'
+import { hands } from './ring-cast-style'
+import { centre } from './ring-cast-carry'
 import { setLids } from './actors-expression'
 import { collapse } from './ring-cast-impact'
 import { Quaternion, Vector3 } from 'three'
-import { clamp, empty, ramp, mix, read, skeleton, towards, rad, type Frame } from './actors-pose'
+import { clamp, empty, ramp, mix, read, skeleton, towards, rad } from './actors-pose'
 import { sample } from './actors-moves'
 import type { Body } from './actors-motion'
 import type { Fighter } from './street-fight'
 import { aider, clearCue, juggle, stance, strike, tossedBy, winPose, type Cue } from './ring-cast-moves'
 
-// Seed a plant in world space at touchdown. Only the free foot is permitted
-// to move to the next position; the other boot is solved back to the plant
-// even when the actor is weaving away from the camera rather than advancing.
-function steps(r: Body) {
-  const feet = [
-    { x: 0, z: 0, set: false },
-    { x: 0, z: 0, set: false },
-  ]
-  const mesh = r.pelvis.parent!
-  let speed = 0,
-    phase = 0.07,
-    velX = 0,
-    velZ = 0,
-    lastX = 0,
-    lastZ = 0
-  return function walk(frame: Frame, mirror: number, run: boolean, dt: number, reset: boolean, allow: boolean) {
-    const { position, rotation, scale } = r.root
-    const c = Math.cos(rotation.y),
-      s = Math.sin(rotation.y)
-    const dx = position.x - lastX,
-      dz = position.z - lastZ
-    const dist = Math.hypot(dx, dz)
-    const len = dt ? (dist * 60) / dt : 0
-    lastX = position.x
-    lastZ = position.z
-    const k = reset ? 1 : 1 - Math.exp(-0.32 * dt)
-    if (reset || !allow) {
-      speed = 0
-      for (const foot of feet) foot.set = false
-    }
-    if (!allow) return
-    if (dist > 1e-4 && !reset) {
-      velX = mix(velX, dx / dist, k)
-      velZ = mix(velZ, dz / dist, k)
-    }
-    speed = mix(speed, run ? clamp(len, 0, 4.8) : 0, k)
-    const amount = ramp(0.1, 1.22, speed)
-    if (amount < 0.01) {
-      for (const foot of feet) foot.set = false
-      return
-    }
-    const stride = (0.63 + 0.166 * speed) * scale.x
-    phase = (phase + Math.min(dist / stride, 0.32)) % 1
-    const support = clamp(0.64 - 0.042 * speed, 0.43, 0.61)
-    const xScale = scale.x * mesh.scale.x,
-      zScale = scale.z * mesh.scale.z
-    const rhythm = Math.sin(phase * Math.PI * 2)
-    frame[0][1] -= amount * (1.9 + 1.93 * Math.cos(phase * Math.PI * 4))
-    frame[0][0] += amount * rhythm * 3.3
-    frame[1][0] += amount * (0.4 + 5.23 * (velX * s + velZ * c))
-    frame[1][1] += amount * rhythm * 6.2
-    frame[3][2] -= amount * rhythm * 6
-    frame[4][2] += amount * rhythm * 6
-    for (let i = 0; i < 2; i++) {
-      const f = feet[i],
-        leg = frame[i === 0 ? 5 : 6]
-      const u = (phase + i * 0.5) % 1
-      const plant = clamp(u / support)
-      const lift = clamp((u - support) / (1 - support))
-      const offset = (0.5 - plant + ramp(0, 1, lift)) * stride * support * amount
-      const ax = leg[0] * mirror * xScale,
-        az = leg[2] * zScale * (1 - 0.32 * amount)
-      const x = position.x + ax * c + az * s + velX * offset
-      const z = position.z + az * c - ax * s + velZ * offset
-      if (!f.set || u >= support || Math.hypot(f.x - x, f.z - z) > 0.32) {
-        f.x = x
-        f.z = z
-        f.set = u < support
-      }
-      leg[0] = (mirror * ((f.x - position.x) * c - (f.z - position.z) * s)) / xScale
-      leg[2] = ((f.z - position.z) * c + (f.x - position.x) * s) / zScale
-      leg[1] += amount * (6.73 + speed * 2.7) * Math.sin(lift * Math.PI) ** 2
-      leg[3] = mix(leg[3], 21 * Math.sin(lift * Math.PI * 2), amount)
-    }
-  }
-}
+import { footwork } from './ring-cast-footing'
 
 function expression(r: Body, cue: Cue, f: Fighter, t: number, win: boolean) {
   const { eyes, pupils, face } = r
@@ -148,7 +77,8 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
   const id = f.id
   const { root, locks, ends, ribbon, pelvis } = r
   const apply = skeleton(r, id === 1 || id === 5)
-  const step = steps(r)
+  const hitResponse = reaction(f)
+  const step = footwork(r, id)
   const pivot = new Quaternion()
   const u = duel ? 90 : 54,
     sin = duel ? 0.2 : 0.32,
@@ -160,6 +90,7 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     releaseBody = empty()
   const cue = clearCue()
   let last = -Infinity,
+    lastGrace = 0,
     lastHp = f.hp,
     lastStun = 0,
     hurtAt = -99,
@@ -178,16 +109,32 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     angle = 0
   let shield = 0,
     lastBeat = 0
-  function play(field: Fighter[], t: number, victor?: Fighter, transition = 0) {
-    if (t === last) return
+  function play(field: Fighter[], t: number, victor?: Fighter, transition = 0, offset = 0) {
+    const grace = f.graceBeat ?? 0
+    if (t === last && grace === lastGrace) return
+    lastGrace = grace
     const reset = t < last || t - last > 18 || Math.abs(root.position.x - (f.x - 320) / u) > 2.24
     const dt = reset ? 1 : clamp(t - last, 0, 9)
     last = t
     const dead = f.hp <= 0
     const help = f.touched && !duel && !!f.hp ? field.find((g) => !g.hp && g.helper === f.index) : undefined
-    const side = help ? (help.x < f.x ? -1 : 1) : f.dir
+    const s = f.swing
+    const at = s ? s.tick - s.wind : 0
+    const turned = f.skill === 'throw' && s?.landed && at >= 17 && at < 25
+    const side = grace
+      ? f.graceSide ?? f.dir
+      : f.graceBeat === 0 && risingAway(f)
+      ? -f.graceSide!
+      : help
+      ? help.x < f.x
+        ? -1
+        : 1
+      : turned
+      ? -f.dir
+      : f.dir
     const mirror = -side
     const win =
+      f.graceBeat === undefined &&
       !!victor &&
       (f === victor || (!duel && !f.ai && !victor.ai)) &&
       !dead &&
@@ -207,6 +154,7 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     const age = f.call ? 37 - f.call.life : 99
     const deflect = f.call?.kind === 'parry' && age <= 13
     if (lostHp || lastStun < f.stun || (dead && f.death === 0) || (deflect && age === 0)) {
+      hitResponse.impact(field)
       hurtAt = t
       life = f.stun
       shield = (f.call?.kind === 'shield' || deflect) && age < 3 ? 1 : 0
@@ -219,7 +167,6 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     const ahead = aim ? (side * (aim.x - f.x)) / u : 5
     const distance = !aim || Math.abs(f.y - aim.y) > 28 || ahead < -0.12 ? 500 : (ahead * 100) / root.scale.x
     const rise = aim && distance < 155 ? ((aim.z - f.z) * 100) / (u * cos) + (aim.id === 5 ? 18 : 0) : 0
-    const s = f.swing
     Object.assign(cue, clearCue())
     stance(ready, f, t)
     read(frame, ready)
@@ -246,14 +193,10 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
         name = 'trip'
         flat = sample(frame, id, { move: 'down', progress, dt: 0 }, t / 60)
       } else {
-        sample(frame, id, { move: 'hurt', progress, dt: 0 }, t / 60)
+        hitResponse.recoil(frame, timer, progress)
         if (life > 21) {
           frame[2][1] += 12 * Math.sin(timer * 0.31)
           frame[1][2] -= 10 * Math.sin(timer * 0.23)
-        }
-        if (side * f.vx > 0) {
-          frame[1][0] += 48 * (1 - ramp(1, 9, timer))
-          frame[2][0] += 80 * (1 - ramp(1, 9, timer))
         }
       }
     } else if (help) {
@@ -282,6 +225,19 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
       sample(frame, id, { move: 'land', progress: (t - landing) / 9, dt: 0 }, t / 60)
       towards(frame, ready, ramp(4, 9, t - landing))
     }
+    if (name === 'guard' && shield) {
+      const brace = 1 - ramp(0, 9, timer)
+      frame[0][1] -= brace * 8
+      frame[0][2] -= brace * 7
+      frame[1][0] -= brace * 15
+      frame[2][0] -= brace * 11
+      frame[3][2] -= brace * 8
+      frame[4][2] -= brace * 10
+    }
+    if (grace) {
+      mercy(frame, f, grace)
+      flat *= 1 - ramp(5, 35, grace)
+    }
     const ring = f.guard && f.parry > 0 ? f.parry / 15 : 0
     if (guard) cue.charge = 0.29 + 0.5 * ring
     cue.charge = Math.max(cue.charge, 1 - ramp(0, 22, t - healedAt))
@@ -297,7 +253,18 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
       : aimYaw
     root.rotation.y =
       lastDir !== side || reset ? yaw : mix(root.rotation.y, yaw, Math.max(turn, 1 - Math.exp(-dt * 0.41)))
-    step(frame, mirror, f.run, dt, reset, name === 'ready' || name === 'guard')
+    if (s?.signature && f.skill === 'elbow' && s.landed && at >= 10 && at <= 18) {
+      const k = ramp(10, 18, at)
+      root.rotation.y = (at < 14 ? side : -side) * (1 - 2 * k) * 1.21
+    }
+    if (s?.volley === 2 && s.tick <= 8) root.rotation.y = side * (2 * ramp(0, 8, s.tick) - 1) * home
+    if (grace) {
+      const start = risingAway(f) ? -side * 1.52 : root.rotation.y
+      root.rotation.y = mix(start, side * Math.PI * 0.5, ramp(0, risingAway(f) ? 25 : 20, grace))
+    }
+    if (f.grabbed || (f.fall?.kind === 'throw' && f.death < 22))
+      root.rotation.y = mix(root.rotation.y, side * 1.52, 1 - ramp(14, 22, f.death))
+    step.walk(frame, mirror, f.run, dt, reset, name === 'ready' || name === 'guard', offset / u)
     // Keep the angular momentum through the handoff from a shoulder
     // throw to the simulation's free ballistic flight.
     if (lastName === 'thrown' && name === 'float') {
@@ -325,10 +292,29 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
       : 4.7
     const release = reset
       ? 1
-      : Math.max(ramp(0, duration, t - actionAt + (hit ? 1.36 : dt * 0.66)), s ? ramp(0, 0.82, cue.pre) : 0)
+      : Math.max(
+          ramp(0, duration, t - actionAt + (hit ? (name === 'hurt' && hitResponse.lead ? 0.72 : 1.36) : dt * 0.66)),
+          s ? ramp(0, 0.82, cue.pre) : 0
+        )
     if (release < 1) {
       towards(frame, snapshot, 1 - release)
       cue.spin = mix(previousSpin, cue.spin, release)
+    }
+    // Front-facing crossover on a change of side. Let the free boot and
+    // hands wind around their vertical axis before returning to guard.
+    const flip = s?.signature && f.skill === 'elbow' && s.landed ? at - 14 : s?.volley === 2 ? s.tick - 4 : 90
+    if (Math.abs(flip) < 4) {
+      const k = 1 - ramp(0, 4, Math.abs(flip))
+      frame[1][1] *= 1 - k
+      frame[0][4] *= 1 - k
+      frame[2][1] *= 1 - k
+      frame[0][2] *= 1 - k
+      for (const j of [3, 4, 5, 6] as const) {
+        frame[j][2] *= 1 - k
+        frame[j][0] = mix(frame[j][0], (j % 2 ? -1 : 1) * (j < 5 ? 41 : 22), k)
+        if (j >= 5) frame[j][4] *= 1 - k
+        else frame[j][1] = mix(frame[j][1], 91, k)
+      }
     }
     read(snapshot, frame)
     previousSpin = cue.spin
@@ -340,13 +326,22 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     const drag = clamp(tilt - lean, -0.65, 0.66)
     const torque = reset ? 0 : clamp(twistDelta, -0.82, 0.82)
     const air = (!!f.z && !(dead && flat > 0.9)) || name === 'roll' || name === 'thrown'
+    const deck = !grace && !air && !dead && name !== 'trip' && name !== 'sweep' && name !== 'win' && name !== 'help'
+    step.pin(frame, mirror, dt, reset || lastDir !== side, deck, offset / u)
     apply(frame, mirror, air, flat)
+    hands(r, frame, mirror, f, cue)
     if (cue.spin) {
       pivot.setFromAxisAngle(xAxis, cue.spin * rad)
       pelvis.quaternion.premultiply(pivot)
       if (name === 'roll' && cue.spin < 0 && cue.spin > -360) rollFloor(r)
     }
-    if (dead) rollFloor(r, true)
+    const fall = f.fall
+    const ageHeld = f.grabbed?.age ?? (fall?.kind === 'throw' ? f.death : 100)
+    if (ageHeld <= 16) {
+      const by = f.grabbed?.by ?? field.find((who) => who.index === fall?.by)
+      if (by) centre(r, f, by, ageHeld, duel)
+    }
+    if (dead || name === 'thrown' || (name === 'float' && t - released < 11)) rollFloor(r, true)
     const flare = cue.flare
     const flow = clamp((f.run ? 0.3 : 0) + cue.charge * 0.7 + (air ? 0.46 : 0))
     const wave = Math.sin(t * 0.181 + id)
@@ -357,7 +352,19 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     )
     ends.rotation.set(flow * 0.42 + drag * 0.59 - 0.61 * flat, 0.15 * wave, 0.13 * wave + 0.66 * torque * mirror)
     ribbon.rotation.set(0.21 + flow * 0.58 + drag * 0.49 + flat * 0.93, torque * mirror * 0.41, wave * 0.11)
-    expression(r, cue, f, t, win)
+    expression(r, cue, f, t, win && !grace)
+    if (grace && r.face) {
+      const lift = dead ? ramp(0, 17, grace) : 1
+      const blink = 1 - Math.max(0, 1 - Math.abs(grace - 83) / 5) * 0.96
+      setLids(r.eyes, r.face, 0.96 * lift * blink)
+      r.face.jaw.rotation.x = 0.014
+      r.pupils.rotation.x = dead ? -0.074 : 0.068
+      for (const s of [-1, 1]) {
+        const j = s < 0 ? 0 : 1
+        r.face.brows[j].rotation.z = -0.048 * s
+        r.face.corners[j].position.y = 7 + 0.36 * ramp(24, 56, grace)
+      }
+    }
     root.updateMatrixWorld(true)
     lastName = name
     lastTick = s?.tick || 0

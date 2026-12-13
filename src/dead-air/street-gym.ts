@@ -1,3 +1,4 @@
+import { styleName, styleHint } from './ring-style'
 import { A, D, type Lang } from './engine'
 import type { Fighter } from './street-fight'
 import { words } from './street-art'
@@ -76,6 +77,14 @@ const drills = [
       'Press A and B together at full charge. Stay close for all three hits.'
     ),
   ],
+  [
+    line('Фирменный приём', 'Spezialtechnik', 'Signature'),
+    line(
+      'Попади A, отпусти. На розовом нажми B без стрелок.',
+      'Mit A treffen, loslassen. Bei Rosa nur B drücken.',
+      'Land A, release. On pink tap B without directions.'
+    ),
+  ],
 ]
 export class Dojo {
   page = 0
@@ -99,19 +108,19 @@ export class Dojo {
   }
   lesson(lang: Lang) {
     const row = drills[this.page]
-    return this.page + 1 + '/' + drills.length + '  ' + row[0][lang]
+    return this.page + 1 + '/' + drills.length + '  ' + (this.page === 9 ? styleName(this.a.id, lang) : row[0][lang])
   }
   help(lang: Lang) {
     if (this.good)
       return this.passed === (1 << drills.length) - 1
-        ? words(lang, 'Все девять приёмов освоены!', 'Alle neun Techniken sitzen!', 'All nine techniques mastered!')
+        ? words(lang, 'Все десять приёмов освоены!', 'Alle zehn Techniken sitzen!', 'All ten techniques mastered!')
         : words(
             lang,
             'Получилось! Повтори или перейди дальше.',
             'Geschafft! Wiederhole oder geh weiter.',
             'Got it! Repeat or move on.'
           )
-    return drills[this.page][1][lang]
+    return drills[this.page][1][lang] + (this.page === 9 ? ' ' + styleHint(this.a.id, lang) : '')
   }
   before(field: Fighter[]) {
     if (this.change) {
@@ -141,6 +150,7 @@ export class Dojo {
         p.swing?.counter && p.swing.landed,
         p.skill === 'air' && p.swing?.landed,
         p.hits >= 3 && p.skill === 'super',
+        p.signatures > 0,
       ][this.page]
       if (match) {
         this.passed |= 1 << this.page

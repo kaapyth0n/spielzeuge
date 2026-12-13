@@ -33,6 +33,10 @@ export type Fx =
   | 'whistle'
   | 'china'
   | 'cable'
+  | 'brace'
+  | 'slipstream'
+  | 'catapult'
+  | 'swallow'
 export interface Setup {
   team?: boolean
   practice?: boolean
@@ -45,6 +49,8 @@ export interface Setup {
   fx: (s: Fx) => void
 }
 export interface Result {
+  champion?: number
+  lifted?: number
   transmission?: Record<Lang, string>
   highlights?: Record<Lang, string>[]
   won: boolean
