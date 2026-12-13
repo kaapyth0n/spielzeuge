@@ -2,7 +2,9 @@ import type { Bone } from 'three'
 import { Pattern, type V } from './actors-mesh'
 import type { Features } from './actors-expression'
 
-type Shape = {
+export type Shape = {
+  chinWidth?: number
+  chinShift?: number
   chin: number
   jaw: number
   cheek: number
@@ -153,16 +155,17 @@ function section(rows: Band[], y: number) {
   return { w: interp(1), z: interp(2), side: interp(3), back: interp(4) }
 }
 
-export function sculpt(id: number) {
-  const shape = sculpture[id],
+export function sculpt(id: number, traits?: Partial<Shape>) {
+  const shape = traits ? { ...sculpture[id], ...traits } : sculpture[id],
     man = id === 1 || id === 7
   const { chin: h, jaw: j, cheek: c, temple: w, bridge: width, nose, tip, lip, angle: a, plane } = shape
-  const chin = man ? 11.91 : 10.52
+  const chin = (man ? 11.91 : 10.52) + (shape.chinShift ?? 0)
+  const widthAtChin = shape.chinWidth ?? 0
   const rows: Band[] = [
     [h, 0.14, chin - 0.32, chin - 0.48, chin - 0.59],
-    [h + 0.47, 1.79 + 3.68 * a, chin + 0.023, chin - 1.11, chin - 1.97],
-    [h + 1.6, 3.54 + 5 * a, chin + 0.38, 8.52 - 2.54 * a, 5.67 - a * 3],
-    [h + 3.25, 5.47 + 5.25 * a, chin + 0.43, 5.32 - 3.54 * a, 1.15 - 5.22 * a],
+    [h + 0.47, 1.79 + 3.68 * a + widthAtChin, chin + 0.023, chin - 1.11, chin - 1.97],
+    [h + 1.6, 3.54 + 5 * a + widthAtChin, chin + 0.38, 8.52 - 2.54 * a, 5.67 - a * 3],
+    [h + 3.25, 5.47 + 5.25 * a + widthAtChin * 0.83, chin + 0.43, 5.32 - 3.54 * a, 1.15 - 5.22 * a],
     [6, j, 11.98 + (plane - 1) * 0.86, 2.1 - a * 3, -5.27 - a * 6],
     [8, mix(j, c, 0.41), 12.04 + (plane - 1) * 0.41, 1.32, -8.5],
     [10.45, c - 0.41, 11.96, 0.98, -10],

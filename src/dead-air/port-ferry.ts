@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Batch, aqua, dark, iron, edge, gold, sides, ink, white, pink } from './architecture-mesh'
 import { model } from './traffic'
-import { floatAt, gaps } from './port-leap'
+import { floatAt, gaps, belayed } from './port-leap'
 import type { Tide } from './tide'
 
 // Retired battery rafts still take a charge when a runner lands on
@@ -98,11 +98,12 @@ export function ferries(scene: T.Scene) {
   return (game: Tide, reduced: boolean) => {
     const { p, leap } = game
     floats.forEach(({ group, lamp, wake }, id) => {
-      const q = floatAt(id, p.clock)
+      const q = floatAt(id, p.clock, p)
       group.visible = Math.abs(q.x - p.x) < 64 && Math.abs(q.z - p.z) < 60
       if (!group.visible) return
       group.position.set(q.x, q.y, q.z)
-      const charged = !!(p.ferries & (1 << q.lane) || (leap.lane === q.lane && leap.crossed & (1 << id % 3)))
+      const charged =
+        belayed(p, q.lane) || !!(p.ferries & (1 << q.lane) || (leap.lane === q.lane && leap.crossed & (1 << id % 3)))
       lamp.material.color.setHex(q.warn > 0.42 ? pink : charged ? 0x4bffb5 : gold)
       lamp.material.color.multiplyScalar(q.warn && !reduced ? 1 + q.warn * Math.cos(p.clock * 14) * 0.45 : 1.55)
       wake.position.y = -q.y - 0.08

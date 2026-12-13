@@ -37,6 +37,10 @@ import {
 import { available } from './sleeve-locations'
 import { kitUpdate, kitHud } from './kit-ui'
 import { arrived, berth } from './port-reunion'
+import { localList } from './street-overlay'
+import { PassingTalk } from './street-rumours'
+import { StreetTalk } from './street-talk'
+import { people } from './street-voices'
 import { fieldMusic, duck, hush, cancelLine } from './ui'
 import { endMix } from './port-impact'
 import { buoy } from './port-leap'
@@ -108,6 +112,7 @@ type Page =
   | 'inspect'
   | 'manual'
   | 'map'
+  | 'neighbour'
   | 'rider'
   | 'inbox'
   | 'rules'
@@ -152,6 +157,7 @@ function ack(id: number) {
   logLight()
   checkpoint()
 }
+const gossip = new PassingTalk()
 function air() {
   const box = $('#pr-air')
   const now = p.clock
@@ -177,6 +183,7 @@ function air() {
     (!p.below && !!game.patrol.lead)
   )
   if (obstructed) {
+    gossip.reset()
     box.hidden = true
     return
   }
@@ -205,9 +212,10 @@ function air() {
   }
   const cue = transmission
   if (!cue) {
-    box.hidden = true
+    box.hidden = !gossip.listen(game, box, delta)
     return
   }
+  gossip.reset()
   const dwell = Math.min(12, 3.8 + cue.line[lang].length / 17)
   if (!box.hidden && box.dataset.cue === cue.id + lang) shown += delta
   if (shown >= dwell) {
@@ -250,6 +258,7 @@ export const portStatus = () => ({
   saved: rescued(p),
 })
 const things = propsFor(game)
+const speaker = new StreetTalk(game)
 let leave: (exit: Exit, i?: number) => void
 export function checkpoint() {
   if (!enabled) return
@@ -286,6 +295,7 @@ export function quitPort() {
 export const meetStatus = () => ({ walk: p.memories, answers: p.answers, vera: p.berth, available: available(game) })
 export function locateRecord(i: number) {
   if (!planSound(game, i)) return false
+  game.visiting = -1
   scene = ''
   try {
     localStorage.setItem(PORT_SAVE, JSON.stringify(p))
@@ -356,7 +366,7 @@ export function portMarkup() {
  <button data-port="map" class="pr-radar" aria-label="${mapLabel()}"><canvas id="pr-mini" width="300" height="300"></canvas><span>M　 /　 ${mapLabel()}</span></button>
  <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
  ${recPanel()}
- <div class="pr-use" hidden>${button('interact', 'E', '')}</div>
+ <div class="pr-use" hidden>${button('interact', 'E', '')}${button('chat', 'U', '')}</div>
  <div id="pr-speed" hidden><i id="pr-velocity"></i> <small>${t('км/ч', 'km/h', 'km/h')}</small></div>
  <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
  ${shortcuts()}
@@ -370,6 +380,7 @@ export function portMarkup() {
  <div id="pr-dialog" hidden></div></section>`
 }
 function message() {
+  if (scene === 'neighbour') return speaker.name + '. ' + speaker.frame().words
   if (scene === 'photo') return photoName() + '. ' + photoHelp()
   if (remote) return t('Рыжий · поймай трёх мышей', 'Kater · Fang drei Mäuse', 'Ginger · Catch three mice')
   if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
@@ -553,6 +564,7 @@ function mapHtml() {
  }
  ${arrived(p) && (!p.berth || (p.berth === 1 && p.escort >= 0)) ? btn('path8', berth.name[lang], 'hot') : ''}
  ${expressLinks()}
+ ${localList(game)}
  ${nextDoor()}
  ${crewMap(game)}
  ${btn('field', fieldLabel(), 'pr-wave-log')}
@@ -581,6 +593,7 @@ function playRider(phrase?: string) {
   }
 }
 function modal(next: Page, speak = true, after = 0) {
+  gossip.reset()
   if (next !== 'broadcast') cancelLine()
   riderLine = ''
   if (scene === 'rider' && next !== 'rider') stopSign()
@@ -594,6 +607,7 @@ function modal(next: Page, speak = true, after = 0) {
   camera = undefined
   if (scene === 'tail') clearMouse()
   if (scene && !next && scene !== 'photo') game.patrol.resume()
+  if (scene === 'neighbour' && next !== scene) speaker.close()
   scene = next
   const portrait = next === 'tail' && !!view
   catPortrait(game, portrait)
@@ -605,6 +619,7 @@ function modal(next: Page, speak = true, after = 0) {
   const el = $('#pr-dialog')
   el.hidden = !scene
   $('#port').classList.toggle('pr-paused', !!scene)
+  $('#port').classList.toggle('pr-visit', scene === 'neighbour')
   $('#port').classList.toggle('pr-exposure', scene === 'photo')
   if (scene === 'photo' && view) {
     camera = darkroom(view, game, el, $('#pr-district').innerText, () => modal(''), prior?.state)
@@ -621,7 +636,9 @@ function modal(next: Page, speak = true, after = 0) {
         'pr-close',
         'aria-label="' + closeLabel() + '"'
       )}${
-        scene === 'tail'
+        scene === 'neighbour'
+          ? speaker.draw()
+          : scene === 'tail'
           ? catMenu()
           : scene === 'post'
           ? postCard(game, receipt)
@@ -680,6 +697,10 @@ function modal(next: Page, speak = true, after = 0) {
   if ($('#pr-dialog [data-script]')) {
     $('#port').classList.add('pr-take')
     take = things.script(site, scene === 'inspect')
+    if (take && scene === 'neighbour') {
+      speaker.shot(take)
+      el.querySelector('.pr-sheet')?.setAttribute('aria-label', speaker.name)
+    }
     if (take && scene === 'rider') {
       take.rider = rider
       take.answer = reply >= 0 ? reply : rider
@@ -700,7 +721,7 @@ function modal(next: Page, speak = true, after = 0) {
     if (view && take) repaint()
   }
   if (portraitLink && view) repaint()
-  if (speak) say(message(), after)
+  if (speak) say(message(), scene === 'neighbour' ? speaker.delay : after)
   checkpoint()
 }
 function interact() {
@@ -723,6 +744,10 @@ function interact() {
   if (i < 0 && catNearby(game)) {
     catPage()
     modal('tail')
+    return
+  }
+  if (i < 0 && speaker.open()) {
+    modal('neighbour')
     return
   }
   if (i < 0) {
@@ -785,7 +810,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
+    /^(lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
       raw
     )
   ) {
@@ -815,8 +840,30 @@ function command(raw: string, label = '') {
     }
     return
   }
-  if (act !== 'sprint') fx('select')
+  if (act !== 'sprint' && act !== 'converse') fx('select')
+  if (
+    game.visiting >= 0 &&
+    ['sky', 'vent', 'trackscore', 'busride', 'path', 'trace', 'way', 'receiver', 'catstart', 'untrack'].includes(act)
+  )
+    game.visiting = -1
   switch (act) {
+    case 'lookfor':
+      if (scene !== 'map' || !people[i] || !localList(game)) return
+      game.visiting = game.visiting === i ? -1 : i
+      modal('', false)
+      refresh()
+      repaint()
+      say($('#pr-hint').innerText + '. ' + $('#pr-tip').innerText)
+      return
+    case 'chat':
+      if (!scene && speaker.open()) modal('neighbour')
+      return
+    case 'converse': {
+      if (scene !== 'neighbour') return
+      const choice = speaker.answer(i)
+      if (choice) modal(choice === 'change' ? 'neighbour' : '')
+      return
+    }
     case 'howto':
       modal('rules')
       return
@@ -1171,6 +1218,7 @@ const bindings: Record<string, string> = {
   KeyM: 'map',
   KeyB: 'mount',
   KeyH: 'guide',
+  KeyU: 'chat',
   Space: 'pulse',
 }
 function key(e: KeyboardEvent) {
@@ -1187,11 +1235,11 @@ function key(e: KeyboardEvent) {
     return
   }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
-  if (scene === 'inspect' && /^(Digit|Numpad)[1-9]$/.test(code)) {
+  if ((scene === 'inspect' || scene === 'neighbour') && /^(Digit|Numpad)[1-9]$/.test(code)) {
     e.preventDefault()
     if (!e.repeat && e.type === 'keydown') {
       const selection = document.querySelector<HTMLButtonElement>(
-        '[data-action=pick' + (Number(code.slice(-1)) - 1) + ']'
+        '[data-action=' + (scene === 'neighbour' ? 'converse' : 'pick') + (Number(code.slice(-1)) - 1) + ']'
       )
       if (selection) {
         activate()
@@ -1271,6 +1319,8 @@ function pad() {
               : now & 16384
               ? 'dialdown'
               : 'dialup'
+            : now & 64 && speaker.near()
+            ? 'chat'
             : now & 1
             ? 'interact'
             : now & 2
@@ -1309,6 +1359,7 @@ export function runPort(elapsed: number) {
     }
     if (take && view) {
       take.dt = clamp(elapsed / 1000, 0.001, 0.12)
+      if (scene === 'neighbour') speaker.step(take)
       if (scene === 'rider') {
         const first = 0.72,
           second = first + ((reply >= 0 ? reply : rider) + 1) * 0.5
@@ -1424,6 +1475,7 @@ function refresh() {
   }
   $('#pr-life').style.width = p.integrity + '%'
   $('#pr-gas').style.width = game.stamina + '%'
+  $('#pr-gas').classList.toggle('tea', game.tea > 0 && !p.ride)
   $('#pr-stick').classList.toggle('pr-fast', !p.ride && pressed.has('outer'))
   const goal = $('#pr-hint')
   goal.style.color = tone(game.destination)
@@ -1499,11 +1551,16 @@ function refresh() {
   const prop = game.leap.elevated || game.battle.active ? undefined : things.nearby()
   const sample = !game.loft.active && nearestSong(game)
   const pet = catNearby(game)
-  $('.pr-use').hidden = !sample && !prop && near < 0 && !pet
+  const guest = speaker.near()
+  const mainUse = sample || prop || near >= 0 || pet
+  $('.pr-use').hidden = !mainUse && !guest
+  $('[data-port=chat]').hidden = !(mainUse && guest)
+  if (mainUse && guest) set('[data-port=chat] span', people[guest.id].name[lang])
   if (sample) set('.pr-use span', sample)
   else if (prop) set('.pr-use span', prop.label)
   else if (near >= 0) set('.pr-use span', sites[near].name[lang])
   else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
+  else if (guest) set('.pr-use span', people[guest.id].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01
   set(

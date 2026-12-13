@@ -5,24 +5,40 @@ import { finishFace } from './actors-ink'
 import { paintEyes } from './actors-eyes'
 import { skull, sculpt, bell, type Portrait } from './actors-sculpt'
 
-function smile(g: Pattern, p: Portrait, head: Bone, f: Features) {
+export function smile(
+  g: Pattern,
+  p: Portrait,
+  head: Bone,
+  f: Features,
+  style?: { lip: number; rouge: number; fullness: number; arc: number; skin: number }
+) {
   const { id, shape, man, profile } = p
   const { upper, lower, corners } = f
   const rus = id === 1,
-    alloy = id === 7,
+    alloy = !style && id === 7,
     sol = id === 6
-  const top = man ? 0x673130 : sol ? 0x722637 : id === 2 ? 0xa00031 : id === 9 ? 0x813043 : 0x8e112d
-  const bottom = man ? 0x9b543e : sol ? 0xbc5167 : id === 2 ? 0xe72a52 : id === 9 ? 0xcd5365 : 0xcf2341
+  const top = style ? style.lip : man ? 0x673130 : sol ? 0x722637 : id === 2 ? 0xa00031 : id === 9 ? 0x813043 : 0x8e112d
+  const bottom = style
+    ? style.rouge
+    : man
+    ? 0x9b543e
+    : sol
+    ? 0xbc5167
+    : id === 2
+    ? 0xe72a52
+    : id === 9
+    ? 0xcd5365
+    : 0xcf2341
   const width = shape.mouth,
     rest = shape.lip
-  const v = man ? 0.61 : sol ? 1.34 : id === 2 ? 1.17 : id === 9 ? 0.87 : 1.28
+  const v = style ? style.fullness : man ? 0.61 : sol ? 1.34 : id === 2 ? 1.17 : id === 9 ? 0.87 : 1.28
   const point = (u: number, level: number, pad: number): V => {
     const t = 2 * u - 1,
       x = t * width,
       l = Math.abs(t),
       c = 1 - l ** 1.87
     const cupid = 0.52 + 0.19 * bell((l - 0.32) / 0.21)
-    const arc = rus ? -0.91 : id === 2 ? 0.042 + 0.16 * t : sol ? -0.36 : id === 9 ? 0.087 : -0.21
+    const arc = style ? style.arc : rus ? -0.91 : id === 2 ? 0.042 + 0.16 * t : sol ? -0.36 : id === 9 ? 0.087 : -0.21
     const bow = (man ? -0.035 : 0.056) * bell((l - 0.31) / 0.24)
     const line = rest + arc * l ** 1.6 + bow
     const h =
@@ -31,7 +47,7 @@ function smile(g: Pattern, p: Portrait, head: Bone, f: Features) {
         : level > 1
         ? line - (level - 1) * 0.84 * c * v
         : line + (0.5 - level) * 0.093 * c
-    const z = (alloy ? 14.23 : profile(x, rest)) + 0.18 + c * (pad * (man ? 0.79 : 1))
+    const z = (alloy ? 14.23 : profile(x, rest)) + (style ? 0.137 : 0.18) + c * (pad * (man ? 0.79 : 1))
     return [x, h, z]
   }
   function fill(
@@ -64,6 +80,26 @@ function smile(g: Pattern, p: Portrait, head: Bone, f: Features) {
     )
   }
   g.at(head)
+  if (style) {
+    // At a grazing camera angle the outside lip must meet the moving
+    // surface of the face, including during wide O and A shapes.
+    g.rim = man ? -2 : -1
+    for (const high of [false, true]) {
+      const join = (u: number, v: number): V => {
+        const [x, y, z] = point(u, high ? -1.03 : 2.1, high ? -0.087 : 0.015)
+        const height = y + (high ? 0.45 : -0.59) * Math.sin(Math.PI * u)
+        return [x, y + (height - y) * v, z + (profile(x, height) - 0.14 - z) * v]
+      }
+      g.patch(style.skin, 20, 2, join, (u, v) => {
+        const how = Math.abs(u * 2 - 1) ** 1.92
+        return [
+          [high ? upper : lower, (1 - how) * (1 - v)],
+          [corners[u < 0.5 ? 0 : 1], how * (1 - v)],
+          [high ? head : f.jaw, v],
+        ]
+      })
+    }
+  }
   g.rim = 0.024
   fill(top, -1.03, -0.21, -0.087, 0.31, 0, 0)
   fill(0x390e21, -0.21, 0, 0.31, 0.397, 0, 0)

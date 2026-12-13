@@ -1,3 +1,4 @@
+import { localMap, localNames } from './street-overlay'
 import { boardingZoom, passengerMap } from './port-passenger-map'
 import { finishGlass } from './port-strike-finale'
 import { heights, wingGlass } from './loft-chart'
@@ -149,7 +150,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     sites.forEach((s, i) => {
       if (reception > 1.12 && (i === 3 || i === 4)) return
       if (!g.visible(i) || (s.secret && bit(p.found, i))) return
-      const target = !g.p.course && g.destination === i,
+      const target = g.visiting < 0 && !g.p.course && g.destination === i,
         safe = (i < 3 && bit(p.saved, i)) || g.active(i)
       const r = city ? 3.5 : hud ? 1.9 : 1.55
       const color = safe ? '#63ffad' : tone(i)
@@ -169,6 +170,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     if (style === 'flat') passengerMap(c, g)
     if (style !== 'flat' || p.out >= 0) for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
   }
+  localMap(c, g, style)
   heights(c, g, style)
   arrow(
     c,
@@ -212,8 +214,10 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
   const q = sites[target],
     d = dist(q, p)
   const pos = view.project(q, 3.3)
+  localNames(c, game, view, w, h, p.course || game.visiting >= 0 ? undefined : pos)
   if (
     !game.battle.active &&
+    game.visiting < 0 &&
     !p.course &&
     (!p.radio.on || p.below) &&
     pos &&

@@ -1,31 +1,34 @@
 import type { Bone } from 'three'
-import { Pattern, black, ink, sides, silver, tau } from './actors-mesh'
+import { Pattern, black, ink, sides, silver } from './actors-mesh'
 import { cast } from './actors-head'
 
 // Port residents have workwear patterns of their own. Keep the same joint
 // locations as the drivers to share the walk, gaze and hand gestures.
 export const fabrics = [
   0x3e4655, 0x443146, 0x313247, 0x4a2e3a, 0x32363c, 0x384677, 0x332c42, 0x514448, 0x221f35, 0x403733, 0x697786,
-  0x362c3a, 0x6d4836, 0x493450, 0x303a44, 0x322c40,
+  0x362c3a, 0x6d4836, 0x493450, 0x303a44, 0x322c40, 0x24203d, 0x18263c, 0x4d273a, 0x292a40,
 ]
-const shell = [true, false, true, false, false, true, true, false, false, true, false, true, true, true, false, false]
-const caps = [
-  'brim',
-  'bun',
-  'cap',
-  'hood',
-  'wave',
-  'cap',
-  'beanie',
-  'tail',
-  'bob',
-  'brim',
-  'wave',
-  'bun',
-  'beanie',
-  'tail',
-  'hood',
-  'bob',
+const shell = [
+  true,
+  false,
+  true,
+  false,
+  false,
+  true,
+  true,
+  false,
+  false,
+  true,
+  false,
+  true,
+  true,
+  true,
+  false,
+  false,
+  true,
+  true,
+  false,
+  true,
 ]
 const longCoat = (look: number) => [1, 4, 6, 9, 10, 14].includes(look)
 
@@ -35,19 +38,24 @@ export function streetCoat(g: Pattern, id: number, look: number) {
   const p = fabrics[look],
     over = longCoat(look),
     zip = shell[look]
-  const hem = over ? -15 : zip ? -6 : 4,
-    width = over ? 21.6 : zip ? 17.6 : 15.8
-  const courier = look === 2 || look === 5 || look === 12
+  const hem = look === 10 ? -23 : look === 4 ? -18 : look === 9 ? -9 : look === 18 ? -17 : over ? -15 : zip ? -6 : 4,
+    width = look === 10 || look === 4 ? 23.53 : over ? 21.6 : zip ? 17.6 : 15.8
+  const courier = look === 2 || look === 5 || look === 12 || look === 17
   const scarf = look === 4 || look === 7 || look === 3 || look === 13
+  g.rim = big ? -4 : -3
   g.loft(
     skin,
     [
-      [30, 7.8, 7.5],
-      [39, 5.51 + big, 6],
-      [51, 6 + big, 6.21, 1.3],
+      [30, 10.8 + big, 8.67],
+      [36, 7.04 + big, 7.3],
+      [40.5, 5.55 + big * 1.76, 5.96, 0.21],
+      [46, 5.39 + big * 1.83, 6.18, 0.77],
+      [52.7, 6.75 + big * 1.64, 7.19, 0.97],
     ],
-    9
+    g.civilian ? 10 : 21
   )
+  g.rim = 0.44
+  if (!g.civilian && (look === 0 || look === 7 || look >= 15)) return
   g.loft(
     p,
     [
@@ -207,15 +215,23 @@ export function streetCoat(g: Pattern, id: number, look: number) {
       9,
       0.88
     )
-    g.line(
-      p,
-      [
-        [-12, 41, 9],
-        [-5, 37, 15],
-        [11, 39, 12],
-      ],
-      [0.17, 1.1, 0.07]
-    )
+    for (let i = 0; i < 2; i++) {
+      const y = 38 + i * 2.9
+      g.line(
+        i ? p : stripe,
+        [
+          [-14.14 * w, y + 2.67, 4.4],
+          [-11 * w, y + 1.66, 9.41],
+          [-6 * w, y - 1.11, 14.01 - i * 0.87],
+          [2.43 * w, y - 1.4, 15.17 - i * 1.41],
+          [9.67 * w, y + 1.14, 10.48 - i * 1.01],
+          [13.46 * w, y + 2.21, 6.21],
+        ],
+        [0.11, 0.74, 1.14, 1.1, 0.69, 0.14],
+        [0, 0, 1],
+        0.58
+      )
+    }
     g.line(
       stripe,
       [
@@ -260,6 +276,112 @@ export function streetCoat(g: Pattern, id: number, look: number) {
       1.11
     )
   }
+  // Reserve the contrast panels and tools for the job they belong to.
+  // They read first from behind, then the shoulder when the wearer turns.
+  if (look === 9 || look === 6) {
+    g.loft(
+      ink,
+      [
+        [8, 18.42 * w, 14.23],
+        [10.62, 17.92 * w, 14.06],
+      ],
+      8
+    )
+    g.loft(
+      p,
+      [
+        [8.2, 6.99, 4.41, 12.41, -11.43],
+        [16.4, 6.79, 4.12, 12.21, -11.43],
+      ],
+      8,
+      0.47
+    )
+    g.loft(
+      stripe,
+      [
+        [15.31, 7.23, 4.61, 12.35, -11.43],
+        [16.61, 7.21, 4.41, 12.24, -11.43],
+      ],
+      8,
+      0.51
+    )
+    for (const a of sides) {
+      const x = a * 13.11 * w
+      g.line(
+        stripe,
+        [
+          [x, 9.24, 10.26],
+          [x * 0.86, 18.13, 13.43],
+          [x * 0.89, 27.61, 12.3],
+          [x * 0.93, 34.8, 9.46],
+          [x, 38.18, 1.34],
+          [x, 36.03, -8.51],
+          [x * 0.77, 29.3, -12.24],
+          [0, 20.78, -14.37],
+          [-x, 9.41, -10.43],
+        ],
+        2.11,
+        [0, 0, 1],
+        0.46,
+        4
+      )
+    }
+  }
+  if (look === 18) {
+    g.loft(
+      0xf4dac4,
+      [
+        [-18, 23.21, 15.92],
+        [-4, 19.36, 14.84],
+        [12, 17.88, 14.21],
+        [18, 18.91, 15.39, 0.69],
+      ],
+      8
+    )
+    g.panel(0xffdfbb, [-13, 17, 15.88], [13, 17, 15.88], [9.6, 32, 14.41], [-9.6, 32, 14.41])
+  }
+  if (look === 3 || look === 14) {
+    // Weatherproof shoulder cape, folded away at the collar.
+    g.loft(
+      coat,
+      [
+        [24, 26.61 * w, 15.71, -1],
+        [28.24, 26.21 * w, 15.49, -1.1],
+        [36.67, 22.64 * w, 12.57, -1.41],
+        [41, 14.76 * w, 12.47, -0.23],
+      ],
+      8
+    )
+    g.loft(
+      stripe,
+      [
+        [24, 26.94 * w, 15.96, -1],
+        [25.64, 26.86 * w, 15.81, -1],
+      ],
+      8
+    )
+  }
+  if (look === 8 || look === 11 || look === 13) {
+    g.loft(
+      ink,
+      [
+        [4, 17.71, 13.92],
+        [10, 17.54, 13.51],
+      ],
+      8,
+      0.86
+    )
+    g.loft(
+      stripe,
+      [
+        [3.64, 17.91, 14.41],
+        [5.01, 17.87, 14.07],
+      ],
+      8,
+      0.86
+    )
+    g.gem(silver, [0.71, 7.08, 13.47], 3.7, 2.1, 1.21)
+  }
   if (courier) {
     g.loft(
       p,
@@ -272,6 +394,19 @@ export function streetCoat(g: Pattern, id: number, look: number) {
       10,
       0.49
     )
+    if (look === 17) {
+      g.loft(
+        0xe4e8db,
+        [
+          [-1, 17.81, 10.92, -21],
+          [40, 18.62, 11.86, -21],
+        ],
+        8,
+        0.41
+      )
+      g.panel(0x169999, [-6.6, 19, -33.16], [6.6, 19, -33.16], [6.6, 23, -33.18], [-6.6, 23, -33.18])
+      g.panel(0x169999, [-2, 14, -33.26], [2, 14, -33.26], [2, 28, -33.28], [-2, 28, -33.28])
+    }
     g.loft(
       stripe,
       [
@@ -311,7 +446,7 @@ export function streetCoat(g: Pattern, id: number, look: number) {
         0.68
       )
     }
-  } else if (look % 3 === 0 || look === 8) {
+  } else if (look === 9 || look === 8 || look === 16) {
     g.line(
       ink,
       [
@@ -357,55 +492,66 @@ export function streetLimbs(
   const w = big ? 1.17 : 1,
     baggy = shell[look]
   const upper = look === 1 || look === 4 || look === 10 || look === 13 ? p : coat
-  g.at(shoulder)
-  g.loft(
-    upper,
-    [
-      [-30, 5.9 * w, 6.3 * w],
-      [-25, 7.23 * w, 7.68 * w],
-      [-18, 6.77 * w, 7.4 * w],
-      [-7, 8.72 * w, 8.88 * w],
-      [1, 8.9 * w, 9.1 * w],
-      [6.5, 6.67 * w, 7.11 * w],
-      [8.31, 2, 2],
-    ],
-    9
-  )
-  if (look % 3 !== 1)
+  if (!tailored) {
+    g.at(shoulder)
     g.loft(
-      stripe,
+      upper,
       [
-        [-13, 8 * w, 8.38 * w],
-        [-9, 8.86 * w, 8.97 * w],
+        [-29, 5.94 * w, 6.46 * w],
+        [-25, 7.23 * w, 7.68 * w],
+        [-18, 6.77 * w, 7.4 * w],
+        [-7, 8.72 * w, 8.88 * w],
+        [1, 8.9 * w, 9.1 * w],
+        [5.43, 7.36 * w, 7.59 * w],
+        [8.17, 4.07, 4.01],
+        [8.81, 0.32, 0.4],
       ],
       9
     )
-  g.at(elbow)
-  const bare = look === 0 || look === 7 || look === 8 || look === 15
-  g.loft(
-    bare ? skin : upper,
-    [
-      [-24, 4.11 * w, 4.38 * w],
-      [-19, 4.76 * w, 5.27 * w],
-      [-12, 5.46 * w, 6 * w],
-      [-6, 6.7 * w, 6.78 * w],
-      [1, 6.41 * w, 6.4 * w],
-      [4, 4, 5],
-    ],
-    9
-  )
-  g.loft(
-    p,
-    [
-      [-24, 4.77 * w, 5.17 * w],
-      [-19, 5.24 * w, 5.52 * w],
-    ],
-    9
-  )
-  if (!tailored) {
+    if (look === 9 || look === 3 || look === 6) {
+      g.loft(
+        p,
+        [
+          [-20, 7.5 * w, 7.36 * w],
+          [-15, 7.31 * w, 7.91 * w],
+        ],
+        8
+      )
+    }
+    if (look % 3 !== 1)
+      g.loft(
+        stripe,
+        [
+          [-13, 8 * w, 8.38 * w],
+          [-9, 8.86 * w, 8.97 * w],
+        ],
+        9
+      )
+    g.at(elbow)
+    const bare = [0, 7, 8, 15, 18, 19].includes(look)
+    g.loft(
+      bare ? skin : upper,
+      [
+        [-24, 4.11 * w, 4.38 * w],
+        [-19, 4.76 * w, 5.27 * w],
+        [-12, 5.46 * w, 6 * w],
+        [-6, 6.7 * w, 6.78 * w],
+        [1, 6.41 * w, 6.4 * w],
+        [4, 4, 5],
+      ],
+      9
+    )
+    g.loft(
+      p,
+      [
+        [-24, 4.77 * w, 5.17 * w],
+        [-19, 5.24 * w, 5.52 * w],
+      ],
+      9
+    )
     g.at(wrist)
     g.loft(
-      bare ? skin : ink,
+      bare && look !== 15 && look !== 0 ? skin : ink,
       [
         [-10.6, 1.31 * w, 2.77 * w, 0, -s],
         [-8, 2.66 * w, 4.1 * w],
@@ -414,7 +560,7 @@ export function streetLimbs(
       ],
       8
     )
-    g.gem(bare ? skin : ink, [-s * 1.83, -5.7, 3.71], 1.64, 3.2, 1.7)
+    g.gem(bare && look !== 15 && look !== 0 ? skin : ink, [-s * 1.83, -5.7, 3.71], 1.64, 3.2, 1.7)
   }
   const r = baggy ? 8.21 : 6.42
   g.at(hip)
@@ -433,12 +579,24 @@ export function streetLimbs(
     g.loft(
       upper,
       [
-        [-29, 3.01, 6.2, 0, s * 9 * w],
-        [-18, 3.22, 6.4, 0, s * 9 * w],
+        [-29, 2.71, 6.31, 0.87, s * 8.31 * w],
+        [-18, 3.04, 6.63, 0.87, s * 8.72 * w],
       ],
       8,
       0.71
     )
+  if (baggy && tailored) {
+    g.loft(
+      ink,
+      [
+        [-23.23, 3.32, 6.86, 0.89, s * 8.81 * w],
+        [-20.11, 3.31, 6.79, 0.89, s * 8.86 * w],
+      ],
+      10,
+      0.73
+    )
+    g.gem(silver, [s * (8.85 * w + 3.26), -21.77, 1.14], 0.37, 0.78, 0.91)
+  }
   g.at(knee)
   g.loft(
     p,
@@ -473,140 +631,40 @@ export function streetLimbs(
     )
 }
 
-export function streetHair(g: Pattern, id: number, look: number, hair: Bone) {
-  const [, , base, glint, coat, stripe, , big] = cast[id]
-  const w = big ? 1.07 : 1
-  const style = caps[look],
-    p = fabrics[look]
+// From the street camera the upper laces cover less than a pixel. Keep
+// the rubber sole, colour stripe and rear reflector in the walk cycle.
+export function commuterBoot(g: Pattern, id: number) {
+  const [, , , , coat, , glow, large] = cast[id]
+  const w = large ? 1.13 : 1
   g.loft(
-    base,
+    ink,
     [
-      [6.1, 9 * w, 5, -6.8],
-      [13, 12.5 * w, 8.3, -5.6],
-      [20, 12.7 * w, 10.6, -3.3],
-      [23.4, 12.9 * w, 13.2],
-      [28, 10, 10],
-      [30.7, 6, 6],
+      [-8, 6.27 * w, 12.76 * w, 5.51],
+      [-5.47, 6.78 * w, 13.07 * w, 5.48],
     ],
-    12
+    8,
+    0.61
   )
-  if (style === 'hood') {
-    g.loft(
-      coat,
-      [
-        [1.3, 12, 10, -4],
-        [9, 16.51, 13.67, -4.61],
-        [22, 16, 14, -4],
-        [32, 11, 11],
-        [35, 4, 6],
-      ],
-      12
-    )
-    g.line(
-      stripe,
-      [
-        [-12, 6, 5],
-        [-14, 16, 6],
-        [-9.4, 27, 10],
-        [0, 31, 11],
-        [9.4, 27, 10],
-        [14, 16, 6],
-        [12, 6, 5],
-      ],
-      1
-    )
-  } else if (style === 'brim' || style === 'cap' || style === 'beanie') {
-    const cap = style === 'cap',
-      hat = style === 'brim'
-    g.loft(
-      cap ? coat : p,
-      [
-        [19, 14.6 * w, 14.33],
-        [24, 14.2 * w, 14.73],
-        [30, 11 * w, 11],
-        [32.5, 6, 7],
-      ],
-      12,
-      0.84
-    )
-    g.loft(
-      stripe,
-      [
-        [19, 14.9 * w, 15],
-        [22.3, 14.96 * w, 15.5],
-      ],
-      12
-    )
-    if (cap)
-      g.loft(
-        p,
-        [
-          [19, 13.53, 7.24, 13.4],
-          [20, 13.43, 7.19, 13.4],
-        ],
-        10,
-        0.62
-      )
-    if (hat)
-      g.loft(
-        coat,
-        [
-          [19.1, 20.5, 20.36, 1.3],
-          [20.7, 19, 19.5, 1.3],
-        ],
-        14
-      )
-    if (style === 'beanie') g.gem(coat, [0, 33, -4], 5.24)
-  } else {
-    for (let i = 0; i < 14; i++) {
-      const a = (i * tau) / 14,
-        x = Math.sin(a),
-        z = Math.cos(a)
-      g.line(
-        i % 3 ? base : glint,
-        [
-          [x * 4, 29, z * 4],
-          [x * 11.54, 26.4, z * 11.9],
-          [x * 15, 20, z * 14.64],
-          [x * 13 - 2.6, (z > 0.66 ? 16.31 : 8.21) + Math.sin(i) * 1.81, z * 13.9],
-        ],
-        [3, 4, 3.6, 0.02],
-        [x, 0.5, z],
-        0.81
-      )
-    }
-    if (style === 'bun') {
-      g.gem(base, [0, 30, -9.41], 8.3, 8.5, 9.1)
-      g.line(
-        stripe,
-        [
-          [-12, 29, -5.13],
-          [12, 32, -4.12],
-        ],
-        0.7
-      )
-    } else {
-      const q = style === 'tail'
-      const depth = q ? -42 : style === 'wave' ? -40 : -17
-      g.at(hair)
-      for (let j = -5; j <= 5; j++) {
-        const a = j * 0.305,
-          x = Math.sin(a) * (q ? 0.49 : 1),
-          z = -Math.cos(a)
-        g.line(
-          j % 4 ? base : glint,
-          [
-            [x * 7, 5, z * 8],
-            [x * 13, 1, z * 13],
-            [x * 16, -8, z * 15],
-            [x * 14, depth * 0.79, z * 16 - 7],
-            [x * 13 - 2, depth + Math.sin(j) * 4.3, z * 14 - 9],
-          ],
-          [3, 4.6, 4.1, 3.2, 0.11],
-          [x, 0, z],
-          0.86
-        )
-      }
-    }
-  }
+  g.loft(
+    black,
+    [
+      [-5.52, 6.76 * w, 13.12 * w, 5.48],
+      [-2.17, 6.46 * w, 12.41 * w, 5.46],
+      [1.61, 6.06 * w, 7.37 * w, 1.43],
+      [6.76, 5.74 * w, 6.57 * w],
+    ],
+    8,
+    0.67
+  )
+  g.loft(
+    coat,
+    [
+      [-5.84, 6.85 * w, 13.27 * w, 5.47],
+      [-4.8, 6.89 * w, 13.14 * w, 5.5],
+    ],
+    8,
+    0.58
+  )
+  const heel = 5.48 - 13.06 * w
+  g.panel(glow, [-2.7, -3.84, heel], [2.7, -3.84, heel], [2.7, -1.47, heel + 0.44], [-2.7, -1.47, heel + 0.44])
 }

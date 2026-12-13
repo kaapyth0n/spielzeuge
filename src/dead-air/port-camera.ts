@@ -2,7 +2,8 @@ import type { PerspectiveCamera } from 'three'
 import { release } from './quay-types'
 import { buoy } from './port-leap'
 import { loftCamera } from './loft-view-camera'
-import { blocks, clamp, mix, obstacles, props, tunnel } from './port'
+import { blocks, clamp, lineOfSight, mix, obstacles, props, tunnel, type Point } from './port'
+import { installSite } from './street-work'
 import type { Tide } from './tide'
 
 // Don't pull the lens forward when a bench or road marking passes below it.
@@ -25,6 +26,25 @@ function ease(x: number, lo: number, hi: number) {
   const u = clamp((x - lo) / (hi - lo), 0, 1)
   return u * u * (3 - 2 * u)
 }
+// Keep the entire shoulder move away from corners. A lamp or the nose
+// of a parked car can otherwise force the follow spring forward in one tick.
+function inspectRail(p: Point, s: number, c: number, lane: number, distance: number, width: number, zoom: number) {
+  if (zoom < 2.8) return 0
+  const nearby = solids.filter((o) => Math.abs(p.x - o.x) < o.a + 5.4 && Math.abs(p.z - o.z) < o.b + 5.4)
+  for (let i = 1; i <= 9; i++) {
+    const u = i / 9
+    const to = mix(lane, width, u),
+      depth = mix(distance, distance - 1.08, Math.sqrt(u))
+    for (let d = 0.28; d <= Math.min(zoom, depth) + 0.05; d += 0.12) {
+      const offset = to * Math.min(1, d / depth)
+      const x = p.x - s * d + c * offset,
+        z = p.z + c * d + s * offset
+      if (nearby.some((o) => Math.abs(x - o.x) < o.a + 0.28 && Math.abs(z - o.z) < o.b + 0.28)) return (i - 1) / 9
+    }
+  }
+  return 1
+}
+
 export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
   const altitude = loftCamera(camera, reduced)
   let zoom = 4.2,
@@ -42,8 +62,17 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     giant = 0,
     service = 0,
     stagger = 0,
-    bank = 0
-  return function follow(game: Tide, pitch: number, dt: number) {
+    bank = 0,
+    meet = 0,
+    close = 0,
+    stopped = 0,
+    study = 0,
+    observe = 0,
+    flank = 1,
+    setup = -1,
+    room = 0,
+    shoulder = 1
+  return function follow(game: Tide, pitch: number, dt: number, neighbour?: Point) {
     const { p } = game
     const reset = p.clock < last || p.clock - last > 0.35 || (x - p.x) ** 2 + (z - p.z) ** 2 > 9
     x = p.x
@@ -93,10 +122,10 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
           (blow.kind === 'slam'
             ? 0.18
             : blow.kind === 'hurt'
-              ? 0.09
-              : blow.kind === 'parry' || blow.kind === 'hit'
-                ? 0.042
-                : 0)
+            ? 0.09
+            : blow.kind === 'parry' || blow.kind === 'hit'
+            ? 0.042
+            : 0)
         : 0
     stagger = damp(stagger, shake, 44)
     const sprint = game.sprint && !reduced
@@ -110,10 +139,92 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     rise = damp(rise, pitch, 19)
     // Keep the avatar just inside the left third when walking. In portrait
     // and when riding the bike, move back towards the centre line.
-    const offset = (portrait ? 0.105 : 0.46) * (1 - ride) * (1 - 0.8 * brawl) + bank + reveal * (portrait ? 0.42 : 1.35)
+    // On a direct walk-up the back of the player can cover the entire
+    // person ahead. Make a little space over the clearest shoulder. Manual
+    // look or a turn away immediately eases control back to the walker.
+    let social = 0,
+      nearby = 0
+    if (neighbour && !game.cameraFree && !reduced && !action) {
+      const dx = neighbour.x - x,
+        dz = neighbour.z - z
+      const forward = dx * s - dz * c,
+        right = dx * c + dz * s
+      const d = Math.hypot(dx, dz)
+      social =
+        (1 - ease(d, 3.64, 6.85)) *
+        ease(forward, 0.37, 1) *
+        (1 - ease(Math.abs(right), 0.24, 0.91)) *
+        (1 - ease(Math.abs(pitch), 0.045, 0.185))
+      nearby = social * (1 - ease(d, 1.42, 3.52))
+      if (meet < 0.12 || reset) {
+        shoulder = right < -0.12 ? -1 : 1
+        // At the market a vendor's canopy can occupy one shoulder. Choose
+        // the open side before easing out of a manual camera turn.
+        if (social > 0.18 && Math.abs(right) < 0.24 && game.speed < 0.085 && zoom > 2.8) {
+          const width = portrait ? 1.44 : 1.75,
+            depth = portrait ? 4.56 : 4.08
+          if (
+            inspectRail(p, s, c, lane, depth, shoulder * width, zoom) < 0.52 &&
+            inspectRail(p, s, c, lane, depth, -shoulder * width, zoom) > 0.78
+          )
+            shoulder *= -1
+        }
+      }
+    }
+    close = damp(close, nearby, 7.88)
+    meet = damp(meet, social, social > meet ? 7.46 : 4.7)
+    // A waist-high kit directly under the reticle disappears behind the
+    // player's back. Only offer the view after a deliberate stop and after
+    // manual yaw has been released. Never change movement or aim direction.
+    const calm =
+      p.fitted &&
+      !p.ride &&
+      !p.below &&
+      !reduced &&
+      !action &&
+      !finish &&
+      !airborne.air &&
+      !game.loft.active &&
+      !game.cameraFree &&
+      game.speed < 0.085 &&
+      Math.abs(pitch) < 0.11
+    stopped = calm ? (reset ? 0 : stopped) + dt : 0
+    let inspect = 0,
+      selected = -1
+    const width = portrait ? 1.23 : 1.53
+    if (stopped > 0.16) {
+      for (let id = 0; id < 4; id++) {
+        const station = installSite(p, id)
+        if (!station) continue
+        const dx = station.x - x,
+          dz = station.z - z
+        const reach = dx * s - dz * c,
+          right = dx * c + dz * s
+        if (reach < 0.75 || reach > 5.85 || Math.abs(right) > Math.min(0.94, reach * 0.32) || !lineOfSight(p, station))
+          continue
+        inspect = ease(stopped, 0.16, 0.68) * (1 - ease(reach, 4.55, 5.85)) * (1 - ease(Math.abs(right), 0.32, 0.94))
+        selected = id
+        if (setup !== id || reset) {
+          const worker = neighbour ? (neighbour.x - x) * c + (neighbour.z - z) * s : 0
+          // Put the worker and equipment on the same side of the player's silhouette.
+          flank =
+            meet > 0.35 ? shoulder : Math.sign(Math.abs(right) > 0.32 ? right : Math.abs(worker) > 0.25 ? worker : 1)
+          room = inspectRail(p, s, c, lane, portrait ? 4.56 : 4.08, flank * width, zoom)
+        }
+        break
+      }
+    }
+    observe = damp(observe, inspect, 3.8)
+    setup = selected
+    inspect *= room < 0.62 ? 0 : room
+    study = damp(study, inspect, inspect > study ? 3.2 : 7.7)
+    const base = (portrait ? 0.105 : 0.46) * (1 - ride) * (1 - 0.8 * brawl)
+    const address = mix(base, shoulder * (portrait ? 1.44 : 1.75), meet)
+    const offset = mix(address, flank * width, study) + bank + reveal * (portrait ? 0.42 : 1.35)
     lane = damp(lane, offset, 8)
     const wanted =
-      (portrait ? 4.56 : 4.08) +
+      (portrait ? 4.56 : 4.08) -
+      Math.max(meet * 0.81, study * 1.08) +
       ride * 0.72 +
       inertia * 0.73 +
       brawl * (portrait ? 3.5 : 2.55) +
@@ -121,6 +232,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       giant * 0.08 -
       street * (portrait ? 1.03 : 1.55) +
       reveal * (portrait ? 0.13 : 0.63)
+    const signal = !p.below && p.fitted ? installSite(p, 0) : undefined
     let free = wanted
     for (let depth = 0.28; depth <= wanted + 0.12; depth += 0.12) {
       const frac = Math.min(1, depth / wanted)
@@ -128,7 +240,11 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
         v = z + c * depth + s * lane * frac
       // Extended canopies start above the regular follow camera. A raised
       // combat camera has to respect their footprint as well as the wall.
-      if (!clear(u, v, p.below) || (!p.below && brawl > 0.18 && depth > 1.08 && awning(u, v))) {
+      if (
+        (signal && Math.abs(signal.x - u) < 0.48 && Math.abs(signal.z - v) < 0.35) ||
+        !clear(u, v, p.below) ||
+        (!p.below && (brawl > 0.18 || close > 0.42) && depth > 1.08 && awning(u, v))
+      ) {
         free = Math.max(0.22, depth - 0.12)
         break
       }
@@ -144,6 +260,9 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       inertia * 3 +
       (sprint ? 3 : 0) +
       lift * 16 +
+      // At a shallow dead end the feet would push the other face above
+      // the frame. Let the lens widen until both fit on a single screen.
+      (portrait ? 0 : 22) * ease(lift, 0.24, 0.92) * observe +
       brawl * 10 +
       crossing * 4 +
       giant * 17 +
@@ -158,6 +277,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     let y =
       1.69 +
       zoom * (0.115 + rise) +
+      Math.max(close * (portrait ? 1.12 : 0.45), study * 0.52) * (1 - lift) +
       lift * 1.63 +
       ride * 0.27 +
       bounce +
@@ -169,16 +289,11 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     y = mix(y, 2.36 + (reduced ? 0 : 0.98 * ease(ageing, 1.37, 3.3) * hold + pressure * 0.19), reveal)
     if (
       !p.below &&
-      brawl > 0.12 &&
-      zoom < 3.6 &&
+      ((brawl > 0.12 && zoom < 3.6) || close > 0.22) &&
       (awning(x, z) || awning(x - s * zoom + c * side, z + c * zoom + s * side))
     )
       y = Math.min(y, 2.77)
-    camera.position.set(
-      x - s * zoom + c * side,
-      clamp(y + kick, 1.04, p.below ? 4.23 : 9.5),
-      z + c * zoom + s * side
-    )
+    camera.position.set(x - s * zoom + c * side, clamp(y + kick, 1.04, p.below ? 4.23 : 9.5), z + c * zoom + s * side)
     const interest = 0.87 + brawl * 0.68 + 1.23 * crossing
     const cy = camera.position.y
     const look =
@@ -188,6 +303,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       bounce * 0.42 +
       flight * 0.41 +
       giant * (1.48 + 1.76 * (boss ? (main.active ? 1 : hold) : 0)) -
+      0.21 * study -
       0.32 * brawl -
       0.71 * crossing
     // Aim from both angular limits, not the midpoint in metres. The wheel
@@ -205,11 +321,8 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       tilt = Math.max(minTilt, Math.min(tilt, head + Math.atan(pane * 0.82)))
     }
     const ahead = zoom + interest
-    camera.lookAt(
-      x + s * interest + c * side * (1.22 - 0.65 * reveal),
-      cy - Math.tan(tilt) * ahead,
-      z - c * interest + s * side * (1.22 - 0.65 * reveal)
-    )
+    const aim = 1.22 - 0.65 * reveal - Math.max(1.02 * meet, (portrait ? 0.916 : 1.02) * study)
+    camera.lookAt(x + s * interest + c * side * aim, cy - Math.tan(tilt) * ahead, z - c * interest + s * side * aim)
     camera.rotateZ(roll + stagger * Math.cos(p.clock * 83) * 0.113 + pressure * 0.014)
     altitude(game, pitch, dt, reset)
   }

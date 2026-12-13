@@ -12,6 +12,9 @@ import type { Tide } from './tide'
 // The simulation pauses during a conversation. A separate local clock keeps
 // the actors' breath, eye contact and the framing of a line moving.
 export type Take = {
+  street?: number
+  human?: boolean
+  listen?: boolean
   rider?: number
   answer?: number
   site: number

@@ -16,11 +16,19 @@ const eyes: Record<number, number[]> = {
   9: [2.27, 8.31, 14.41, 0.63, 1.16, 0.83, 1.28, 0x398a8c, 16.28, 0.6, 1.17],
 }
 
-export function paintEyes(g: Pattern, p: Portrait, head: Bone, lid: Bone, pupil: Bone, f: Features) {
+export function paintEyes(
+  g: Pattern,
+  p: Portrait,
+  head: Bone,
+  lid: Bone,
+  pupil: Bone,
+  f: Features,
+  custom?: { cuts: number[]; brow: number }
+) {
   const { id, man, profile } = p
-  const [a, b, cy, angle, top, bottom, r, hue, root, weight, lift] = eyes[id]
-  const iris = !g.civilian ? hue : id === 1 ? 0x477487 : id === 6 ? 0x80552c : 0x3c5961
-  const visor = id === 6 && !g.civilian
+  const [a, b, cy, angle, top, bottom, r, hue, root, weight, lift] = custom?.cuts ?? eyes[id]
+  const iris = custom || !g.civilian ? hue : id === 1 ? 0x477487 : id === 6 ? 0x80552c : 0x3c5961
+  const visor = !custom && id === 6 && !g.civilian
   const shadow = visor ? 0x1f2444 : man ? 0x662f32 : 0x973b50
   const liner = man ? 0x24101d : 0x150d23
   const brow = man
@@ -169,13 +177,13 @@ export function paintEyes(g: Pattern, p: Portrait, head: Bone, lid: Bone, pupil:
       const deep = visor ? glassZ(k) : Math.max(profile(k, y), profile(k, y - 0.83), profile(k, y + 0.63))
       return [s * k, y, deep + d]
     }
-    g.patch(brow, 20, 2, (u, q) => pencil(u, q, 0.226))
+    g.patch(custom?.brow ?? brow, 20, 2, (u, q) => pencil(u, q, 0.226))
     if (man) {
       g.patch(ink, 15, 1, (u, q) => pencil(0.06 + u * 0.88, 0.79 + 0.23 * q, 0.283))
       for (let i = 0; i < 14; i++) {
         const t = 0.032 + i * (id === 7 ? 0.057 : 0.037)
         g.panel(
-          brow,
+          custom?.brow ?? brow,
           pencil(t, 1, 0.26),
           pencil(t + 0.04, 0.68, 0.26),
           pencil(t + 0.014, (id === 7 ? -0.25 : -0.09) - 0.17 * Math.sin(i * 1.67), 0.31)

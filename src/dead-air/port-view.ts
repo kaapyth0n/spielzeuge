@@ -23,6 +23,9 @@ import { cameraRig } from './port-camera'
 import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
 import { crowd } from './port-crowd'
+import { neighbours } from './street-life'
+import { streetScene } from './port-street'
+import { witnessLights } from './street-marks'
 import { boarding } from './port-boarding'
 import { skyline } from './port-train'
 import { metro } from './port-metro'
@@ -32,7 +35,7 @@ import { loftView, terraces } from './loft-view'
 import { createActor, type Gesture } from './actors'
 import { horizon } from './horizon'
 import { canal, motor, van } from './traffic'
-import { blocks, clamp, open, dist, props, sites, turn, tunnel, type Point } from './port'
+import { blocks, clamp, open, dist, props, sites, turn, tunnel, lineOfSight, type Point } from './port'
 import { bit, night, type Tide } from './tide'
 import type { Pose } from './street-sprites'
 
@@ -134,6 +137,8 @@ export function createView(canvas: HTMLCanvasElement) {
   let sub: ReturnType<typeof metro> | undefined
   let ginger: ReturnType<typeof gingerStage> | undefined
   const people = crowd(scene)
+  const street = streetScene(scene, camera, reduced)
+  const witness = witnessLights(scene)
   const traffic = motors(scene)
   const sentinel = dredger(scene)
   const skirmish = encounter(scene)
@@ -195,6 +200,7 @@ export function createView(canvas: HTMLCanvasElement) {
     camera.aspect = width / height
     const hero = heroes[crew.hero]
     for (const h of heroes) h.root.visible = h === hero
+    if (take?.street === undefined || p.room || p.below) street.reset()
     if (p.room) {
       hero.root.userData.shadow.visible = true
       light[crew.hero](t, dark, true)
@@ -204,12 +210,21 @@ export function createView(canvas: HTMLCanvasElement) {
       return
     }
     const set = p.below ? lower : scene
+    const residents = p.below ? [] : neighbours(game)
+    const visitor = take?.street !== undefined && residents.some((n) => n.id === take.street)
+    if (visitor) stage.resume()
+    const neighbour =
+      !p.ride && !p.below && !game.loft.active && !game.leap.air && !game.battle.active && !game.battle.outcome && !take
+        ? residents.find((n) => dist(p, n) < 6.86 && lineOfSight(p, n))
+        : undefined
     if (hero.root.parent !== set) set.add(hero.root)
     if (p.below) {
       sub ??= metro(lower)
       sub.update(t, game.swell, p.power)
+      witness.tunnel(game, lower)
     } else {
-      people.update(game)
+      people.update(game, residents)
+      witness.update(game)
       traffic.update(game)
       equipment.update(game)
       records.update(game)
@@ -225,6 +240,7 @@ export function createView(canvas: HTMLCanvasElement) {
     const returning = take?.object === 'vera' && arrived(p)
     const rider = take?.rider !== undefined && !p.below && !bit(p.saved, take.rider)
     const speaking =
+      visitor ||
       rider ||
       returning ||
       (take &&
@@ -234,7 +250,7 @@ export function createView(canvas: HTMLCanvasElement) {
         sites[take.site].actor !== p.out)
     if (!speaking) {
       stage.resume()
-      follow(game, pitch, dt)
+      follow(game, pitch, dt, neighbour)
     }
     const greeting = welcome(
       game,
@@ -248,6 +264,23 @@ export function createView(canvas: HTMLCanvasElement) {
             stage.exchange(actor, position, hero, p, { ...take, shot: 'close' }, t, dialogueSight)
           }
         : undefined
+    )
+    const focusPlane = street.update(
+      game,
+      residents,
+      hero,
+      dt,
+      low,
+      () => {
+        const masks = people.silhouettes()
+        for (const car of traffic.cars)
+          if (!car.hidden) {
+            const along = Math.abs(Math.cos(car.yaw)) > 0.7
+            masks.push({ x: car.x, z: car.z, a: along ? 1 : 2.26, b: along ? 2.26 : 1 })
+          }
+        return masks
+      },
+      visitor ? take : undefined
     )
     arrowPath(
       game,
@@ -279,7 +312,9 @@ export function createView(canvas: HTMLCanvasElement) {
       ({ npc }, i) => npc && sites[i].actor !== crew.hero && sites[i].actor !== p.out && dist(sites[i], p) < 4.8
     )
     const look =
-      near && !game.loft.active && !p.ride && !p.below
+      neighbour && dist(neighbour, p) < 3.74
+        ? neighbour
+        : near && !game.loft.active && !p.ride && !p.below
         ? { x: near.group.position.x, z: near.group.position.z }
         : undefined
     const acrobatics =
@@ -291,7 +326,7 @@ export function createView(canvas: HTMLCanvasElement) {
     if (acrobatics) skirmish.pose(game, hero, dt, reduced)
     else if (!speaking) {
       const deck = game.leap.deck
-      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed, deck >= 0 ? floatAt(deck, t) : undefined)
+      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed, deck >= 0 ? floatAt(deck, t, p) : undefined)
       hero.root.position.y += game.leap.y
     }
     const contact = hero.root.userData.shadow as T.Mesh
@@ -309,7 +344,7 @@ export function createView(canvas: HTMLCanvasElement) {
       spring.scale.setScalar(0.43 + (0.34 - game.leap.flare) * 3.1)
       spring.material.opacity = game.leap.flare * 2.83
     }
-    pulse.visible = game.scan > 0
+    pulse.visible = !visitor && game.scan > 0
     pulse.position.set(p.x, Math.max(0.13, game.leap.y + 0.13), p.z)
     pulse.scale.setScalar((game.radius * (0.751 - game.scan)) / 0.75)
     pulse.material.opacity = game.scan
@@ -403,7 +438,7 @@ export function createView(canvas: HTMLCanvasElement) {
     landing = game.leap.air ? undefined : hero.root.userData.step
     weather(game, dark, low, reduced || p.below, game.loft.active ? undefined : landing, take?.elapsed)
     if (!p.below) sky.reflect(game, dark, low)
-    film.expose(set, camera, p.below ? 1 : dark, reduced ? 0 : game.scan, low)
+    film.expose(set, camera, p.below ? 1 : dark, reduced || focusPlane ? 0 : game.scan, low, 1, 0, focusPlane)
   }
   return {
     draw,
@@ -453,6 +488,7 @@ export function createView(canvas: HTMLCanvasElement) {
       equipment.dispose()
       records.dispose()
       people.dispose()
+      witness.dispose()
       ginger?.dispose()
       for (const m of markers) m.dispose()
       heights.dispose()

@@ -228,6 +228,68 @@ def signoff(won):
     s.save("clear" if won else "loss", .85)
 
 
+def neighbours():
+    # A click-stepped dynamo with three old nicks on its brass grip.
+    lamp = Stage(.97)
+    for i, t in enumerate([.027, .154, .322]):
+        lamp.plate(t, .14, 2281-i*78, .07, .16)
+        lamp.wind(t, .24, 450, 4700, .00052, .006, .19)
+        lamp.thump(t, .38, 451, 198, .005, .029)
+    lamp.wind(.343, .026, 230, 1600, .016, .19, -.04, 25)
+    lamp.room(.16, .26)
+    lamp.save('dynamo', .74)
+
+    # A slightly breathy rising fourth, answered from behind the glass.
+    cue = Stage(1.81)
+    for j in range(2):
+        for i, (f0, f1, length, at) in enumerate([(822, 887, .196, .05), (978, 1172, .348, .239)]):
+            t = axis(length)
+            trem = np.sin(TAU*(4.8+.28*j)*t)
+            drift = signal.sosfilt(signal.butter(2, 14, fs=HZ, output="sos"), rnd.normal(size=len(t)))
+            f = (f1 + (f0-f1)*np.exp(-t*28))*(1-.055*j+.008*trem+.003*unit(drift))
+            f *= 1-(.134 if i else .027)*np.exp((t-length)/.047)
+            ph = TAU/HZ*np.cumsum(f)
+            v = np.minimum(1, t/.047)*np.minimum(1, (length-t)/.074)**1.5
+            v *= .86+.097*trem
+            body = np.sin(ph) + .043*np.sin(ph*2) + .018*np.sin(ph*3)
+            body += noise(t, 630, 3330)*.036 + noise(t, 5000, 9000)*.007
+            pan = .51 if j else -.26
+            onset = at + j*.847
+            cue.put(onset, body*v*(.4 if j else .81), pan)
+            cue.wind(onset-.022, .027, 804, 5140, .023, .11, pan)
+        if j:
+            cue.thump(.766, .29, 312, 122, .007, .063)
+            cue.wind(.733, .074, 203, 1988, .013, .043, .48)
+    cue.room(.294, .36)
+    cue.save('whistle', .57)
+
+    # Worn enamel meeting a teaspoon as the cup turns over.
+    cup = Stage(1.26)
+    for t, a, pan in [(.041, .71, -.37), (.164, .27, -.17), (.345, .61, .22)]:
+        cup.thump(t, .46*a, 515, 262, .012, .038)
+        for f, vol, decay in [(889, .6, .183), (1363, .49, .151), (2471, .34, .104), (3560, .17, .086)]:
+            v = axis(.81)
+            cup.put(t, vol*a*env(v, .0013, decay)*np.sin(TAU*v*f*u(.996, 1.004)), pan)
+        cup.wind(t, .14*a, 1550, 8251, .0007, .016, pan)
+    cup.wind(.015, .062, 128, 1126, .011, .16, -.12)
+    cup.room(.217, .31)
+    cup.save('china', .75)
+
+    # Heavy bass string with longitudinal stiffness and a slight drop as it settles.
+    bass = Stage(2.14)
+    v = axis(2.12)
+    for part in range(1, 21):
+        f = 55*part*math.sqrt(1+.00018*part**2)
+        ph = TAU*f*(v+.002*(1-np.exp(-14*v)))
+        coeff = math.sin(part*.78)*math.sin(part*.39)/part**1.26
+        sig = coeff*np.cos(ph)*env(v, .0027, .77/(1+.049*part**1.39))
+        bass.put(.007, sig, u(-.29, .29))
+    bass.wind(.001, .037, 1260, 5453, .002, .017, .08)
+    bass.thump(.014, .12, 348, 110, .022, .097)
+    bass.room(.243, .28)
+    bass.save('cable', .92)
+
+
 if __name__ == "__main__":
     seam()
     detonation()
@@ -247,3 +309,4 @@ if __name__ == "__main__":
         taps.plate(at, power*.25, f*2.17, .031, 0)
     taps.room(.127, .19)
     taps.save("taps")
+    neighbours()

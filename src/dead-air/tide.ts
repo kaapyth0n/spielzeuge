@@ -33,6 +33,8 @@ import {
 import { line, type Text } from './story'
 import type { Fx } from './engine'
 
+import { readDaywalk } from './street-life'
+import { lightHere, remember, noticeWork, stationEffects, tidyStreet, clipsEquipment } from './street-work'
 export { patrol, reach, type Guard } from './port-patrol'
 export const PORT_SAVE = 'dead-air.port.1'
 export const fresh = () => ({
@@ -49,6 +51,11 @@ export const fresh = () => ({
   inbox: 0,
   lastCall: -1,
   romanticCalls: 0,
+  street: 0,
+  listensOnFoot: 0,
+  fitted: 0,
+  tried: 0,
+  daywalk: [] as number[],
   landing: 0, // 2 bits per group. 0 bus (incl. legacy saves), 1 clinic, 2 ferry, 3 metro
   knocks: 0,
   favours: 0,
@@ -111,6 +118,9 @@ export function readPort(): Port {
     if (!Number.isInteger(obj.lastCall) || obj.lastCall < 0 || obj.lastCall > 30 || !(obj.inbox & (1 << obj.lastCall)))
       obj.lastCall = -1
     obj.romanticCalls &= obj.inbox
+    obj.listensOnFoot &= 15
+    tidyStreet(obj)
+    obj.daywalk = readDaywalk(obj.daywalk)
     obj.landing &= 63
     obj.knocks &= 7
     obj.favours &= obj.saved & 7
@@ -124,7 +134,7 @@ export function readPort(): Port {
       obj.berth = 0
     if (
       !Object.entries(p).every(([key, v]) =>
-        key === 'radio' || key === 'loft' || key === 'airwaves'
+        key === 'radio' || key === 'loft' || key === 'airwaves' || key === 'daywalk'
           ? true
           : Array.isArray(v)
           ? Array.isArray(obj[key]) &&
@@ -227,6 +237,10 @@ export class Tide {
   patrol = new Patrol()
   guards = patrols.map((_, i) => guard(i))
   stamina = 100
+  // A walk to a moving person is temporary. Keep the saved itinerary.
+  visiting = -1
+  tea = 0
+  reliefUntil = 0
   cooldown = 0
   flash = 0
   grace = 0
@@ -507,7 +521,9 @@ export class Tide {
       }
     }
     if (this.inWater && this.swell > 0.58) {
-      p.integrity -= dt * (p.keepsakes & 8 ? 8 : 16) * (bit(p.favours, 2) ? 0.6 : 1)
+      const lit = lightHere(p)
+      if (lit) remember(p, 0)
+      p.integrity -= dt * (p.keepsakes & 8 ? 8 : 16) * (bit(p.favours, 2) ? 0.6 : 1) * (lit ? 0.42 : 1)
       this.flash = 0.22
       this.damage = 5
       if (p.integrity <= 0) {
@@ -806,6 +822,20 @@ export class Tide {
     if (c.relations[3] === 3) p.power &= ~(1 << 4)
     p.clock += dt
     this.kit.tick(this, dt)
+    if (
+      this.visiting >= 0 &&
+      (p.room ||
+        p.below ||
+        p.escort >= 0 ||
+        p.out >= 0 ||
+        p.job >= 0 ||
+        p.radio.on ||
+        this.loft.active ||
+        this.battle.active)
+    )
+      this.visiting = -1
+    noticeWork(this)
+    stationEffects(this, dt)
     this.cooldown = Math.max(0, this.cooldown - dt)
     this.scan = Math.max(0, this.scan - dt)
     this.flash = Math.max(0, this.flash - dt)
@@ -834,7 +864,7 @@ export class Tide {
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
     const towline = repair(p, 2) && !p.ride && !this.battle.active && (p.below || Math.abs(p.z) < 14)
-    if (this.sprint && !towline) {
+    if (this.sprint && !towline && !(this.tea > 0 && !p.ride)) {
       this.stamina = Math.max(0, this.stamina - dt * this.kit.cost(this) * (c.purr === 1 ? 0.78 : 1))
       if (this.stamina === 0) this.exhaustion = true
     } else {
@@ -901,7 +931,7 @@ export class Tide {
     let yielded = false
     const free = (x: number, z: number) => {
       if (p.below) return tunnel(x, z)
-      if (!this.leap.free(this, x, z)) return false
+      if (!this.leap.free(this, x, z) || clipsEquipment(this, x, z)) return false
       if (!this.trafficFree || this.trafficFree(x, z)) return true
       yielded = true
       return false
@@ -987,6 +1017,10 @@ export class Tide {
         : this.kit.tow
         ? 7.7
         : 4.15 + Number(this.crew.relations[1] === 3) * 0.65 + (p.ending === 0 ? 0.95 : 0)) * dt
+    if (lightHere(p) && this.range > 2.2) {
+      step += 1.65 * dt
+      remember(p, 0)
+    }
     while (step > 0 && p.van.length > 2 && this.range > 2.2) {
       tail = this.tail
       const target = p.van[1],

@@ -424,6 +424,10 @@ const gap: Record<Fx, number> = {
   clear: 0.34,
   loss: 0.34,
   taps: 0.55,
+  dynamo: 0.5,
+  whistle: 1.65,
+  china: 0.65,
+  cable: 0.74,
   clang: 0.074,
   rush: 0.142,
   heavy: 0.083,
@@ -441,6 +445,41 @@ const gap: Record<Fx, number> = {
 function effect(out: AudioNode, kit: Kit, s: Fx) {
   const t = out.context.currentTime
   switch (s) {
+    case 'dynamo':
+      for (const dt of [0, 0.127, 0.295]) {
+        play(out, kit.hat, t + dt, 0.044, 0.66)
+        tone(out, t + dt, 451, 0.14, 0.088, { to: 198, glide: 0.022 })
+      }
+      break
+    case 'whistle':
+      for (const i of [0, 1]) {
+        const at = t + i * 0.847
+        tone(out, at, 822, 0.196, i ? 0.016 : 0.031, {
+          to: 887,
+          attack: 0.047,
+          glide: 0.084,
+          hold: 0.112,
+          pan: i ? 0.43 : -0.23,
+        })
+        tone(out, at + 0.189, 978, 0.348, i ? 0.014 : 0.028, {
+          to: 1172,
+          attack: 0.047,
+          glide: 0.102,
+          hold: 0.216,
+          pan: i ? 0.43 : -0.23,
+        })
+      }
+      break
+    case 'china':
+      for (const dt of [0, 0.123, 0.304])
+        for (const f of [889, 1363, 2471]) {
+          tone(out, t + dt, f, 0.29, 0.032 * (889 / f), { attack: 0.002, pan: dt * 1.4 - 0.2 })
+        }
+      break
+    case 'cable':
+      for (const n of [1, 2, 3, 4, 5])
+        tone(out, t, 55.8 * n, 1.92, 0.109 / n, { to: 55 * n, glide: 0.17, attack: 0.003, hold: 0.091 })
+      break
     case 'taps':
       for (const dt of [0, 0.163, 0.367]) {
         play(out, kit.hat, t + dt, 0.082, 0.48)
@@ -813,6 +852,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     this.last[s] = t
     try {
       if (s === 'taps') this.duck(0.8)
+      if (s === 'whistle' || s === 'cable' || s === 'dynamo' || s === 'china') this.duck(s === 'whistle' ? 1.5 : 0.68)
       if (s === 'rupture') this.duck(0.58)
       if (cinematic(s)) {
         if (s === 'knockout') this.duck(0.54)

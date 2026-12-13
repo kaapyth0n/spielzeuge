@@ -58,6 +58,19 @@ On a controller, move and look with the two sticks, interact with A and back out
 
 Touch uses a left stick, a right-side camera drag and on-screen controls. Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
 
+### People of the port
+
+Look for speech bubbles on the map. Stop beside a neighbour on foot and use **E**, the name on the screen or the first pad's A button. When you are also near a door, the neighbour keeps a separate button (**U** or the left trigger). Select an answer by number, D-pad or tap. Opening a conversation pauses the port clock. The map can follow a worker for one meeting, including while riding. A second tap on the same name restores your destination. Meeting the person also restores it. A saved pin stays intact.
+
+- Asya can light the walk from the Works to the bus, or illuminate the underground handrail towards the west pump. In the light a group keeps up better. The handrail reduces surge damage.
+- Lev has a single first-aid kit. Spend three seconds by its blue ring at the quay or by the west wall of the clinic. Whistling wakes the doctor. You can then recover by the clinic windows as well.
+- Taya leaves a flask at the Salt Market or behind Container 07. Go on foot. The amber stamina bar means you can sprint freely for thirty seconds.
+- Marek can steady the west rafts or keep the east pontoon afloat. Finish a crossing before moving the attachment. The Fish Market platforms stay unchanged.
+- Talk again to change a decision. A worker must carry the equipment, including on the way back. Follow them or leave and return. Try the equipment before your next visit.
+- Stop near two people talking at a market, outside the studio or at Salt. Depending on the time, the place and what you have done, you may hear an exchange. Taking a bike, going on a job, starting a call or moving away ends the exchange.
+
+Use `npm run test:dead-air-neighbours` for walks, deliveries, live equipment, old saves, conversations, projection tests and the mobile UI.
+
 ## Photography
 
 In the 3D port, press **P** or open the map and choose **Photo mode**. This also works mid-jump, on the roofs, on a bike and in the metro. Indoor conversations and the collar camera have their own framing. The map-only fallback keeps its ordinary controls.

@@ -50,11 +50,14 @@ try {
   voice = new ToySpeech()
 } catch {}
 let waiting: number | undefined
+// A fading source can release its own voice without cutting off a new call.
+export let speechRevision = 0
 export function cancelLine() {
   clearTimeout(waiting)
   waiting = undefined
 }
 export function hush() {
+  speechRevision++
   cancelLine()
   try {
     sound.narration(false)
@@ -62,6 +65,7 @@ export function hush() {
   } catch {}
 }
 export function say(text: string, after = 0) {
+  speechRevision++
   cancelLine()
   if (after > 0 && text && !muted && !document.hidden && sound.speech && sound.output && sound.hasEffects) {
     hush()

@@ -1,4 +1,6 @@
-import { rider } from './port-riders'
+import { rider, workSleeve } from './port-riders'
+import { residentHead, residentTones, stature } from './actors-neighbours'
+import { hairdo } from './actors-salon'
 import { outer } from './body-coat'
 import { waist, trousers, shoes } from './body-trousers'
 import { tailoredArm } from './body-arm'
@@ -6,7 +8,7 @@ import { principal } from './body-cut'
 import { features, handJoints, setLids } from './actors-expression'
 import { Bone, BufferGeometry, Group, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three'
 import { belt, boot, calf, costume, forearm, glove, sleeve, thigh } from './actors-costume'
-import { fabrics, streetCoat, streetHair, streetLimbs } from './actors-residents'
+import { fabrics, streetCoat, streetLimbs, commuterBoot } from './actors-residents'
 import { cast, sculptHead, isGuard } from './actors-head'
 import { Pattern, celMaterial, sides, tau } from './actors-mesh'
 import type { Pose } from './street-sprites'
@@ -70,8 +72,13 @@ const uniforms = [
   [6, 0x482729, 0xbe8060, 0x8e3645, 0xefa767, 0xfcec41],
   [7, 0x2c2d31, 0x4a4741, 0x2d3f55, 0x9caab5, 0x2cd6be],
   [2, 0x379678, 0x84e7bf, 0x503a40, 0xb29884, 0xfd7956],
+  // Four named shift workers do not enter the pedestrian lottery.
+  [0, 0x972d32, 0xfa6b33, 0x1d6267, 0xf79641, 0x98eee0],
+  [1, 0x151422, 0x487e9a, 0x406083, 0xc0ebe5, 0xf35a43],
+  [8, 0x573042, 0xb2766b, 0xb5433f, 0xffd68a, 0x75edce],
+  [7, 0x372632, 0x94684c, 0x253d53, 0xfa7a3d, 0x4adbcc],
 ]
-export const residentCount = uniforms.length
+export const residentCount = 16
 
 export function createActor(id: number) {
   return humanoid(cast[id] ? id : 0)
@@ -135,9 +142,9 @@ function humanoid(id: number, look?: number, street = false, close = false) {
   let geometry = models.get(key)
   if (!geometry) {
     const g = new Pattern(bones)
-    g.civilian = look !== undefined
+    g.civilian = look !== undefined && !close
     if (look !== undefined) {
-      g.dye = new Map(uniforms[look].slice(1).map((tone, i) => [cast[id][2 + i], tone]))
+      g.dye = new Map([...residentTones(look), ...uniforms[look].slice(1)].map((tone, i) => [cast[id][i], tone]))
     }
     const hero = look === undefined && principal(id)
     g.at(pelvis)
@@ -163,9 +170,12 @@ function humanoid(id: number, look?: number, street = false, close = false) {
       g.at(chest)
       streetCoat(g, id, look)
     }
-    sculptHead(g, id, head, locks, eyes, pupils, face)
-    if (look !== undefined) streetHair(g, id, look, locks)
-    if (close && look !== undefined) rider(g, look, head, chest)
+    if (look === undefined) sculptHead(g, id, head, locks, eyes, pupils, face)
+    else {
+      residentHead(g, look, head, eyes, pupils, face)
+      hairdo(g, look, head, locks, close)
+      if (close) rider(g, look, chest)
+    }
     for (const limb of limbs) {
       const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } = limb
       if (hero) {
@@ -183,10 +193,11 @@ function humanoid(id: number, look?: number, street = false, close = false) {
         calf(g, id, s)
       } else {
         streetLimbs(g, id, look, s, shoulder, elbow, wrist, hip, knee, close)
-        if (close) glove(g, id, s, wrist, fingers, hand)
+        if (close) workSleeve(g, id, look, chest, limb)
       }
       g.at(ankle)
       if (hero) shoes(g, id)
+      else if (g.civilian) commuterBoot(g, id)
       else boot(g, id)
       g.bindSeam(shoulder, chest, (y, x) => (y + 6 - s * x * 0.4) * 0.041)
       g.bindSeam(shoulder, elbow, (y) => (-y - 21) * 0.055)
@@ -213,9 +224,15 @@ function humanoid(id: number, look?: number, street = false, close = false) {
   mesh.scale.setScalar(0.01)
   if (street && id === 4) mesh.scale.set(0.0134, 0.0111, 0.0118)
   if (street && id === 3) mesh.scale.set(0.0097, 0.0099, 0.0099)
+  if (look !== undefined) {
+    const [height, build] = stature(look)
+    root.scale.setScalar(height)
+    mesh.scale.x *= build
+    mesh.scale.z *= 1 + (build - 1) * 0.52
+  }
   root.add(mesh)
 
-  const live = performanceRig(body, id, !!big)
+  const live = performanceRig(body, id, !!big, look)
   let actionRig: ReturnType<typeof streetPerformance> | undefined
   let walkingAt = -Infinity
   function action(ticks: number, state: ActionMotion) {

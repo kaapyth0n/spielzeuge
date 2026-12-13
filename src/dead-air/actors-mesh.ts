@@ -64,6 +64,7 @@ export class Pattern {
   // Winding runs from +Z to +X around the Y axis. Separate caps give flat
   // normals at a cuff even when it touches a smoothly tapering sleeve.
   loft(c: Tone, bands: Band[], n = 12, flat = 1) {
+    if (this.civilian) n = Math.min(n, 8)
     const start = this.positions.length / 3
     for (const [y, rx, rz, z = 0, x = 0] of bands) {
       for (let i = 0; i < n; i++) {
@@ -174,7 +175,7 @@ export class Pattern {
   // Sweep an elliptical section along a seam, hair lock or cable. Variable
   // widths let locks of hair split into fine points and fabric gather in folds.
   line(c: Tone, points: V[], radii: number | number[], normal: V = [0, 0, 1], depth = 1, n = 6) {
-    if (this.civilian) n = Math.min(4, n)
+    if (this.civilian && n !== 4) n = Math.min(3, n)
     const start = this.positions.length / 3
     const path = points.map((p) => new Vector3(...p))
     const u = new Vector3(),

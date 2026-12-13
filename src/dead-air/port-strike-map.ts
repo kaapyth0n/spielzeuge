@@ -4,7 +4,7 @@ import type { View } from './port-hud'
 import type { Tide } from './tide'
 import { packs, release, type QuayEvent } from './quay'
 import { bit } from './tide'
-import { floatAt } from './port-leap'
+import { floatAt, belayed } from './port-leap'
 import { clamp, dist, type Point } from './port'
 import { t } from './ui'
 type C = CanvasRenderingContext2D
@@ -32,8 +32,8 @@ export function streets(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.restore()
   }
   for (let id = 0; id < 9; id++) {
-    const q = floatAt(id, p.clock)
-    const charged = bit(p.ferries, q.lane) || (l.lane === q.lane && bit(l.crossed, id % 3))
+    const q = floatAt(id, p.clock, p)
+    const charged = belayed(p, q.lane) || bit(p.ferries, q.lane) || (l.lane === q.lane && bit(l.crossed, id % 3))
     c.strokeStyle = q.warn > 0.45 ? '#ff4774' : charged ? '#5eff9e' : '#ffce87'
     c.lineWidth = 0.21
     c.strokeRect(q.x - q.a, q.z - q.b, 2 * q.a, 2 * q.b)

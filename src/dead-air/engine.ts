@@ -29,6 +29,10 @@ export type Fx =
   | 'clear'
   | 'loss'
   | 'taps'
+  | 'dynamo'
+  | 'whistle'
+  | 'china'
+  | 'cable'
 export interface Setup {
   team?: boolean
   practice?: boolean

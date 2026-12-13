@@ -1,0 +1,278 @@
+#port .pr-use [data-port='chat'][hidden] {
+  display: none;
+}
+#port .pr-use [data-port='chat']:not([hidden]) {
+  display: flex;
+  background: #acfff2;
+  margin: 0.38em auto 0;
+}
+#pr-gas.tea {
+  background: linear-gradient(90deg, #ff8071, #ffe59d);
+  box-shadow: 0 0 7px #ff706a;
+}
+#port.pr-visit #pr-dialog {
+  padding: 50px 14px max(2.8dvh, env(safe-area-inset-bottom));
+  align-items: end;
+  background: linear-gradient(0deg, #0b071de3, transparent 58%, #07042125);
+  backdrop-filter: none;
+}
+#port.pr-visit .pr-sheet {
+  width: min(940px, 94vw);
+  max-height: 46dvh;
+  padding: 0;
+  background: linear-gradient(112deg, #0e0b1df8, #170e28ee);
+  box-shadow: 0 11px 54px #04021990;
+  border: none;
+}
+#port.pr-visit .ne-visit {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 2.5vw;
+  align-items: center;
+  padding: clamp(15px, 2.1dvh, 24px) 48px clamp(15px, 2.1dvh, 24px) clamp(18px, 2vw, 33px);
+  border-left: 3px solid var(--ne);
+  text-align: left;
+}
+.ne-visit .ne-copy {
+  min-width: 0;
+}
+#port.pr-visit .ne-visit h2 {
+  color: var(--ne);
+  padding: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.72em;
+  white-space: nowrap;
+  margin: 0 0 0.23em;
+}
+.ne-visit h2 small,
+.ne-echo {
+  color: #c3b9dd;
+  font: 600 11px/1.3 var(--mono);
+  letter-spacing: 0.083em;
+  text-transform: uppercase;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ne-echo {
+  display: block;
+  color: #ffca95;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  margin-bottom: 5px;
+}
+.ne-visit .ne-words {
+  font: 650 clamp(15px, 1.3vw, 19px) / 1.44 'Manrope Variable', sans-serif;
+  margin: 0;
+  color: #fffbff;
+  text-wrap: pretty;
+}
+.ne-visit .ne-buttons {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+#port.pr-visit .ne-buttons button {
+  padding: 0.63em 0.76em;
+  font: 650 clamp(14px, 1.15vw, 16px) / 1.2 'Manrope Variable', sans-serif;
+  text-transform: none;
+  justify-content: start;
+  text-align: left;
+  gap: 10px;
+  display: flex;
+  color: #f7f3ff;
+  background: #ffffff0b;
+  letter-spacing: 0;
+  border: 1px solid #efe8ff36;
+  border-radius: 4px;
+}
+#port.pr-visit .ne-buttons button:is(:hover, :focus-visible) {
+  background: #ffffff18;
+  border-color: var(--ne);
+}
+.ne-buttons kbd {
+  font: 600 0.76em/1.2 var(--mono);
+  color: var(--ne);
+  border: 1px solid currentColor;
+  padding: 0.2em 0.42em;
+  border-radius: 2px;
+  min-width: 1.55em;
+}
+.ne-buttons small {
+  display: block;
+  color: #d0c3e1;
+  font: 550 0.84em/1.28 'Manrope Variable', sans-serif;
+  margin-top: 0.26em;
+}
+#port.pr-visit .pr-close {
+  top: 7px;
+  right: 7px;
+  background: #ffffff0b;
+  border-color: #fff2;
+  font-size: 20px;
+  width: 31px;
+  height: 31px;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #port.pr-visit #pr-dialog {
+    padding: 42px 6px max(7px, env(safe-area-inset-bottom));
+  }
+  #port.pr-visit .pr-sheet {
+    max-height: 51dvh;
+    width: 100%;
+  }
+  #port.pr-visit .ne-visit {
+    grid-template-columns: 100%;
+    gap: 11px;
+    padding: 12px;
+  }
+  #port.pr-visit .ne-visit h2 {
+    padding-right: 29px;
+    font-size: 21px;
+  }
+  .ne-visit .ne-words {
+    font-size: clamp(13px, 3.8vw, 17px);
+    line-height: 1.32;
+  }
+  .ne-visit .ne-buttons {
+    gap: 4px;
+  }
+  #port.pr-visit .ne-buttons button {
+    font-size: 14px;
+    min-height: 38px;
+    padding: 0.53em 0.64em;
+  }
+  .ne-echo {
+    padding-right: 26px;
+  }
+}
+@media (max-width: 350px) {
+  #port.pr-visit .ne-visit {
+    padding: 10px;
+    gap: 8px;
+  }
+  .ne-visit .ne-words {
+    font-size: 13px;
+  }
+  #port.pr-visit .ne-buttons button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #port.pr-visit #pr-dialog {
+    padding: 36px 5px 5px;
+  }
+  #port.pr-visit .pr-sheet {
+    max-height: 47dvh;
+    width: min(99%, 900px);
+  }
+  #port.pr-visit .ne-visit {
+    grid-template-columns: 1.3fr 1fr;
+    padding: 9px 40px 9px 11px;
+    gap: 12px;
+  }
+  #port.pr-visit .ne-visit h2 {
+    font-size: 18px;
+    margin: 0 0 3px;
+  }
+  #port.pr-visit .ne-visit h2 small,
+  .ne-echo {
+    font-size: 10px;
+  }
+  .ne-visit .ne-words {
+    font-size: clamp(12.5px, 1.66vw, 15px);
+    line-height: 1.26;
+  }
+  .ne-visit .ne-buttons {
+    gap: 4px;
+  }
+  #port.pr-visit .ne-buttons button {
+    font-size: clamp(12px, 1.72vw, 14px);
+    padding: 0.38em 0.47em;
+    gap: 6px;
+    min-height: 32px;
+  }
+  #port.pr-visit .pr-close {
+    right: 4px;
+    top: 5px;
+  }
+  .ne-buttons small {
+    margin-top: 2px;
+    line-height: 1.16;
+    font-size: 0.88em;
+  }
+}
+
+.pr-sites .ne-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.pr-sites .ne-list h4 {
+  grid-column: span 2;
+  margin: 5px 0 0;
+  color: #d9c7fa;
+  font: 700 12px/1.26 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pr-sites .ne-list button {
+  line-height: 1.24;
+  min-height: 44px;
+  background: #a998ff10;
+  border: 1px solid #fff2;
+  padding: 7px 5px 7px 8px;
+  gap: 7px;
+  letter-spacing: 0;
+  border-left: 2px solid var(--ne);
+}
+.pr-sites .ne-list button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: #a998ff26;
+  border-color: var(--ne);
+}
+.pr-sites .ne-list button > i {
+  background: var(--ne);
+  color: #110f23;
+  flex: none;
+  width: 15px;
+  height: 12px;
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+  font: 900 11px/1 sans-serif;
+  letter-spacing: 0.02em;
+  position: relative;
+}
+.pr-sites .ne-list button > i::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 4px;
+  border: 4px solid transparent;
+  border-left: 4px solid var(--ne);
+}
+.pr-sites .ne-list span {
+  min-width: 0;
+  font: 700 14px/1.25 'Manrope Variable', sans-serif;
+  text-transform: none;
+  color: #fff;
+}
+.pr-sites .ne-list small {
+  font: 500 11px/1 var(--mono);
+  color: var(--ne);
+}
+.pr-sites .ne-list em {
+  display: block;
+  color: #d4cae5;
+  font: 600 11px/1.26 'Manrope Variable', sans-serif;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .pr-sites .ne-list button > i {
+    display: none;
+  }
+  .pr-sites .ne-list button {
+    padding-left: 6px;
+  }
+}

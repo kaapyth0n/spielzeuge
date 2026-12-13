@@ -12,6 +12,7 @@
     "test": "vitest run",
     "dev:radio": "node server/dead-air/relay.mjs",
     "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
+    "test:dead-air-neighbours": "node scripts/dead-air-street-life.mjs && node scripts/dead-air-street-camera.mjs && node scripts/dead-air-street-work.mjs && node scripts/dead-air-residents.mjs && node scripts/dead-air-street-view.mjs && node scripts/dead-air-neighbours.mjs",
     "test:dead-air-cast": "node scripts/dead-air-portraits.mjs && node scripts/dead-air-seams.mjs && node scripts/dead-air-stride.mjs && node scripts/dead-air-stride-landing.mjs && node scripts/dead-air-photo.mjs",
     "test:dead-air-aftermath": "node scripts/dead-air-ring-finale.mjs && node scripts/dead-air-aftershock.mjs && node scripts/dead-air-aftershock-ui.mjs && node scripts/dead-air-patrol.mjs && node scripts/dead-air-patrol-ui.mjs && node scripts/dead-air-quay-release.mjs && node scripts/dead-air-quay-view.mjs",
     "test:dead-air-studio": "node scripts/dead-air-studio.mjs && node scripts/dead-air-player-ui.mjs && node scripts/dead-air-motors-audio.mjs && node scripts/dead-air-motors-ui.mjs && node scripts/dead-air-foley-meter.mjs && node scripts/dead-air-foley-live.mjs",

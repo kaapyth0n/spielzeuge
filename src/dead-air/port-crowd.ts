@@ -1,3 +1,5 @@
+import { installSite } from './street-work'
+import type { Neighbour } from './street-life'
 import { Group, type Scene } from 'three'
 import { contact } from './port-light'
 import { createResident, residentCount, type Gesture } from './actors'
@@ -249,13 +251,19 @@ export function crowd(scene: Scene) {
     return pt(from.x, from.z)
   }
   let last = -1
-  function update(game: Tide) {
+  function update(game: Tide, residents: Neighbour[] = []) {
     const { p } = game
     const dt = clamp(p.clock - last, 0, 0.12)
     if (p.clock < last || p.clock - last > 0.8) live.clear()
     last = p.clock
     for (const actor of group.children) actor.visible = false
     const avoid: Space[] = [...landmarks, { ...pt(p.x, p.z), radius: p.ride ? 1.76 : 1.06 }]
+    for (const n of residents) avoid.push({ ...pt(n.x, n.z), radius: 1.16 })
+    if (p.fitted)
+      for (let id = 0; id < 4; id++) {
+        const fixture = installSite(p, id)
+        if (fixture) avoid.push({ ...fixture, radius: 0.82 })
+      }
     const party = passengers(game)
     if (p.out >= 0 && game.tail) avoid.push({ ...game.tail, radius: 0.97 })
     let nearby = 0
@@ -273,6 +281,7 @@ export function crowd(scene: Scene) {
     if (focus) for (const a of b.enemies) if (a.pack === b.pack) avoid.push({ ...pt(a.x, a.z), radius: 1.04 })
     for (const a of b.street.leaving.values()) avoid.push({ ...pt(a.x, a.z), radius: 0.96 })
     const reserved = new Set(passengersOnly)
+    for (const n of residents) if (n.look < residentCount) reserved.add(n.look)
     for (const a of live.values()) reserved.add(a.look)
     const candidates: { shift: Shift; target: Moment; d: number; index: number }[] = []
     for (const [index, shift] of shifts.entries()) {
@@ -353,6 +362,8 @@ export function crowd(scene: Scene) {
 
   return {
     update,
+    silhouettes: () =>
+      group.children.filter((c) => c.visible).map((c) => ({ ...pt(c.position.x, c.position.z), a: 0.23, b: 0.23 })),
     dispose() {
       scene.remove(group)
       for (const actor of pool.values()) actor.dispose()

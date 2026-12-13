@@ -10,6 +10,7 @@ uniform vec2 pixel;
 uniform float cutoff;
 vec3 highlight(vec2 offset) {
   vec3 c=texture2D(frame,v+offset*pixel).rgb;
+  if(cutoff<-.5)return c;
   float peak=max(c.r,max(c.g,c.b));
   return c*smoothstep(cutoff*.48,cutoff+.01,peak);
 }
@@ -34,10 +35,30 @@ uniform sampler2D farGlow;
 uniform float night;
 uniform float burst;
 uniform float velocity;
+uniform sampler2D deepField;
+uniform sampler2D worldDepth;
+uniform vec3 focus; // camera clipping planes and end of the dialogue stage
+uniform vec2 radius;
 void main() {
   vec2 uv=v-.5;
   float edge=smoothstep(.04,.57,dot(uv,uv));
   vec3 src=texture2D(frame,v).rgb;
+  if(focus.z>0.) {
+    // The tints and level of the signs still belong to the street. Let them
+    // bloom softly out of focus behind the pair and keep both profiles sharp.
+    float z=texture2D(worldDepth,v).x;
+    float metres=focus.x*focus.y/mix(focus.y,focus.x,z);
+    float circle=smoothstep(focus.z,focus.z+3.1,metres);
+    if(circle>.005) {
+      vec3 blurred=texture2D(deepField,v).rgb*2.;
+      vec2 offset=radius*circle;
+      for(int i=0;i<8;i++){
+        float angle=float(i)*.785398;
+        blurred+=texture2D(deepField,v+offset*vec2(cos(angle),sin(angle))).rgb;
+      }
+      src=mix(src,blurred*vec3(.066,.070,.081),.93*circle);
+    }
+  }
   if(velocity>0.){
     vec2 ray=vec2(uv.x,uv.y-.1);
     float arc=length(ray);
@@ -64,6 +85,7 @@ export function lens(renderer: T.WebGLRenderer, samples = 4) {
   })
   const targets = Array.from({ length: 4 }, () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false }))
   const [detail, a, b, haze] = targets
+  const soft = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
   const uniforms = {
     frame: { value: keep.texture },
     nearGlow: { value: detail.texture },
@@ -73,6 +95,10 @@ export function lens(renderer: T.WebGLRenderer, samples = 4) {
     night: { value: 0 },
     burst: { value: 0 },
     velocity: { value: 0 },
+    focus: { value: new T.Vector3() },
+    worldDepth: { value: keep.texture as T.Texture },
+    deepField: { value: soft.texture },
+    radius: { value: new T.Vector2() },
   }
   const [select, blur, grade] = [down, glow, finish].map(
     (fragmentShader) =>
@@ -101,7 +127,8 @@ export function lens(renderer: T.WebGLRenderer, samples = 4) {
     burst: number,
     low: boolean,
     views = 1,
-    velocity = 0
+    velocity = 0,
+    focusPlane = 0
   ) {
     if (low) {
       renderer.render(objects, camera)
@@ -112,11 +139,26 @@ export function lens(renderer: T.WebGLRenderer, samples = 4) {
     keep.setSize(w, h)
     detail.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     for (const rt of [a, b, haze]) rt.setSize(Math.ceil(w / 8), Math.ceil(h / 8))
+    const portrait = focusPlane > 0 && camera instanceof T.PerspectiveCamera
+    if (portrait && !keep.depthTexture) {
+      // Allocate depth sampling lazily, sharing the existing scene target.
+      keep.dispose()
+      keep.depthTexture = new T.DepthTexture(w, h)
+    }
     renderer.setRenderTarget(keep)
     renderer.render(objects, camera)
     uniforms.velocity.value = velocity
     uniforms.night.value = dark
     uniforms.burst.value = burst
+    if (portrait) {
+      const px = Math.max(2.4, Math.min(w, h) * 0.006)
+      uniforms.radius.value.set(px / w, px / h)
+      uniforms.focus.value.set(camera.near, camera.far, focusPlane)
+      uniforms.worldDepth.value = keep.depthTexture!
+      soft.setSize(detail.width, detail.height)
+      uniforms.cutoff.value = -1
+      pass(select, keep, soft, 1, 1)
+    } else uniforms.focus.value.z = 0
     uniforms.cutoff.value = 0.72
     pass(select, keep, detail, 1, 1)
     uniforms.cutoff.value = 0
@@ -126,7 +168,7 @@ export function lens(renderer: T.WebGLRenderer, samples = 4) {
     pass(grade, keep, null)
   }
   function dispose() {
-    for (const o of [keep, ...targets, select, blur, grade, quad.geometry]) o.dispose()
+    for (const o of [keep, soft, ...targets, select, blur, grade, quad.geometry]) o.dispose()
   }
   return { expose, dispose }
 }

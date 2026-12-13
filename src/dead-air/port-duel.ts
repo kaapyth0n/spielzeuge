@@ -210,7 +210,7 @@ export function encounter(scene: T.Scene) {
     const motion: ActionMotion = {
       dt,
       speed: g.speed,
-      support: leap.deck >= 0 ? floatAt(leap.deck, p.clock) : undefined,
+      support: leap.deck >= 0 ? floatAt(leap.deck, p.clock, p) : undefined,
       vy: leap.vy,
       reduced,
       air,
@@ -239,7 +239,7 @@ export function encounter(scene: T.Scene) {
     if (spot.visible) {
       let y = 0
       for (let id = 0; id < 9; id++) {
-        const q = floatAt(id, p.clock)
+        const q = floatAt(id, p.clock, p)
         if (!q.submerged && Math.abs(q.x - p.x) < q.a + 0.12 && Math.abs(q.z - p.z) < q.b + 0.12) y = q.y
       }
       spot.position.set(p.x, y + 0.079, p.z)

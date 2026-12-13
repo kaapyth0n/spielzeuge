@@ -193,7 +193,27 @@ try {
     configurable: true,
     value: { getItem: (key) => (key === PORT_SAVE ? JSON.stringify(sample) : null) },
   })
-  assert.deepEqual(readPort(), sample)
+  // The R13 migration recovers the first tape, delivers old heard calls to
+  // the diary and reconnects the three relay boxes. No other history changes.
+  const converted = readPort()
+  sample.inbox = sample.heard
+  sample.wired |= 112
+  sample.airwaves.tapes.push({
+    mode: 2,
+    lead: 0,
+    backing: 0,
+    groups: 7,
+    landing: 0,
+    berth: 0,
+    cue: 0,
+    offsets: [2, 5, 1],
+    sprig: false,
+    trust: false,
+    vera: 0,
+    legacy: true,
+  })
+  assert.deepEqual(converted, sample)
+  assert.deepEqual(readPort(), sample, 'The same migration must be idempotent')
   for (const gap of gaps)
     for (const sign of [-1, 1])
       for (const offset of [-6.48, -5.3, 5.25, 5.9, 6.42]) {

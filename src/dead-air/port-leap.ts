@@ -1,6 +1,7 @@
 import { blocks, clamp, obstacles, open, props } from './port'
 import { parking } from './port-parking'
 import { line } from './story'
+import { plan, remember } from './street-work'
 import type { Tide, Port } from './tide'
 
 // The coordinates of the machinery and the collision surfaces are sampled
@@ -21,19 +22,25 @@ export type Deck = {
   submerged: boolean
   warn: number
 }
-export function floatAt(id: number, t: number): Deck {
+export function belayed(p: Pick<Port, 'fitted'> | undefined, lane: number) {
+  const rig = p && plan(p.fitted, 3)
+  return (rig === 2 && lane === 1) || (rig === 3 && lane === 2)
+}
+export function floatAt(id: number, t: number, p?: Pick<Port, 'fitted'>): Deck {
   const lane = Math.floor(id / 3),
     slot = (id % 3) - 1
   const centre = slot === 0,
     dir = slot === 1 ? -1 : 1
-  const u =
-    lane === 0
-      ? 0.34 * Math.sin(t * 0.81 + slot * 2)
-      : lane === 1
-      ? (centre ? 2.36 : 1.04) * Math.sin(t * 1.14 + slot * 1.08)
-      : 1.81 * Math.cos(t * 1.24 + slot * 1.7)
+  const fixed = belayed(p, lane)
+  const u = fixed
+    ? 0
+    : lane === 0
+    ? 0.34 * Math.sin(t * 0.81 + slot * 2)
+    : lane === 1
+    ? (centre ? 2.36 : 1.04) * Math.sin(t * 1.14 + slot * 1.08)
+    : 1.81 * Math.cos(t * 1.24 + slot * 1.7)
   const lift = Math.sin(t * 1.71 + id * 3) * 0.07
-  const drop = lane === 2 && centre ? clamp((Math.cos(t * 1.33) - 0.19) * 2.65, 0, 1) : 0
+  const drop = !fixed && lane === 2 && centre ? clamp((Math.cos(t * 1.33) - 0.19) * 2.65, 0, 1) : 0
   return {
     id,
     lane,
@@ -43,7 +50,7 @@ export function floatAt(id: number, t: number): Deck {
     a: [1.83, 1.53, 1.35][lane],
     b: lane === 2 ? 1.13 : 1.31,
     submerged: drop > 0.65,
-    warn: lane === 2 && centre ? clamp((Math.cos(t * 1.33 + 0.67) + 0.32) * 1.8, 0, 1) : 0,
+    warn: !fixed && lane === 2 && centre ? clamp((Math.cos(t * 1.33 + 0.67) + 0.32) * 1.8, 0, 1) : 0,
   }
 }
 // Every point that a jumper can reach beside a pontoon must have water
@@ -166,8 +173,8 @@ export class Leap {
     this.queued = !kick && jump && !this.pressed ? 0.154 : Math.max(0, this.queued - dt)
     this.pressed = jump
     if (this.deck >= 0) {
-      const was = floatAt(this.deck, this.time - dt),
-        now = floatAt(this.deck, this.time)
+      const was = floatAt(this.deck, this.time - dt, p),
+        now = floatAt(this.deck, this.time, p)
       p.x += now.x - was.x
       p.z += now.z - was.z
       this.y = now.y
@@ -235,7 +242,7 @@ export class Leap {
       }
       solid = -4
       for (let i = this.lane * 3; i < this.lane * 3 + 3; i++) {
-        const q = floatAt(i, this.time)
+        const q = floatAt(i, this.time, p)
         if (
           !q.submerged &&
           Math.abs(p.x - q.x) < q.a + 0.12 &&
@@ -275,6 +282,7 @@ export class Leap {
       if (!water && this.lane >= 0) {
         const lane = this.lane
         if (this.origin !== Math.sign(p.z) && this.crossed) {
+          if (belayed(p, lane)) remember(p, 3)
           const full = this.crossed === 7
           if (full && !(p.ferries & (1 << lane))) {
             if (p.course === 5 + lane) p.course = 0

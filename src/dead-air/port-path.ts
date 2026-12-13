@@ -1,3 +1,5 @@
+import { neighbours } from './street-life'
+import { people } from './street-voices'
 import { launch } from './loft-plan'
 import { listens } from './sleeve-locations'
 import { arrived, berth } from './port-reunion'
@@ -9,6 +11,21 @@ import type { Tide } from './tide'
 
 export function optional(g: Tide) {
   const p = g.p
+  if (
+    g.visiting >= 0 &&
+    !p.room &&
+    !p.below &&
+    p.escort < 0 &&
+    p.job < 0 &&
+    p.out < 0 &&
+    !p.radio.on &&
+    !g.battle.active &&
+    !g.loft.active
+  ) {
+    const who = people[g.visiting]
+    const q = neighbours(g)[g.visiting]
+    return { x: q.x, z: q.z, name: who.name, skill: p.ride ? line('Слезь с байка', 'Steig ab', 'Dismount') : who.trade }
+  }
   if (!p.course || p.below || p.room || p.out >= 0 || p.job >= 0 || g.battle.active) return
   if (p.course === 9 && arrived(p) && (p.escort < 0 || p.berth === 1))
     return {
@@ -48,7 +65,14 @@ let path: Point[] = [],
   sample = pt(400, 400)
 export function directions(g: Tide) {
   const goal = destination(g)
-  const key = goal.x + ':' + goal.z + '/' + g.bridge + '/' + g.p.below
+  const key =
+    (g.visiting >= 0
+      ? 'person' + g.visiting + ':' + Math.round(goal.x) + ':' + Math.round(goal.z)
+      : goal.x + ':' + goal.z) +
+    '/' +
+    g.bridge +
+    '/' +
+    g.p.below
   if (key !== last || dist(sample, g.p) > 1.3) {
     sample = pt(g.p.x, g.p.z)
     last = key

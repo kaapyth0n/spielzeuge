@@ -90,9 +90,127 @@ function spring(k: number) {
   }
 }
 
+const localGaits: Partial<Record<number, Partial<typeof neutralGait>>> = {
+  0: {
+    stride: 0.91,
+    walkSway: 1.13,
+    span: 0.91,
+    lift: 0.82,
+    heel: 0.88,
+    forward: 4.7,
+    pace: 0.87,
+    track: 2.41,
+    stance: 2.6,
+    counter: 0.81,
+    sink: -0.8,
+    open: 2.4,
+    swing: 0.85,
+  },
+  7: {
+    stride: 0.937,
+    spring: 1.08,
+    pace: 1.1,
+    tuck: -2.6,
+    bend: -9.6,
+    swing: 1.11,
+    walkSway: 1.23,
+    counter: 1.04,
+    stance: -1.3,
+  },
+  15: {
+    stride: 1.01,
+    stance: 1.2,
+    lift: 1.12,
+    span: 1.02,
+    tuck: -3.2,
+    forward: 2.4,
+    lean: 1.18,
+    bend: -4.6,
+    restOffset: 1.41,
+    open: 1.97,
+  },
+  16: {
+    stride: 0.916,
+    stance: -1.51,
+    spring: 1.13,
+    pace: 1.12,
+    counter: 1.12,
+    lift: 1.06,
+    walkSway: 0.86,
+    swing: 1.13,
+    bend: -9.56,
+  },
+  17: {
+    stride: 1.04,
+    track: -0.96,
+    open: -2.6,
+    span: 1.034,
+    tuck: 2.6,
+    bend: -6.71,
+    forward: 7.8,
+    pace: 0.97,
+    counter: 0.91,
+    lean: 1.12,
+  },
+  18: {
+    stride: 0.86,
+    span: 0.87,
+    track: 1.73,
+    stance: 1.7,
+    walkSway: 1.16,
+    pace: 0.92,
+    spring: 0.86,
+    lift: 0.76,
+    sink: -0.56,
+    open: 3.26,
+    forward: 4.8,
+    bend: -6.46,
+  },
+  19: {
+    stride: 1.03,
+    span: 1.05,
+    track: 1.93,
+    stance: 1.4,
+    sink: -1.17,
+    lift: 0.93,
+    pace: 0.83,
+    bend: 7.6,
+    open: 3.21,
+    counter: 0.76,
+    swing: 0.78,
+  },
+}
+
+// Cadence remains tied to distance for the boarding and cover paths.
+// Passengers and the four workers retain their walk even in the cheaper
+// background body. A messenger leans into the straps, a sailor keeps his
+// feet wider apart and carries weight lower over the forward foot.
+function residentStride(look: number) {
+  const base = { ...neutralGait }
+  if (localGaits[look]) return Object.assign(base, localGaits[look])
+  const roll = Math.sin(look * 2.636),
+    push = Math.cos(look * 1.631)
+  const coat = look === 10 || look === 4 || look === 14
+  return {
+    ...base,
+    stride: 1 + roll * 0.06 - (coat ? 0.087 : 0),
+    pace: 0.95 + push * 0.13,
+    span: coat ? 0.915 : 1,
+    swing: 0.87 + 0.16 * push,
+    walkSway: 1 - roll * 0.11,
+    counter: 0.91 + roll * 0.19,
+    bend: push * 9,
+    forward: 2.57 + 3.1 * roll,
+    stance: coat ? 1.5 : push * 1.56,
+    open: coat ? 2 : 0,
+    restOffset: roll * 2.36,
+    lift: coat ? 0.85 : 1.02 + push * 0.07,
+  }
+}
+
 /** Retain per-actor phase and secondary motion. The arcade renderer samples
  * frames out of order, so it deliberately uses independent authored key poses. */
-export function performanceRig(r: Body, id: number, wide: boolean) {
+export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: number) {
   const { root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs } = r
   let lastX = 0,
     lastZ = 0,
@@ -112,8 +230,8 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     flutter = spring(15),
     weight = spring(18)
   const feet = [new GroundFoot(), new GroundFoot()]
-  const style = r.face ? gaits[id] : undefined
-  const rest = style ? restPose(r, id) : undefined
+  const style = neighbour !== undefined ? residentStride(neighbour) : r.face ? gaits[id] : undefined
+  const rest = style && neighbour === undefined ? restPose(r, id) : undefined
   let platform: ActorMotion['support']
   let quiet = 0,
     pivotYaw = 0,
@@ -124,7 +242,8 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     euler = new Euler()
   const personality = id === 1 || id === 7 ? -1 : 1
   const loose = id === 2 ? 1.2 : wide ? 0.63 : 1
-  const neutral = id === 0 ? 1 : id === 2 ? -1 : Math.sin(id * 1.78)
+  const neutral =
+    neighbour !== undefined ? Math.sin(neighbour * 2.47 + 0.93) : id === 0 ? 1 : id === 2 ? -1 : Math.sin(id * 1.78)
   const soles = wide ? 20 : 18.3
 
   let stage: ReturnType<typeof performer> | undefined
@@ -142,7 +261,7 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     const action = r.face ? input.performance : undefined
     const switchStage = performing !== !!action
     if (action) {
-      stage ??= performer(id, r, r.face!)
+      stage ??= performer(id, r, r.face!, neighbour)
       if (input.look) {
         const dx = input.look.x - pos.x,
           dz = input.look.z - pos.z
@@ -229,7 +348,10 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
       const focus = 1 - smooth(1.84, 2.59, Math.abs(diff))
       interest = clip(diff, -1.02, 1.02) * focus
       const eyeLevel = pos.y + size * (ride ? 1.51 : 1.62)
-      height = clip(Math.atan2(eyeLevel - (action ? 1.662 : input.look.y ?? 1.62), range), -0.5, 0.55) * focus
+      // A stage partner may be a raw passenger position at pavement height
+      // or a deliberate world-space eye landmark from the two-shot camera.
+      const level = action && (input.look.y ?? 0) < pos.y + 0.48 ? 1.662 : input.look.y ?? 1.62
+      height = clip(Math.atan2(eyeLevel - level, range), -0.5, 0.55) * focus
     } else {
       interest = (1 - travel) * (0.044 * sway + 0.17 * Math.sin(now * 0.53 + id) ** 9)
       height = 0.035 * Math.sin(now * 0.7)
@@ -243,7 +365,7 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     const glance = clip(interest - turn, -0.066, 0.066) + Math.sin(now * 3.8 + id) * 0.006
     pupils.rotation.y = glance
     pupils.rotation.x = clip(height - tilt, -0.03, 0.03)
-    const blink = (now + id * 0.44 + 19.7) % 5.86
+    const blink = (now + (neighbour === undefined ? id * 0.44 : neighbour * 1.937) + 19.7) % 5.86
     const dist = Math.min(Math.abs(blink - 1.68), Math.abs(blink - 4.91))
     setLids(eyes, r.face, 0.026 + 0.974 * smooth(0.009, 0.081, dist), 0.032 * Math.sin(now * 4.3))
 
