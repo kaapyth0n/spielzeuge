@@ -15,6 +15,7 @@ import {
 } from './interceptor-mesh'
 import { steering, instruments } from './interceptor-instruments'
 import { gear } from './race-motor'
+import type { Ride } from './interceptor-ride'
 import { clamp, type Driver } from './races'
 import { midnight, rainfall, tintTube, blueTube } from './viaduct-course'
 import { playerColors } from './race-art'
@@ -285,7 +286,7 @@ export function wheelhouse(reduced: boolean) {
   const pink = new T.Color(0xff47ad),
     blue = new T.Color(0x55caff),
     sky = new T.Color(0x8c7be2)
-  function draw(renderer: T.WebGLRenderer, p: Driver, t: number, aspect: number, mirror: T.Texture) {
+  function draw(renderer: T.WebGLRenderer, p: Driver, t: number, aspect: number, mirror: T.Texture, ride?: Ride) {
     const g = gear(p.v)
     uniforms.gauge.value.set(g.rpm, g.i, p.charge * 0.01, p.heat * 0.01)
     uniforms.speed.value = Math.round(p.v * 216)
@@ -294,8 +295,10 @@ export function wheelhouse(reduced: boolean) {
     uniforms.state.value.set(p.s, p.boost ? 0.98 : p.burst ? 0.7 : 0, (p.hit / 42) ** 3, rainfall(p.s))
     uniforms.wash.value.setHex(0xfca365).lerp(sky, midnight(p.s)).lerp(blue, blueTube(p.s)).lerp(pink, tintTube(p.s))
     uniforms.mirror.value = mirror
-    const turn = clamp(p.vx * 36, -1, 1),
+    const turn = ride?.turn ?? clamp((p.rack ?? p.vx * 5.2) * 6, -1, 1),
       k = reduced ? 0 : 1
+    const lean = (ride?.roll ?? p.roll ?? 0) * k
+    const bounce = (ride?.heave ?? 0) * k
     const narrow = aspect < 1.17
     const width = clamp(aspect / 1.26, 0.59, 1)
     const y = Math.pow(width, 0.47)
@@ -309,7 +312,10 @@ export function wheelhouse(reduced: boolean) {
     center.rotation.z = 0.017
     bird.position.x = ((narrow ? 0 : 0.187) + 0.159) * 0.855
     bird.position.y = ((narrow ? 0.265 : 0.284) - 0.052) * 0.855
-    bird.rotation.z = k * (-turn * 0.347 + 0.059 * Math.sin(t * 0.107))
+    bird.rotation.z = k * (-lean * 10.8 - turn * 0.111 + 0.037 * Math.sin(t * 0.107))
+    bird.position.y += bounce * 0.116
+    dash.position.y += bounce * 0.149
+    hands.position.y += bounce * 0.212
     bird.visible = !narrow
     side.visible = aspect > 1.41
     camera.aspect = aspect

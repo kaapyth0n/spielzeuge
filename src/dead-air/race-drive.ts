@@ -1,4 +1,5 @@
 import { paint as paintCar } from './race-photo'
+import { carAngle, deckRise as height } from './race-tyres'
 import { tapeFlight } from './relay-race-pixels'
 import { centre, forks, lip, target, grade } from './race-switch'
 import type { Mirage } from './race-lap'
@@ -9,7 +10,13 @@ type Point = [number, number, number]
 type Model = (x: number, y: number, z?: number) => Point
 type Face = (ink: Ink, ...points: Point[]) => void
 const halfWidth = 6.3
-const height = (s: number) => 2.4 * Math.sin(s / 67) + 1.8 * Math.sin(s / 135)
+const rail = 6.72
+// The same rear axle and maximum mirror span as the contact hull.
+function chassis(space: Model, pitch: number): Model {
+  const a = Math.cos(pitch),
+    b = Math.sin(pitch)
+  return (x, y, z = 0) => space(0.894 * x, y * a + z * b, z * a - y * b)
+}
 
 // A low wedge, rear window louvers, box flares, full-width spoiler and afterburners.
 // Model coordinates in metres, origin at the rear axle, forward is +Z.
@@ -193,22 +200,32 @@ function commuter(m: Model, face: Face, hot: boolean) {
 
 export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mirage) {
   const { course, t, finish } = race
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const roadX = (s: number) => halfWidth * course(s)
   const angle = (s: number) => Math.atan((roadX(s + 1) - roadX(s - 1)) / 2)
-  const yaw = angle(p.s + 6) + p.vx * 0.5
+  const yaw = angle(p.s + 6) + (reduced ? 0 : carAngle(p) * 0.17)
   const cos = Math.cos(yaw),
     sin = Math.sin(yaw)
   const zoom = Math.min(1, w / 530)
   const focal = (160 + 199 * zoom) * (1 - 0.055 * (p.v - 1))
   const back = 6.5 + zoom * 3.9
+  // Show the actual front of the trailing car in a photo finish. Gain
+  // a little height before its roof reaches our rear bumper.
+  let trail = 0
+  for (const q of race.cars) {
+    const gap = p.s - q.s
+    if (q === p || gap <= 0 || gap >= 11 || race.relay?.crew[q.id]?.docked) continue
+    const under = Math.max(0, 1 - Math.abs(q.x - p.x) * 2.1)
+    trail = Math.max(trail, Math.min(1, gap / 3, (11 - gap) / 5) * under)
+  }
   const cx = w / 2,
-    cy = 146
+    cy = 146 - 11 * trail
   const cameraX = roadX(p.s) + p.x * halfWidth * Math.cos(angle(p.s)) - back * sin
   const cameraZ = p.s - p.x * halfWidth * Math.sin(angle(p.s)) - back * cos
-  const cameraY = height(p.s) + 3.9 + p.flight * 0.8 + Math.sin(t * 0.24) * 0.018
+  const cameraY = height(p.s) + 3.9 + 0.548 * trail + p.flight * 0.8 + (reduced ? 0 : Math.sin(t * 0.24) * 0.018)
   c.imageSmoothingEnabled = false
   c.translate(cx, cy)
-  c.rotate(p.vx * 0.9)
+  if (!reduced) c.rotate(p.vx * 0.48 - (p.roll ?? 0) * 0.39)
   c.translate(-cx, -cy)
   c.drawImage(sunset(false), Math.floor(cx - 560 - yaw * 185), cy - 170)
   // Rotate each local mesh into the spline's frame, then into camera space.
@@ -251,8 +268,8 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
 
   const checkpoint = (m: Model, end: boolean) => {
     for (const i of [-1, 1]) {
-      face('#170d34', m(i * 6.6, 0), m(i * 7.3, 0), m(i * 7.3, 7.8), m(i * 6.6, 7.8))
-      face('#ff3e8b', m(i * 6.6, 0), m(i * 6.75, 0), m(i * 6.75, 7.4), m(i * 6.6, 7.4))
+      face('#170d34', m(i * 6.82, 0), m(i * 7.3, 0), m(i * 7.3, 7.8), m(i * 6.82, 7.8))
+      face('#ff3e8b', m(i * 6.82, 0), m(i * 6.96, 0), m(i * 6.96, 7.4), m(i * 6.82, 7.4))
     }
     face('#1b103d', m(-7.3, 5.9), m(7.3, 5.9), m(7.3, 7.8), m(-7.3, 7.8))
     face('#66faff', m(-7.3, 5.9), m(7.3, 5.9), m(7.3, 6), m(-7.3, 6))
@@ -271,12 +288,12 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
   }
   const visible = race.gates.filter((g) => g.s > p.s - 8 && g.s < p.s + 210)
   const vehicles = race.cars
-    .filter((o) => o.s > p.s - 4.5 && o.s < p.s + 209 && !race.relay?.crew[o.id]?.docked)
+    .filter((o) => o.s > p.s - back - 3.63 && o.s < p.s + 209 && !race.relay?.crew[o.id]?.docked)
     .sort((a, b) => b.s - a.s)
   const tar = grad(c, cy - 2, cy + 180, '#783566', '#2a1949', '#140e31', '#1d1541')
   const start = Math.floor(p.s / 5)
   let far = model((start + 43) * 5)
-  for (let j = start + 42; j >= start - 3; j--) {
+  for (let j = start + 42; j >= start - 4; j--) {
     const s = j * 5,
       near = model(s)
     const tunnel = (j >= 175 && j < 242) || (j >= 479 && j < 535)
@@ -347,13 +364,14 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
         face('#301852', near(7.26 * d, 8), near(4.05 * d, 7.37), near(4.05 * d, 7.01), near(7.26 * d, 7.63))
         face('#afffff', near(6.8 * d, 7.6), near(4.05 * d, 7.03), near(4.05 * d, 7.19), near(6.8 * d, 7.77))
       }
-      strip('#150a31', 6.3 * d, 6.3 * d, 0, 0.72)
-      strip('#432466', 6.3 * d, 7 * d, 0.72)
-      strip(j % 3 ? '#ff478d' : '#fdfbc1', 6.3 * d, 6.3 * d, 0.52, 0.65)
+      strip(j % 2 ? '#66516c' : '#47295d', 6.3 * d, rail * d)
+      strip('#150a31', rail * d, rail * d, 0, 0.72)
+      strip('#432466', rail * d, 7.23 * d, 0.72)
+      strip(j % 3 ? '#ff478d' : '#fdfbc1', rail * d, rail * d, 0.52, 0.65)
       const turn = bendAt(race, s)
       if (Math.abs(turn) > 0.00048 && Math.sign(turn) !== d && j % 3 === 0 && s > p.s - 2) {
         // Reflective arrows on the outside of a bend telegraph drift windows.
-        const x = d * 6.37,
+        const x = d * 7.42,
           step = -d * 0.68
         face('#190b34', near(x - step, 0.93), near(x + step, 0.93), near(x + step, 2.52), near(x - step, 2.52))
         face(
@@ -371,7 +389,22 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       }
     }
     if (j % 81 === 19 && s < finish - 35 && s > p.s - 4) checkpoint(near, false)
-    if (finish >= s && finish < s + 5) checkpoint(model(finish), true)
+    if (finish >= s && finish < s + 5) {
+      const m = model(finish)
+      for (let row = -2; row < 2; row++)
+        for (let col = -8; col < 8; col++) {
+          const x = col * 0.79,
+            z = row * 0.79
+          face(
+            (row + col) % 2 ? '#ffebc5' : '#130920',
+            m(x, 0.037, z),
+            m(x + 0.79, 0.037, z),
+            m(x + 0.79, 0.037, z + 0.79),
+            m(x, 0.037, z + 0.79)
+          )
+        }
+      checkpoint(m, true)
+    }
     for (const fork of forks) {
       const d = s - fork.entry
       const sign = fork.sign
@@ -380,6 +413,13 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
         strip('#c1fffb', -2 * sign, -2.36 * sign, 0.07)
         strip('#c1fffb', -5.1 * sign, -5.43 * sign, 0.07)
         if (d < lip) {
+          strip('#461033', -1.6, 1.6, 0.02)
+          for (const side of [-1, 1]) {
+            strip('#fa3565', side * 1.52, side * 1.62, 0.043)
+            const a = (x: number, z: number) => near(x * side, 0.052, z)
+            face('#ff578e', a(0.04, 0.04), a(1.46, 1.68), a(1.46, 2.38), a(0.04, 0.74))
+            face('#ffbe96', a(0.04, 1.13), a(1.46, 2.77), a(1.46, 3.04), a(0.04, 1.4))
+          }
           const y = d * grade
           const ramp = (a: number, b: number, tone: string) => {
             const x = a * sign,
@@ -405,7 +445,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       }
     }
     for (const gate of visible) {
-      if (gate.type === 'pad' && forks.some((f) => f.entry === gate.s)) continue
+      if (forks.some((f) => f.entry === gate.s)) continue
       const front = gate.s - (gate.type === 'pad' ? 2.8 : 0)
       if (front < s || front >= s + 5) continue
       const m = model(gate.s, gate.x * halfWidth)
@@ -423,27 +463,61 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
           )
         }
       } else {
-        face('#ed2448', m(-1.27, 0), m(1.27, 0), m(1.22, 1.02), m(-1.22, 1.02))
-        for (let i = -1.21; i < 0.8; i += 0.75) {
-          face('#ffedb5', m(i, 0.11), m(i + 0.31, 0.11), m(i + 0.72, 0.96), m(i + 0.4, 0.96))
+        // Cut the scan lines at the same transponder tick as the WebGL
+        // gate. A replay seek and the other local views use this clock too.
+        let age = 30,
+          origin = 0,
+          pressure = 0
+        for (const q of race.cars) {
+          if (race.relay?.crew[q.id]?.docked) continue
+          const hit = q.field
+          if (hit && hit.s === gate.s && hit.x === gate.x && t >= hit.tick && t - hit.tick < age) {
+            age = t - hit.tick
+            origin = halfWidth * ((hit.impact ?? gate.x) - gate.x)
+          }
+          const dist = gate.s - q.s
+          if (dist >= 0 && dist < 5 && Math.abs(q.x - gate.x) < 0.36) pressure = Math.max(pressure, 1 - dist / 5)
         }
-        for (const d of [-1, 1]) {
-          face('#281337', m(0.97 * d, 1), m(1.24 * d, 1), m(1.24 * d, 1.32), m(0.97 * d, 1.32))
-          const [x, y, k] = project(m(1.1 * d, 1.31))
-          if (k > 0 && t % 20 < 12) halo(c, x, y, k * 0.57, '#ff962a')
+        face('#ff3656', m(-1.65, 0.03, -0.21), m(1.65, 0.03, -0.21), m(1.65, 0.03, 0.21), m(-1.65, 0.03, 0.21))
+        const old = c.globalAlpha
+        c.globalAlpha = old * Math.max(0.06, Math.min(1, (age - 4) / 16)) * (1 - pressure * 0.71)
+        face('#e61f57b9', m(-1.66, 0.018), m(1.66, 0.018), m(1.66, 1.6), m(-1.66, 1.6))
+        for (let i = 0; i < 10; i++) {
+          const y = i * 0.157,
+            y2 = y + 0.041
+          const offset = reduced ? 0 : pressure * 0.135 * Math.cos(i * 2.7 - t * 0.26)
+          face('#ff7b82', m(-1.66, y), m(1.66, y + offset), m(1.66, y2 + offset), m(-1.66, y2))
+        }
+        for (const side of [-1, 1]) {
+          const v = (x: number, y: number) => m(x * side, y)
+          face('#fff3bc', v(0.72, 0.1), v(1, 0.1), v(1.39, 0.8), v(1, 1.5), v(0.72, 1.5), v(1.1, 0.8))
+          face('#ffeed7', v(-0.43, 0.31), v(-0.22, 0.31), v(0.43, 1.29), v(0.22, 1.29))
+        }
+        c.globalAlpha = old
+        if (!reduced && age < 19) {
+          for (let i = 0; i < 12; i++) {
+            const spark = (dt: number) =>
+              m(
+                origin + Math.cos(i * 4.62) * dt * 0.227,
+                0.42 + (0.16 + i * 0.011) * dt - 0.011 * dt * dt,
+                0.074 * dt * ((i % 3) + 1)
+              )
+            const a = spark(age)
+            face(i % 2 ? '#ff8551' : '#fff4bf', a, [a[0] + 0.046, a[1] + 0.035, a[2]], spark(age - 1.8))
+          }
         }
       }
     }
     if (ghost && ghost.s > p.s + 4 && ghost.s - 3 >= s && ghost.s - 3 < s + 5) {
       const old = c.globalAlpha
       c.globalAlpha = old * 0.27
-      coupe(model(ghost.s, ghost.x * halfWidth, ghost.vx * 6, ghost.flight), face, p, t)
+      coupe(chassis(model(ghost.s, ghost.x * halfWidth, carAngle(ghost), ghost.flight), ghost.pitch), face, p, t)
       c.globalAlpha = old
     }
     for (const o of vehicles) {
       // Emit each model after the ground beneath its tail and exhaust.
-      if (o.s - 3 < s || o.s - 3 >= s + 5 || (o !== p && o.s < p.s + 4 && Math.abs(o.x - p.x) < 0.36)) continue
-      const m = model(o.s, o.x * halfWidth, o.vx * (o.drift ? 11 : 6), o.flight)
+      if (o.s - 3 < s || o.s - 3 >= s + 5) continue
+      const m = chassis(model(o.s, o.x * halfWidth, carAngle(o), o.flight), o.pitch)
       coupe(m, face, o, t)
       if (o === p) {
         for (const d of [-1, 1]) {

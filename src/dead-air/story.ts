@@ -16,9 +16,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Шоссе на закат', 'Abendrot', 'Sunset freeway'),
     line('Гонка 3D', '3D-Rennen', '3D race'),
     line(
-      'Войди в тройку. ← → руль · A нитро и обгон, отпускай до перегрева · B занос в повороте. Охлади горячий мотор (60+) в жёлобе для рывка или прыгни к кольцу.',
-      'Unter die ersten drei! ← → Lenken · A Nitro zum Überholen, rechtzeitig loslassen · B Driften. Kühle den heißen Motor (60+) im Wasser für Schub oder spring zum Ring.',
-      'Finish top three. ← → steer · A nitro to pass, release before overheating · B drift on bends. Cool a hot engine (60+) in water for a burst or jump for the ring.'
+      'Войди в тройку. ← → рули · ↓ сбрось газ · B занос. Выйди из следа и жми A для обгона. Охлади мотор (60+) в воде или прыгни к кольцу.',
+      'Unter die ersten drei! ← → lenken · ↓ vom Gas · B Drift. Ausscheren und mit A überholen. Motor (60+) im Wasser kühlen oder zum Ring springen.',
+      'Finish top three. ← → steer · ↓ lift off · B drift. Pull out and hit A to pass. Cool a hot engine (60+) in water or jump for the ring.'
     ),
   ],
   brawl: [

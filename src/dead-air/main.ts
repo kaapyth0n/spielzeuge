@@ -132,7 +132,7 @@ try {
 const film = new Cassette()
 const still = new LastFrame()
 const bout = new FilmRoom(() => render())
-let clubTrack = true
+let clubTrack = !!feed.lap.best
 let pair = false
 let redLine = false
 let fromBus = false
@@ -143,8 +143,17 @@ const team = () =>
   grouped() &&
   (selected === 'surge' || (pvp() && count() >= 2)) &&
   (online() ? !!wire.room?.team : selected === 'surge' ? redLine : pair)
+const freeDrive = () =>
+  selected === 'drive' && !online() && !inCup && count() === 1 && (session !== 'local' || !clubTrack)
 const subtitle = () =>
-  selected === 'surge' ? shiftHint(lang, count(), team()) : team() ? relayHint(selected, lang) : track()[2][lang]
+  selected === 'surge'
+    ? shiftHint(lang, count(), team())
+    : team()
+    ? relayHint(selected, lang)
+    : track()[2][lang] +
+      (freeDrive()
+        ? t(' R или ◀◀ вернёт время один раз.', ' Mit R oder ◀◀ einmal zurückspulen.', ' R or ◀◀ rewinds once.')
+        : '')
 function toggleTeam() {
   if (!grouped() || (selected !== 'surge' && (!pvp() || count() < 2))) return ''
   const city = selected === 'surge',
@@ -205,6 +214,8 @@ function practiceNotice(spoken = false) {
   }
 }
 let lastRace: Race | undefined
+let editedRace = false
+let raceSeed = 0
 const shell = $('#shell')
 let game: Game | undefined,
   preview: Game | undefined,
@@ -560,7 +571,7 @@ function clubPick() {
   const best = feed.lap.best
   const label = clubTrack
     ? t('Клубная трасса', 'Clubstrecke', 'Club circuit')
-    : t('Случайная трасса', 'Zufallsstrecke', 'Random circuit')
+    : t('Свободный заезд · ◀◀ ×1', 'Freie Fahrt · ◀◀ ×1', 'Free race · ◀◀ ×1')
   return btn('course', label + ' ' + (clubTrack && best ? ' ◇ ' + stamp(best.time) : '') + ' ↻', 'club-switch')
 }
 function card(button: string, n: number) {
@@ -807,6 +818,13 @@ function results() {
         : t('Сбой сигнала', 'Signalverlust', 'Signal lost')
     }</h1>
     ${report()}${race ? finalTimes(race) : ''}
+    ${
+      editedRace
+        ? hint(
+            t('С перемоткой · очки вне зачёта', 'Mit Rücklauf · Punkte außer Wertung', 'Rewind used · unranked score')
+          )
+        : ''
+    }
     ${inCup ? cupRound(midnight) : ''}
     ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
     ${
@@ -864,6 +882,8 @@ function results() {
         ? btn('reel', icon('cassette') + t('Повтор и фотосъёмка', 'Wiederholung & Fotos', 'Replay and photo mode'))
         : ''
     }
+    ${film.available ? film.lesson() : ''}
+    ${race && freeDrive() && !win ? btn('retrace', t('Эту же трассу', 'Gleiche Strecke', 'Same course')) : ''}
     ${bout.button()}
     ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
   </section>`)
@@ -898,6 +918,18 @@ function bar() {
   chrome(screen, screen === 'carriage' && lounge.quiet ? 'off' : scene(), online(), paused)
   if (screen === 'home') frequency.tools()
   if (screen === 'play' && selected === 'drive') {
+    if (game?.splice) {
+      const label = t('Один раз вернуть время', 'Einmal zurückspulen', 'Rewind once') + ' · R / LB'
+      $('#bar .utilities').insertAdjacentHTML(
+        'beforebegin',
+        btn(
+          'splice',
+          '<svg viewBox="0 0 24 24" fill="currentColor" width="21" height="21" aria-hidden="true"><path d="M12 5 2 12l10 7V5ZM22 5l-10 7 10 7V5Z"/></svg>',
+          'tool',
+          `title="${label}" aria-label="${label}" ${game.splice.ready && !paused ? '' : 'disabled'}`
+        )
+      )
+    }
     const title = t('Камера', 'Kamera', 'Camera') + ' · V / RB · ' + driveCam()
     $('#bar .utilities').insertAdjacentHTML(
       'beforebegin',
@@ -1020,11 +1052,13 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
   const story = session === 'story' || session === 'field'
   const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && clubTrack
   if (personal) seed = club
+  raceSeed = seed
   game?.dispose?.()
   const config = {
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
+    splice: freeDrive(),
     league: inCup,
     pick: inCup ? midnight.pick : undefined,
     hero: story || inCup ? tape.hero : session === 'local' && isRing() ? fighter : 0,
@@ -1047,6 +1081,7 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
   go('play', track()[0][lang])
 }
 function finish(result: Result) {
+  editedRace = !!game?.splice?.used
   lastRace = game && 'race' in game ? (game.race as Race) : undefined
   if (inCup && lastRace && midnight.finish(lastRace)) {
     result.transmission = answer(midnight)
@@ -1068,7 +1103,7 @@ function finish(result: Result) {
     shiftReceipt = report.text
     if (result.won) tape.express = Math.max(tape.express, report.total)
   }
-  if (!team()) tape.best[selected] = Math.max(localBest, tape.best[selected] || 0)
+  if (!team() && !game?.splice?.used) tape.best[selected] = Math.max(localBest, tape.best[selected] || 0)
   bonus = result.won ? (session === 'story' ? 200 : 100) : 40
   tape.xp += bonus
   tape.cash += Math.round(bonus * 0.75)
@@ -1087,6 +1122,13 @@ function advance(input: number[]) {
   if (countdown > 0) {
     if (countdown % 40 === 0) fx('select')
     if (--countdown === 0) fx('boost')
+    return
+  }
+  if (game.splice?.winding) {
+    if (game.splice.advance()) {
+      film.trim((game as Game & { race: Race }).race.t)
+      fx('boost')
+    }
     return
   }
   game.tick(input)
@@ -1143,8 +1185,14 @@ function paint() {
     }
     ctx.save()
     ctx.scale(2, 2)
-    feed.draw(ctx, game, lang, countdown, inGame() ? sound.output : undefined)
-    still.capture(game, selected, ctx.canvas)
+    feed.draw(ctx, game, lang, countdown, inGame() && !game.splice?.winding ? sound.output : undefined)
+    if (!game.splice?.winding) still.capture(game, selected, ctx.canvas)
+    if (game.splice) {
+      game.splice.overlay(ctx, lang)
+      const control = $<HTMLButtonElement>('[data-action=splice]')
+      const disabled = paused || !game.splice.ready
+      if (control && control.disabled !== disabled) control.disabled = disabled
+    }
     const camera = $('[data-action=drivercam]')
     if (camera) camera.hidden = ctx.canvas.dataset.layer !== 'webgl'
     ctx.restore()
@@ -1410,6 +1458,17 @@ function action(el: HTMLElement) {
     if (['mute', 'radio'].includes(act)) lounge.suspend()
   }
   switch (act) {
+    case 'splice':
+      if (
+        inGame() &&
+        !countdown &&
+        game?.splice?.rewind(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+      ) {
+        feed.quiet()
+        fx('sling')
+        say(t('Перемотка', 'Rücklauf', 'Rewind'))
+      }
+      return
     case 'drivercam':
       if (screen === 'play' && selected === 'drive') {
         feed.driving = (feed.driving + 1) % 4
@@ -1568,11 +1627,15 @@ function action(el: HTMLElement) {
     case 'snapshot':
       if (screen === 'result') still.save()
       break
+    case 'retrace':
+      if (screen === 'result' && freeDrive() && !score.won) launch(raceSeed)
+      break
+    case 'coach':
     case 'reel':
       if (screen === 'result' && film.available) {
-        film.start()
+        film.start(act === 'coach')
         render()
-        say(label)
+        say(act === 'coach' ? film.advice : label)
       }
       break
     case 'fighter':
@@ -1804,13 +1867,13 @@ window.addEventListener('keydown', (e) => {
   if (
     screen === 'play' &&
     selected === 'drive' &&
-    e.code === 'KeyV' &&
+    (e.code === 'KeyV' || e.code === 'KeyR') &&
     !e.repeat &&
     !e.altKey &&
     !e.ctrlKey &&
     !e.metaKey
   ) {
-    const camera = $('[data-action=drivercam]')
+    const camera = $(e.code === 'KeyV' ? '[data-action=drivercam]' : '[data-action=splice]')
     if (camera && !camera.hidden) {
       e.preventDefault()
       camera.click()

@@ -69,7 +69,7 @@ async function run(lang, width, height, n, flat) {
     await page.locator('.menu').waitFor()
     await click('arcade')
     if (n === 1) {
-      await click('course')
+      // A new driver starts on the open track. Select the fixed club course.
       await click('course')
     } else await click('count' + n)
     await tick(8)

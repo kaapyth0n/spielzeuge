@@ -4,6 +4,7 @@ import { clamp } from './races'
 import { $, btn, lang, t, say, sound } from './ui'
 import { stamp } from './race-lap'
 import { Feed } from './race-feed'
+import { raceNote, tip, type Note } from './race-coach'
 
 const angle = () => [
   t('Погоня', 'Verfolgung', 'Chase'),
@@ -24,6 +25,11 @@ function display(p: Driver, q: Driver, a: number): Driver {
     vx: smooth(p.vx, q.vx),
     flight: smooth(p.flight, q.flight),
     pitch: smooth(p.pitch, q.pitch),
+    heading: smooth(p.heading ?? p.vx * 4.85, q.heading ?? q.vx * 4.85),
+    rack: smooth(p.rack ?? 0, q.rack ?? 0),
+    roll: smooth(p.roll ?? 0, q.roll ?? 0),
+    slide: smooth(p.slide ?? 0, q.slide ?? 0),
+    slip: smooth(p.slip ?? 0, q.slip ?? 0),
     swing: smooth(p.swing, q.swing),
   }
 }
@@ -57,6 +63,9 @@ export class Cassette {
   private camera = 0
   private driver = 0
   private speed = 1
+  note?: Note
+  private reviewing = false
+  private slot = 0
   private playing = false
   private dirty = false
   active = false
@@ -65,7 +74,7 @@ export class Cassette {
     if (!('race' in g)) return
     const race = g.race as Race
     this.road = { ...race, cars: [] }
-    this.driver = slot
+    this.driver = this.slot = slot
     this.markers = race.cars.map(() => [{ time: 0, type: 'start' }])
     this.capture(g)
   }
@@ -94,17 +103,43 @@ export class Cassette {
         if (g.result) list.push({ time: t, type: 'exit' })
       }
     this.film.push(cars.map((p) => ({ ...p })))
+    if (g.result) this.note = raceNote(this.film, this.slot, step)
+    this.until = t
+  }
+  trim(t: number) {
+    this.film.length = Math.min(Math.floor(t / step) + 1, this.film.length)
+    this.markers = this.markers.map((list) => list.filter((c) => c.time <= t))
     this.until = t
   }
   get available() {
     return this.film.length > 1
   }
-  start() {
+  get advice() {
+    return this.note ? tip(this.note, t) : ''
+  }
+  lesson() {
+    return this.note
+      ? btn(
+          'coach',
+          t('Разбор', 'Analyse', 'Review') + ' · ' + index(this.slot) + ' · ' + stamp(this.note.time),
+          'review-moment',
+          `title="${this.advice}"`
+        )
+      : ''
+  }
+  start(coach = false) {
     this.active = true
     this.playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.playhead = 0
     this.speed = 1
     this.camera = 1
+    this.reviewing = coach && !!this.note
+    if (this.reviewing && this.note) {
+      this.driver = this.slot
+      this.playhead = Math.max(0, this.note.time - (this.playing ? 103 : 4))
+      this.speed = 0.5
+      this.camera = 0
+    }
     this.dirty = true
   }
   stop() {
@@ -113,6 +148,8 @@ export class Cassette {
   }
   unload() {
     this.stop()
+    this.note = undefined
+    this.reviewing = false
     this.film = []
     this.markers = []
     this.road = undefined
@@ -125,6 +162,11 @@ export class Cassette {
     return `<section class="vhs">
       <canvas id="vhs" width="1600" height="900" aria-label="${label}"></canvas>
       <div class="vhs-console">
+      ${
+        this.reviewing && this.note
+          ? `<div class="vhs-advice"><b>89.9 · ${stamp(this.note.time)}</b> ${this.advice}</div>`
+          : ''
+      }
       <div class="vhs-seek">
         <time>${stamp(this.playhead)}</time>
         <div><div class="vhs-marks"></div>
@@ -162,6 +204,10 @@ export class Cassette {
       )
       .join('')
   }
+  private resume() {
+    this.reviewing = false
+    $('.vhs-advice')?.remove()
+  }
   scrub(n: number) {
     this.playing = false
     this.playhead = clamp(n, 0, this.until)
@@ -172,6 +218,7 @@ export class Cassette {
     if (this.active) this.scrub(this.playhead)
   }
   action(act: string) {
+    if (['driver', 'rewind', 'forward'].includes(act) || (act === 'take' && !this.playing)) this.resume()
     const cuts = this.markers[this.driver]
     this.dirty = true
     switch (act as Key) {
@@ -229,6 +276,11 @@ export class Cassette {
     const c = canvas?.getContext('2d')
     if (!c || (!this.playing && !this.dirty && canvas.dataset.layer && canvas.dataset.layer !== 'loading')) return
     if (this.playing) this.playhead += ms * 0.06 * this.speed
+    if (this.reviewing && this.note && this.playing && this.playhead > this.note.time + 37) {
+      this.playhead = this.note.time + 37
+      this.playing = false
+      this.dirty = true
+    }
     if (this.playhead >= this.until) {
       this.playhead = this.until
       this.playing = false

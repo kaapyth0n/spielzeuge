@@ -1,5 +1,5 @@
 import { rng } from './engine'
-import { bend, clearWidth, jumping, roadFrame } from './viaduct-course'
+import { bend, clearWidth, jumping, railFace, roadFrame } from './viaduct-course'
 import {
   amber,
   art,
@@ -41,7 +41,7 @@ function edging(k: Kit, low: boolean) {
       launch = jumping(s)
     k.stage(s)
     for (const d of sides) {
-      const x = d * 6.355
+      const x = d * (railFace + 0.009)
       const color = blue ? ice : launch ? lilac : tunnel ? pink : d < 0 ? ruby : pink
       // Only a shallow rim occupies the apex. All vertical posts stand
       // outside a separate visibility envelope, even inside both tubes.
@@ -49,18 +49,18 @@ function edging(k: Kit, low: boolean) {
       const h = crown(s),
         j2 = crown(s + step)
       k.rail(a, b, x, -0.094, x, h, ink, 1, -0.094, j2)
-      k.rail(a, b, x, h, d * 6.85, h, iron, 1, j2, j2)
-      k.rail(a, b, d * 6.341, h * 0.33, d * 6.341, h * 0.91, j % 6 === 0 ? snow : color, 1, j2 * 0.33, j2 * 0.91)
-      k.rail(a, b, d * 6.85, h, d * 6.85, -1.23, night, 1, j2, -1.23)
+      k.rail(a, b, x, h, d * 7.156, h, iron, 1, j2, j2)
+      k.rail(a, b, d * railFace, h * 0.33, d * railFace, h * 0.91, j % 6 === 0 ? snow : color, 1, j2 * 0.33, j2 * 0.91)
+      k.rail(a, b, d * 7.156, h, d * 7.156, -1.23, night, 1, j2, -1.23)
       if (!low)
-        k.rail(a, b, d * 6.397, h + 0.011, d * 6.51, h + 0.011, j % 2 ? steel : silver, 1, j2 + 0.011, j2 + 0.011)
+        k.rail(a, b, d * 6.782, h + 0.011, d * 6.921, h + 0.011, j % 2 ? steel : silver, 1, j2 + 0.011, j2 + 0.011)
       if (!tunnel) continue
       const water = tunnel && blue
       const module = water ? surf : iron
       const bright = water ? ice : pink
       const bay = water ? art(10, 0xffffff, 9) : art(9)
       const surface = (x: number, y: number, u: number, v: number, p: Tint) => k.rail(a, b, d * x, y, d * u, v, p)
-      surface(6.671, 0.061, 15.92, 0.061, night)
+      surface(6.976, 0.061, 15.92, 0.061, night)
       surface(7.091, 0.073, 7.196, 0.073, bright)
       surface(7.944, 0.073, 8.118, 0.073, j % 3 === 0 ? lagoon : steel)
       surface(13.71, 0.26, 15.26, 0.26, module)
@@ -269,7 +269,7 @@ export function deck(k: Kit, moving: Kit, low: boolean) {
       if (Math.abs(curve) > 0.000398 && curve * d < 0 && !jumping(s) && Math.abs(s - k.race.finish) > 17) {
         bendBoards(k, d)
       } else if (j % 2 === 0 && !jumping(s) && curve * d < 0.000064) {
-        const x = d * 6.654
+        const x = d * 6.974
         k.box(x, 0.179, 0, 0.316, 0.257, 0.261, ink)
         k.front(x, 0.334, 0.156, 0.247, 0.086, covered(s) ? lilac : snow)
       }

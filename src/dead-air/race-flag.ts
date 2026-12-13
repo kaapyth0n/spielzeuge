@@ -10,7 +10,7 @@ const caption = (p: Driver, l: Lang) => {
   return p.arrived !== undefined ? lead + stamp(p.arrived) : { ru: 'Нет финиша', de: 'Nicht im Ziel', en: 'DNF' }[l]
 }
 
-// One clock per front axle. Interpolate in the crossing tick, after contact,
+// One clock per transponder on the axle. Interpolate in the crossing tick, after contact,
 // so a faster car with a late crossing can't win the race on the run-out.
 export function ahead(a: Driver, b: Driver) {
   if (a.arrived !== undefined) return b.arrived === undefined ? -1 : a.arrived - b.arrived
@@ -47,14 +47,35 @@ export class Stripe {
         (this.crew.some((p) => p.arrived === undefined) || r.cars.every((p) => p.arrived !== undefined)))
     )
   }
-  // Keep the entire cast on the road. No more boost, contact or scoring
-  // once an axle clears the timing loop. Ease to rest independently.
+  // The transponder locks the time, not the geometry. Keep driving through
+  // the stripe. The car behind starts braking as its own leader slows.
   coast(r: Race, p: Driver) {
     const age = flagAge(r, p)
     if (age <= 0) return
-    const rate = Math.max(0, 1 - (age - 0.5) / 120)
-    p.s += p.v = this.brake[p.id] * rate * rate
-    p.x += p.vx *= 0.79
+    if (r.mode === 'drive') {
+      const slow = Math.max(0, age - 37)
+      const rate = Math.max(0, 1 - slow / 168)
+      const free = this.brake[p.id] * rate
+      let flow = free
+      for (const q of r.cars) {
+        const gap = q.s - p.s
+        if (q === p || gap <= 0 || gap > 36 || Math.abs(q.x - p.x) > 0.52) continue
+        const permitted = q.v + Math.max(0, (gap - 5.48) * 0.052)
+        flow = Math.min(flow, permitted)
+      }
+      p.v = Math.min(p.v, Math.max(0, flow))
+      p.s += p.v
+      p.rack = (p.rack ?? 0) * 0.79
+      p.heading = (p.heading ?? 0) * 0.82
+      p.roll = (p.roll ?? 0) * 0.8
+      p.slip = (p.slip ?? 0) * 0.72
+      p.x += p.vx *= 0.8
+      p.key = 0
+    } else {
+      const rate = Math.max(0, 1 - (age - 0.5) / 120)
+      p.s += p.v = this.brake[p.id] * rate * rate
+      p.x += p.vx *= 0.79
+    }
     p.x = Math.max(-0.805, Math.min(0.805, p.x))
     p.pitch *= 0.78
     p.flight *= 0.78

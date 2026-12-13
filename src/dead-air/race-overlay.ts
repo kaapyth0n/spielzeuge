@@ -1,4 +1,5 @@
 import { paint, sprintCue, scoreboard, racingCall } from './race-photo'
+import { approachNeedle, pointer } from './race-sport-guide'
 import { relayBoard } from './relay-race-hud'
 import type { Lang } from './engine'
 import { A, B } from './engine'
@@ -141,6 +142,18 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   write(c, label, w / 2, v + 8.8, narrow ? 9 : 10.5, shade, 'center', width - 9)
   if (p.drift) line(c, gold, 2, u + 1, v + 18, u + (width * p.drift) / 28, v + 18)
 }
+const carLabel = say('АВТО', 'AUTO', 'CAR')
+const pathLabel = say('ИНЕРЦИЯ', 'TRÄGHEIT', 'INERTIA')
+
+function needleLegend(c: Ctx, lang: Lang, w: number, compact: boolean) {
+  const y = compact ? 55 : 45
+  const x = w - 135
+  plate(c, x, y, 127, 18, ink + 'dc')
+  pointer(c, x + 10, y + 5, false)
+  write(c, carLabel[lang], x + 18, y + 9.5, 10, paper, 'left', 31)
+  pointer(c, x + 55, y + 9, true)
+  write(c, pathLabel[lang], x + 62, y + 9.5, 10, gold, 'left', 61)
+}
 function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   const fork = forkNear(p.s)
   const approach = fork ? fork.entry - p.s : Infinity
@@ -149,7 +162,7 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   const almost = (approach < gap && approach > 0) || (approach === gap && gap < Infinity)
   const airborne = fork && p.jumpLine && -approach < target
   const compact = w < 460
-  const width = compact ? 75 : 115
+  const width = compact && (w < 306 || race.relay) ? 75 : 115
   const left = w - width - 14
   const center = left + width / 2
   const px = (a: number) => center + a * width * 0.47
@@ -192,13 +205,17 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
       const leftText = lang === 'ru' ? 'ВОДА' : lang === 'de' ? 'KÜHL' : 'COOL'
       const rightText = lang === 'ru' ? 'ПРЫЖОК' : lang === 'de' ? 'RAMPE' : 'RAMP'
       const direction = Math.sign(fork.sign) * width * 0.295
-      plate(c, left - 6, y + 28, width + 12, 13)
-      write(c, leftText, center - direction, y + 35, 9, ice, 'center', width * 0.42)
-      write(c, rightText, center + direction, y + 35, 9, gold, 'center', width * 0.45)
+      const row = race.relay && w < 306 ? 92 : compact && !race.relay ? 55 : y + 28
+      plate(c, left - 6, row, width + 12, 13)
+      write(c, leftText, center - direction, row + 7, 9, ice, 'center', width * 0.42)
+      write(c, rightText, center + direction, row + 7, 9, gold, 'center', width * 0.45)
     }
   }
-  const x = px(p.x)
-  poly(c, paper, x - 4, y + 19, x, y + 12, x + 4, y + 19)
+  approachNeedle(c, p, px, y + 12)
+  // Explain the markers at the first gantry only. Leave room for the
+  // radio card and keep the three-way split and relay clear of labels.
+  const legend = !race.relay && w >= 306 && next === race.gates[0]
+  if (legend) needleLegend(c, lang, w, compact)
   line(c, '#635b7b', 1.4, left, y + 23, left + width, y + 23)
   line(c, ahead < 38 ? gold : ice, 1.85, left, y + 23, left + width * (1 - ahead / 138), y + 23)
   if (!race.relay && !compact && ahead > 12) {
@@ -208,8 +225,9 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
     const turn = bendAt(race, p.s + 33)
     if (Math.abs(turn) > 0.0005 && !p.drift && !p.jumpLine) {
       const right = turn > 0
-      plate(c, w - 68, 46, 57, 15, ink + 'a5')
-      write(c, right ? 'B  ▶▶' : '◀◀  B', w - 40, 54, 10, gold, 'center')
+      const end = legend ? w - 142 : w
+      plate(c, end - 68, 46, 57, 15, ink + 'a5')
+      write(c, right ? 'B  ▶▶' : '◀◀  B', end - 40, 54, 10, gold, 'center')
     }
   }
 }

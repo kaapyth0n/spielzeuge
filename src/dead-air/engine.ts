@@ -39,6 +39,7 @@ export type Fx =
   | 'catapult'
   | 'swallow'
 export interface Setup {
+  splice?: boolean
   league?: boolean
   pick?: number
   team?: boolean
@@ -60,6 +61,7 @@ export interface Result {
   scores: number[]
 }
 export interface Game {
+  splice?: import('./race-splice').Splice
   tick(keys: number[]): void
   draw(c: CanvasRenderingContext2D, lang: Lang): void
   result?: Result

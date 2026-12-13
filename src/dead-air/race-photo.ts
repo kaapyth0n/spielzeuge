@@ -149,7 +149,7 @@ export function racingCall(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
     const info = roster[id],
       rival = r.cars.find((a) => a.rival?.index === id)!
     const delta = rival.s - p.s
-    const y = r.mode === 'drive' ? 48 : 92
+    const y = r.mode === 'drive' ? (w >= 306 && w < 460 ? 55 : 48) : 92
     const flash = hunt.read && r.t - hunt.flashed < 70
     const tone = hunt.read ? gold : info.color
     const hint = flash
@@ -189,7 +189,7 @@ export function racingCall(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
   if (!target?.rival) return
   const other = target.rival
   const info = roster[other.index]
-  const y = h < 190 ? 4 : r.mode === 'drive' ? (compact ? 266 : 43) : 92
+  const y = h < 190 ? 4 : r.mode === 'drive' ? (compact ? 266 : w < 460 ? 55 : 43) : 92
   const size = compact ? 22 : 34
   const wid = compact ? 74 : 146
   const x = compact ? (h < 190 ? 100 : 6) : 8
@@ -219,7 +219,7 @@ export function sprintCue(r: Race, p: Driver, l: Lang) {
   if (p.kickUntil > 0 || p.kick < 1) return ''
   if (p.kick < 10) return word(l, 'ДЕРЖИ СЛЕД', 'IM SOG BLEIBEN', 'HOLD DRAFT')
   if (!p.boost && p.charge < 14) return word(l, 'ЗАРЯД <14', 'LADUNG <14', 'CHARGE <14')
-  return word(l, 'РЫВОК · ЕЩЁ РАЗ A', 'SPRINT · NOCHMAL A', 'SPRINT · TAP A AGAIN')
+  return word(l, 'В СТОРОНУ + A СНОВА', 'RAUS + NOCHMAL A', 'PULL OUT + RETAP A')
 }
 
 // Playback must recover the same optical response from any point on the tape.

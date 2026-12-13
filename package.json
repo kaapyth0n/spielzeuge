@@ -20,6 +20,7 @@
     "test:dead-air-port": "node scripts/dead-air-port.mjs && node scripts/dead-air-port-ui.mjs",
     "test:dead-air-investigation": "node scripts/dead-air-probe.mjs && node scripts/dead-air-probe-journey.mjs && node scripts/dead-air-investigation.mjs",
     "test:dead-air-yard": "node scripts/dead-air-crossings.mjs && node scripts/dead-air-quay.mjs && node scripts/dead-air-yard.mjs",
+    "test:dead-air-chassis": "node scripts/dead-air-clearance.mjs && node scripts/dead-air-splice.mjs && node scripts/dead-air-race-ai.mjs && node scripts/dead-air-race-guide.mjs && node scripts/dead-air-crane-motion.mjs && node scripts/dead-air-crane.mjs && node scripts/dead-air-crane-fields.mjs && node scripts/dead-air-wheelwork.mjs && node scripts/dead-air-undo-drive.mjs",
     "test:dead-air-midnight": "node scripts/dead-air-race-sport.mjs && node scripts/dead-air-photo-finish.mjs && node scripts/dead-air-midnight.mjs",
     "test:dead-air-highway": "node scripts/dead-air-races.mjs && node scripts/dead-air-viaduct.mjs && node scripts/dead-air-branches.mjs && node scripts/dead-air-freeway.mjs",
     "test:dead-air-fighters": "node scripts/dead-air-street-combat.mjs && node scripts/dead-air-ring-motion.mjs && node scripts/dead-air-rivals.mjs && node scripts/dead-air-rewind.mjs && node scripts/dead-air-ring-finale.mjs && node scripts/dead-air-ring-gesture.mjs && node scripts/dead-air-review.mjs",

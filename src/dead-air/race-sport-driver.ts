@@ -1,29 +1,22 @@
 import { A, B, U, D, L, R, rng } from './engine'
 import type { Driver, Gate, Race } from './races'
-import { forkNear, lip, target } from './race-switch'
+import { driveLine, type LinePlan } from './race-sport-line'
 import { lineX } from './race-branches'
-import { bankDraft, type SportAction } from './race-sport'
+import { bankDraft } from './race-sport'
 
-type Mind = {
-  style: number
+type Mind = LinePlan & {
   level: number
-  interval: number
   next: number
   shot: number
   wire: number
   gate: number
-  fork: number
-  ramp: boolean
   coast: number
   protect: number
   recover: number
-  rival: number
   seed: number
-  action: SportAction
 }
 const sign = (v: number) => (v < 0 ? L : R)
 const near = (p: Driver, g?: Gate) => (g ? g.s - p.s : Infinity)
-const bend = (r: Race, p: Driver) => (r.course(p.s + 6) + r.course(p.s - 6) - 2 * r.course(p.s)) / 36
 const awake = (r: Race, p: Driver) => p.arrived === undefined && !r.relay?.crew[p.id]?.docked
 
 // A plan is evaluated on the previous tick's road positions, never the
@@ -32,8 +25,10 @@ const awake = (r: Race, p: Driver) => p.arrived === undefined && !r.relay?.crew[
 export class RivalField {
   readonly buttons: number[]
   private readonly minds: Mind[] = []
+  private readonly radio: number[]
   constructor(race: Race, seed: number) {
     this.buttons = race.cars.map(() => 0)
+    this.radio = race.cars.map(() => 0)
     const random = rng(seed ^ ({ side: 451, top: 9801, drive: 4991 }[race.mode as 'side' | 'top' | 'drive'] ?? 0))
     random()
     random()
@@ -64,6 +59,21 @@ export class RivalField {
       })
     }
   }
+  // Minds contain only scalar decisions. A rewind point can be restored
+  // repeatedly, including before the first steering decision of a race.
+  // The race owns the positions, keys and visible rival cues separately.
+  restorePoint(): () => void {
+    const buttons = this.buttons.slice()
+    const radio = this.radio.slice()
+    const minds = this.minds.map((mind) => ({ ...mind }))
+    return () => {
+      for (let i = 0; i < buttons.length; i++) {
+        this.buttons[i] = buttons[i]
+        this.radio[i] = radio[i]
+      }
+      for (let i = 0; i < minds.length; i++) this.minds[i] = { ...minds[i] }
+    }
+  }
   plan(race: Race) {
     bankDraft(race)
     for (const p of race.cars) {
@@ -87,7 +97,7 @@ export class RivalField {
         p.heat < 97 &&
         !p.lock &&
         !p.hit &&
-        (race.mode === 'side' || !(this.buttons[p.id] & B))
+        (race.mode === 'side' || !(this.buttons[p.id] & (race.mode === 'drive' ? B | D : B)))
       ) {
         if (p.key & A) this.buttons[p.id] &= ~A
         else this.buttons[p.id] |= A
@@ -101,6 +111,20 @@ export class RivalField {
         d.rival = -1
       }
       const prev = p.rival
+      if (race.mode === 'drive') {
+        // Keep a radio call readable even between steering decisions.
+        // Each view gets a separate cooldown. Lost targets clear early.
+        const heard = race.cars[prev.target]
+        if (heard?.human && awake(race, heard) && !p.hit && Math.abs(heard.s - p.s) < 41 && race.t - prev.since < 40)
+          continue
+        const addressed = race.cars[d.rival]
+        if (addressed?.human) {
+          if (prev.action === d.action && prev.target === d.rival && race.t - prev.since < 76) continue
+          if (this.radio[d.rival] > race.t || p.hit || (d.action === 'tow' && Math.abs(addressed.x - p.x) > 0.23))
+            d.rival = -1
+          else this.radio[d.rival] = race.t + 98
+        }
+      }
       if (prev.action === d.action && prev.target === d.rival) continue
       p.rival = { index: d.style, action: d.action, target: d.rival, since: race.t }
     }
@@ -141,16 +165,16 @@ function choose(r: Race, p: Driver, d: Mind) {
   const shield = !!p.branch?.warning
   const burst = remaining < Math.min(p.charge * 1.93, (99 - p.heat) / 1.12) * 1.3 + 6
   const launch = attack || threat || shield || burst
-  const reserve = remaining < 180 ? 0 : zero ? 26 : ruta ? 16 : 9
-  const ceiling = r.league ? 91 : [86, 80, 68][d.level]
+  const reserve = remaining < 180 ? 0 : r.mode === 'drive' ? (zero ? 14 : 4) : zero ? 26 : ruta ? 16 : 9
+  const ceiling = r.mode === 'drive' ? (r.league ? 94 : [91, 86, 75][d.level]) : r.league ? 91 : [86, 80, 68][d.level]
   const urgent = !!(burst || (d.level < 2 && (attack || shield || (threat && !zero))))
   const less = zero && remaining < 208 && remaining > 115 && p.charge < 65
   // After a sustained push, drivers lift and bank charge for the next gate.
   // A rival alongside or the line in reach justifies spending that reserve.
-  const stint = r.league ? (r.mode === 'drive' ? 72 : r.mode === 'top' ? 74 : 69) : [60, 54, 41][d.level]
+  const stint = r.league ? (r.mode === 'drive' ? 79 : r.mode === 'top' ? 74 : 69) : [60, 54, 41][d.level]
   const rest = r.league
-    ? (r.mode === 'side' ? [84, 71, 81] : r.mode === 'top' ? [66, 54, 62] : [66, 53, 64])[d.style]
-    : (r.mode === 'side' ? [98, 104, 121] : r.mode === 'top' ? [83, 94, 123] : [81, 86, 114])[d.level] +
+    ? (r.mode === 'side' ? [84, 71, 81] : r.mode === 'top' ? [66, 54, 62] : [48, 36, 41])[d.style]
+    : (r.mode === 'side' ? [98, 104, 121] : r.mode === 'top' ? [83, 94, 123] : [52, 70, 99])[d.level] +
       (kai ? 8 : ruta ? -6 : 0)
   if (p.heat >= ceiling || d.shot >= stint) {
     d.coast = r.t + rest
@@ -186,7 +210,8 @@ function choose(r: Race, p: Driver, d: Mind) {
     d.rival = chaser?.id ?? -1
   }
   if (r.mode === 'side') return side(r, p, d, g, cover) | (boost ? A : 0)
-  return road(r, p, d, g, ahead, cover, boost)
+  if (r.mode === 'drive') return driveLine(r, p, d, g, boost)
+  return canal(r, p, d, g, ahead, cover, boost)
 }
 
 function wires(r: Race, p: Driver, d: Mind, g?: Gate) {
@@ -236,7 +261,7 @@ function side(r: Race, p: Driver, d: Mind, g: Gate | undefined, cover: boolean) 
   return jump
 }
 
-function road(
+function canal(
   r: Race,
   p: Driver,
   d: Mind,
@@ -245,62 +270,31 @@ function road(
   cover: boolean,
   boost: boolean
 ) {
-  const drive = r.mode === 'drive'
   const gap = near(p, g)
   const pad = g && r.gates.find((t) => t.s === g.s && t.type === 'pad')
-  const fork = drive && forkNear(p.s)
-  const wire = !drive && wires(r, p, d, g)
-  const curve = drive ? bend(r, p) : 0
+  const wire = wires(r, p, d, g)
   let aim = pad?.x ?? 0
   let brake = cover
-  if (fork && (!g || g.s >= fork.entry) && p.s < fork.entry + target + 12) {
-    const at = p.s - fork.entry
-    if (d.fork !== fork.entry) {
-      d.fork = fork.entry
-      const enough = p.charge > 53 && p.heat < 58
-      d.ramp =
-        d.style === 0 ||
-        (d.style === 1 && fork.sign > 0 && enough) ||
-        (d.style === 2 && (r.league || fork.sign < 0 || enough))
-    }
-    aim = fork.sign * (d.ramp ? (at < lip - 2 ? 0.46 : -0.29) : -0.49)
-    if (!d.ramp) {
-      // Ruta banks heat just before the gutter and holds the cold side
-      // until the very end. A collision can still spoil the exit.
-      if (at < 0 && d.style === 1) {
-        boost = at > -81 && p.charge > 0 && !p.lock && p.heat < 86
-      } else if (at >= 0) boost = true
-    }
-    d.action = d.ramp ? 'launch' : 'cool'
-  } else if (wire) {
+  if (wire) {
     aim = lineX(wire, p.s + 7)
     if (wire.s - p.s < 42 || p.branch!.lane !== -1) d.action = 'launch'
   } else if (ahead && gap > 70 && !p.hit) {
-    if (d.action === 'attack' && drive && ahead.s - p.s < 11) {
-      aim = ahead.x + (ahead.x > 0 ? -0.4 : 0.4)
-    } else if (d.action === 'tow' && d.style === 2) {
-      aim = ahead.x
-    }
+    if (d.action === 'tow' && d.style === 2) aim = ahead.x
   }
   // Leave the middle of a charging gate open when sharing it. This is
   // a steering target inside the pad tolerance, never a lane correction.
-  if (!drive && pad && !wire && gap < 111 && r.cars.some((o) => o !== p && awake(r, o) && Math.abs(o.s - p.s) < 28)) {
+  if (pad && !wire && gap < 111 && r.cars.some((o) => o !== p && awake(r, o) && Math.abs(o.s - p.s) < 28)) {
     const margin = d.interval > 8 ? 0.09 : d.style === 1 ? 0.105 : 0.145
     const shoulder = d.style === 0 ? -margin : d.style === 1 ? margin : 0
     aim = Math.max(-0.755, Math.min(0.755, aim + shoulder))
   }
   const dx = aim - p.x - 3 * p.vx
   const steer = Math.abs(dx) < 0.058 ? 0 : sign(dx)
-  if (!fork && steer && !p.hit && p.v > 0.78) {
-    if (drive) {
-      const risk = d.style === 1 ? 0.26 : 0.48
-      if (Math.abs(dx) > risk && dx * curve > 0 && Math.abs(curve) > 0.00017 && p.drift < 9) brake = true
-    } else {
-      const b = p.branch!
-      const limit = d.style === 1 ? 0.49 : 0.68
-      if (!b.cool && b.turn < 9 && ((Math.abs(dx) > limit && p.v > 1.14) || (b.turn > 0 && Math.abs(dx) > 0.09)))
-        brake = true
-    }
+  if (steer && !p.hit && p.v > 0.78) {
+    const b = p.branch!
+    const limit = d.style === 1 ? 0.49 : 0.68
+    if (!b.cool && b.turn < 9 && ((Math.abs(dx) > limit && p.v > 1.14) || (b.turn > 0 && Math.abs(dx) > 0.09)))
+      brake = true
   }
   return steer | (brake ? B : boost ? A : 0)
 }

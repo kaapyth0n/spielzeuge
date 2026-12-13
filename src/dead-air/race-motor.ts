@@ -1,6 +1,7 @@
+import { rolling } from './race-rolling'
+import { clearance } from './race-friction'
 import { clamp, type Race, type Driver } from './races'
 import { bus } from './synth'
-import { B } from './engine'
 import { approach } from './race-hearing'
 import { airTape, fabric, rush, set, vehicle, type Motor } from './motor-voice'
 
@@ -11,8 +12,7 @@ export function gear(v: number) {
   return { i, rpm: clamp((v - edges[i - 1]) / (edges[i] - edges[i - 1]), 0, 1) }
 }
 
-// Surface contact: cable vibration follows position, wake cuts follow
-// the stern, the sound from a slipping tyre trails the weight transfer.
+// Cable vibration follows position, wake cuts follow the stern.
 function surface(kind: Motor, p: Driver, wire: boolean, gate: boolean) {
   if (wire) {
     const sway = p.branch?.lean ?? 0
@@ -21,15 +21,10 @@ function surface(kind: Motor, p: Driver, wire: boolean, gate: boolean) {
   if (kind === 'side') return { gain: p.duck ? 0.075 : 0, hz: 229, pan: -0.16 }
   const pan = clamp(-p.vx * 15 + p.x * 0.15, -0.55, 0.55)
   if (gate || p.cooling) return { gain: 0.129, hz: 734 + 109 * Math.sin(p.s * 0.22), pan }
-  if (kind === 'top') {
-    const skid = Math.max((p.branch?.turn ?? 0) / 21, Math.abs(p.vx) * 16)
-    const jet = p.branch?.sign === 'cut' ? clamp(p.branch.note / 39, 0, 1) : 0
-    const wash = 0.031 + 0.09 * skid + 0.072 * jet
-    return { gain: wash, hz: 720 + 137 * jet + 136 * Math.cos(p.s * 0.113), pan }
-  }
-  if (p.scrape) return { gain: 0.128, hz: 716, pan }
-  const slip = Math.max(p.drift / 28, p.key & B ? clamp((p.v - 0.76) * 0.39, 0, 0.26) : 0)
-  return { gain: 0.158 * slip, hz: 597 + 312 * slip, pan }
+  const skid = Math.max((p.branch?.turn ?? 0) / 21, Math.abs(p.vx) * 16)
+  const jet = p.branch?.sign === 'cut' ? clamp(p.branch.note / 39, 0, 1) : 0
+  const wash = 0.031 + 0.09 * skid + 0.072 * jet
+  return { gain: wash, hz: 720 + 137 * jet + 136 * Math.cos(p.s * 0.113), pan }
 }
 
 // One cab, one approaching rival and a stereo air recording. The same three
@@ -52,10 +47,11 @@ function engine(out: AudioNode, kind: Motor) {
   const tape = airTape(ctx)
   air.buffer = tape
   air.loop = true
-  const slip = fabric(inside)
+  const asphalt = kind === 'drive' ? rolling(inside, air, tape) : undefined
+  const slip = asphalt ? undefined : fabric(inside)
   const wind = fabric(master, 'lowpass', -3)
   const wake = fabric(inside)
-  air.connect(slip.filter)
+  if (slip) air.connect(slip.filter)
   air.connect(wind.filter)
   air.connect(wake.filter)
   const sources = [air, mine.motor, other.motor]
@@ -101,7 +97,7 @@ function engine(out: AudioNode, kind: Motor) {
       const { i, rpm } = gear(p.v)
       const wire = side && (p.branch?.lane ?? -1) >= 0
       const gate = canal && (p.branch?.lane ?? -1) >= 0
-      const flying = side ? !!p.jump && !wire : p.flight > 0.45
+      const flying = side ? !!p.jump && !wire : canal ? p.flight > 0.45 : clearance(p) > 0.082
       const tunnel = kind === 'drive' && ((p.s > 875 && p.s < 1210) || (p.s > 2395 && p.s < 2675))
       const pushed = p.boost || !!p.burst
       const first = listener !== p.id || race.t < frame || race.t - frame > 23
@@ -163,8 +159,11 @@ function engine(out: AudioNode, kind: Motor) {
         ? 0
         : track * (flying ? 0.099 : canal ? 0.077 : 0.052) * quiet * (1 - 0.18 * focus + 0.12 * finish)
       wind.move(t, road, 340 + track * 290 + (flying ? 235 : 0), side ? -0.06 : clamp(p.vx * 5, -0.24, 0.24), 0.11)
-      const patch = surface(kind, p, wire, gate)
-      slip.move(t, grid || flying ? 0 : patch.gain, patch.hz, patch.pan, 0.038)
+      if (asphalt) asphalt.move(p, race.t, t, grid, first)
+      if (slip) {
+        const patch = surface(kind, p, wire, gate)
+        slip.move(t, grid || flying ? 0 : patch.gain, patch.hz, patch.pan, 0.038)
+      }
       const q = approach(race, p, rival)
       const train = race.relay
       const distance = train ? train.train - p.s : Infinity

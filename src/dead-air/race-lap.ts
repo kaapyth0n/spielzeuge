@@ -4,8 +4,8 @@ export const club = 899031
 const personal = 'dead-air.sunset.2'
 const interval = 5
 type Frame = [number, number, number, number, number]
-type Tape = { time: number; frames: Frame[] }
-export type Mirage = Pick<Driver, 's' | 'x' | 'vx' | 'flight' | 'pitch'> & { delta: number }
+type Tape = { time: number; frames: Frame[]; headings?: number[] }
+export type Mirage = Pick<Driver, 's' | 'x' | 'vx' | 'flight' | 'pitch' | 'heading'> & { delta: number }
 const frame = ({ s, x, vx, flight, pitch }: Driver): Frame => [
   Math.round(s * 10),
   Math.round(x * 1000),
@@ -52,6 +52,12 @@ function restore(): Tape | undefined {
         return
       s = f[0]
     }
+    if (
+      !Array.isArray(tape.headings) ||
+      tape.headings.length !== tape.frames.length ||
+      tape.headings.some((v: number) => !Number.isSafeInteger(v) || Math.abs(v) > 540)
+    )
+      delete tape.headings
     return tape as Tape
   } catch {
     return
@@ -60,6 +66,7 @@ function restore(): Tape | undefined {
 export class Timelapse {
   best = restore()
   private take: Frame[] = []
+  private headings: number[] = []
   private line = 0
   record = false
   rival: Mirage | undefined
@@ -69,6 +76,7 @@ export class Timelapse {
     this.record = false
     this.rival = undefined
     this.line = 0
+    this.headings = clubMode ? [0] : []
     this.take = clubMode ? [frame(race.cars[0])] : []
   }
   tick(race: Race) {
@@ -80,7 +88,10 @@ export class Timelapse {
       return
     }
     const end = p.s >= finish
-    if (t % interval === 0 || end) this.take.push(frame(p))
+    if (t % interval === 0 || end) {
+      this.take.push(frame(p))
+      this.headings.push(Math.round((p.heading ?? p.vx * 4.85) * 1000))
+    }
     if (this.best && t < this.best.time) {
       const { time, frames } = this.best
       const index = Math.floor(t / interval)
@@ -91,7 +102,9 @@ export class Timelapse {
       const x = frames[this.line][0],
         y = frames[this.line + 1][0]
       const cross = this.line * interval + ((p.s * 10 - x) / (y - x)) * Math.min(interval, time - this.line * interval)
+      const yaw = this.best.headings
       this.rival = {
+        heading: yaw ? (yaw[index] + (yaw[index + 1] - yaw[index]) * part) * 0.001 : undefined,
         s: at(f, g, part, 0) * 0.1,
         x: at(f, g, part, 1) * 0.001,
         vx: at(f, g, part, 2) * 0.0001,
@@ -105,7 +118,7 @@ export class Timelapse {
     } else this.rival = undefined
     const crossed = p.arrived ?? t
     if (end && (!this.best || crossed < this.best.time)) {
-      this.best = { time: crossed, frames: this.take.slice() }
+      this.best = { time: crossed, frames: this.take.slice(), headings: this.headings.slice() }
       this.record = true
       try {
         localStorage.setItem(personal, JSON.stringify(this.best))

@@ -25,7 +25,10 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
     attribute vec4 enamel;
     varying vec4 pigment;
     varying vec3 local, eye, normalView;
-    uniform vec4 drive,rig;
+    uniform vec4 drive,rig,chassis;
+    #ifdef USE_INSTANCING
+      varying vec3 hub;
+    #endif
     void main(){
       local=position;
       pigment=enamel;
@@ -33,6 +36,16 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
       vec3 n=normal;
       #ifdef USE_INSTANCING
         p=instanceMatrix*p;
+        vec3 axis=instanceMatrix[3].xyz;
+        hub=p.xyz-axis;
+        // The loaded outside shoulder flattens, the sidewall bulges.
+        // Leave the rim and hub circular and never pull rubber below grade.
+        float weight=chassis.z*clamp(1.-sign(axis.x)*chassis.x*11.,.57,1.43);
+        float floorY=axis.y-.367;
+        float contact=(1.-smoothstep(.0,.072,p.y-floorY))*weight;
+        p.y=max(floorY+.002*chassis.z,p.y-contact*.011);
+        p.x+=sign(hub.x)*contact*.015;
+        local=p.xyz;
         n=mat3(instanceMatrix)*n;
       #else
         // A weighted turn at the neck and wrists. The driver leans
@@ -71,6 +84,9 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
     varying vec3 local,eye,normalView;
     uniform vec4 drive;
     uniform vec2 engine;
+    #ifdef WHEELS
+      varying vec3 hub;
+    #endif
     uniform float transmission;
     #if NUM_DIR_LIGHTS > 0
      struct DirectionalLight {vec3 direction;vec3 color;};
@@ -142,7 +158,7 @@ ${reflections}
         if(mode>0.)col+=spill(objectN,ray)*(paint?.58:windowPane?.89:.39);
         col+=vec3(.39,.61,1.)*motion.w*smoothstep(.21,.98,up)*.18;
         #ifndef COMPACT
-          #ifndef USE_INSTANCING
+          #ifndef WHEELS
             if(wet>.01&&(windowPane||paint)&&length(eye)<8.6){
               float water=beads(objectN)*wet*(1.-smoothstep(4.6,8.6,length(eye)));
               col+=water*(vec3(.31,.65,1.)*.14+env*.24);
@@ -154,7 +170,7 @@ ${reflections}
         if(mode>0.)col+=graze*vec3(.12,.12,.19);
         if(windowPane)col+=vec3(.018,.012,.084)*up;
         if(carbon)col*=.65;
-        #ifndef USE_INSTANCING
+        #ifndef WHEELS
           float rear=smoothstep(.02,.74,local.z);
           float quarter=smoothstep(.58,.93,abs(local.x));
           float lip=1.-smoothstep(.796,.888,local.y);
@@ -168,14 +184,40 @@ ${reflections}
             col*=1.-.38*quarter*smoothstep(-.21,-.019,ridge)*(1.-smoothstep(-.033,.0,ridge));
           }
         #else
-          float ratio=length(local.yz);
-          float blur=smoothstep(.23,.82,motion.y)*smoothstep(.082,.124,ratio)*(1.-smoothstep(.224,.276,ratio));
-          col=mix(col,vec3(.086,.08,.134)+env*.068,blur*.69)*.78;
+          // Integrate fast spokes as an annulus. The carrier and the
+          // disc heat remain readable between and behind the moving spokes.
+          float ratio=length(hub.yz);
+          float barrel=smoothstep(.054,.078,ratio)*(1.-smoothstep(.242,.263,ratio));
+          float blur=smoothstep(.023,.257,chassis.w)*barrel;
+          float ring=band(ratio-.179,.036,.014);
+          float front=step(local.z,-1.);
+          float temp=chassis.y*(.72+.28*front);
+          float load=clamp(.83-sign(local.x)*chassis.x*6.,.6,1.11);
+          float zenith=clamp(.53+hub.y*2.51,.06,1.);
+          vec3 alloy=mix(vec3(.026,.019,.04),vec3(.134,.124,.166),zenith);
+          alloy+=env*.036+vec3(.16,.18,.23)*band(ratio-.228,.003,.009);
+          alloy+=vec3(.072,.083,.101)*band(ratio-.132,.004,.023);
+          alloy+=vec3(.049,.091,.11)*band(ratio-.099,.002,.006);
+          col=mix(col,alloy,blur*.962)*.81;
+          vec3 disc=vec3(1.,.092,.029)*pow(temp,2.)*load;
+          float pad=smoothstep(.119,.143,hub.z)*(1.-smoothstep(.057,.071,abs(hub.y-.041)));
+          pad*=band(ratio-.174,.048,.009)*(1.-.71*band(ratio-.18,.004,.006));
+          col+=disc*ring*(.37+.53*blur)+barrel*pad*vec3(.52,.021,.015);
+          col*=.59+.41*smoothstep(.005,.108,local.y);
         #endif
         if(!windowPane&&mode>0.){
           col+=max(0.,.5-local.y)*max(0.,local.z)*drive.y*vec3(.026,.29,.62);
           col+=drive.z*max(0.,local.z-.52)*vec3(.16,.003,.01);
         }
+      }
+      // A warm bounce from the actual scrape rolls across the nearby
+      // panels. Tail taps should not light the front or the whole screen.
+      if(flash.w>.001){
+        vec3 from=local-flash.xyz;
+        from.x*=abs(flash.x)<.001?.41:1.;
+        float falloff=max(0.,1.-dot(from,from)*.46);
+        float glancing=1.-.41*abs(dot(n,v));
+        col+=vec3(1.,.231,.043)*flash.w*falloff*falloff*glancing;
       }
       col+=vec3(1.,.18,.045)*drive.w;
       gl_FragColor=vec4(col,1.-transmission*smoothstep(.04,.44,abs(dot(n,v))));

@@ -1,11 +1,14 @@
+import { driveTyres } from './race-tyres'
+import { countPasses } from './race-contact'
 import { lockOn, type Hunt } from './race-cup'
+import { Splice } from './race-splice'
 import { lineUp, Stripe } from './race-flag'
 import { scoreboard, racingCall } from './race-photo'
 import { sprint, type SportRival } from './race-sport'
 import { RivalField } from './race-sport-driver'
 import { relayRaster } from './relay-race-hud'
 import { Relay } from './relay-race'
-import { roadWorks, driverPlan, launchLane, paintTrade } from './race-switch'
+import { roadWorks, driverPlan, launchLane, guideFork, paintTrade } from './race-switch'
 import { A, B, D, L, R, U, rng, type Game, type Mode, type Setup } from './engine'
 import { drawHud, panel } from './race-art'
 import { drawDrive } from './race-drive'
@@ -26,6 +29,18 @@ import {
 } from './race-branches'
 
 export interface Driver {
+  field?: { tick: number; s: number; x: number; impact?: number }
+  apron?: number
+  channel?: number
+  curb?: number
+  touch?: { tick: number; x: number; z: number; force: number }
+  vault?: number
+  rack?: number
+  heading?: number
+  slide?: number
+  roll?: number
+  slip?: number
+  rail?: number
   arrived?: number
   rival?: SportRival
   kick: number
@@ -39,6 +54,7 @@ export interface Driver {
   scrape: number
   swing: number
   passes: number
+  trailing?: number
   rings: number
   cooling: number
   hotChannel: boolean
@@ -225,19 +241,19 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   else branches(race)
   const rivals = new RivalField(race, seed)
 
-  function incident(p: Driver) {
+  function incident(p: Driver, glance = 0) {
     if (p.hit > 0 || race.relay?.incident(race, p, fx)) return
-    p.hit = 42
+    p.hit = 42 - Math.round(glance * 21)
     p.kick = p.kickGrace = 0
     if (p.kickUntil > race.t) p.kickUntil = race.t
-    p.v *= (side ? 0.36 : 0.37) + (p.human ? 0.021 * power : 0)
-    p.charge = Math.max(0, p.charge - 12)
+    p.v *= (side ? 0.36 : 0.37) + (p.human ? 0.021 * power : 0) + glance * 0.32
+    p.charge = Math.max(0, p.charge - (12 - 6 * glance))
     p.boost = p.stunt = false
     p.burst = p.drift = p.chain = p.flip = 0
     if (p.branch) p.branch.mix = 0
     p.event = 'crash'
     p.flash = 31
-    if (p.human) fx('hit')
+    if (p.human) fx(glance > 0.6 ? 'snap' : 'hit')
   }
   function bonus(p: Driver, event: Driver['event'], charge: number, burst = 0) {
     p.charge = Math.min(100, p.charge + charge)
@@ -300,30 +316,41 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     const s = p.s
     const steering = Number(!!(input & R)) - Number(!!(input & L))
     const bend = drive ? bendAt(race, s) : 0
-    const drift = drive ? -bend * 7.7 * p.v ** 2 : -(course(s + p.v) - course(s)) * 0.55 + race.current(s)
-    const control = brake ? 0.035 : drive ? 0.026 : 0.03
-    p.vx += (control * steering - p.vx) * (brake ? 0.44 : 0.235)
-    p.x += p.vx + drift * (brake ? 0.24 : 1)
     if (drive) {
+      guideFork(p)
+      driveTyres(p, steering, bend, brake, !!(input & D))
       if (brake && !p.jumpLine && steering && Math.abs(bend) > 0.00017 && steering * bend > 0 && p.v > 0.71) {
         p.drift = Math.min(28, p.drift + 1)
       } else if (!brake) {
         if (p.drift >= 7 && !p.hit) bonus(p, 'skid', 11, 14 + Math.round(p.drift * 0.92))
         p.drift = 0
       } else p.drift = Math.max(0, p.drift - 1)
+      return
     }
-    if (!drive) carve(race, p, steering, brake, bonus)
-    const shoulder = drive ? 0.81 : 0.84
+    const drift = -(course(s + p.v) - course(s)) * 0.55 + race.current(s)
+    const control = brake ? 0.035 : 0.03
+    p.vx += (control * steering - p.vx) * (brake ? 0.44 : 0.235)
+    p.x += p.vx + drift * (brake ? 0.24 : 1)
+    carve(race, p, steering, brake, bonus)
+    const shoulder = 0.84
     if (Math.abs(p.x) > shoulder) {
       p.x = Math.sign(p.x) * shoulder
       p.vx *= -0.5
       p.v *= 0.966
-      if (drive && !p.jumpLine) p.scrape = 8
       p.drift = 0
     }
   }
+  // Crossings count only when the rear axle, after physical contacts,
+  // actually clears a gate. Keep the two existing air/boat rules in order.
+  const approach: number[] = []
   function step(p: Driver, input: number) {
     if (p.arrived !== undefined) return stripe.coast(race, p)
+    if (drive) {
+      p.vault = p.flight
+      if (p.scrape > 0) p.scrape--
+      if (p.contact > 0) p.contact--
+      p.swing *= 0.89
+    }
     if (race.relay?.crew[p.id]?.docked) {
       p.key = input
       p.boost = p.draft = false
@@ -337,7 +364,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     if (p.lock > 0) p.lock = Math.max(input & A ? 1 : 0, p.lock - 1)
     const { s, human } = p
     const brake = !side && !!(input & B)
-    const boost = !brake && !p.lock && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 14)
+    const lift = drive && !!(input & D)
+    const boost = !brake && !lift && !p.lock && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 14)
     const ignition = boost && !p.boost
     p.boost = boost
     const recharge = (side ? 0.054 : 0.04) + (human ? 0.005 * power : 0)
@@ -359,6 +387,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       ? drive
         ? 0.72
         : 0.62
+      : lift
+      ? 0.86
       : cruise +
         (p.boost ? 0.38 : 0) +
         (p.kickUntil > race.t ? 0.56 : p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0) -
@@ -369,9 +399,15 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     else steer(p, input, brake)
     p.key = input
     p.s += p.v
-    // Record the entry temperature before the near-miss cooling award.
+    if (drive) {
+      // Once on a ramp the vertical position has to be known before
+      // resolving other cars. There are no obstacles inside this zone.
+      if (p.jumpLine || p.cooling) launchLane(race, p, s, fx)
+      else approach[p.id] = s
+    } else crossing(p, s)
+  }
+  function crossing(p: Driver, s: number) {
     const hot = p.heat >= 60 || p.lock > 0
-
     for (const g of gates) {
       if (s >= g.s || p.s < g.s) continue
       if (!drive && bypass(race, p, g)) continue
@@ -384,8 +420,17 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
           incident(p)
           if (g.type === 'drone') p.jump = 0
         } else if (g.type === 'drone') bonus(p, 'close', 10)
-      } else if (miss < 0.264) incident(p)
-      else if (miss < 0.36 && !p.hit) bonus(p, 'close', 8)
+      } else if (miss < 0.264) {
+        const glance = drive ? clamp((miss - 0.15) / 0.114, 0, 1) : 0
+        incident(p, glance)
+        if (drive) {
+          p.field = { tick: race.t, s: g.s, x: g.x, impact: p.x }
+          const normal = Math.sign(p.x - g.x)
+          p.vx += normal * glance * 0.011
+          p.swing = normal * 0.068 * glance
+          p.touch = { tick: race.t, x: -normal, z: -3.35, force: 0.48 - 0.26 * glance }
+        }
+      } else if (miss < 0.36 && !p.hit) bonus(p, 'close', 8)
     }
     if (drive) launchLane(race, p, s, fx, hot)
   }
@@ -395,7 +440,12 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   rank()
 
   const stripe = new Stripe(cars, fx, setup.view)
+  const splice =
+    setup.splice && drive && count === 1 && setup.view === undefined && !setup.league && !setup.team
+      ? new Splice(race, rivals)
+      : undefined
   const game: Game & { race: Race } = {
+    splice,
     get photoTime() {
       return stripe.photo
     },
@@ -406,12 +456,13 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     },
     race,
     tick(keys) {
-      if (game.result) return
+      if (game.result || splice?.winding) return
       race.t++
       if (!race.relay) {
         stripe.capture(race)
         if (stripe.frozen(race)) {
           for (const p of cars) stripe.coast(race, p)
+          if (drive) paintTrade(race, fx)
           game.result = stripe.step(race)
           return
         }
@@ -438,15 +489,20 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       race.relay?.prepare(race, keys, fx)
       if (!drive) branchStart(race)
       if (!race.relay) rivals.plan(race)
+      approach.length = 0
       for (const p of cars) step(p, p.human ? keys[p.id] ?? 0 : opponent(p))
-      if (drive) paintTrade(race, fx)
-      else branchFinish(race, bonus, advance)
+      if (drive) {
+        paintTrade(race, fx)
+        for (const p of cars) if (approach[p.id] !== undefined) crossing(p, approach[p.id])
+        countPasses(race)
+      } else branchFinish(race, bonus, advance)
       rank()
       if (race.relay) {
         game.result = race.relay.step(race, fx)
         return
       }
       game.result = stripe.step(race)
+      splice?.record()
     },
     draw(c, lang) {
       const views = setup.view === undefined ? cars.slice(0, count) : [cars[setup.view]]

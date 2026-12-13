@@ -16,8 +16,10 @@ import {
   type Vector4,
 } from 'three'
 import { beamHeight, exhaust, waist } from './interceptor-lamps'
-import { clamp, mix, sides, tau } from './interceptor-mesh'
+import { clamp, sides, tau } from './interceptor-mesh'
 import type { Driver } from './races'
+import type { Friction } from './race-friction'
+import type { Ride } from './interceptor-ride'
 import type { Plan } from './interceptor-shell'
 
 // One billboard per cluster, anchored to the corresponding lens. Visibility
@@ -196,12 +198,16 @@ export function wake(group: Group, plan: Plan, color: string) {
   group.add(glow.mesh, ash.mesh)
   const tint = new Color(color)
   const jetX = exhaust(plan)
-  const samples = low ? 10 : 17
+  const samples = low ? 14 : 23
   const sections = Array.from({ length: samples }, () => ({
     left: new Vector3(),
     right: new Vector3(),
     rubber: 0,
     mist: 0,
+    rain: 0,
+    roll: 0,
+    tick: 0,
+    station: 0,
   }))
   const inv = new Matrix4()
   const point = new Vector3()
@@ -209,20 +215,20 @@ export function wake(group: Group, plan: Plan, color: string) {
     length = 0,
     last = -Infinity,
     previousS = 0,
-    lift = 0,
-    landing = -180,
+    prevHit = 0,
     backfire = -180
   let prior = false
 
-  function flame(p: Driver, t: number, s: number, power: number) {
-    const ox = jetX * s
+  function flame(p: Driver, t: number, s: number, power: number, flow: number, ride: Ride) {
+    const ox = jetX * s + ride.roll * 0.541
+    const outlet = ride.heave - 2.31 * ride.pitch + ride.roll * ox
     const locked = p.lock > 0
     const a = locked ? ember : blue,
       b = locked ? orange : cyan
     const speed = p.boost || p.burst > 0
     const span =
       (speed ? 1.67 + 0.27 * clamp(p.v - 1) : locked ? 0.45 : 0.76) * power * (1 + 0.127 * Math.sin(t * 0.961 + s))
-    const delta = -p.vx * span * 4
+    const delta = -flow * span
     const count = low ? 5 : 9
     for (let layer = 0; layer < (low ? 2 : 3); layer++) {
       const l = layer === 0 ? 1 : layer === 1 ? 0.79 : 0.46
@@ -231,7 +237,7 @@ export function wake(group: Group, plan: Plan, color: string) {
       for (let j = 0; j <= rings; j++) {
         const u = j / rings
         const x = ox + delta * u * l + 0.039 * Math.sin(13 * u + t * 0.622) * u
-        const y = 0.256 + 0.106 * u * u + 0.058 * Math.cos(8 * u + t * 0.591 + s) * u
+        const y = 0.256 + outlet + 0.106 * u * u + 0.058 * Math.cos(8 * u + t * 0.591 + s) * u
         const z = 1.028 + span * l * u
         const radius = (1 - u) ** 0.69 * size * (0.87 + 0.28 * Math.sin(u * 19 - t * 0.94)) * (1 + 0.25 * u)
         for (let i = 0; i <= count; i++) {
@@ -253,7 +259,7 @@ export function wake(group: Group, plan: Plan, color: string) {
       const k = i * 2.39 + t * 0.141
       const radius = (0.057 + 0.173 * phase) * power
       const x = ox + delta * phase + Math.cos(k) * radius
-      const y = 0.269 + Math.sin(k) * radius * 0.83 + phase * phase * 0.132
+      const y = 0.269 + outlet + Math.sin(k) * radius * 0.83 + phase * phase * 0.132
       const z = 1.065 + phase * span * 1.13
       glow.fleck(
         x,
@@ -268,149 +274,257 @@ export function wake(group: Group, plan: Plan, color: string) {
       )
     }
   }
-  function sparks(s: number, t: number, p: Driver, stress: number) {
-    const n = low ? 13 : 31
-    const harm = p.scrape > 0 || p.hit > 0
+
+  // One shower starts at the contact point in WORLD space. The fragments
+  // inherit part of the closing velocity, lose height and fade independently
+  // of subsequent steering. No sparks just for turning the wheel or drifting.
+  const strike = new Matrix4()
+  const transform = new Matrix4()
+  const tip = new Vector3()
+  let at = -Infinity,
+    sx = 0,
+    sz = 0,
+    speed = 0,
+    impulse = 0
+  function impact(p: Driver, t: number, cut: boolean) {
+    const touch = p.touch
+    const bumper = touch && touch.tick > last && touch.tick <= t
+    const block = p.hit > prevHit
+    if (!cut && (block || bumper)) {
+      const sample = block ? undefined : touch
+      at = sample?.tick ?? t
+      sx = sample?.x ?? 0
+      sz = sample?.z ?? -3.59
+      speed = p.v
+      impulse = block ? 1 : Math.sqrt(clamp((sample?.force ?? 0) * 3.19))
+      strike.copy(group.matrixWorld)
+    }
+    const age = t - at
+    if (age < 0 || age >= 17 || impulse <= 0.01) return
+    transform.multiplyMatrices(inv, strike)
+    const n = Math.ceil((low ? 19 : 44) * (0.31 + 0.69 * impulse))
     for (let i = 0; i < n; i++) {
-      const life = fract(i * 0.618 + t * (0.039 + 0.012 * (i % 4)))
-      const seed = i * 2.18
-      const speed = 0.58 + 0.41 * Math.sin(seed)
-      const d = life * (2.9 + speed * 2.2)
-      const lateral = (0.24 + Math.sin(seed * 0.53) * 0.21) * life
-      const h = harm ? mix(0.38, 1.28, speed) : mix(0.08, 0.38, speed)
-      const y = (harm ? 0.17 : 0.052) + h * Math.abs(life * (1 - life * 1.37)) * 2.11
-      const x = (1.017 + (harm ? 0.198 : 0.0) + lateral) * s - p.vx * 3.1 * d
-      const z = (harm ? -0.81 : 0.16) + d
-      const size = 0.007 + 0.012 * speed
+      const side = sx || (i % 2 ? 1 : -1)
+      const phase = fract(i * 0.618)
+      const jitter = fract(i * 0.371 + sx * 0.339 + sz * 0.071)
+      const life = (age - jitter * 2.7) / (7 + phase * 6.8)
+      if (life < 0 || life >= 1) continue
+      const velocity = speed * (0.25 + 0.64 * jitter)
+      const lateral = sx ? side * (0.084 + 0.414 * jitter) : side * (0.42 + 0.691 * phase)
+      const z = sz + (0.54 - jitter) * 0.31
+      const x = sx ? side * 1.259 : lateral
+      const flight = (u: number, v: Vector3) => {
+        const h = (0.177 + 0.526 * phase) * (1 - u) + u * (1 - u) * impulse * (1.96 + 2.77 * jitter)
+        return v.set(x + lateral * u * 0.856, 0.047 + h, z - u * velocity * 8.6).applyMatrix4(transform)
+      }
+      flight(life, point)
+      flight(Math.min(1, life + 0.067 + 0.086 * jitter), tip)
+      glow.fleck(
+        point.x,
+        point.y,
+        point.z,
+        tip.x - point.x,
+        tip.y - point.y,
+        tip.z - point.z,
+        (0.012 + 0.013 * phase) * (0.72 + 0.71 * impulse),
+        i % 4 === 0 ? pearl : i % 3 === 0 ? ember : orange,
+        (1 - life) * (0.48 + 0.92 * impulse)
+      )
+    }
+    // A blink of light travels along the lower edge of the scraped panel.
+    // The highlights are tied to the impulse and never flash the screen.
+    if (age < 5) {
+      for (const s of sides) {
+        if (sx && s !== sx) continue
+        point.set(s * (sx ? 1.273 : 0.866), 0.36, sz).applyMatrix4(transform)
+        glow.fleck(
+          point.x,
+          point.y,
+          point.z,
+          sx ? 0 : 0.46 * s,
+          0.082,
+          sx ? 1.35 : 0.28,
+          0.066,
+          orange,
+          impulse * (1 - age / 5)
+        )
+      }
+    }
+  }
+
+  function scrape(p: Driver, t: number, side: number, stress: number) {
+    const n = low ? 9 : 18
+    for (let i = 0; i < n; i++) {
+      const k = fract(i * 0.75487766)
+      const life = fract(i * 0.618 + t * (0.112 + k * 0.061))
+      const q = life * (0.56 + 0.74 * k) * p.v
+      const z = (i % 2 ? -0.022 : plan.wheel) + 2.21 * q
+      const x = side * (1.23 + 0.082 * k - life * life * 0.35)
+      const y = 0.051 + 0.123 * k + life * (1 - life) * (0.22 + 0.39 * k)
       glow.fleck(
         x,
         y,
         z,
-        s * lateral * 0.44 - p.vx,
-        0.056 - 0.132 * life,
-        0.21 + speed * 0.79,
-        size,
+        -side * 0.071,
+        0.064 - 0.15 * life,
+        0.31 + q * 0.5,
+        0.014 + k * 0.009,
         i % 5 === 0 ? pearl : i % 3 === 0 ? ember : orange,
-        (1 - life) * stress * 1.15
+        (1 - life) * stress
       )
     }
   }
-  function drift(t: number, wet: boolean, rubber: number, newFrame: boolean) {
+
+  // Reproject previously sampled contact patches from world space, including
+  // the bank of the road. Both the fading and span use the race clock and
+  // metres. Repeated frames, low FPS and a slow VHS rate cannot draw a
+  // longer trail or move an existing one sideways with the driver's wheel.
+  const lateral = new Vector3()
+  function drift(p: Driver, t: number, rubber: number, road: Friction, ride: Ride, newFrame: boolean) {
     if (newFrame) {
       head = (head + 1) % samples
       length = Math.min(length + 1, samples)
       const frame = sections[head]
-      group.updateWorldMatrix(true, false)
-      frame.left.set(-1.04, 0.037, 0.103).applyMatrix4(group.matrixWorld)
-      frame.right.set(1.04, 0.037, 0.103).applyMatrix4(group.matrixWorld)
+      frame.left.set(-1.036, 0.022, 0.037).applyMatrix4(group.matrixWorld)
+      frame.right.set(1.036, 0.022, 0.037).applyMatrix4(group.matrixWorld)
       frame.rubber = rubber
-      frame.mist = wet ? 1 : 0
+      frame.mist = p.cooling ? road.rolling : 0
+      frame.rain = road.spray
+      frame.tick = t
+      frame.station = p.s
+      frame.roll = ride.roll
     }
-    if (!length) return
-    inv.copy(group.matrixWorld).invert()
-    let latest = -1
-    for (const s of sides) {
-      for (let j = 0; j < length; j++) {
-        const q = sections[(head - j + samples) % samples]
-        const u = j / (samples - 1)
-        point.copy(s < 0 ? q.left : q.right).applyMatrix4(inv)
-        const x = point.x,
-          y = point.y,
-          z = point.z
-        const dark = q.rubber * (1 - u) * 0.74
-        const mist = q.mist
-        if (dark || mist) latest = Math.max(latest, j)
-        ash.dot(x - 0.132, y, z, black, dark)
-        ash.dot(x + 0.132, y, z, black, dark)
-        if (j) ash.strip(2)
-        const energy = (1 - u) * (0.47 * dark + 0.55 * mist)
-        const light = mist ? cyan : tint
-        glow.dot(x - 0.155, y + 0.005, z, light, energy * 0.22)
-        glow.dot(x - 0.089, y + 0.01, z, light, energy)
-        glow.dot(x + 0.089, y + 0.01, z, light, energy * 0.7)
-        glow.dot(x + 0.155, y + 0.005, z, light, energy * 0.21)
-        if (j) glow.strip(4)
+    const sample = (j: number) => sections[(head - j + samples) % samples]
+    for (let j = 0; j < length; j++) {
+      const q = sample(j)
+      if (t - q.tick >= 19 || p.s - q.station >= 12) {
+        length = j
+        break
       }
     }
-    // Add smoke only after the ribbon is complete, keeping indices contiguous.
+    let latest = -1
+    for (let j = 0; j < length; j++) if (sample(j).rubber || sample(j).mist) latest = j
     if (latest < 0) {
       length = 0
       return
     }
+    for (const s of sides) {
+      for (let j = 0; j < length; j++) {
+        const q = sample(j)
+        const u = Math.max((t - q.tick) / 19, (p.s - q.station) / 12)
+        point.copy(s < 0 ? q.left : q.right).applyMatrix4(inv)
+        lateral.subVectors(q.right, q.left).transformDirection(inv)
+        const load = 1 - s * q.roll * 12
+        const age = clamp(1 - u)
+        const dark = clamp(q.rubber * load) * age * (0.74 - 0.59 * q.rain)
+        const mist = q.mist
+        const energy = age * (0.11 * q.rubber + 0.49 * mist + 0.127 * q.rain * q.rubber) * load
+        const light = mist || q.rain > 0.3 ? cyan : tint
+        const band = (d: number, shade: number, shine: number) => {
+          const w = (0.124 + 0.023 * (load - 1)) * d
+          const x = point.x + lateral.x * w,
+            y = point.y + lateral.y * w,
+            z = point.z + lateral.z * w
+          ash.dot(x, y, z, black, dark * shade)
+          glow.dot(x, y + 0.002, z, light, energy * shine)
+        }
+        band(-1, 0, 0)
+        band(-0.84, 0.93, 0.97)
+        band(0.61, 1, 0.28)
+        band(1, 0, 0)
+        if (j) {
+          ash.strip(4)
+          glow.strip(4)
+        }
+      }
+    }
+    // Low tyre smoke on dry asphalt, only water kicked up in the rain.
+    // A cooling lane carries deliberately luminous coolant instead.
     for (const s of sides)
       for (let j = 0; j < length; j++) {
-        const q = sections[(head - j + samples) % samples]
-        const u = j / (samples - 1)
-        const intensity = Math.max(q.rubber, q.mist)
-        if (intensity <= 0.01) continue
+        const q = sample(j)
+        const u = Math.max((t - q.tick) / 19, (p.s - q.station) / 12)
+        const intensity = Math.max(q.rubber * (1 - q.rain), q.mist)
+        if (intensity <= 0.043) continue
         point.copy(s < 0 ? q.left : q.right).applyMatrix4(inv)
-        const radius = (0.149 + u * 0.47) * (0.84 + 0.19 * Math.sin(t * 0.18 - j * 1.2))
-        const y = point.y + radius * 0.93
-        const x = point.x + s * (0.023 + 0.53 * u)
+        const radius = (0.114 + u * 0.36) * (0.89 + 0.133 * Math.sin(q.station * 1.722))
+        const y = point.y + radius * 0.98
+        const x = point.x + s * (0.023 + 0.48 * u)
         const z = point.z
-        const alpha = intensity * (1 - u) * 0.42
-        const n = low ? 6 : 10
+        const alpha = intensity * (1 - u) ** 1.39 * (0.287 - s * q.roll * 2.86)
+        const n = low ? 5 : 9
         const air = q.mist ? glow : ash,
           tone = q.mist ? cyan : smoke
         for (let ring = 0; ring < 2; ring++) {
           for (let i = 0; i <= n; i++) {
             const angle = (tau * i) / n + t * 0.107 + u * 5.7
             const r = radius * (ring ? 0.87 + 0.19 * Math.sin(3 * angle) : 0)
-            air.dot(x + r * Math.cos(angle) * 1.32, Math.max(0.052, y + r * Math.sin(angle)), z, tone, ring ? 0 : alpha)
+            air.dot(
+              x + r * Math.cos(angle) * 1.32,
+              Math.max(point.y, y + r * Math.sin(angle)),
+              z,
+              tone,
+              ring ? 0 : alpha
+            )
           }
         }
         air.strip(n + 1)
         if (q.mist) glow.fleck(x, y, z, s * 0.124, 0.121, 0.618, 0.024, pearl, alpha * 1.83)
       }
   }
-  function draft(t: number) {
+  function draft(p: Driver, t: number, flow: number) {
     for (const s of sides)
       for (let j = 0; j < 4; j++) {
-        const u = fract(t * 0.057 + j * 0.235)
+        const u = fract(t * 0.071 + j * 0.237 + 0.11 * s)
+        // The lines peel away from the back wheel in the wake. Keep
+        // horizontal strokes off the door where they read as trim.
+        const lateral = (0.166 + 0.35 * u) * s
         glow.fleck(
-          s * (1.294 + 0.118 * u),
-          0.346 + j * 0.074,
-          -2.81 + u * 4.77,
-          s * 0.104,
-          0.047,
-          1.71,
-          0.016,
-          cyan,
-          0.31
+          s * 1.216 + u * lateral - u * flow,
+          0.198 + j * 0.067 + 0.17 * u * u,
+          -0.24 + 2.27 * u,
+          lateral - flow,
+          0.08 + 0.053 * u,
+          1.039 + p.v * 0.449,
+          0.016 + 0.004 * j,
+          j === 3 ? pearl : cyan,
+          Math.sin(u * Math.PI) * (0.16 + 0.064 * p.v)
         )
       }
   }
 
-  function update(p: Driver, t: number, air: boolean, brake: boolean) {
+  function update(p: Driver, t: number, road: Friction, ride: Ride, reduced: boolean) {
     const fresh = t !== last
-    const reset = t < last || t - last > 7 || Math.abs(p.s - previousS) > 12
+    const cut = t < last || t - last > 8 || Math.abs(p.s - previousS) > 16
     const boost = p.boost || p.burst > 0
-    if (reset) {
+    if (cut) {
       length = 0
-      landing = backfire = -180
-    } else {
-      if (!air && lift > 0.15) landing = t
-      if (prior && !boost && !p.hit) backfire = t
-    }
-    const land = clamp(1 - (t - landing) / 9)
-    const wet = !!p.cooling
-    const slide = clamp(p.drift / 14)
-    const damage = clamp(p.hit / 36)
-    const rub = clamp((p.scrape || 0) / 9)
+      backfire = at = -Infinity
+    } else if (prior && !boost && !p.hit && p.arrived === undefined) backfire = t
     const power = boost ? 1 : p.lock ? 0.51 : clamp(1 - (t - backfire) / 9)
-    const stress = Math.max(land, slide * 0.87, rub * 0.81, damage)
-    if (!air && (length || stress || wet || brake))
-      drift(t, wet, Math.max(land, slide, damage, rub * 0.5, brake ? 0.24 : 0), fresh)
-    if (p.draft) draft(t)
-    if (air) length = 0
-    for (const s of sides) {
-      if (power > 0.01) flame(p, t, s, power)
-      if (!air && stress > 0.018 && (!rub || damage || s === Math.sign(p.x || p.swing || 1))) sparks(s, t, p, stress)
+    const mark =
+      road.rolling *
+      Math.max(
+        ride.landing,
+        road.slide,
+        Math.abs(road.rail) * 0.26,
+        clamp((p.hit - 24) / 18) * 0.44,
+        road.brake ? road.speed * 0.148 : 0
+      )
+    if (!reduced) {
+      group.updateWorldMatrix(true, false)
+      inv.copy(group.matrixWorld).invert()
+      if (road.contact < 0.99) length = 0
+      else if (length || mark > 0.01 || p.cooling) drift(p, t, mark, road, ride, fresh)
+      impact(p, t, cut)
+      if (road.rail) scrape(p, t, Math.sign(road.rail), Math.abs(road.rail))
+      if (p.draft) draft(p, t, road.direction)
     }
+    if (power > 0.01) for (const s of sides) flame(p, t, s, power * (reduced ? 0.44 : 1), road.direction, ride)
     glow.submit()
     ash.submit()
     prior = boost
-    lift = p.flight ?? 0
+    prevHit = p.hit
     previousS = p.s
     last = t
   }

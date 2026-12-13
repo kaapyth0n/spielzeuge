@@ -1,4 +1,5 @@
 import { paint, sprintCue } from './race-photo'
+import { approachNeedle } from './race-sport-guide'
 import { branchHud } from './race-side-hud'
 import { A, B, rng, type Lang } from './engine'
 import { gateX, nextGate, type Driver, type Race } from './races'
@@ -311,7 +312,8 @@ export function gateStrip(
         poly(c, '#ffd77a', x, my + 3, x + 5, my + 7, x, my + 12, x - 5, my + 7)
       }
       const x = px(p.x)
-      poly(c, '#fffcdd', x - 4, my + 19, x, my + 12, x + 4, my + 19)
+      if (race.mode === 'drive') approachNeedle(c, p, px, my + 11)
+      else poly(c, '#fffcdd', x - 4, my + 19, x, my + 12, x + 4, my + 19)
     }
     panel(c, mx, my + 21, span, 2, '#3e2f59')
     panel(c, mx, my + 21, span * (1 - gap / 118), 2, gap < 34 ? '#ffae46' : '#78faf5')

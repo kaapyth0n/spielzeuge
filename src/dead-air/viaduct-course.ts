@@ -1,11 +1,14 @@
 import { Matrix4, MathUtils } from 'three'
 import type { Race } from './races'
+import { deckRise as rise, bankAngle } from './race-tyres'
 
 export const half = 6.3
+// The paint ends at half. The vehicle can load the overrun strip right
+// up to the face of the steel kerb before the chassis meets a solid edge.
+export const railFace = 6.72
 export const heading = (race: Race, s: number) => half * (race.course(s + 0.5) - race.course(s - 0.5))
 export const bend = (race: Race, s: number) => (race.course(s + 6) + race.course(s - 6) - 2 * race.course(s)) / 36
-export const rise = (s: number) =>
-  3.14 * Math.sin(s / 143 + 0.921) + 1.594 * Math.sin(s / 204 - 0.421) + 1.181 * Math.sin(s / 98 - 1.612)
+export { rise }
 export const tintTube = (s: number) => MathUtils.smoothstep(s, 869, 890) * (1 - MathUtils.smoothstep(s, 1187, 1214))
 export const blueTube = (s: number) => MathUtils.smoothstep(s, 2388, 2415) * (1 - MathUtils.smoothstep(s, 2653, 2679))
 export const jumping = (s: number) => (s >= 1440 && s <= 1780) || (s >= 2890 && s <= 3260)
@@ -23,7 +26,7 @@ export function roadFrame(race: Race, s: number) {
   const p = -m * v * z,
     q = (1 + u * u) * l * m,
     r = m * v * x
-  const a = MathUtils.clamp(-bend(race, s) * 61, -0.063, 0.063)
+  const a = bankAngle(bend(race, s))
   const c = Math.cos(a),
     b = Math.sin(a)
   return new Matrix4().set(
@@ -57,7 +60,4 @@ export function clearWidth(race: Race, s: number, d: number) {
 // Split-screen drivers can be in three different weather systems at once.
 export const midnight = (s: number) => MathUtils.smoothstep(s, 967, 1117) * (1 - MathUtils.smoothstep(s, 2461, 2593))
 
-export const rainfall = (s: number) =>
-  (0.32 * MathUtils.smoothstep(s, 1214, 1253) + 0.68 * MathUtils.smoothstep(s, 1268, 1560)) *
-  (1 - 0.36 * MathUtils.smoothstep(s, 2150, 2374)) *
-  (1 - MathUtils.smoothstep(s, 2361, 2390))
+export { rainfall } from './race-tyres'

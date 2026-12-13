@@ -1,3 +1,4 @@
+import { gateFields } from './viaduct-fields'
 import { roadMirrors } from './viaduct-mirror'
 import * as T from 'three'
 import { roadFrame } from './viaduct-course'
@@ -9,7 +10,6 @@ const amber = 0xffb747,
   hot = 0xff4664,
   ivory = 0xfffce3,
   night = 0x150b27,
-  edge = 0x7d628e,
   steel = 0x342440,
   carbon = 0x241933,
   ice = 0x41ffe6,
@@ -53,15 +53,6 @@ export function fixtures(scene: T.Scene, race: Race) {
   }
   function stripe(l: number, r: number, a: number, b: number, h: number, k: number, tint: number, glare = 0) {
     quad([l, h, a], [r, h, a], [r, k, b], [l, k, b], tint, 1, glare)
-  }
-  function box(u: number, v: number, z: number, w: number, h: number, d: number, tint: number, gain = 1) {
-    const l = u - w / 2,
-      r = u + w / 2,
-      a = z - d / 2,
-      b = z + d / 2
-    front(u, v, a, w, h, tint)
-    for (const i of [l, r]) quad([i, v, a], [i, v, b], [i, v + h, b], [i, v + h, a], tint, 0.56 * gain)
-    quad([l, v + h, a], [r, v + h, a], [r, v + h, b], [l, v + h, b], tint, 1.34 * gain)
   }
   function arrows(radius: number, d: number, y: number, tint: number, tangent = 0) {
     for (const side of [-1, 1]) {
@@ -134,55 +125,39 @@ export function fixtures(scene: T.Scene, race: Race) {
       continue
     }
     hazard()
-    // Rub rails, bolted legs, hazard striping and alternating amber strobes.
-    box(0, 0.14, 0, 2.77, 0.98, 0.85, night)
-    box(0, 0.18, -0.18, 2.68, 0.9, 0.68, 0x882236)
-    front(0, 0.29, -0.53, 2.58, 0.65, 0xd71649)
-    front(0, 1.035, -0.54, 2.64, 0.064, hot)
-    front(0, 0.181, -0.54, 2.64, 0.068, hot)
+    // Recessed emitter. The projected trip lines above it can shear
+    // and recover; there is no solid object for the nose to drive through.
+    stripe(-1.658, 1.658, -0.33, 0.33, 0.021, 0.021, night)
+    stripe(-1.655, 1.655, -0.16, 0.16, 0.029, 0.029, hot, 2)
     for (const sign of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const w = i * 0.41
-        quad(
-          [sign * w, 0.33, -0.55],
-          [sign * (w + 0.208), 0.33, -0.55],
-          [sign * (w + 0.424), 0.92, -0.55],
-          [sign * (w + 0.216), 0.92, -0.55],
-          ivory
-        )
+      const u = sign * 1.56
+      stripe(u, u - 0.17 * sign, -0.56, 0.63, 0.039, 0.039, amber, 2)
+      for (let j = 0; j < 5; j++) {
+        const tip = 0.077 + j * 0.275
+        stripe(sign * tip, sign * (tip + 0.12), -0.075, 0.03, 0.046, 0.046, ivory)
       }
-      const u = sign * 1.12
-      box(u, 0, 0, 0.33, 0.2, 1.68, carbon)
-      box(u, 1.1, 0, 0.26, 0.23, 0.27, night)
-      box(u, 1.32, 0, 0.18, 0.17, 0.22, hot)
-      front(u, 1.33, -0.12, 0.19, 0.16, amber, sign)
-      for (let j = 0; j < 3; j++) stripe(u - 0.17, u + 0.17, -1.0 - 1.6 * j, -1.47 - 1.6 * j, 0.047, 0.047, hot)
     }
-    front(0, 0.29, -0.565, 0.1, 0.65, night)
   }
   for (const f of forks) {
     s = f.entry
     x = 0
     hazard()
+    // Paint and travelling pulses, all flush with the road. Mark the
+    // actual centre band where the route decision is made.
     for (let i = 0; i < 6; i++) {
-      const z = 4 * i
-      box(0, 0, z, 2.76, 0.76, 3.98, steel)
-      box(0, 0.71, z, 2.79, 0.084, 3.82, hot)
-      for (const side of [-1, 1]) box(1.37 * side, 0.49, z, 0.13, 0.09, 3.98, ivory)
-    }
-    box(0, 0, -1.75, 2.65, 1.46, 1.04, night)
-    for (let i = 0; i < 5; i++) {
-      const left = -1.24 + 0.48 * i
-      quad([left, 0.1, -2.31], [left + 0.27, 0.1, -2.31], [left + 0.54, 1.35, -2.31], [left + 0.27, 1.35, -2.31], hot)
-    }
-    for (const side of [-1, 1]) {
-      box(side * 0.95, 1.45, -1.72, 0.23, 0.31, 0.31, carbon)
-      front(side * 0.95, 1.62, -1.91, 0.24, 0.14, ivory, side)
+      const d = 4 * i - 2
+      stripe(-1.59, 1.59, d, d + 4, 0.016, 0.016, 0x451138)
+      for (const side of [-1, 1]) {
+        stripe(1.51 * side, 1.59 * side, d, d + 4, 0.023, 0.023, hot, 4)
+        const point = (u: number, z: number): Point => [side * u, 0.035, z + d]
+        quad(point(0.076, 0.48), point(1.22, 1.75), point(1.22, 2.13), point(0.076, 0.86), hot, 1, 4)
+        quad(point(0.076, 1.33), point(1.22, 2.6), point(1.22, 2.74), point(0.076, 1.47), ivory, 1, 4)
+      }
     }
     // Raised route, orange-white launch deck.
     x = 3.82 * f.sign
     for (let j = 0; j < lip; j += 2) {
-      const h = 0.035 + j * grade,
+      const h = 0.022 + j * grade,
         top = h + 2 * grade
       stripe(-2.2, 2.2, j, j + 2, h, top, carbon)
       for (const i of [-1, 1]) {
@@ -190,22 +165,19 @@ export function fixtures(scene: T.Scene, race: Race) {
         quad([u, 0, j], [u, 0, j + 2], [u, top, j + 2], [u, h, j], steel)
         stripe(i * 1.88, u, j, j + 1.97, h + 0.013, top + 0.013, j % 4 ? amber : ivory)
         stripe(i * 1.62, i * 1.7, j, j + 2, h + 0.013, top + 0.013, amber)
-        if (j % 4 === 0) {
-          box(i * 2.15, h, j, 0.132, 0.59, 0.19, edge)
-          front(i * 2.15, h + 0.21, j - 0.117, 0.14, 0.31, amber)
-        }
+        if (j % 4 === 0) stripe(i * 2.08, u, j, j + 1.58, h + 0.03, h + 0.03 + 1.58 * grade, ivory, 4)
       }
       if (j % 4 === 0) arrows(1.44, j, h + 0.03, amber, grade)
     }
     // A continuous cold-water line. The bright marks run along the drain.
     x = -3.82 * f.sign
     for (let j = 0; j < 90; j += 3) {
-      stripe(-2.07, 2.07, j, j + 3, 0.043, 0.043, 0x174d7c)
+      stripe(-2.07, 2.07, j, j + 3, 0.017, 0.017, 0x174d7c)
       for (const i of [-1, 1]) {
-        stripe(i * 1.98, i * 1.85, j, j + 3, 0.066, 0.066, ice)
+        stripe(i * 1.98, i * 1.85, j, j + 3, 0.027, 0.027, ice, 4)
         const u = (0.75 + 0.48 * Math.sin(j)) * i
-        stripe(u, u + 0.08, j, j + 1.89, 0.063, 0.063, ice, 2)
-        stripe(i * 0.12, i * 1.6, j, j + 0.27, 0.069, 0.069, j % 2 ? purple : ice, 2)
+        stripe(u, u + 0.08, j, j + 1.89, 0.034, 0.034, ice, 4)
+        stripe(i * 0.12, i * 1.6, j, j + 0.27, 0.039, 0.039, j % 2 ? purple : ice, 4)
       }
     }
     // Floating pickup has a real opening, depth and pulsing segmented rim.
@@ -240,6 +212,8 @@ export function fixtures(scene: T.Scene, race: Race) {
     const end = offsets[T.MathUtils.clamp(Math.ceil(b / 24), 0, pages.length)]
     geo.setDrawRange(start, end - start)
   }
+  const fields = gateFields(scene, race)
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const time = { value: 0 }
   const material = new T.ShaderMaterial({
     vertexColors: true,
@@ -257,8 +231,12 @@ export function fixtures(scene: T.Scene, race: Race) {
     void main() {
       vec4 p=modelViewMatrix*vec4(position,1.);
       gl_Position=projectionMatrix*p;
-      beacon=step(2.5,lamp);
+      beacon=step(2.5,lamp)*(1.-step(3.5,lamp));
       float strobe=(lamp==0.||beacon>.5)?1.:lamp==2.?.72+.28*cos(position.z*.76+time*.12):.63+.37*lamp*sin(time*.27);
+      if(lamp>3.5){
+        float pulse=fract((-position.z-.347*time)*.072);
+        strobe=.59+1.84*smoothstep(.57,1.,pulse);
+      }
       vColour=color*strobe;
       depth=-p.z;
     }`,
@@ -277,6 +255,7 @@ export function fixtures(scene: T.Scene, race: Race) {
       }`,
   })
   const mesh = new T.Mesh(geo, material)
+  mesh.name = 'Aurora • launch lanes'
   mesh.frustumCulled = false
   mesh.renderOrder = 1.1
   const forward = new T.Vector3()
@@ -313,9 +292,11 @@ export function fixtures(scene: T.Scene, race: Race) {
   scene.add(mesh)
   return {
     update(t: number) {
-      time.value = t
+      time.value = reduced ? 0 : t
+      fields.update(t)
     },
     dispose() {
+      fields.dispose()
       geo.dispose()
       material.dispose()
       mesh.removeFromParent()

@@ -58,22 +58,27 @@ function identicalMotors(mode, league) {
 
 // The exact same drag race twice, with a different final input. A button
 // held down through the approach cannot spend the one-shot sprint.
-function chase(mode, release) {
+function chase(mode, release, pass = true) {
   const g = game(mode, { count: 2 })
   const r = g.race
   const [p, leader] = r.cars
   r.gates.length = 0
   if (r.branches) r.branches.length = 0
-  for (const [i, o] of [p, leader].entries()) Object.assign(o, { x: 0, v: 1.13, s: r.finish - 134 + 12 * i })
+  if (mode === 'drive') r.course = () => 0
+  for (const [i, o] of [p, leader].entries())
+    Object.assign(o, { x: 0, v: 1.13, s: r.finish - 134 + (mode === 'drive' ? 16 : 12) * i })
   for (let n = 0; n < 11; n++) g.tick([A, A])
   assert.equal(p.kick, 10)
   assert.equal(p.kickUntil, 0)
-  g.tick([release ? 0 : A, A])
-  g.tick([A, A])
+  // A 3D car must actually pull out of the wake. Test both lines:
+  // committing to the clear side and pushing straight into the bumper.
+  const pullOut = mode === 'drive' && pass ? R : 0
+  g.tick([(release ? 0 : A) | pullOut, A])
+  g.tick([A | pullOut, A])
   assert.equal(p.kickUntil, release ? r.t + 54 : 0)
   const expiration = p.kickUntil
   for (let n = 0; n < 49; n++) {
-    g.tick([n === 14 && release ? 0 : A, A])
+    g.tick([(n === 14 && release ? 0 : A) | (n < 30 ? pullOut : 0), A])
     assert.equal(p.kickUntil, expiration)
   }
   return p.s > leader.s
@@ -178,14 +183,7 @@ export function sportPilot(r, p, style = 'expert') {
   }
   const pad = gate && r.gates.find((g) => g.s === gate.s && g.type === 'pad')
   const angle = bendAt(r, p.s)
-  const fork = r.mode === 'drive' && skilled && forks.find((f) => p.s > f.entry - 103 && p.s < f.entry + 113)
-  if (fork) {
-    const d = p.s - fork.entry
-    const aim = style === 'ice' ? -0.49 : style === 'miss' || d < lip - 2 ? 0.43 : -0.29
-    if (style === 'ice' && d > 0 && d < target) boost = true
-    const dx = fork.sign * aim - p.x - 3 * p.vx
-    return (boost ? A : 0) | (Math.abs(dx) < 0.04 ? 0 : dx < 0 ? L : R)
-  }
+  if (r.mode === 'drive' && skilled) return drivePilot(r, p, style, pad, angle, boost)
   const branch = wire || (b && gate && r.branches.find((q) => q.s === gate.s))
   const marker = skilled && branch ? branch.marks.find((m) => m.s > p.s) : null
   const aim = marker?.x ?? pad?.x ?? 0
@@ -204,6 +202,58 @@ export function sportPilot(r, p, style = 'expert') {
       mask |= B
   }
   return mask
+}
+
+// Independent human reference. Charge from the wake, then steer into
+// open asphalt. A sprint on the centre line only pushes the car ahead.
+// No import from the AI and no simulation or foreknowledge of its keys.
+function drivePilot(r, p, style, pad, angle, boost) {
+  const gate = pad ? pad.s - p.s : Infinity
+  const fork = forks.find((f) => p.s > f.entry - 103 && p.s < f.entry + 113)
+  let aim = pad ? pad.x * 0.9 : p.x * 0.85
+  let brake = false,
+    lift = false
+  const after = p.x + 4 * p.vx + (p.heading ?? 0) * 0.24 + (p.slide ?? 0) * 8
+  const remaining = r.finish - p.s
+  if (fork) {
+    const d = p.s - fork.entry
+    const cold = style === 'ice'
+    aim = fork.sign * (cold ? -0.49 : style === 'miss' || d < lip - 7 ? 0.43 : -0.29)
+    if (cold && d > -84 && d < target) boost = d >= 0 || p.heat < 86
+  } else {
+    const ahead = r.cars
+      .filter((q) => q !== p && q.arrived === undefined && q.s > p.s && q.s < p.s + 29 && Math.abs(q.x - p.x) < 0.54)
+      .sort((a, b) => a.s - b.s)[0]
+    const shot = p.kick === 10 || p.kickUntil > r.t
+    if (ahead && (gate > 62 || shot)) {
+      const gap = ahead.s - p.s,
+        closes = p.v - ahead.v
+      if (!shot && remaining < 195 && gap > 8 && gap - closes * 12 > 6) {
+        aim = ahead.x
+        if (p.draft) boost = false
+      } else if (shot || gap < 12 + 29 * closes) {
+        const left = ahead.x - 0.62,
+          right = ahead.x + 0.62
+        const occupied = (x) =>
+          Math.abs(x) > 0.77 ||
+          r.cars.some(
+            (q) =>
+              q !== p && q !== ahead && q.arrived === undefined && Math.abs(q.s - p.s) < 15 && Math.abs(x - q.x) < 0.49
+          )
+        aim = left < -0.77 ? right : right > 0.77 ? left : after < ahead.x ? left : right
+        if (shot && occupied(aim)) {
+          const alternate = aim === left ? right : left
+          if (!occupied(alternate)) aim = alternate
+          else if (gap < 8) lift = true
+        }
+        if (gap - 16 * closes < 5.4 && closes > 0.15 && !shot) lift = true
+      }
+    }
+    const turn = aim - after
+    brake = pad && Math.abs(turn) > 0.32 && angle * turn > 0 && Math.abs(angle) > 0.00013 && p.drift < 7
+  }
+  const dx = aim - after
+  return (brake ? B : lift ? D : boost ? A : 0) | (Math.abs(dx) < 0.08 ? 0 : dx < 0 ? L : R)
 }
 
 function trial(mode, seed, style, period, league) {
@@ -309,6 +359,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     identicalMotors(mode, true)
     assert.equal(chase(mode, true), true)
     assert.equal(chase(mode, false), false)
+    if (mode === 'drive') assert.equal(chase('drive', true, false), false)
     buffer(mode)
     // Ruta protects the line when a rider attacks from her wake.
     if (mode !== 'drive') {

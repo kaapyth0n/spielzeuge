@@ -12,6 +12,8 @@ export function weather() {
     motion: { value: new T.Vector4() },
     traffic: { value: new T.Vector4() },
     rig: { value: new T.Vector4() },
+    chassis: { value: new T.Vector4() },
+    flash: { value: new T.Vector4() },
   }
 }
 export type Weather = ReturnType<typeof weather>
@@ -55,7 +57,7 @@ export function lights(uniforms: Weather, p: Driver, cars: Driver[] | undefined,
 // body-space. Reflected positions take the travel and lane into account
 // and use the viaduct's cross-section. No six-face cubemap per driver.
 export const reflections = `
-    uniform vec4 district, motion, traffic;
+    uniform vec4 district, motion, traffic, chassis, flash;
     uniform mat4 modelViewMatrix;
     float band(float q, float halfWidth, float feather){
       return 1.-smoothstep(halfWidth,halfWidth+feather,abs(q));
@@ -144,6 +146,7 @@ export const reflections = `
 const mistVertex = `
   attribute vec4 seed;
   uniform vec4 track;
+  uniform float weight;
   uniform vec3 accent;
   varying vec2 uv0;
   varying vec3 tint;
@@ -161,13 +164,15 @@ const mistVertex = `
     float x=side*(1.036+phase*lateral);
     float y=.081+h*speed*life*(1.-life*.82)*2.89;
     float z=.171+speed*phase*range;
-    x-=track.w*z*2.16;
+    x-=track.w*z;
+    float load=clamp(1.-side*weight*11.,.64,1.34);
+    y*=load;
     vec4 clip=modelViewMatrix*vec4(x,y,z,1.);
     float face=clamp(.24+seed.z*.48+seed.y*.42,.4,1.);
     vec3 sky=vec3(.26,.64,1.);
     tint=mix(mix(sky,accent,.26),vec3(.99,.16,.28),(1.-smoothstep(.06,.25,abs(life-.13))));
     tint=mix(tint,vec3(.72,.93,1.),streak*.67);
-    opacity=(1.-life)*smoothstep(0.,.11,life)*face*track.z*speed;
+    opacity=load*(1.-life)*smoothstep(0.,.11,life)*face*track.z*speed;
     opacity*=smoothstep(.21,1.8,-clip.z)*(1.-smoothstep(27.,58.,-clip.z));
     uv0=position.xy;
     if(streak>.5){
@@ -207,9 +212,10 @@ export function spray(group: T.Group, color: string, low: boolean, reduced: bool
   for (let i = 0; i < seed.length; i++) seed[i] = rand()
   geo.setAttribute('seed', new T.InstancedBufferAttribute(seed, 4))
   geo.instanceCount = count
+  const weight = { value: 0 }
   const track = new T.Vector4()
   const mat = new T.ShaderMaterial({
-    uniforms: { track: { value: track }, accent: { value: new T.Color(color) } },
+    uniforms: { weight, track: { value: track }, accent: { value: new T.Color(color) } },
     blending: T.AdditiveBlending,
     transparent: true,
     side: T.DoubleSide,
@@ -224,9 +230,10 @@ export function spray(group: T.Group, color: string, low: boolean, reduced: bool
   mesh.frustumCulled = false
   group.add(mesh)
   return {
-    update(p: Driver, t: number, wet: number) {
-      mesh.visible = !reduced && wet > 0.03 && p.flight < 0.09 && p.v > 0.41
-      track.set(t, p.v, wet, p.vx)
+    update(p: Driver, t: number, wet: number, slip: number, roll: number) {
+      mesh.visible = !reduced && wet > 0.008
+      weight.value = roll
+      track.set(t, p.v, wet, slip)
     },
     dispose() {
       geo.dispose()

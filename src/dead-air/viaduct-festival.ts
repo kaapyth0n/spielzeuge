@@ -37,9 +37,9 @@ export function gallery(k: Kit, m: Kit, low: boolean) {
     k.front(d * 7.65, 0.351, -1.061, -0.237, 8.35, bulbs)
     k.front(d * 8.295, 8.964, -0.681, -1.25, 3.378, art(26, 0xffffff, 4))
     for (const z of [-1.57, 1.57]) {
-      k.box(d * 6.32, 0.2, z, 0.36, 2.1, 0.69, ink)
-      k.box(d * 6.32, 1.79, z, 0.34, 0.363, 0.731, ribbon)
-      k.top(d * 6.32, 2.32, z, 0.372, 0.691, silver)
+      k.box(d * 7.145, 0.2, z, 0.36, 2.1, 0.69, ink)
+      k.box(d * 7.145, 1.79, z, 0.34, 0.363, 0.731, ribbon)
+      k.top(d * 7.145, 2.32, z, 0.372, 0.691, silver)
     }
   }
   // Banked portals and small ball-jointed stadium lights. Only the finish
@@ -126,7 +126,7 @@ export function streamers(scene: T.Scene, race: Race, low: boolean) {
   for (let i = 0; i < count; i++) {
     const j = i % waves.length,
       d = random() > 0.5 ? 1 : -1
-    point.set((j ? 7.22 : 6.25) * d, 1.34, 0).applyMatrix4(roadFrame(race, race.finish + waves[j]))
+    point.set((j ? 7.42 : 7.145) * d, 1.34, 0).applyMatrix4(roadFrame(race, race.finish + waves[j]))
     source.push(...point.toArray(), j * 0.287 + random() * 0.208)
     shot.push(d * (random() * 12.1 - 9.17), 7.77 + random() * 11.33, random() * 14 - 9.8, random())
     color.setHex(colors[Math.floor(random() * colors.length)])

@@ -1,8 +1,9 @@
+import { carAngle } from './race-tyres'
 import type { WetRoad } from './viaduct-mirror'
 import * as T from 'three'
 import { rng } from './engine'
 import type { Race, Driver } from './races'
-import { roadFrame } from './viaduct-course'
+import { railFace, roadFrame } from './viaduct-course'
 import type { Day } from './viaduct-sky'
 
 // Packing the small-scale variation into one repeating map keeps the number
@@ -205,6 +206,15 @@ void main(){
  vec3 curbLight=mix(vec3(.342,.077,.254),vec3(.916,.172,.371),curb);
  tar=mix(tar,curbLight,mask(x-6.121,.175,dx)*(.74+grit*.21));
  tar+=vec3(.196,.69,.91)*mask(x-5.632,.023,dx)*fade;
+ // Burnished metal expansion lip, stamped grooves and chips past the
+ // contact stripe. This 36 cm band is usable on a late turn.
+ float lip=smoothstep(6.29-dx,6.29+dx,x);
+ float cuts=mask(mod(s+road.x*.63,.42)-.21,.059,dz)*(1.-smoothstep(.078,.22,dz));
+ vec3 shoulder=mix(vec3(.103,.061,.14),vec3(.317,.293,.386),grit);
+ shoulder+=vec3(.21,.194,.14)*smoothstep(.44,.94,seed.g);
+ shoulder-=vec3(.108,.081,.119)*cuts;
+ tar=mix(tar,shoulder,lip*.79);
+ tar+=vec3(.39,.482,.49)*mask(x-6.304,.028,dx)*fade*worn;
  float stud=mask(x-2.062,.083,dx)*mask(mod(s+3.,10.)-1.6,.119,dz)*fade;
  tar+=vec3(.557,.736,.961)*stud*max(0.,1.-dz*.89);
  if(s>-24.&&s<6.){
@@ -234,7 +244,7 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
   for (let s = start; s < end; s += step) {
     const m = roadFrame(race, s).elements
     const i = pos.length / 3
-    for (const x of [-6.385, 6.385]) {
+    for (const x of [-railFace - 0.08, railFace + 0.08]) {
       pos.push(m[12] + x * m[0], m[13] + x * m[1], m[14] + x * m[2])
       normals.push(m[4], m[5], m[6])
       uv.push(x, s)
@@ -272,7 +282,7 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
         let count = 0
         function add(p: Driver) {
           const m = lamps[count++].makeTranslation(p.x * 6.3, p.flight, 0)
-          m.multiply(turn.makeRotationY(-p.vx * 4.85 - p.swing - (p.drift ? p.vx * 4.7 : 0)))
+          m.multiply(turn.makeRotationY(-carAngle(p)))
           m.multiply(turn.makeRotationX(p.pitch))
           m.premultiply(roadFrame(race, p.s))
         }

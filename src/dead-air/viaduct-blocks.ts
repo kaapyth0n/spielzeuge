@@ -49,7 +49,7 @@ function palm(k: Kit, x: number, h: number, rand: Random, low: boolean) {
   k.box(x, -21, 0, 1.116, 21.5, 1.538, iron)
   k.box(x, 0.353, 0, 1.544, 0.487, 1.686, ink)
   k.box(x, 0.737, 0, 1.566, 0.076, 1.746, pink)
-  k.beam([x, 0.83, 0], [side * 6.563, -0.459, 0.296], 0.31, iron)
+  k.beam([x, 0.83, 0], [side * 6.917, -0.459, 0.296], 0.31, iron)
   k.at(...crown, rand() * tau, () => {
     const count = low ? 10 : 14
     for (let i = 0; i < count; i++) {

@@ -1,5 +1,6 @@
 import { A, L, R, type Fx } from './engine'
-import { clamp, type Driver, type Race } from './races'
+import type { Driver, Race } from './races'
+import { besideRamp } from './race-tyres'
 
 export const forks = [
   { entry: 1520, sign: -1 },
@@ -29,21 +30,59 @@ function call(p: Driver, t: number, type: RadioCall, len = 46) {
   p.call = { type, until: t + len }
 }
 type Beep = (s: Fx) => void
+// The tapered kerb starts before the split. Commit at the front
+// wheels, while there is still room to feed a marginal car onto the
+// climbing lane. A car already on the flat side cannot enter underneath.
+export function guideFork(p: Driver) {
+  const fork = forkNear(p.s)
+  if (!fork) return
+  const d = p.s - fork.entry
+  if (d < -19 || d > lip + 1.6) {
+    p.channel = p.curb = p.apron = 0
+    return
+  }
+  const sign = fork.sign
+  const x = p.x * sign
+  if (!p.channel) {
+    p.channel = x > 0.127 ? sign : -sign
+    p.curb = p.channel * p.x
+  }
+  if (p.channel === sign) {
+    if (d >= lip) {
+      p.curb = -1
+      return
+    }
+    p.curb = Math.min(0.276, (p.curb ?? x) + 0.027)
+    if (x < 0.31) p.vx = sign * Math.max(-0.002, p.vx * sign)
+  } else {
+    p.curb = Math.min(0.08, (p.curb ?? -x) + 0.027)
+    if (d > -5.9) p.apron = sign
+  }
+}
 export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot = p.heat >= 60 || p.lock > 0) {
-  if (p.scrape > 0) p.scrape--
-  if (p.contact > 0) p.contact--
-  p.swing *= 0.89
   const fork = forkNear(before)
   if (!fork) return
   const d = p.s - fork.entry
-  if (d < 0) return
   const sign = fork.sign
+  if (d > lip + 1.6) p.apron = 0
+  if (d < 0) {
+    // Commit at the nose. A failed gate still costs speed but can never
+    // cause a car to disappear under the rising deck.
+    if (d >= -3.85) {
+      if (!p.apron && !p.channel && p.x * sign <= besideRamp(p, sign)) p.apron = sign
+      p.pitch = p.apron ? 0 : Math.atan((grade * Math.max(0, d + 3.65)) / 3.65)
+    }
+    return
+  }
+  if (before < fork.entry && !p.jumpLine) p.pitch = 0
   if (before < fork.entry) {
-    if (p.x * sign > 0.264 && p.hit === 0) {
+    if (!p.apron && p.x * sign > besideRamp(p, sign)) {
       p.jumpLine = sign
       call(p, race.t, 'jump')
       if (p.human) fx('jump')
-    } else if (p.x * sign < -0.264) {
+    } else {
+      p.apron = sign
+      if (p.x * sign >= -0.264) return
       p.cooling = 1
       p.hotChannel = hot && !p.hit
       call(p, race.t, 'ice')
@@ -75,13 +114,21 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
   }
   if (!p.jumpLine) return
   if (d < lip) {
-    p.x = sign * Math.max(p.x * sign, 0.38)
+    // The lip banks the car toward the centre of its lane over time.
+    if (before >= fork.entry && p.x * sign < 0.38) {
+      p.x += sign * Math.min(0.015, 0.38 - p.x * sign)
+      p.vx = sign * Math.max(-0.002, p.vx * sign)
+    }
     p.flight = d * grade
     p.pitch = Math.atan(grade)
   } else if (d < runout) {
     const u = (d - lip) / (runout - lip)
     p.flight = lip * grade * (1 - u) + 14.4 * u * (1 - u)
-    p.pitch = Math.atan((14.4 * (1 - 2 * u) - lip * grade) / (runout - lip))
+    const slope = (14.4 * (1 - 2 * u) - lip * grade) / (runout - lip)
+    // Settle flat over the length of the car, before the front tyres
+    // would clip the asphalt during a nose-down landing.
+    const pitch = Math.atan(Math.max(-p.flight * 0.209, grade + (slope - grade) * Math.min(1, (d - lip) * 0.16)))
+    p.pitch = Math.max(p.pitch - 0.033, pitch)
     if (before < fork.entry + target && d >= target) {
       // The centre of the airborne ring sits over the inside lane. The
       // pilot must deliberately steer away from the ramp in mid-air.
@@ -102,67 +149,7 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
 
 // A passing car needs a real gap. At racing speed a square rear hit carries
 // the leading car forward. A boosted overtake off the bumper takes the gap.
-// Separate in road coordinates, never change the order dictated by camera.
-export function paintTrade(race: Race, fx: Beep) {
-  for (const a of race.cars)
-    for (const b of race.cars) {
-      if (
-        b.id <= a.id ||
-        a.arrived !== undefined ||
-        b.arrived !== undefined ||
-        race.relay?.crew[a.id]?.docked ||
-        race.relay?.crew[b.id]?.docked ||
-        Math.abs(a.s - b.s) > 4.47 ||
-        Math.abs(a.x - b.x) > 0.361 ||
-        Math.abs(a.flight - b.flight) > 1.24
-      )
-        continue
-      const front = a.s > b.s || (a.s === b.s && a.v > b.v) ? a : b
-      const back = front === a ? b : a
-      const sign = Math.sign(back.x - front.x) || (front.x > 0 ? -1 : 1)
-      const headOn = Math.abs(back.x - front.x) < 0.221 && front.s - back.s > 2.65
-      if (headOn) {
-        const room = 4.47 - (front.s - back.s)
-        back.s -= Math.min(back.v * 0.65, room)
-      } else {
-        // Shoulders bound the pair's midpoint, so players never get pinned.
-        const mid = clamp((back.x + front.x) * 0.5, -0.629, 0.629)
-        front.x = mid - sign * 0.181
-        back.x = mid + sign * 0.181
-        front.vx -= sign * 0.004
-        back.vx += sign * 0.004
-      }
-      if (a.contact || b.contact) continue
-      const attack = (back.boost || back.burst > 0) && !back.hit && back.v > front.v + 0.036
-      back.contact = front.contact = 27
-      if (attack) {
-        const clear = Math.abs(front.x + sign * 0.39) < 0.81 ? sign : -sign
-        back.x = clamp(front.x + clear * 0.365, -0.81, 0.81)
-        back.vx = clear * 0.016
-        back.swing = clear * 0.075
-        front.swing = -clear * 0.081
-        back.passes++
-        if (race.relay && back.human && front.human) race.relay.draft(race, back, front)
-        else front.v *= 0.96
-        back.burst = Math.max(back.burst, 32)
-        call(back, race.t, 'duel')
-        if (back.human) fx('boost')
-      } else if (headOn) {
-        back.v = Math.min(back.v, front.v * 0.88)
-        front.v += 0.035
-        back.vx = sign * 0.013
-        back.swing = sign * 0.063
-        call(back, race.t, 'contact', 25)
-      } else {
-        back.v *= 0.984
-        front.v *= 0.984
-        back.swing = sign * 0.086
-        front.swing = -sign * 0.086
-      }
-      back.scrape = front.scrape = 15
-      if (!attack && (back.human || front.human)) fx('hit')
-    }
-}
+export { paintTrade } from './race-contact'
 
 export function driverPlan(race: Race, p: Driver, rank: number, mask: number) {
   const jump = forkNear(p.s)

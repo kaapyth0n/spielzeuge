@@ -11,7 +11,8 @@ import {
   Vector2,
   Vector4,
 } from 'three'
-import { B } from './engine'
+import { runningGear } from './interceptor-ride'
+import { friction } from './race-friction'
 import type { Driver } from './races'
 import { playerColors } from './race-art'
 import { Panels, sides, clamp } from './interceptor-mesh'
@@ -24,10 +25,10 @@ import { halation, wake } from './interceptor-effects'
 import { distant } from './interceptor-distant'
 import { lights as exposure, spray, weather } from './interceptor-weather'
 
-function contact(drive: Vector4, color: string) {
+function contact(drive: Vector4, color: string, suspension: Vector4) {
   const plane = new PlaneGeometry(4.6, 10.8).rotateX(-Math.PI / 2)
   const mat = new ShaderMaterial({
-    uniforms: { drive: { value: drive }, accent: { value: new Color(color) } },
+    uniforms: { drive: { value: drive }, accent: { value: new Color(color) }, suspension: { value: suspension } },
     transparent: true,
     depthWrite: false,
     vertexShader: `
@@ -37,7 +38,7 @@ function contact(drive: Vector4, color: string) {
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
     fragmentShader: `
-    uniform vec4 drive;
+    uniform vec4 drive,suspension;
     uniform vec3 accent;
     varying vec2 ground;
     void main(){
@@ -61,7 +62,7 @@ function contact(drive: Vector4, color: string) {
       vec3 paint=under+stop*vec3(.55,.005,.046)*(.31+drive.z)+
         vec3(.03,.97,1.94)*nitro*drive.y+vec3(.26,.41,.61)*beam;
       float amount=clamp(.97*ao+.92*tread+.31*light+stop*(.38+.39*drive.z)+nitro*.78*drive.y+.34*beam,0.,.987);
-      gl_FragColor=vec4(vec3(.00076,.00021,.0031)+paint*(1.-.974*tread),amount);
+      gl_FragColor=vec4(vec3(.00076,.00021,.0031)+paint*(1.-.974*tread),amount*suspension.z);
       #include <colorspace_fragment>
     }`,
   })
@@ -93,9 +94,13 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
   engineDeck(panels, p)
   const skin = new Mesh(panels.finish(), material)
   const windows = new Mesh(glazing.finish(), coachwork(drive, engine, low, true, climate))
-  const tires = new InstancedMesh(wheel(p), material, 4)
+  // USE_INSTANCING is a vertex-only define. Give the fragment pass
+  // an explicit tyre tag so the wheel shader actually sees the hub.
+  const hubs = coachwork(drive, engine, low, false, climate)
+  hubs.defines.WHEELS = 1
+  const tires = new InstancedMesh(wheel(p), hubs, 4)
   tires.instanceMatrix.setUsage(DynamicDrawUsage)
-  const shadow = contact(drive, color)
+  const shadow = contact(drive, color, climate.chassis.value)
   const lights = halation(p, drive)
   const matrix = new Object3D()
   // The renderer evaluates this distance separately for each split-screen
@@ -103,6 +108,8 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
   const detail = new Group(),
     range = new LOD()
   const small = new Mesh(distant(p), material)
+  sprung.name = 'sprung chassis'
+  tires.name = 'unsprung hubs'
   sprung.add(skin, windows)
   detail.add(sprung, tires)
   range.addLevel(detail, 0)
@@ -110,59 +117,54 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
   group.add(shadow, range, lights)
   const fx = wake(group, p, color)
   const rain = spray(group, color, low, reduced, id)
-  let last = -Infinity,
-    damped = 0,
-    bank = 0,
-    travel = 0,
-    braking = 0,
-    boosting = 0,
-    land = -200
-
+  const gear = runningGear(reduced, -p.wheel)
+  // Rotate about the roll centre at the waist of the car. The collision
+  // hull, rear-axle datum, shadow and tyre contact patches stay on the road.
+  const pivotY = 0.811
+  const pivotZ = p.wheel * 0.496
   function update(pilot: Driver, t: number, cars?: Driver[]) {
-    const wet = exposure(climate, pilot, cars, t, reduced)
-    rain.update(pilot, t, wet)
-    const flight = pilot.flight ?? 0
-    const boosted = pilot.boost || pilot.burst > 0
-    const brake = !!(pilot.key & B)
-    const impact = clamp(pilot.hit / 42)
-    const turn = Math.min(1, Math.max(-1, pilot.vx * 31))
-    const dt = t - last
-    const cut = dt < 0 || dt > 8
-    if (cut) land = -200
-    if (!cut && travel > 0.15 && flight <= 0.15) land = t
-    travel = flight
-    last = t
-    const ease = cut ? 1 : 1 - Math.exp(-dt * 0.231)
-    const stamp = t - land
-    const compress = Math.exp(-stamp * 0.241) * Math.sin(stamp * 0.513)
-    const skid = pilot.swing || 0
-    braking += ((brake ? 1 : 0) - braking) * ease
-    boosting += ((boosted ? 1 : 0) - boosting) * ease
-    damped += ((boosted ? 0.014 : brake ? -0.019 : 0) - damped) * ease
-    bank += (turn * 0.026 - bank) * ease
-    drive.set(pilot.s, boosting, braking, impact ** 3 * (0.24 + 0.19 * Math.sin(t * 0.91)))
+    const road = friction(pilot, t)
+    const ride = gear.advance(pilot, t, road)
+    exposure(climate, pilot, cars, t, reduced)
+    climate.chassis.value.set(ride.roll, ride.rotor, road.contact, ride.spin)
+    rain.update(pilot, t, road.spray, road.direction, ride.roll)
+    const injury = clamp(pilot.hit / 42)
+    const rail = Math.abs(road.rail)
+    const scrape = Math.sqrt(road.force)
+    const flash = Math.max(injury ** 3, scrape, rail * 0.279)
+    drive.set(pilot.s, ride.boost, ride.brake, (reduced ? 0.015 : 0.048) * injury ** 3)
+    const panel = pilot.touch && flash === scrape ? pilot.touch : undefined
+    const front = injury ** 3 > rail * 0.279
+    const x = panel?.x ?? (front ? 0 : Math.sign(road.rail))
+    const z = panel?.z ?? (front ? -3.49 : -1.64)
+    climate.flash.value.set(x * 1.218, 0.453, z, (reduced ? 0.061 : 0.971) * flash)
     engine.set(clamp(pilot.heat * 0.01), clamp(pilot.lock * 0.02))
-    climate.rig.value.set(-0.348, p.height - 0.269, (p.rake + p.back) / 2 - 0.051, turn)
-    shadow.visible = flight < 0.15
-    sprung.rotation.x = damped + impact * 0.032 * Math.cos(t * 0.32) - compress * 0.011
-    sprung.rotation.z = bank + impact * 0.048 * Math.sin(t * 0.57) + skid * 0.26
-    sprung.position.y =
-      0.0037 * Math.sin(t * 0.27 + id) * pilot.v + impact * 0.051 + 0.026 * clamp(flight) - compress * 0.052
+    climate.rig.value.set(-0.348, p.height - 0.269, (p.rake + p.back) / 2 - 0.051, ride.turn)
+    small.position.y = ride.rearHub
+    shadow.visible = road.contact > 0.016
+    shadow.position.y = Math.max(0.028 + ride.rearHub, pilot.cooling ? 0.046 : 0.028)
+    sprung.rotation.set(ride.pitch, 0, ride.roll)
+    sprung.position.set(0, -pivotY, -pivotZ).applyQuaternion(sprung.quaternion)
+    sprung.position.y += pivotY + ride.heave
+    sprung.position.z += pivotZ
     lights.position.copy(sprung.position)
     lights.quaternion.copy(sprung.quaternion)
     let index = 0
     for (const z of [0, p.wheel])
-      for (const s of sides) {
-        matrix.position.set(1.036 * s, axle, z)
-        matrix.rotation.set(-pilot.s / axle, z === 0 ? 0 : -turn * 0.22, s < 0 ? Math.PI : 0, 'YXZ')
+      for (const side of sides) {
+        const angle =
+          z === 0 ? 0 : -Math.atan(Math.tan(ride.steer) / (1 + (side * Math.tan(ride.steer) * 1.036) / p.wheel))
+        matrix.position.set(1.036 * side, axle - ride.lift + (z === 0 ? ride.rearHub : ride.frontHub), z)
+        matrix.rotation.set(z === 0 ? ride.rear : ride.front, angle, side < 0 ? Math.PI : 0, 'YXZ')
         matrix.updateMatrix()
         tires.setMatrixAt(index++, matrix.matrix)
       }
     tires.instanceMatrix.needsUpdate = true
-    fx.update(pilot, t, !shadow.visible, brake)
+    fx.update(pilot, t, road, ride, reduced)
   }
   return {
     group,
+    ride: gear.state,
     update,
     dispose() {
       skin.geometry.dispose()
@@ -170,6 +172,7 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
       windows.material.dispose()
       tires.geometry.dispose()
       tires.dispose()
+      hubs.dispose()
       material.dispose()
       small.geometry.dispose()
       shadow.geometry.dispose()
