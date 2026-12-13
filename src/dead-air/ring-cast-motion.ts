@@ -1,3 +1,4 @@
+import { setLids } from './actors-expression'
 import { collapse } from './ring-cast-impact'
 import { Quaternion, Vector3 } from 'three'
 import { clamp, empty, ramp, mix, read, skeleton, towards, rad, type Frame } from './actors-pose'
@@ -92,8 +93,7 @@ function expression(r: Body, cue: Cue, f: Fighter, t: number, win: boolean) {
   const blink = phase > 224 ? Math.abs(228 - phase) / 4 : 1
   const open = f.hp === 0 ? 0.025 : pain ? 0.26 : (grit ? 0.88 : 1.074) * blink
   const mouth = clamp((pain ? 0.72 : 0) + cue.flare * 1.76 + (win ? 0.52 : 0), 0, 1.94)
-  eyes.scale.y = Math.max(0.028, open)
-  face.lashes.scale.y = Math.max(0.001, 1 - ramp(0.04, 0.31, open))
+  setLids(eyes, face, Math.max(0.028, open))
   face.jaw.rotation.x = 0.084 * mouth
   face.lower.position.set(0, 7 - mouth, 12.3 - 0.17 * mouth)
   face.upper.position.y = 7 + mouth * 0.22

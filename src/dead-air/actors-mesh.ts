@@ -11,6 +11,7 @@ import {
   UniformsUtils,
   Vector3,
 } from 'three'
+import { illustration, gazeFragment, gazeVertex } from './actors-gaze'
 import { insignia } from './actors-print'
 
 // All patterns are in centimetres, +Z is the front. Each cut of cloth, strand
@@ -131,6 +132,27 @@ export class Pattern {
       }
   }
 
+  eye(
+    color: Tone,
+    lid: Bone,
+    pupil: Bone,
+    head: Bone,
+    surface: (u: number, v: number) => V,
+    cx: number,
+    cy: number,
+    radius: number
+  ) {
+    const start = this.positions.length / 3
+    this.at(lid, head)
+    this.patch(color, this.civilian ? 8 : 16, this.civilian ? 2 : 4, surface)
+    const gaze = this.bones.indexOf(pupil)
+    for (let i = start; i < this.positions.length / 3; i++) {
+      this.joints[4 * i + 1] = gaze
+      this.transfers[2 * i] = (this.positions[3 * i] - this.bind.x - cx) / radius - 10
+      this.transfers[2 * i + 1] = (this.positions[3 * i + 1] - this.bind.y - cy) / radius
+    }
+  }
+
   stamp(tile: number, surface: (u: number, v: number) => V, cols = 8, rows = 5) {
     const first = this.positions.length / 3
     for (let j = 0; j <= rows; j++)
@@ -247,6 +269,7 @@ export function celMaterial() {
       varying vec3 vN;
       varying vec2 vPatch;
       varying vec3 vBind;
+      ${gazeVertex}
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
@@ -257,7 +280,7 @@ export function celMaterial() {
         #include <project_vertex>
         #include <fog_vertex>
         vBind = position;
-        vPatch = uv;
+        vPatch = aim(uv, boneMatX, boneMatY);
         vN = transformedNormal;
         vPaint = pigment;
       }
@@ -265,6 +288,8 @@ export function celMaterial() {
     fragmentShader: `
       #include <common>
       #include <fog_pars_fragment>
+      ${gazeFragment}
+      ${illustration}
       uniform sampler2D inkTransfer;
       varying vec4 vPaint;
       varying vec3 vN;
@@ -273,6 +298,7 @@ export function celMaterial() {
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         vec3 pigment=vPaint.rgb;
+        if(vPatch.x<0.) pigment=iris(vPatch,pigment);
         if(vPatch.x>0.0){
           vec4 transfer=texture2D(inkTransfer,vPatch);
           if(transfer.a<0.44) discard;
@@ -309,7 +335,8 @@ export function celMaterial() {
             pigment*=mix(vec3(1.),vec3(.94,.88,.92),shave*.5);
           }
         }
-        float key = dot(n, vec3(-0.49, 0.64, 0.59));
+        vec3 lamp=(viewMatrix*vec4(-.44,.76,.411,0.)).xyz;
+        float key = dot(n, normalize(mix(vec3(-0.49, 0.64, 0.59),lamp,.34)));
         float lit = smoothstep(-0.15, 0.19, key);
         float shine = smoothstep(0.771, 0.91, key);
         float fill = clamp(dot(n, vec3(0.5, 0.1, 0.86)), 0.0, 1.0);
@@ -320,6 +347,7 @@ export function celMaterial() {
         vec3 rim = mix(vec3(1.0,0.045,0.35), vec3(0.03,0.86,1.0), smoothstep(-0.2,0.2,n.x));
         paint += rim * edge * smoothstep(-0.92, 0.22, n.y) * (rimPower * 0.46);
         paint += rim * smoothstep(0.75, 0.95, abs(n.x)) * rimPower * 0.055;
+        paint=unvarnish(paint,pigment,vBind,n,abs(n.z),key,vPaint.a,vPatch);
         gl_FragColor = vec4(paint, 1.0);
         #include <colorspace_fragment>
         #include <fog_fragment>

@@ -87,12 +87,14 @@ import {
   echoCount,
 } from './port-radio'
 import { directions, destination } from './port-path'
+import { darkroom, photoName, help as photoHelp, photoLink } from './port-photo'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
 export type Exit = 'lost' | 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
 let receipt: Receipt
 type Page =
+  | 'photo'
   | 'tail'
   | 'post'
   | 'postlog'
@@ -109,6 +111,7 @@ let enabled = false,
   ready = false,
   loading = false
 let view: View, canvas: HTMLCanvasElement
+let camera: ReturnType<typeof darkroom> | undefined
 let take: Take | undefined
 let scene: Page = '',
   near = -1,
@@ -203,6 +206,11 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  if (camera) {
+    view?.finishPortrait()
+    camera = undefined
+    scene = ''
+  }
   clearMouse()
   catPortrait(game, false)
   unlink()
@@ -233,13 +241,16 @@ export function fieldWin() {
     } catch {}
   }
 }
-function resetInput() {
-  pressed.clear()
-  resetAction()
+function resetInput(preserveVelocity = !!camera, keepKeys = false) {
+  if (keepKeys) {
+    pressed.delete('outer')
+    pressed.delete('sprint')
+  } else pressed.clear()
+  resetAction(keepKeys)
   stick = pt(0, 0)
   const knob = $('#pr-stick i')
   if (knob) knob.style.transform = ''
-  if (!game.loft.active || game.loft.roof >= 0) game.vx = game.vz = 0
+  if (!preserveVelocity && (!game.loft.active || game.loft.roof >= 0)) game.vx = game.vz = 0
 }
 function button(act: string, key: string, label: string, attrs = '') {
   return `<button type="button" class="pr-control" data-port="${act}" ${attrs}><kbd>${key}</kbd><span>${label}</span></button>`
@@ -297,6 +308,7 @@ export function portMarkup() {
  <div id="pr-dialog" hidden></div></section>`
 }
 function message() {
+  if (scene === 'photo') return photoName() + '. ' + photoHelp()
   if (remote) return t('Рыжий · поймай трёх мышей', 'Kater · Fang drei Mäuse', 'Ginger · Catch three mice')
   if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
   if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
@@ -319,7 +331,7 @@ export function mountPort(onExit: typeof leave) {
     // The browser may not expose controllers to this frame.
   }
   leave = onExit
-  resetInput()
+  resetInput(!!camera, !!camera)
   const root = $('#port')
   attachMoves(root)
   root.addEventListener('pointerdown', drag)
@@ -351,6 +363,7 @@ export function mountPort(onExit: typeof leave) {
       if (enabled) {
         $('#pr-display').replaceChildren()
         $('#port').dataset.view = 'map'
+        if (scene === 'photo' || scene === 'map') modal(scene === 'map' ? 'map' : '', false)
       }
     })
     canvas.addEventListener('webglcontextrestored', () => {
@@ -373,6 +386,7 @@ export function mountPort(onExit: typeof leave) {
   }
   function show() {
     if (!enabled) return
+    if (camera) $('#port').classList.add('pr-exposure')
     $('#pr-display').replaceChildren(...(view ? [canvas] : []))
     $('#pr-loading').hidden = true
     $('#port').dataset.view = view ? '3d' : 'map'
@@ -466,9 +480,9 @@ function expressLinks() {
 }
 function mapHtml() {
   if (p.room) return floorGuide(game)
-  if (game.loft.active) return airMap(game)
+  if (game.loft.active) return airMap(game, view ? photoLink() : '')
   return `<div class="pr-atlas"><div class="pr-map">
- <h2>${mapLabel()}　/　89.9</h2>${stats(game)}
+ <h2 class="pic-head">${mapLabel()}　/　89.9 ${view ? photoLink() : ''}</h2>${stats(game)}
  <canvas id="pr-big" width="804" height="700"></canvas>
  <div class="pr-tabs">${btn('pguide', guide())}${btn('mods', heroLabel())}${btn(
     'people',
@@ -493,19 +507,33 @@ function mapHtml() {
  </div></div>`
 }
 function modal(next: Page, speak = true) {
+  if (next === 'photo' && (!view || p.room || remote)) return
+  const prior = camera
+  // Freeze motion at the shutter, including keys held before entry. Keys
+  // pressed inside the camera only belong to the camera. Blur drops both.
+  const freeze = !!prior || next === 'photo' || next === 'map' || (scene === 'map' && !next)
+  if (scene === 'photo' && next !== 'photo') view?.finishPortrait()
+  camera = undefined
   if (scene === 'tail') clearMouse()
-  if (scene && !next) game.patrol.resume()
+  if (scene && !next && scene !== 'photo') game.patrol.resume()
   scene = next
   const portrait = next === 'tail' && !!view
   catPortrait(game, portrait)
   $('#port').classList.toggle('gc-focus', portrait)
-  resetInput()
+  resetInput(freeze, freeze)
   take = undefined
   $('#port').classList.remove('pr-take')
   if (scene) streetAudio(undefined)
   const el = $('#pr-dialog')
   el.hidden = !scene
   $('#port').classList.toggle('pr-paused', !!scene)
+  $('#port').classList.toggle('pr-exposure', scene === 'photo')
+  if (scene === 'photo' && view) {
+    camera = darkroom(view, game, el, $('#pr-district').innerText, () => modal(''), prior?.state)
+    camera.step()
+    if (speak) say(message())
+    return
+  }
   el.innerHTML = scene
     ? `<div class="pr-sheet ${
         scene === 'map' ? 'wide' : ''
@@ -632,6 +660,7 @@ export function portAction(raw: string, label: string) {
   }
   if (
     [
+      'film',
       'closeport',
       'postlog',
       'carrymail',
@@ -672,7 +701,12 @@ export function portAction(raw: string, label: string) {
   return false
 }
 function command(raw: string, label = '') {
-  if (game.battle.outcome) return
+  if (raw === 'film' && view && ready && !remote && !p.room && (!scene || scene === 'map' || scene === 'photo')) {
+    fx('select')
+    modal(scene === 'photo' ? '' : 'photo')
+    return
+  }
+  if (game.battle.outcome || scene === 'photo') return
   const act = raw.replace(/\d+$/, ''),
     i = Number(raw.slice(act.length))
   if (remote) {
@@ -985,6 +1019,7 @@ function command(raw: string, label = '') {
   checkpoint()
 }
 const bindings: Record<string, string> = {
+  KeyP: 'film',
   KeyT: 'receiver',
   KeyF: 'measure',
   KeyV: 'ping',
@@ -998,8 +1033,18 @@ const bindings: Record<string, string> = {
   Space: 'pulse',
 }
 function key(e: KeyboardEvent) {
-  if (!enabled || e.altKey || e.metaKey || e.ctrlKey) return
+  if (!enabled) return
   const code = e.code
+  if (e.type === 'keyup') {
+    pressed.delete(code)
+    actuate(code, false, false)
+    return
+  }
+  if (e.altKey || e.metaKey || e.ctrlKey) return
+  if (camera) {
+    if (!e.repeat || !pressed.has(code)) camera.key(e)
+    return
+  }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
   if (scene === 'inspect' && /^(Digit|Numpad)[1-9]$/.test(code)) {
     e.preventDefault()
@@ -1014,15 +1059,14 @@ function key(e: KeyboardEvent) {
     }
     return
   }
-  if (scene && code !== 'KeyM' && code !== 'KeyH' && code !== 'KeyE') return
-  if (!scene && !remote && actuate(code, e.type === 'keydown', e.repeat)) {
+  if (scene && !(code === 'KeyP' && scene === 'map') && code !== 'KeyM' && code !== 'KeyH' && code !== 'KeyE') return
+  if (!scene && !remote && actuate(code, true, e.repeat)) {
     e.preventDefault()
     return
   }
   if (!bindings[code] && !/^(Key[WASDQR]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(code)) return
   e.preventDefault()
-  if (e.type === 'keyup') pressed.delete(code)
-  else if (!e.repeat || code === 'KeyZ' || code === 'KeyX') {
+  if (!e.repeat || code === 'KeyZ' || code === 'KeyX') {
     activate()
     if (bindings[code]) {
       if (scene && code === 'KeyE') modal('')
@@ -1054,7 +1098,8 @@ function pad() {
       const now = keys & ~padButtons
       padButtons = keys
       const axis = (i: number) => (Math.abs(pad.axes[i]) > 0.17 ? pad.axes[i] : 0)
-      if (scene) {
+      if (camera) camera.pad(now, axis)
+      else if (scene) {
         // The small × is for a pointer. On a controller B closes the sheet,
         // A selects the primary action and the D-pad moves between options.
         const buttons = Array.from(
@@ -1113,6 +1158,10 @@ export function runPort(elapsed: number) {
   const controller = pad()
   if (!enabled) return
   if (scene) {
+    if (camera) {
+      camera.step()
+      return
+    }
     if (portraitLink && view) {
       portraitLink.p.clock += elapsed / 1000
       repaint()

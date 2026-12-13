@@ -8,6 +8,7 @@ import { arrived, berth } from './port-reunion'
 import { dredger } from './dredger'
 import { encounter } from './port-duel'
 import { ferries } from './port-ferry'
+import { floatAt, type Deck } from './port-leap'
 import { probeArt } from './port-probe-art'
 import { fieldObjects } from './port-probe-state'
 import { interiors, performances, type Take } from './port-stage'
@@ -16,6 +17,8 @@ import { motors } from './port-motors'
 import { squall } from './port-weather'
 import { patrolView } from './port-patrol-view'
 import { beacon, guideLights } from './port-holograms'
+import { negative } from './port-negative'
+import type { Exposure } from './port-photo'
 import { cameraRig } from './port-camera'
 import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
@@ -64,11 +67,12 @@ function stand(
   tick: number,
   dt: number,
   look?: Point,
-  speed?: number
+  speed?: number,
+  support?: Deck
 ) {
   actor.root.position.set(q.x, 0.045, q.z)
   actor.root.rotation.y = yaw
-  actor.animate(pose, tick, { dt, look, speed })
+  actor.animate(pose, tick, { dt, look, speed, support })
 }
 // A new escort has just one breadcrumb, directly under the player.
 // Spread the visible figures until their own footsteps separate. Never
@@ -119,6 +123,7 @@ export function createView(canvas: HTMLCanvasElement) {
   let landing: Landing | undefined
   const follow = cameraRig(camera, reduced)
   const film = lens(renderer)
+  let still: ReturnType<typeof negative> | undefined
   const stage = performances(camera, reduced)
   const rooms = interiors(camera, stage, reduced)
   const sky = horizon(scene, renderer, camera)
@@ -269,7 +274,8 @@ export function createView(canvas: HTMLCanvasElement) {
       (game.battle.active || !!game.battle.outcome || game.leap.air || game.leap.landing > 0)
     if (acrobatics) skirmish.pose(game, hero, dt, reduced)
     else if (!speaking) {
-      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed)
+      const deck = game.leap.deck
+      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed, deck >= 0 ? floatAt(deck, t) : undefined)
       hero.root.position.y += game.leap.y
     }
     const contact = hero.root.userData.shadow as T.Mesh
@@ -394,6 +400,33 @@ export function createView(canvas: HTMLCanvasElement) {
   }
   return {
     draw,
+    photograph(game: Tide, state: Exposure, width: number, height: number) {
+      if (!width || !height) return
+      const { p } = game
+      const actor = heroes[game.crew.hero].body
+      const saved = camera.clone()
+      const visible = markers.map((m) => m.group.visible)
+      const visiblePulse = pulse.visible
+      try {
+        for (const m of markers) m.group.visible = false
+        pulse.visible = false
+        camera.layers.disable(2)
+        still ??= negative(renderer, camera)
+        still.expose(game, state, p.below ? lower : scene, actor, width, height, () => {
+          if (!p.below) sky.reflect(game, night(p), false)
+        })
+        return canvas
+      } finally {
+        renderer.setRenderTarget(null)
+        camera.copy(saved)
+        markers.forEach((m, i) => (m.group.visible = visible[i]))
+        pulse.visible = visiblePulse
+      }
+    },
+    finishPortrait() {
+      still?.dispose()
+      still = undefined
+    },
     cars: traffic.cars,
     get landing() {
       return landing
@@ -404,6 +437,7 @@ export function createView(canvas: HTMLCanvasElement) {
       return { x: (vec.x + 1) * 0.5, y: (1 - vec.y) * 0.5 }
     },
     dispose() {
+      still?.dispose()
       rooms.dispose()
       sub?.dispose()
       traffic.dispose()

@@ -64,7 +64,7 @@ export function finishSheet() {
       if (img || typeof Image === 'undefined') return
       img = new Image()
       img.decoding = 'async'
-      img.src = '/dead-air/actors/ring.webp'
+      img.src = '/dead-air/actors/ring.webp?cast=12'
     },
     draw(c: Ctx, f: Fighter, unit: number, remaining: number) {
       const { x, y, width, height, columns, scale } = cell

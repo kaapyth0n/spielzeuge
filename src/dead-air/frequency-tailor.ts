@@ -1,6 +1,7 @@
+import { brush, berry, fuel, front } from './hair-cut'
 import { type SkinnedMesh, Color } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Pattern, type V, ink, silver, steel, black, pearl, sides, tau } from './actors-mesh'
+import { Pattern, type V, ink, silver, steel, black, sides, tau } from './actors-mesh'
 import type { Body } from './actors-motion'
 import { tailored } from './night-dress'
 import { generator } from './frequency-air'
@@ -138,87 +139,193 @@ function earcup(g: Pattern) {
 }
 
 function gust(g: Pattern, b: Body, id: number) {
+  if (id === 1) return
   const rnd = generator(7413 + id)
   const long = id === 0
-  if (id === 1) return
-  const hair = long
-    ? [0x06183b, 0x073552, 0x075979, 0x087d91, 0x18b6bd, 0x6aeee4]
-    : [0x4c0d34, 0x891945, 0xa51753, 0xe82e69, 0xff6497, 0xffaab9]
-  const at = (index: number) => hair[index]
-  // Each lock has a distinct arc, follow-through length and fine edge.
-  // Additional wind from the vertex stage bends only the loose lengths.
-  g.at(b.locks, b.head)
-  for (let i = 0; i < (long ? 39 : 19); i++) {
-    const u = i / (long ? 38 : 18)
-    const x = (rnd() - 0.355) * 21
-    const base = 6 + u * 24
-    const r = (0.97 + rnd() * 1.23) * (1.02 - 0.26 * u)
-    const lift = (rnd() - 0.61) * 15
-    const length = (long ? 34 : 12) * (1 - 0.44 * u) + rnd() * 18
-    const drop = (long ? 21 : 8) * (1 - u)
-    const dx = long ? 1 : 0.57
-    const a: V[] = [
-      [x * 0.43, base * 0.71 + 4, -4.3],
-      [x * 0.72, base + 1.23, -10.65],
-      [x + 0.7, base + lift * 0.231, -14.3],
-      [x * 1.08 + dx * 2.7, base + lift * 0.49 - 1.6 - drop * 0.211, -17.9 - length * 0.14],
-      [x * 1.19 + dx * 6.4, base + lift - drop * 0.53, -16 - length * 0.46],
-      [x * 1.19 + dx * 9.71, base + lift * 0.831 - drop * 0.89 + 3 * sin(i), -16 - length * 0.74],
-      [x * 1.29 + dx * 14.37, base + lift * 0.61 - drop, -15 - length],
-    ]
-    const widths = [1.31, r, 2.12 * r, 2.37 * r, 1.62 * r, 0.856 * r, 0.019]
-    const normal: V = [0.79, 0.187, 0.589]
-    g.rim = 3.31
-    g.lock(at(u < 0.36 ? i % 3 : (i % 3) + 1), a, widths, normal, 0.457)
-    const border: V[] = a.map(([x, y, z], j) => [x + 0.42 * widths[j], y + 0.21 * widths[j], z + 0.211 * widths[j]])
-    g.lock(at(i % 3 ? 3 : 4), border, [0.01, 0.36, 0.78, 0.651, 0.451, 0.342, 0.01], normal, 0.431)
-    const bright: V[] = border.map(([x, y, z], j) => [x + 0.16, y + 0.14, z + (j % 2 ? 0.1 : -0.09)])
-    if (i % 2 === 0) g.lock(at(5), bright, [0.01, 0.071, 0.11, 0.159, 0.124, 0.062, 0.007], normal, 0.44)
-    g.lock(
-      at(0),
-      a.map(([x, y, z], j) => [x, y - widths[j] * 0.93, z]),
-      [0.1, 0.162, 0.263, 0.145, 0.154, 0.118, 0.008],
-      normal,
-      0.51
+  g.at(b.head)
+  g.rim = 3.31
+  const paint = brush(g, long ? fuel : berry, b.locks)
+  // The high current at roof level pulls in ribbons. The temple, fringe
+  // and headphone remain with the skull. Only loose lengths catch gusts.
+  if (long) {
+    for (let i = 0; i < 11; i++) {
+      const k = i / 10,
+        x = 5.1 + 8.1 * rnd(),
+        y = 1.27 + 18.74 * k,
+        z = -10 - 4.11 * rnd()
+      const r = 18.41 + 12.6 * rnd()
+      const drop = 8.67 + 5.23 * rnd() - 6.46 * k
+      const crest = 6.1 * rnd() + 1.1
+      const shift = 2.1 * sin(4.37 * i + 1.23)
+      const n: V = [0.71, 0.13, 0.69]
+      paint(
+        [
+          [x * 0.72, y + 3.1, -6, 1.31],
+          [x + 0.42, y + 1.91, z, 3.43],
+          [x + 3.71, y - drop * 0.61, z - r * 0.18, 3.16],
+          [x + 5.31, y - drop + shift, z - r * 0.43, 3.14],
+          [x + 6.84, y - drop + 0.64 * crest, z - r * 0.61, 2.38],
+          [x + 8.67, y - drop + crest, z - r * 0.77, 1.91],
+          [x + 10.51, y - drop + crest * 0.69 + shift, z - r * 0.92, 0.89],
+          [x + 11.48, y - drop + crest * 0.43 + shift, z - r, 0.02],
+        ],
+        n,
+        i % 3 ? 2 : 1,
+        i % 3 === 0 ? 0.34 : 0,
+        0.51,
+        1.14
+      )
+      paint(
+        [
+          [x * 0.91, y + 2.86, z + 3.44, 0.14],
+          [x + 2.33, y - drop * 0.37, z - r * 0.093, 0.72],
+          [x + 5.78, y - drop + shift, z - r * 0.31, 0.81],
+          [x + 8.81, y - drop - 0.87, z - r * 0.51, 0.56],
+          [x + 9.87, y - drop + crest * 0.89, z - r * 0.76, 0.49],
+          [x + 11.66, y - drop + crest + 0.47, z - r * 0.91, 0.24],
+          [x + 13.54, y - drop + crest + shift, z - r * 1.14, 0.02],
+        ],
+        n,
+        i % 3 ? 2 : 3,
+        0,
+        0.49,
+        1.21
+      )
+    }
+    // Two overlapping crests catch the upper current over the headband.
+    paint(
+      [
+        [9, 23, -6, 0.62],
+        [12.33, 21, -8, 2.4],
+        [14.61, 15.23, -10.67, 3.01],
+        [16.36, 11.86, -14.53, 2.56],
+        [19.71, 11.68, -17.41, 2.23],
+        [22.38, 14.18, -21.37, 1.31],
+        [26.66, 16.33, -24.31, 0.48],
+        [29.21, 17.41, -28.51, 0.01],
+      ],
+      [0.46, 0, 0.89],
+      2,
+      0.44,
+      0.49,
+      1.03
+    )
+    paint(
+      [
+        [10.31, 18, -6, 0.73],
+        [12.82, 13, -8.14, 2.46],
+        [16.28, 8.52, -9.41, 2.33],
+        [20.41, 8.66, -13.21, 1.66],
+        [23.41, 11.58, -15.71, 1.41],
+        [25.11, 12.41, -18, 0.92],
+        [27.84, 12.34, -21, 0.64],
+        [30.11, 11.32, -24, 0.24],
+        [32.21, 8.93, -26.91, 0.01],
+      ],
+      [0.52, 0.11, 0.73],
+      2,
+      0.36,
+      0.48,
+      1.13
+    )
+    paint(
+      [
+        [13, 19, -7, 0.16],
+        [14.81, 14.63, -9.67, 0.67],
+        [16.33, 10.43, -13, 0.86],
+        [20.3, 9.24, -16, 0.43],
+        [24.87, 11.64, -19, 0.21],
+        [29.41, 13.43, -23, 0.01],
+      ],
+      [0.53, 0.1, 0.76],
+      3,
+      0.34,
+      0.47,
+      1.03
+    )
+    paint(
+      [
+        [9, 24.31, -8, 0.14],
+        [13.31, 21.42, -9, 0.57],
+        [16.23, 16.64, -11, 0.41],
+        [20.31, 15.33, -14, 0.34],
+        [23.54, 16.23, -16.71, 0.26],
+        [26.71, 18.48, -18, 0.08],
+        [28.13, 18.61, -22, 0.01],
+      ],
+      [0.62, 0, 0.73],
+      3,
+      0,
+      0.36,
+      1.23
+    )
+  } else {
+    // A bob lifts at the tip, with just enough room for the curl to
+    // turn back just behind the earring.
+    for (let i = 0; i < 6; i++) {
+      const x = 4.8 + 6.7 * rnd(),
+        y = 6.41 + i * 2.52,
+        z = -6.38 - i * 0.31
+      const u = sin(2.81 * i + 0.69)
+      paint(
+        [
+          [x * 0.81, y + 5, -6, 0.43],
+          [x + 2, y + 2, z, 2.34],
+          [x + 4.71, y - 0.63, z - 3.23, 1.93],
+          [x + 5.71, y - 1.11, z - 5.31, 1.34],
+          [x + 7.61, y + 0.71 + 1.46 * u, z - 7.31, 0.91],
+          [x + 9.1, y + 1.43 + 1.64 * u, z - 9.83, 0.42],
+          [x + 10.68, y + 0.94 + 2.21 * u, z - 11.61, 0.01],
+        ],
+        [0.62, 0, 0.71],
+        i % 3 ? 2 : 1,
+        0.36,
+        0.47,
+        0.68
+      )
+      paint(
+        [
+          [x + 2, y + 3, z, 0.11],
+          [x + 3.41, y - 0.11, z - 2, 0.27],
+          [x + 5, y - 2.11, z - 4.58, 0.41],
+          [x + 9, y - 0.36 + 1.46 * u, z - 7.31, 0.31],
+          [x + 11.53, y - 0.42 + u, z - 10.74, 0.01],
+        ],
+        [0.62, 0, 0.71],
+        i % 3 ? 2 : 3,
+        0,
+        0.51,
+        0.73
+      )
+    }
+  }
+  g.rim = 3.21
+  if (long) {
+    paint(
+      [
+        [12.31, 22, 9, 0.14],
+        [14.08, 17, 8.67, 0.43],
+        [12.31, 12, 8.7, 0.32],
+        [12.24, 8.1, 8.03, 0.22],
+        [14.61, 4.34, 6.37, 0.11],
+        [17.71, 3.48, 4.21, 0.01],
+      ],
+      front,
+      3
+    )
+    paint(
+      [
+        [12.41, 19.1, 9, 0.11],
+        [14.48, 15, 8.57, 0.37],
+        [13.46, 10, 8.09, 0.34],
+        [14.34, 6.1, 7.63, 0.19],
+        [17.31, 4.84, 5.75, 0.02],
+      ],
+      front,
+      1
     )
   }
-  g.at(b.head)
-  for (let i = 0; i < 30; i++) {
-    const s = i % 2 ? 1 : -1
-    const shift = rnd()
-    const l = 7 + rnd() * 10.44
-    const y = 28.81 + rnd() * 4.21
-    const z = 4 + shift * 7
-    const tip = 18 + rnd() * 14
-    const points: V[] = [
-      [-2.4, 28.56, 6.12],
-      [s * l * 0.28, y, 7.6],
-      [s * l * 0.69, y + 0.76, z],
-      [s * l, y - 1.651, z + 3.01],
-      [s * (l + 2.736), y - 6.02, z + 2.42],
-      [s * (l + rnd() * 4.6), tip - 3.68, z + 0.58],
-    ]
-    g.rim = 3.21
-    g.lock(at(i % 5 ? 3 : 1), points, [0.27, 1.461, 1.71, 0.96, 0.371, 0.008], [0.14, 0.47, 0.86], 0.65)
-    const offset: V[] = points.map(([x, y, z], j) => [x + 0.3, y + [0.26, 0.842, 1.442, 1.076, 0.371, 0][j], z + 0.332])
-    g.lock(at(i % 3 === 0 ? 5 : 4), offset, [0.01, 0.16, 0.31, 0.211, 0.116, 0.01], [0.12, 0.43, 0.83], 0.51)
-  }
-  // Wisps curve around the nearer cheek and graze the brow.
-  for (let j = 0; j < 12; j++) {
-    const x = 10.4 + rnd() * 3
-    const y = 8.461 + rnd() * 5.11
-    const curve: V[] = [
-      [x - 0.13, 26.24, 10.48],
-      [x + 0.961, 19.76, 9.641],
-      [x - 0.92, y + 2.721, 8.772],
-      [x - 1.369, y, 8.77],
-      [x + 0.462, y - 4.044, 8.281],
-      [x + 5.73, y - 5.48, 7.297],
-    ]
-    g.lock(at(j % 3 === 0 ? 4 : 2), curve, [0.271, 0.471, 0.273, 0.143, 0.073, 0.01], [0.4, 0.1, 0.76], 0.47)
-  }
 }
-
 const { sin, cos } = Math
 
 function shoulder(g: Pattern, b: Body) {
@@ -437,16 +544,6 @@ function trim(name: number, g: Pattern, b: Body) {
         )
       }
     }
-  } else {
-    g.at(b.head)
-    g.rim = 1.55
-    const loop: V[] = Array.from({ length: 28 }, (_, i) => [
-      13.52 + 1.823 * sin((i * tau) / 27),
-      6.281 + 4.331 * cos((i * tau) / 27),
-      2.477,
-    ])
-    g.line(zip, loop, 0.254)
-    g.gem(pearl, [13.511, 10.391, 2.531], 0.39)
   }
 }
 

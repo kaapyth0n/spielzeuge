@@ -112,6 +112,16 @@ Patrols now look for a group, a delivery or a radio source. One officer owns the
 
 **Recheck.** The same seeded shooter pilots score identically and see 144 more ticks before results, including a win at the timeout boundary. In three languages the crane stayed in the frame through 257 ticks, including a vertical phone. A market wall that hid the fighters in 118 of 119 samples no longer does so. At respawn points, 96 minutes of simulated standing across 24 start offsets per site previously produced 1,125 hits and 207 resets. Both counts fell to zero. A first escort without the pulse improved from 3 to 24 successes out of 24. A second escort with regrouping still took 58 hits over 24 trials. Using the pulse cut that to 12 and a jammer to one. These are scripted route comparisons.
 
+## 12 · The other side of the glass
+
+**Review.** The same person looked different in the crew drawing, on the title screen, in the street and across the table. The first three heroes shared a stride. Their shoes stayed planted on the straight test track, but the control route showed 44 cm of slip in a 90° turn at 60 Hz. A running jump could stop the courier on landing. The two rounds of design review favoured distinct references, motion and expressions over more decoration. The frame comparisons also exposed a missing eyelid during everyday movement.
+
+**Changes.** Seven original heads now have individual profiles, eye outlines, brows and facial markings. The iris moves behind the eyelids. The same facial controls drive a live street pose, a conversation and a knockout. Separate hanging locks follow turns and stops. A new pattern for the jacket, sleeves, gloves, fingers, trousers and boots keeps the seams connected to the joint beneath. The three leads stand at rest differently, and use different stride lengths and arm swing. A planted foot follows the pontoon under it. A landing at the outer edge of the crossing used to leave a save in the water. Affected couriers now resume on the bank with their progress intact.
+
+The port camera freezes the actual scene. Reflections, occlusion and selective focus follow the chosen angle. The five films on the receiver, six arcade sheets and 264 ring frames were recorded again.
+
+**Recheck.** On 1,800 scripted trajectories from 18 to 240 Hz the largest measured displacement over an uninterrupted contact was 0.68 mm. The route crossed two moving decks and returned to land. Checked 114 paired jump trajectories, 38 rescues and recovery of 30 old checkpoints. Checked 29 meshes, expression in three languages and 2,076 clothing poses per browser. The PNG tests sample four screen sizes on Chrome and WebKit. A separate local Chrome check measured approximately 60 fps at the starting intersection on a Mac with both 1440 × 810 and 390 × 844 viewports. Physical mobile frame rates and prolonged play still need measuring.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -129,6 +139,6 @@ Patrols now look for a group, a delivery or a radio source. One officer owns the
 | Horizontal shooter | A carried drone creates a choice. The underlying stage still repeats patterns. | Count how often both high and low routes matter after the first rescue. |
 | Vertical shooter | The early route decision changes the escort. The final threat is shared. | Compare success and damage for each barge and test a different last phase per route. |
 | Co-op | The shared city is a timed rescue. A host leaving ends the room. | Try separate devices on mixed connections, including recovery after a network interruption. |
-| Art and animation | Three-dimensional city, ring and race scenes coexist with smaller baked animation sets. | Compare silhouette, contact and ease of reading actions at handheld size. |
+| Art and animation | The arcade has fewer pose samples than the street. Clothing is skinned and has no collision simulation. | Check hand contact in grapples, crowd visibility, silhouettes at 1× and long runs on a handheld. |
 | Sound and voices | Local synth and spatial effects work offline. Browser narration depends on installed voices. | Test speech intelligibility against the score on real speakers and headphones. |
 | Distribution | Browser builds and automated input leave controller comfort, handheld thermals and store packaging untested. | Conduct unassisted sessions on physical hardware before defining a desktop release. |

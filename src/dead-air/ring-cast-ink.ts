@@ -10,6 +10,7 @@ import {
   Vector3,
   Vector4,
 } from 'three'
+import { illustration, gazeFragment } from './actors-gaze'
 import { trim } from './street-sprites'
 import type { Body } from './actors-motion'
 import type { Fighter } from './street-fight'
@@ -49,6 +50,8 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
     toneMapped: false,
     vertexShader: original.vertexShader.replace('#include <skinning_vertex>', drape),
     fragmentShader: `
+    ${gazeFragment}
+      ${illustration}
     uniform sampler2D inkTransfer;
     uniform vec3 tone;
     uniform vec4 reaction,energy;
@@ -59,6 +62,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
     void main() {
       vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
       vec3 c=vPaint.rgb;
+      if(vPatch.x<0.) c=iris(vPatch,c);
       if(vPatch.x>0.){
         vec4 transfer=texture2D(inkTransfer,vPatch);
         if(transfer.a<.43)discard;
@@ -105,6 +109,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
       float band=1.-smoothstep(.43,1.59,ribbon);
       paint+=lockMask*band*(.061+.172*max(.0,n.y))*(.21+tone);
       paint+=lockMask*band*band*vec3(.071,.064,.139);
+      paint=unvarnish(paint,c,vBind,n,facing,key,vPaint.a,vPatch);
       float glow=energy.x;
       float spark=energy.y;
       float frenzy=energy.z;

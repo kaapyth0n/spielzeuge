@@ -13,7 +13,7 @@ export type ActorPerformance = {
 }
 
 import type { Body } from './actors-motion'
-import type { Features } from './actors-expression'
+import { setLids, type Features } from './actors-expression'
 import { gestureRig, type GestureName } from './actors-gesture'
 import { voiceTrack } from './actors-voice'
 
@@ -86,9 +86,9 @@ const cues: Record<ActorMood, Direction> = {
   },
   sad: {
     corners: -0.54,
-    arch: -0.264,
-    brow: 0.24,
-    lids: 0.73,
+    arch: -0.488,
+    brow: 0.43,
+    lids: 0.879,
     lean: 2.07,
     tilt: -4.19,
     chin: 0.123,
@@ -130,6 +130,22 @@ export function performer(id: number, body: Body, face: Features) {
     eyeYaw = 0,
     eyeDrop = 0
   let time = 0
+  // Smile, brow movement, articulation, tilt, leading side and response time.
+  // A warm listen can finish in a small nod without a full grin.
+  const [liftGain, browGain, articulation, incline, skew, delay] =
+    id === 1
+      ? [0.31, 0.34, 0.81, 0.41, 0.13, 0.16]
+      : id === 7
+      ? [0.25, 0.56, 0.78, 0.66, -0.19, 0.12]
+      : id === 0
+      ? [0.57, 0.64, 0.85, 0.77, -0.03, 0.095]
+      : id === 2
+      ? [0.74, 0.82, 0.86, 1.08, 0.24, 0.026]
+      : id === 6
+      ? [0.47, 0.43, 0.84, 0.83, -0.06, 0.084]
+      : id === 8
+      ? [0.41, 0.72, 0.74, 0.72, 0.11, 0.136]
+      : [0.67, 0.91, 0.86, 1.04, -0.11, 0.055]
   const energy = man ? 0.8 : 1
 
   function clear() {
@@ -188,32 +204,36 @@ export function performer(id: number, body: Body, face: Features) {
     const expression = listen * thought * start
     accent = mix(accent, stress, anim)
     express = mix(express, expression, anim)
-    smile = mix(smile, cue.corners * (0.56 + 0.51 * express) + (id === 2 ? -0.11 : 0), anim)
-    arch = mix(arch, cue.arch * (0.73 + 0.33 * express), anim)
-    brow = mix(brow, cue.brow * (0.72 + 0.35 * express), anim)
+    const reflect = windowed(t, delay, 0.42 + delay, duration + 0.19, 0.38)
+    const respond = 0.35 * express + 0.37 * reflect + 0.17 * answer + 0.13 * finish
+    smile = mix(smile, cue.corners * (cue.corners > 0 ? liftGain * (0.44 + respond) : 0.85) - 0.025, anim)
+    const crease = mood === 'sad' ? 0.963 + 0.21 * down : 0.31 + 0.5 * browGain
+    arch = mix(arch, cue.arch * crease * (0.77 + 0.27 * express), anim)
+    brow = mix(brow, cue.brow * browGain * (0.69 + 0.33 * express), anim)
     lids = mix(lids, mix(1, cue.lids, 0.66 + 0.38 * express), anim)
     chin = mix(chin, cue.chin * (0.65 + 0.37 * express), slow)
     lean = mix(lean, cue.lean * (0.4 + 0.68 * express), slow)
-    tilt = mix(tilt, cue.tilt * (0.47 + 0.59 * express), slow)
+    tilt = mix(tilt, cue.tilt * incline * (0.47 + 0.59 * express), slow)
     jawOpen = mix(jawOpen, speech.jaw, mouth)
     round = mix(round, speech.round, mouth)
     stretch = mix(stretch, speech.stretch, mouth)
 
     // The lower lip follows the jaw but rolls forward for U/O. Closed
     // bilabials and punctuation physically bring the two rims together.
-    const gape = jawOpen * ((emphatic ? 2.16 : man ? 1.71 : 1.93) + 0.14 * round)
+    const gape = jawOpen * articulation * ((emphatic ? 1.99 : man ? 1.53 : 1.68) + 0.09 * round)
     const rounded = 0.27 * round
     upper.position.set(0, 7 + 0.124 * gape, 12.3 + rounded)
     lower.position.set(0, 7 - gape, 12.3 + rounded - 0.119 * gape)
-    jaw.rotation.x = 0.074 * gape
+    jaw.rotation.x = 0.067 * gape
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1
-      const lift = smile * (1 + s * sign * 0.18) + 0.046 * breath + 0.053 * twitch
-      const elongate = 0.79 * stretch - 0.73 * round + 0.44 * Math.max(0, smile)
+      const lift = smile * (1 + s * skew) + 0.023 * breath + 0.032 * twitch - 0.15 * gape
+      const elongate = 0.43 * stretch - 0.58 * round + 0.21 * Math.max(0, smile)
       corners[i].position.set(s * (3.48 + elongate), 7 + lift - 0.164 * gape, 11.72 - 0.248 * elongate + 0.22 * round)
       const raised = s === sign ? 1 : -0.21
-      const browBeat = (accent * 0.41 + 0.46 * opening + 0.27 * answer + 0.97 * finish) * energy * perf
-      brows[i].position.y = 17.42 + brow + browBeat + 0.15 * twitch + raised * (worry ? 0.54 : 0.26) * express
+      const browBeat = (accent * 0.41 + 0.46 * opening + 0.27 * answer + 0.79 * finish) * energy * perf * browGain
+      brows[i].position.y =
+        17.42 + brow + browBeat + 0.15 * twitch + raised * (worry ? 0.54 : 0.26) * express * browGain
       brows[i].rotation.z = s * (arch - 0.059 * browBeat + 0.023 * twitch + 0.022 * raised * express)
     }
     // A listener glances down a fraction before moving their head and
@@ -226,9 +246,7 @@ export function performer(id: number, body: Body, face: Features) {
       blink(t - (worry ? 0.98 : 1.76) - id * 0.119 - (listener ? 0.36 : 0))
     )
     const open = close * clamp(lids + 0.13 * accent - 0.065 * down + 0.019 * soft, 0.53, 1.19)
-    eyes.position.y = 14.4 - (1 - open) * 0.53
-    eyes.scale.y = Math.max(0.006, open)
-    lashes.scale.y = Math.max(0.001, 1 - ramp(0.045, 0.32, open))
+    setLids(eyes, face, open)
     const shift = now % 2.18
     const saccade = windowed(shift, 0.14, 0.08, 0.8, 0.091) - windowed(shift, 1.08, 0.068, 1.35, 0.081)
     eyeYaw = mix(
@@ -236,7 +254,7 @@ export function performer(id: number, body: Body, face: Features) {
       (sign * 0.058 * aside + 0.012 * saccade - 0.006 * soft) * perf,
       snap ? 1 : 1 - Math.exp(-30 * dt)
     )
-    eyeDrop = mix(eyeDrop, (down * 0.021 + 0.007 * comma + 0.003 * soft) * perf, snap ? 1 : 1 - Math.exp(-30 * dt))
+    eyeDrop = mix(eyeDrop, (down * 0.044 + 0.007 * comma + 0.003 * soft) * perf, snap ? 1 : 1 - Math.exp(-30 * dt))
     pupils.rotation.y += eyeYaw
     pupils.rotation.x += eyeDrop
 

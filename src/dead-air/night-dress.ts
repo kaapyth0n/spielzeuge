@@ -1,9 +1,10 @@
-import { tailoredLapels, cuff } from './night-stitch'
+import { eveningSleeve } from './body-evening'
+import { tailoredLapels } from './night-stitch'
 import { detailHair } from './night-hair'
 import type { SkinnedMesh } from 'three'
 import { cast, sculptHead } from './actors-head'
 import { Pattern, ink, pearl, sides, silver, steel, tau, type V } from './actors-mesh'
-import type { Body, Limb } from './actors-motion'
+import type { Body } from './actors-motion'
 
 const gold = 0xf2bc69,
   amber = 0x9b5638
@@ -18,40 +19,14 @@ const fabrics: Record<number, number[]> = {
 }
 
 function portrait(g: Pattern, id: number, b: Body) {
-  const [, shadow, hair, gloss, , , , man] = cast[id]
+  const [, shadow, , , , , , man] = cast[id]
   const jewel = fabrics[id][3]
   const f = b.face!
   g.at(b.head)
   detailHair(g, id)
   for (const s of sides) {
     if (!man) {
-      // Soft stray hairs crossing the polished mass of the fringe.
-      for (let j = 0; j < 5; j++) {
-        const end = (id === 8 ? -6 : id === 2 ? 3 : 1) + j * 1.14
-        const base = 11.2 + j * 0.64
-        const line: V[] = [
-          [s * 9, 28, 8],
-          [s * base, 21, 9.7],
-          [s * (base - 0.55), 15.7, 8.35],
-          [s * (base - 0.85), 9.2, 7.15],
-          [s * (base + 1.06), end + 2, 5.63],
-          [s * (base + 2.6), end, 4.35],
-        ]
-        g.lock(j % 2 ? hair : gloss, line, [0.17, 0.41, 0.26, 0.23, 0.11, 0.015], [0, 0, 1], 0.6)
-      }
       const j = id === 6 ? 1 : 0
-      if (id === 8 || id === 0 || id === 2) {
-        g.lock(
-          hair,
-          [
-            [s * 6, 28, 12],
-            [s * 9.5, 23, 14],
-            [s * 8.15, 19.5, 13.2],
-            [s * 7.54, 16.9, 11.86],
-          ],
-          [0.17, 0.34, 0.23, 0.012]
-        )
-      }
       g.at(f.earrings[s < 0 ? 0 : 1], b.head)
       g.rim = 1.6
       const x = s * 12.39
@@ -78,18 +53,6 @@ function portrait(g: Pattern, id: number, b: Body) {
       }
     } else {
       if (id === 1) g.gem(gold, [s * 12.38, 9, 1.61], 0.59)
-      for (let k = 0; k < 8; k++) {
-        const x = s * (6.23 + 0.72 * k)
-        g.lock(
-          k % 2 ? hair : gloss,
-          [
-            [x, 22.17, 10.6 - k * 0.69],
-            [x + s * 0.43, 20.23, 10.83 - k * 0.69],
-            [x + s * 0.96, 19.01, 10.17 - k * 0.78],
-          ],
-          [0.12, 0.14, 0.012]
-        )
-      }
     }
   }
   g.rim = 1
@@ -163,7 +126,9 @@ function neck(g: Pattern, id: number) {
     g.gem(light, [0, 41, 7.99], 0.93, 1, 0.6)
     g.gem(pearl, [-0.27, 41.43, 8.53], 0.16)
   }
-  const chain = id === 6 ? gold : id === 1 ? gold : silver
+  const chain = id === 6 || id === 1 ? gold : silver
+  // The lower chain crosses the raised front panel of Nika's half-cape.
+  const relief = id === 8 ? 1.29 : 0
   g.rim = 1.35
   for (const s of sides) {
     for (let i = 0; i < (id === 8 || id === 2 ? 2 : 1); i++) {
@@ -171,9 +136,9 @@ function neck(g: Pattern, id: number) {
         chain,
         [
           [s * 7 * h, 38.63, man ? 5.12 : 5.58],
-          [s * 6.32 * h, 35.83, man ? 10.83 : 8.82],
-          [s * 4.31 * h, 33 - i * 2.72, 12.41],
-          [0, 30.73 - i * 2.89, i ? 15.31 : 14.4],
+          [s * 6.32 * h, 35.83, man ? 11.33 : 8.82],
+          [s * 4.31 * h, 33 - i * 2.72, i ? 13.72 : 12.41],
+          [0, 30.73 - i * 2.89, i ? 15.31 + relief : 14.4],
         ],
         [0.22, 0.19, 0.16, 0.17]
       )
@@ -225,9 +190,9 @@ function neck(g: Pattern, id: number) {
         [0.23, 0.29, 0.26, 0.2]
       )
   } else {
-    g.gem(chain, [0, h1, 14.93], 1.09, 1.6, 0.59)
-    g.gem(light, [0, h1, 15.41], 0.84, 1.36, 0.45)
-    g.gem(pearl, [-0.26, h1 + 0.33, 15.84], 0.23)
+    g.gem(chain, [0, h1, 14.93 + relief], 1.09, 1.6, 0.59)
+    g.gem(light, [0, h1, 15.41 + relief], 0.84, 1.36, 0.45)
+    g.gem(pearl, [-0.26, h1 + 0.33, 15.84 + relief], 0.23)
   }
 }
 
@@ -303,7 +268,7 @@ function torso(g: Pattern, id: number) {
       const radius = 13.34 + 2.76 * Math.exp(-((y - 22) ** 2) / 110)
       return [s * r * Math.sin(a) * wide, y, Math.cos(a) * radius + 1.16]
     }
-    g.patch(main, 30, 18, lapel)
+    g.patch(main, 21, 14, lapel)
     const line: V[] = [
       at(4.91, -11, 14.41),
       at(6.78, 4, 14.12),
@@ -339,7 +304,7 @@ function torso(g: Pattern, id: number) {
     }
     if (id === 0 || id === 2) {
       for (let k = 0; k < 13; k++)
-        g.gem(silver, at(4.88 + k * 0.17, 3.1 + k * 0.89, 15.86 + Math.pow(k / 13, 2) * 1.48), 0.23, 0.11, 0.29)
+        g.gem(silver, at(4.88 + k * 0.17, 3.1 + k * 0.89, 15.86 + Math.pow(k / 13, 2) * 1.48), 0.23, 0.11, 0.29, 4)
     }
     if (id === 6 && s === 1) {
       for (let j = 0; j < 8; j++) {
@@ -384,271 +349,6 @@ function torso(g: Pattern, id: number) {
   }
 }
 
-function sleeves(g: Pattern, id: number, limb: Limb) {
-  const { s, elbow, shoulder } = limb
-  const [main, seam, tee, , contrast] = fabrics[id],
-    skin = cast[id][0]
-  const man = cast[id][7],
-    w = man ? 1.23 : 1
-  g.at(shoulder)
-  g.rim = 0.86
-  g.loft(
-    main,
-    [
-      [-30, 5.7 * w, 6 * w],
-      [-26, 6.4 * w, 7.2 * w, -1.7],
-      [-23, 6.5 * w, 6.7 * w, 0.7],
-      [-21, 7.3 * w, 7.7 * w, -0.2],
-      [-14, 7.6 * w, 7.9 * w],
-      [-6, 8.7 * w, 9 * w, -0.5],
-      [-3, 8.84 * w, 9.3 * w],
-      [2, 8.3 * w, 8.8 * w],
-      [5.3, 6.9 * w, 7.5 * w],
-      [7.2, 4.4 * w, 5 * w],
-      [8, 2.6 * w, 3.26 * w],
-    ],
-    24
-  )
-  for (let i = 0; i < 3; i++) {
-    const y = -17.1 + i * 3.23
-    g.lock(
-      i === 1 ? ink : seam,
-      [
-        [s * 7.64 * w, y, 0],
-        [s * 6.5 * w, y + 1.87, 4 * w],
-        [s * 3.1 * w, y + 2.02, 7.31 * w],
-      ],
-      [0.19, 0.57, 0.05]
-    )
-  }
-  if (!man && id !== 8) {
-    g.lock(
-      id === 2 ? ink : seam,
-      [
-        [s * 7.43, -19, 0.3],
-        [s * 8.51, -7, 0],
-        [s * 8, 3, 0],
-        [s * 5.1, 6.55, 0],
-        [s * 0.14, 8, 0],
-      ],
-      [0.41, 0.47, 0.66, 0.72, 0.71]
-    )
-  }
-  g.at(elbow)
-  g.rim = 0.43
-  if (man) {
-    g.loft(
-      skin,
-      [
-        [-24, 3.41 * w, 3.7 * w],
-        [-16, 4.09 * w, 4.53 * w],
-        [-11, 5.29 * w, 5.11 * w],
-        [-6, 6.14 * w, 6.22 * w],
-        [-1, 5.8 * w, 5.73 * w],
-        [3, 4.51 * w, 5.8 * w],
-      ],
-      19
-    )
-    for (let i = 0; i < 4; i++)
-      g.loft(
-        i % 2 ? main : seam,
-        [
-          [-9 + i * 2, 7.03 * w, 6.92 * w],
-          [-8.23 + i * 2, 7.56 * w, 7.35 * w],
-          [-6.62 + i * 2, 7.16 * w, 7.16 * w],
-        ],
-        16
-      )
-  } else {
-    g.loft(
-      main,
-      [
-        [-22.11, 4.09, 4.1],
-        [-20, 4.82, 4.97],
-        [-17, 5.4, 5.46],
-        [-11, 6.2, 6.27],
-        [-7, 6.14, 6.23],
-        [-4, 6.85, 6.7],
-        [-1, 6.34, 6.1],
-        [3, 5.32, 5.69],
-      ],
-      21
-    )
-    for (let i = 0; i < 4; i++)
-      g.loft(
-        i === 2 ? contrast : tee,
-        [
-          [-23 + i, 4.22 + 0.27 * i, 4.37 + 0.24 * i],
-          [-22 + i, 4.61 + 0.28 * i, 4.69 + 0.23 * i],
-        ],
-        19
-      )
-  }
-  g.rim = 1.32
-  cuff(g, id, s, w, main, seam)
-  if ((s < 0 && id !== 7) || id === 2) {
-    g.loft(
-      man ? ink : id === 2 ? gold : silver,
-      [
-        [-22.1, 4.8 * w, 5.1 * w],
-        [-20.8, 4.8 * w, 5.2 * w],
-      ],
-      24
-    )
-    if (man) {
-      g.gem(gold, [s * 5.83, -20.4, 0], 0.83, 3.25, 3.23)
-      g.gem(ink, [s * 6.12, -20.4, 0], 0.76, 2.77, 2.71)
-      g.line(
-        pearl,
-        [
-          [s * 6.86, -21.96, -0.79],
-          [s * 6.88, -20.4, 0],
-          [s * 6.89, -19.94, 1.73],
-        ],
-        0.16
-      )
-    }
-  }
-}
-
-function hands(g: Pattern, id: number, l: Limb) {
-  const { hand, wrist, fingers, s } = l
-  if (!hand) return
-  const [skin, shade, , , , , , man] = cast[id]
-  const metal = id === 7 && s === 1
-  const c = metal ? steel : skin,
-    dark = metal ? ink : shade
-  const tone = metal ? silver : man ? 0xd6946e : fabrics[id][4]
-  const w = man ? 1.14 : 1
-  g.at(wrist)
-  g.rim = metal ? 1.45 : 0.16
-  g.loft(
-    c,
-    [
-      [-7.26, 1.68 * w, 4.13 * w, 0.16],
-      [-6.03, 2.21 * w, 4.35 * w, 0.2],
-      [-4.18, 2.41 * w, 4.32 * w, 0.27],
-      [-2, 2.6 * w, 3.91 * w],
-      [1.2, 3.1 * w, 3.64 * w],
-      [3.1, 3.23 * w, 3.65 * w],
-    ],
-    18,
-    0.86
-  )
-  g.lock(
-    dark,
-    [
-      [-s * 2.22 * w, -5.56, -2.16],
-      [-s * 2.42 * w, -4.21, 0.43],
-      [-s * 2.07 * w, -5.1, 3.24],
-    ],
-    [0.014, 0.11, 0.018]
-  )
-  g.at(hand.thumb, wrist)
-  g.lock(
-    c,
-    [
-      [-s * 0.4, -2.32, 2.43],
-      [-s * 1.03, -3.3, 4.38],
-      [-s * 1.81, -5.23, 5.83],
-      [-s * 2.54, -7.31, 5.97],
-      [-s * 2.98, -8.19, 5.54],
-    ],
-    [2.03, 1.79, 1.37, 1.23, 0.58]
-  )
-  g.gem(tone, [-s * 2.31, -7.21, 6.98], 0.77, 0.97, 0.26)
-  for (let j = 0; j < 4; j++) {
-    const rz = ((j - 1.5) * 2.18 + 0.15) * w
-    g.gem(c, [0, -6.11, rz], 1.91 * w, 1.51 * w, 1.17 * w, 14)
-    g.lock(
-      dark,
-      [
-        [s * 1.98 * w, -5.91, rz],
-        [s * 2.32 * w, -3.71, rz * 0.75],
-        [s * 2.55 * w, -0.37, rz * 0.68],
-      ],
-      [0.05, 0.095, 0.013]
-    )
-    if (metal)
-      g.line(
-        ink,
-        [
-          [s * 1.19, -1.5, rz],
-          [s * 2.76, -4.11, rz],
-          [s * 2.1, -6.21, rz],
-        ],
-        [0.29, 0.34, 0.49]
-      )
-  }
-  for (let j = 0; j < 4; j++) {
-    const d = hand.digits[j]
-    g.at(d.base, fingers)
-    const z = ((j - 1.5) * 2.18 + 0.15) * w
-    const h = [5.04, 6.04, 6.82, 6.34][j] * w
-    const r = (j === 0 ? 0.89 : 1.04) * w
-    g.line(
-      c,
-      [
-        [0, 1.71, z],
-        [0, 0.16, z],
-        [-s * 0.08, -1.94, z],
-        [-s * 0.13, -2.52, z],
-        [-s * 0.22, -3.63, z],
-        [-s * 0.3, -h * 0.79, z],
-        [-s * 0.43, -h * 0.97, z],
-        [-s * 0.54, -h - 0.31, z],
-      ],
-      [1.37, 1.16, 0.94, 1, 0.91, 0.89, 0.76, 0.38].map((t) => t * r),
-      [0, 0, 1],
-      0.94,
-      11
-    )
-    g.line(
-      tone,
-      [
-        [s * 0.49, -h + 1.3, z],
-        [s * 0.46, -h + 0.64, z],
-        [s * 0.32, -h + 0.03, z],
-      ],
-      [0.27, 0.57, 0.43],
-      [s, 0, 0],
-      0.34,
-      9
-    )
-    g.line(
-      pearl,
-      [
-        [s * 0.62, -h + 1.02, z - 0.14],
-        [s * 0.52, -h + 0.26, z - 0.18],
-      ],
-      [0.1, 0.008]
-    )
-    g.lock(
-      dark,
-      [
-        [s * 0.64, -2.5, z - 0.53],
-        [s * 0.96, -2.39, z],
-        [s * 0.72, -2.46, z + 0.5],
-      ],
-      [0.024, 0.071, 0.016]
-    )
-    if ((j === (man ? 3 : 1) && s === 1) || (id === 2 && j === 3)) {
-      g.rim = 1.6
-      g.loft(
-        id === 8 ? silver : gold,
-        [
-          [-1.76, 1.23 * r, 1.13 * r, z],
-          [-1, 1.28 * r, 1.17 * r, z],
-        ],
-        16
-      )
-      g.gem(id === 8 ? 0xea1458 : amber, [s * 1.19 * r, -1.31, z], 0.41, 0.46, 0.54)
-      g.rim = 0.19
-    }
-    g.bindSeam(d.base, d.tip, (y) => (-y - 1.88 * w) * 0.68)
-  }
-}
-
 export function tailored(actor: Body, mesh: SkinnedMesh, id: number) {
   mesh.scale.setScalar(1)
   mesh.skeleton.pose()
@@ -660,8 +360,7 @@ export function tailored(actor: Body, mesh: SkinnedMesh, id: number) {
   sculptHead(g, id, head, locks, eyes, pupils, face)
   portrait(g, id, actor)
   for (const l of actor.limbs) {
-    sleeves(g, id, l)
-    hands(g, id, l)
+    eveningSleeve(g, id, actor, l, fabrics[id])
     g.bindSeam(l.shoulder, chest, (y, x) => (y + 5 - l.s * x * 0.4) * 0.042)
     g.bindSeam(l.shoulder, l.elbow, (y) => (-y - 21) * 0.053)
     g.bindSeam(l.elbow, l.shoulder, (y) => (y + 7.13) * 0.048)

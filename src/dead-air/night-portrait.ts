@@ -1,3 +1,4 @@
+import { illustration, gazeFragment, gazeVertex } from './actors-gaze'
 import * as T from 'three'
 import { penumbra, type KeyShadow } from './night-shadow'
 
@@ -10,6 +11,8 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
     vertexShader: `
     #include <common>
     #include <skinning_pars_vertex>
+    ${gazeVertex}
+    varying vec2 vPatch;
     attribute vec4 pigment;
     varying vec4 paint;
     varying vec3 normalW,world,bindPoint;
@@ -21,6 +24,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       #include <skinning_vertex>
       world=(modelMatrix*vec4(transformed,1.)).xyz;
       normalW=mat3(modelMatrix)*objectNormal;
+      vPatch=aim(uv,boneMatX,boneMatY);
       paint=pigment;
       bindPoint=position;
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -28,6 +32,9 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
     fragmentShader: `
     varying vec4 paint;
     varying vec3 normalW,world,bindPoint;
+    ${gazeFragment}
+      ${illustration}
+    varying vec2 vPatch;
     uniform float time,tender;
     ${penumbra}
     float band(float a,float b,float x){
@@ -46,6 +53,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       vec3 blue=vec3(.11,.68,1.42)*(.91+.25*pulse)+vec3(.88,.057,.24)*line+vec3(.39,.091,.012)*gleam;
       vec3 gold=vec3(1.,.51,.22);
       vec3 c=paint.rgb;
+      if(vPatch.x<0.) c=iris(vPatch,c);
       float r=paint.a;
       if(r< -2.5){
         float throat=p.y+45.-.29*abs(p.x);
@@ -58,7 +66,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
         float jaw=1.-smoothstep(2.36,8.2,p.y-p.x*p.x*.027);
         float cheek=length((face-vec2(7.43,11.46))*vec2(.238,.39));
         float blush=(1.-smoothstep(0.,1.32,cheek))*smoothstep(2.,6.,p.z);
-        vec3 rose=r< -1.5?vec3(1.,.81,.94):vec3(1.13,.53-.17*tender,.72);
+        vec3 rose=r< -1.5?vec3(1.,.81,.94):vec3(1.08,.72-.128*tender,.824);
         c*=mix(vec3(1.),rose,blush);
         c*=mix(vec3(1.),vec3(.48,.31,.52),fringe);
         c*=mix(vec3(1.),r< -1.5?vec3(.47,.42,.71):vec3(.93,.73,.81),jaw);
@@ -105,6 +113,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       color+=fiber*gold*spec*(.08+c*.24)*(1.-occ*.7);
       color+=fiber*blue*((.017+.051*line)*smoothstep(.51,.91,n.x));
       if(r>1.3)color+=.19*c+gold*spec*.61+blue*pow(side,7.)*.14;
+      color=unvarnish(color,c,bindPoint,n,facing,spot,r,vPatch);
       color*=.68+.29*smoothstep(-1.,34.,world.y);
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>

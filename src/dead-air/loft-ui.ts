@@ -22,7 +22,7 @@ export function skyPlan(g: Tide, id?: number) {
   g.p.course = 22 + a.id
   return true
 }
-export function airMap(g: Tide) {
+export function airMap(g: Tide, photo = '') {
   const s = g.p.loft
   const roof = (id: number) => {
     const a = roofs[id],
@@ -35,8 +35,9 @@ export function airMap(g: Tide) {
     )
   }
   return (
-    '<div class="pr-atlas"><div class="pr-map"><h2>' +
+    '<div class="pr-atlas"><div class="pr-map"><h2 class="pic-head">' +
     mailName[lang] +
+    photo +
     '</h2><canvas id="pr-big" width="804" height="700"></canvas>' +
     '<div class="pr-tabs">' +
     loftLink(g) +

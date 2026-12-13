@@ -55,6 +55,15 @@ On a controller, move and look with the two sticks, interact with A and back out
 
 Touch uses a left stick, a right-side camera drag and on-screen controls. Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
 
+## Photography
+
+In the 3D port, press **P** or open the map and choose **Photo mode**. This also works mid-jump, on the roofs, on a bike and in the metro. Indoor conversations and the collar camera have their own framing. The map-only fallback keeps its ordinary controls.
+
+- Drag to orbit. Tap a point to focus on it. Pinch or turn the wheel to zoom. Two fingers can also tilt the horizon.
+- Use the arrows to turn, **− / +** to zoom, **W / S** to adjust the framing and **Q / D** to tilt. **V** or the circular arrow switches between an orbit around the character and the original game view. **F** changes the aperture and **C** changes film. **R** resets the camera.
+- On a pad, use both sticks, the shoulder buttons for zoom, X for film, Y for focus, A for a picture and B to return.
+- Choose **Save frame**, or press Space when the view is focused, to save a PNG locally without the interface. **P** or Escape returns to the game.
+
 ## Ginger and the collar camera
 
 From the port press **M** and choose **07 Ginger** or start the five clues in the Archive. Tap the objects in the studio to magnify them. A gold check marks a discovery. After a false lead use Clue to hear the current question again. Once you find the cat, use the same map entry or visit him on foot near the east pier. His camera has its own clock. You can return with **M** or B on a controller. The courier, escort and street checkpoint remain where you left them.
@@ -133,6 +142,8 @@ The three original synth arrangements and the sound effects run locally in Web A
 
 ## Development
 
+- `npm run test:dead-air-cast` checks mesh bindings, seam continuity, expression, locomotion, recovery from old water checkpoints, photo exports and the map fallback. Use `ENGINE=webkit WK=1` for both browser checks and `node scripts/dead-air-stride.mjs --stress` for 20 frame rates.
+- After changing the cast, run `node scripts/dead-air-actors.mjs`, `node scripts/dead-air-ring-bake.mjs --write` and `node scripts/dead-air-broadcast.mjs --write`. The last one needs Chrome or Chromium, FFmpeg with libx264 and cwebp. It records five silent scenes using the same port and rescue drivers as the tests.
 - `npm run test:dead-air-aftermath` checks the final hit on both routes, saved frames, pursuit and escape around corners, safe stops, convoy play and the Warden camera. Start the dev server for the UI tests. Use `BASE_URL` to test a built site. Run `node scripts/dead-air-ring-bake.mjs --write` after changing the offline knockout poses. Regenerate the nine end cues with `python3 scripts/dead-air-foley.py public/dead-air/foley` using NumPy, SciPy and FFmpeg.
 - `npm run test:dead-air-ginger` checks patrol starts, steering, the street bonuses, the quest and the collar camera. `ENGINE=webkit` repeats the UI portion in WebKit.
 

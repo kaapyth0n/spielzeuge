@@ -371,7 +371,7 @@ export function atlas(initial: number[] = []) {
     if (!source) {
       source = new Image()
       source.decoding = 'async'
-      source.src = '/dead-air/actors/rig-' + id + '.webp'
+      source.src = '/dead-air/actors/rig-' + id + '.webp?cast=12'
       sheets.set(id, source)
     }
     return source

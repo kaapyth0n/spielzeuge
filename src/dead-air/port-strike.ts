@@ -30,10 +30,12 @@ export function shortcuts() {
 const pending = new Set<string>()
 const touch = new Map<number, string>()
 const keyboard = new Set<string>()
-export function resetAction() {
-  pending.clear()
+export function resetAction(keepKeys = false) {
   touch.clear()
-  keyboard.clear()
+  if (!keepKeys) {
+    pending.clear()
+    keyboard.clear()
+  }
 }
 export function actuate(code: string, down: boolean, repeat: boolean) {
   const skill = codes[code]

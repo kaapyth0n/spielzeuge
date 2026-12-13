@@ -60,8 +60,8 @@ export function poster(time: { value: number }, warmth: { value: number }, key: 
         float sheen=p.y-.28*abs(p.x)-3.4*n.y+1.41*part;
         float g=band(.17,1.96,sheen-23.9);
         float lit=smoothstep(-.23,.312,n.y);
-        color+=(c+.041)*g*lit*1.69;
-        color+=reflex*lit*.91*sun*(.31+.69*edge);
+        color+=(c+.021)*g*lit*.59;
+        color+=reflex*lit*.65*sun*(.16+.84*edge);
         color*=.87+.13*smoothstep(.21,.57,facing);
       }else if(r>1.3&&r<3.){
         color+=.17*c+gold*spec*.55+blue*pow(side,7.)*.17;

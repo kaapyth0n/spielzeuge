@@ -46,7 +46,29 @@ export function floatAt(id: number, t: number): Deck {
     warn: lane === 2 && centre ? clamp((Math.cos(t * 1.33 + 0.67) + 0.32) * 1.8, 0, 1) : 0,
   }
 }
+// Every point that a jumper can reach beside a pontoon must have water
+// under it. The narrower radius for showing the hint is purely visual.
+const channel = (x: number) => gaps.findIndex((q) => Math.abs(x - q.x) < 6.5)
 export const buoy = (p: Port) => gaps.findIndex((g) => Math.abs(p.x - g.x) < 5.2 && Math.abs(p.z) < 13.7)
+// A checkpoint made before both water tests agreed can actually be on
+// the phantom floor. Only the two old strips need relocation. Leave valid
+// ground, tunnels and all story or inventory values untouched.
+export function recoverBank(p: Port) {
+  if (p.below || Math.abs(p.z) >= 7.88) return
+  const gap = gaps[channel(p.x)]
+  if (!gap || Math.abs(p.x - gap.x) < 5.2) return
+  const bridge = !!(p.power & 32)
+  const z = p.z < 0 ? -8.33 : 8.33
+  for (let i = 0; i <= 32; i++) {
+    const x = p.x + ((gap.x - p.x) * i) / 32
+    if (open(x, z, bridge)) {
+      p.x = x
+      p.z = z
+      return
+    }
+  }
+}
+
 export const pontoon = (p: Port) => p.out < 0 && p.escort < 0 && p.job < 0 && !p.ride && !p.below && !p.room
 const heights = obstacles.map((_, i) => {
   if (i < blocks.length) return 50
@@ -181,9 +203,12 @@ export class Leap {
     if (!this.elevated || p.escort >= 0 || p.out >= 0) return open(x, z, g.bridge)
     if (Math.abs(x) > 92.62 || Math.abs(z) > 83.62) return false
     if (Math.abs(z) < 7.88 && !(Math.abs(Math.abs(x) - 44) < 4.02 || (g.bridge && Math.abs(x) < 4.02))) {
-      if (!pontoon(p) || !gaps.some((q) => Math.abs(x - q.x) < 6.5)) return false
+      if (!pontoon(p) || channel(x) < 0) return false
     }
-    if (this.y < -0.01 && Math.abs(z) >= 7.88) return false
+    // Only the bank has a vertical face. During the last airborne tick on
+    // a street, y can briefly be negative before end() resolves contact.
+    // Treating that as a wall erased the full horizontal velocity on landing.
+    if (this.lane >= 0 && this.y < -0.01 && Math.abs(z) >= 7.88) return false
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i]
       if (
@@ -200,8 +225,8 @@ export class Leap {
     if (p.below || p.room || p.ride || (!this.elevated && this.lane < 0)) return
     let solid = 0,
       id = -1
-    const gap = buoy(p)
-    const water = (gap >= 0 || this.lane >= 0) && Math.abs(p.z) < 7.88
+    const gap = this.lane >= 0 ? this.lane : channel(p.x)
+    const water = gap >= 0 && Math.abs(p.z) < 7.88
     if (water) {
       if (this.lane < 0) {
         this.lane = gap

@@ -197,8 +197,8 @@ function programme(i: number) {
   return `<div class="fq-programme">
  <div class="fq-tape">${btn('offAir', icon('back') + station())}<b>${two(i + 1)} / 05</b></div>
  <div class="fq-screen" aria-hidden="true">
- <img src="${path}.webp" alt="">
- ${preference.matches ? '' : `<video muted playsinline loop autoplay preload="metadata" src="${path}.mp4"></video>`}
+ <img src="${path}.webp?cast=12" alt="">
+ ${preference.matches ? '' : `<video muted playsinline loop autoplay preload="metadata" src="${path}.mp4?cast=12"></video>`}
  <span>● 89.9</span></div>
  <div class="fq-tuning">${arrow(
    'freqLeft',

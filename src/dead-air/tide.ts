@@ -1,7 +1,7 @@
 import { guard, patrol, patrols, Patrol } from './port-patrol'
 import { berth } from './port-reunion'
 import { StreetKit } from './kit-control'
-import { Leap } from './port-leap'
+import { Leap, recoverBank } from './port-leap'
 import { readLoft } from './loft-state'
 import { Loft } from './loft-wing'
 import { Quay, packs, type QuayEvent } from './quay'
@@ -132,6 +132,7 @@ export function readPort(): Port {
       else if (!roomOpen(obj.room, obj.rx, obj.rz, 0.319)) Object.assign(obj, { rx: 0, rz: 3.12, ra: 0, ry: Math.PI })
     }
     if (!obj.below) {
+      recoverBank(obj)
       unpark(obj, !!(obj.power & 32))
       for (const q of obj.van) unpark(q, !!(obj.power & 32))
     }

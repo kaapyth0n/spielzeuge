@@ -13,7 +13,23 @@ const server = await createServer({
   configFile: false,
   cacheDir: 'tmp/dead-air/vite-loft-view-' + engine,
   logLevel: 'error',
-  server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null, ws: false },
+  server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
+  // Give the page and the Vite module client the same loopback origin.
+  // Intercepting the document with page.route produced spurious socket
+  // errors before the camera checks, especially on mobile browsers.
+  plugins: [
+    {
+      name: 'loft-playtest',
+      configureServer(dev) {
+        dev.middlewares.use('/loft-playtest', (_, res) => {
+          res.setHeader('content-type', 'text/html')
+          res.end(
+            '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">'
+          )
+        })
+      },
+    },
+  ],
 })
 const errors = []
 async function run(browser, mobile) {
@@ -30,12 +46,6 @@ async function run(browser, mobile) {
     if (m.type() === 'error') errors.push(m.text().slice(-720))
   })
   try {
-    await page.route('**/loft-playtest', (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">',
-      })
-    )
     await page.goto(server.resolvedUrls.local[0] + 'loft-playtest')
     const report = await page.evaluate(
       async ({ keep, replay, mobile }) => {

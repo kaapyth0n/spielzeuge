@@ -1,7 +1,9 @@
 import { Euler, Quaternion, Vector3, type Group, type Bone } from 'three'
-import type { Features, HandJoints } from './actors-expression'
+import { setLids, type Features, type HandJoints } from './actors-expression'
 import { performer, type ActorPerformance } from './actors-performance'
 import type { Gesture } from './actors'
+import { GroundFoot } from './stride-plant'
+import { gaits, neutralGait, restPose } from './stride-style'
 
 export type ActorMotion = {
   /** Elapsed seconds. No camera dependence, including when a frame is skipped. */
@@ -10,6 +12,8 @@ export type ActorMotion = {
   speed?: number
   /** World-space point of interest, eye level if height is omitted. */
   look?: { x: number; z: number; y?: number }
+  /** Moving floor. Both cadence and attachment points are relative to its travel. */
+  support?: { id: number; x: number; z: number }
   performance?: ActorPerformance
 }
 
@@ -48,20 +52,18 @@ function smooth(a: number, b: number, val: number) {
   return x * x * (3 - 2 * x)
 }
 
-function foot() {
-  return { ankle: new Vector3(), goal: new Quaternion(), world: new Vector3(), planted: false, yaw: 0 }
-}
-
-type Foot = ReturnType<typeof foot>
-
 // The pelvis can yaw and roll under a stationary boot. Solve in pelvis space,
 // then cancel the whole chain when setting the orientation of the sole.
-function reach(limb: Limb, target: Foot, pelvis: Bone, local: Vector3, inv: Quaternion) {
+function reach(limb: Limb, target: GroundFoot, pelvis: Bone, local: Vector3, inv: Quaternion) {
   const { hip, knee, ankle } = limb
   local.copy(target.ankle).sub(pelvis.position).applyQuaternion(inv).sub(hip.position)
   const { x, y, z } = local
   const down = Math.hypot(x, y)
-  const length = clip(Math.hypot(down, z), 1.01, 82.96)
+  // Near full extension a millimetre of travel can otherwise flip a
+  // nearly straight knee. Ease the unloaded ankle toward a soft limit.
+  const goal = Math.hypot(down, z)
+  const length =
+    target.supporting || goal < 79 ? clip(goal, 1.01, 82.96) : 79 + 3.45 * (1 - Math.exp((79 - goal) / 3.45))
   const flex = Math.acos((41 * 41 + length * length - 42 * 42) / (82 * length))
   hip.rotation.set(-Math.atan2(z, down) - flex, 0, Math.atan2(x, -y), 'ZXY')
   knee.rotation.x = Math.PI - Math.acos((41 * 41 + 42 * 42 - length * length) / (2 * 41 * 42))
@@ -109,7 +111,13 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     after = spring(10),
     flutter = spring(15),
     weight = spring(18)
-  const feet = [foot(), foot()]
+  const feet = [new GroundFoot(), new GroundFoot()]
+  const style = r.face ? gaits[id] : undefined
+  const rest = style ? restPose(r, id) : undefined
+  let platform: ActorMotion['support']
+  let quiet = 0,
+    pivotYaw = 0,
+    previousHeight = 91
   const greeting = limbs.map(() => ({ amount: spring(25), orientation: new Quaternion(), bend: 0 }))
   const scratch = new Vector3(),
     inv = new Quaternion(),
@@ -123,7 +131,13 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
   let performing = false,
     stageTime = 0,
     previousElapsed = -1
-  function animate(pose: Gesture, t: number, input: ActorMotion) {
+  function animate(
+    pose: Gesture,
+    t: number,
+    input: ActorMotion,
+    landing?: { lead: number; first: boolean; progress: number; from?: { p: Vector3; q: Quaternion } },
+    overridden = false
+  ) {
     const pos = root.position
     const action = r.face ? input.performance : undefined
     const switchStage = performing !== !!action
@@ -142,21 +156,45 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     const heading = root.rotation.y
     const dt = clip(input.dt, 0.0001, 0.16)
     const size = root.scale.x
-    const travelX = pos.x - lastX,
-      travelZ = pos.z - lastZ
+    const deck = input.support
+    let carryX = 0,
+      carryZ = 0
+    if (deck && platform && platform.id === deck.id) {
+      carryX = deck.x - platform.x
+      carryZ = deck.z - platform.z
+      for (const foot of feet) foot.carry(carryX, carryZ)
+    } else if (platform || deck) {
+      for (const foot of feet) foot.clear()
+    }
+    platform = deck
+    const travelX = pos.x - lastX - carryX,
+      travelZ = pos.z - lastZ - carryZ
     const ds = Math.hypot(travelX, travelZ)
     const reset = switchStage || ds > 1.8 || (!performing && (t < previous || t - previous > 22))
     const pace = (input.speed ?? (reset ? 0 : ds / dt)) / size
     const active = pose === 'walk' || pose === 'run'
-    const ride = pose === 'ride'
-    const blend = reset ? 1 : 1 - Math.exp(-dt * 14)
     const walk = pose === 'idle' || active || pose === 'talk' || pose === 'listen' || pose === 'hail'
+    const walking = !overridden && !action && walk
+    const shape = walking && style ? style : neutralGait
+    const down = !!landing?.first
+    if (reset || down) for (const foot of feet) foot.clear()
+    quiet = active || landing || reset ? 0 : quiet + dt
+    if (down) phase = landing!.lead === 1 ? 0 : 0.5
+    const loadIn = landing?.progress ?? 1
+    const compression = smooth(0, 0.41, loadIn) * (1 - smooth(0.41, 1, loadIn))
+    const ride = pose === 'ride'
+    const blend = reset || down ? 1 : 1 - Math.exp(-dt * 14)
     const now = action ? stageTime : t / 60
     const bigTurn = angle(heading - lastHeading)
+    // The game can steer immediately. Keep visual momentum in a hard
+    // reversal and solve supports against the same lagging hip frame.
+    const seek = angle(bigTurn - pivotYaw)
+    const visualTurn = clip(seek * (1 - Math.exp(-dt * 26)), -dt * 12.7, dt * 12.7)
+    pivotYaw = reset || !walking || !style || down ? 0 : visualTurn - seek
     rotation = reset ? 0 : mix(rotation, clip(bigTurn / dt, -6.4, 6.4), blend)
-    travel = mix(travel, active ? 1 : 0, reset ? 1 : 1 - Math.exp(-dt * 19))
+    travel = mix(travel, active ? 1 : 0, reset || down ? 1 : 1 - Math.exp(-dt * 19))
     velocity = mix(velocity, active ? clip(pace, 0.6, 8) : 0, blend)
-    const ac = reset ? 0 : clip((pace - oldSpeed) / dt, -20, 20)
+    const ac = reset || down ? 0 : clip((pace - oldSpeed) / dt, -20, 20)
     const lean = kick(ac * (ride ? 0.12 : 0.38), dt, reset)
     const side = bank(rotation * (ride ? 0.44 : 1.74) * smooth(0, 3.4, velocity), dt, reset)
     lastX = pos.x
@@ -165,15 +203,18 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
     oldSpeed = pace
     previous = t
 
-    const breath = Math.sin(now * (wide ? 2.19 : 2.48) + id * 1.4)
+    const breath = Math.sin(now * (wide ? 2.19 : 2.48) * shape.pace + id * 1.4)
     const sway = Math.sin(now * 0.97 + id)
     const run = smooth(1.82, 3.62, velocity)
     const sprint = smooth(4.4, 7.12, velocity)
     // 1.4 m per walk cycle, 2.85 m at cruising speed, 3.8 m in a sprint.
     // The ground contact gets proportionally shorter as the stride lengthens.
-    const stride = mix(78 + velocity * 42, 112 + velocity * 37, run)
-    const contact = Math.min(0.614, (65 + 6 * run + 5 * sprint) / stride)
-    if (active && !reset) phase = (phase + (ds * 100) / (stride * size)) % 1
+    // Foot placement anticipates a strong push-off before the torso has
+    // finished leaning into it. Otherwise the first stride is too short.
+    const cadence = active ? Math.max(velocity, (1 - smooth(0.68, 0.995, travel)) * Math.min(pace, 8)) : velocity
+    const stride = mix(78 + cadence * 42, 112 + cadence * 37, run) * shape.stride
+    const contact = Math.min(0.614, ((65 + 6 * run + 5 * sprint) * shape.span) / stride)
+    if (active && !reset && !down) phase = (phase + (ds * 100) / (stride * size)) % 1
     const theta = phase * tau
     const drive = Math.cos(theta - 0.092)
     const double = Math.cos(2 * theta - (run * 1.38 + 0.2))
@@ -184,7 +225,7 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
       const dx = input.look.x - pos.x,
         dz = input.look.z - pos.z
       const range = Math.max(0.12, Math.hypot(dx, dz))
-      const diff = angle(Math.atan2(dx, dz) - heading)
+      const diff = angle(Math.atan2(dx, dz) - heading - pivotYaw)
       const focus = 1 - smooth(1.84, 2.59, Math.abs(diff))
       interest = clip(diff, -1.02, 1.02) * focus
       const eyeLevel = pos.y + size * (ride ? 1.51 : 1.62)
@@ -193,33 +234,63 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
       interest = (1 - travel) * (0.044 * sway + 0.17 * Math.sin(now * 0.53 + id) ** 9)
       height = 0.035 * Math.sin(now * 0.7)
     }
-    const turn = gaze(interest * (ride ? 0.49 : 1 - 0.42 * run) + rotation * 0.049, dt, reset)
+    const turn = gaze(
+      interest * (ride ? 0.49 : 1 - 0.42 * run) + rotation * 0.049 - clip(pivotYaw * 0.21, -0.26, 0.26),
+      dt,
+      reset
+    )
     const tilt = elevation(height, dt, reset)
     const glance = clip(interest - turn, -0.066, 0.066) + Math.sin(now * 3.8 + id) * 0.006
     pupils.rotation.y = glance
     pupils.rotation.x = clip(height - tilt, -0.03, 0.03)
-    eyes.position.y = 14.4 + 0.032 * Math.sin(now * 4.3)
     const blink = (now + id * 0.44 + 19.7) % 5.86
     const dist = Math.min(Math.abs(blink - 1.68), Math.abs(blink - 4.91))
-    eyes.scale.y = 0.026 + 0.974 * smooth(0.009, 0.081, dist)
+    setLids(eyes, r.face, 0.026 + 0.974 * smooth(0.009, 0.081, dist), 0.032 * Math.sin(now * 4.3))
 
-    if (walk) {
+    // Cinematic moves overwrite every chain. Keep the oscillator clocks
+    // running, release old anchors, and avoid solving each limb twice.
+    if (walk && !overridden) {
       // Counter-rotate the hips and rib cage. The walking weight shift leads
       // the leg going into contact, while the head keeps a stable horizon.
-      const shift = -Math.sin(theta + 0.08) * (2.65 - run * 1.12)
-      const relax = (2.7 + 0.89 * sway) * neutral
-      const counter = drive * (6 + run * 4)
+      const shift = -Math.sin(theta + 0.08) * (2.65 - run * 1.12) * shape.walkSway
+      const relax = (2.7 + 0.89 * sway) * neutral + shape.restOffset
+      const counter = drive * (6 + run * 4) * shape.counter
       const hipYaw = mix(-6.3 * neutral + sway * 1.6, counter, travel)
       const hipRoll = mix(3.2 * neutral + sway, 2.6 * Math.sin(theta + 0.33), travel)
-      const hipHeight = mix(91.08 + 0.22 * breath, mix(89.82 - 1.96 * double, 88.64 - 4.39 * double, run), travel)
-      pelvis.position.set(mix(relax, shift, travel), hipHeight, 0)
+      // A runner keeps travelling through touchdown. A stationary landing
+      // absorbs the fall with both knees and a deeper, slower compression.
+      const dip = compression * (25 - 13 * run)
+      const hipHeight = mix(
+        91.08 + 0.33 * breath,
+        mix(89.82 - 1.96 * double * shape.spring, 88.64 - 4.39 * double * shape.spring, run),
+        travel
+      )
+      const incoming = landing?.from
+      const transfer = smooth(0, 0.56, loadIn)
+      const height = incoming
+        ? mix(incoming.p.y, hipHeight + shape.sink, smooth(0, 0.42, loadIn))
+        : hipHeight + shape.sink
+      pelvis.position.set(mix(relax, shift, travel) + side * 0.13 * shape.lean, height - dip, -dip * 0.18)
       pelvis.rotation.set(0, hipYaw * d, hipRoll * d, 'YXZ')
+      // The airborne rotation belongs to the pelvis too. Starting a new
+      // gait twist immediately would whip both hands on the impact frame.
+      if (incoming && transfer < 1) {
+        pelvis.position.x = mix(incoming.p.x, pelvis.position.x, transfer)
+        pelvis.position.z = mix(incoming.p.z, pelvis.position.z, transfer)
+        pelvis.quaternion.slerp(incoming.q, 1 - transfer)
+      }
       const gesture = pose === 'talk' ? Math.sin(now * 5.7) * 4 : 0
       const pitch =
-        mix(1.7 + breath * 0.9 + (pose === 'talk' ? 3 : 0), 4.9 + run * 8 + sprint * 7.3 + double * 1.5, travel) + lean
+        mix(
+          1.7 + breath * 0.9 + (pose === 'talk' ? 3 : 0),
+          4.9 + run * 8 + sprint * 7.3 + double * 1.5 + shape.forward * (0.52 + 0.48 * run),
+          travel
+        ) +
+        lean +
+        dip * 1.35
       const bodyTwist =
         mix(9 * neutral + sway * 1.7 + gesture, -counter * (0.95 + 0.4 * run), travel) + side * 0.46 + turn * 9.5
-      const roll = mix(-2.08 * neutral, 2.1 * Math.sin(theta - 0.16), travel) - side
+      const roll = mix(-2.08 * neutral, 2.1 * Math.sin(theta - 0.16), travel) - side * shape.lean
       chest.rotation.set(pitch * d, (bodyTwist - hipYaw) * d, (roll - hipRoll) * d, 'YXZ')
       head.rotation.set(
         (-pitch * 0.85 - 0.8 + gesture + breath * 0.6 + (pose === 'listen' ? 7 : 0)) * d + tilt,
@@ -239,73 +310,86 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
         const pitchA = -0.19 * (1 - smooth(0, 0.25, stance)) + (0.56 + 0.22 * run) * drop
         const angleFoot =
           mix(pitchA, -0.19, smooth(0.08, 0.86, flight)) + Math.sin(Math.PI * flight) * (0.24 + 0.68 * run)
-        const pitchF = angleFoot * travel
-        const lift = Math.sin(Math.PI * flight) ** 1.38 * (7.2 + 28 * run + 6 * sprint) * (1.19 - flight * 0.48)
+        let pitchF = angleFoot * travel * shape.heel
+        let lift =
+          Math.sin(Math.PI * flight) ** 1.38 *
+          (7.2 + 28 * run + 6 * sprint) *
+          (1.19 - flight * 0.48) *
+          shape.lift *
+          travel
         const advance =
           q < contact
             ? (0.405 - stance) * span
             : span * (smooth(0, 1, flight) - 0.595) - Math.sin(tau * flight) * (9 + 14 * run)
         const spread = wide ? 4 : 0
-        let x = mix(s * (14.2 + spread), s * (8.69 + spread * 0.5), travel)
+        const spreadX = s * (14.2 + spread + shape.stance)
+        let x = mix(spreadX, s * (8.69 + spread * 0.5 + shape.track), travel)
         let z = mix(-s * neutral * 10.1, advance, travel)
         let yaw = mix(s * (0.19 + neutral * 0.09), s * 0.037, travel)
-        const cs = Math.cos(heading),
-          sn = Math.sin(heading)
-
-        if (q < contact && active && !reset && travel > 0.87) {
-          if (!sole.planted) {
-            sole.world.set(pos.x + size * 0.01 * (cs * x + sn * z), 0, pos.z + size * 0.01 * (cs * z - sn * x))
-            sole.yaw = yaw + heading
-            sole.planted = true
-            root.userData.step = { x: sole.world.x, z: sole.world.z, side: i ? 1 : -1 }
-          }
-          const dx = ((sole.world.x - pos.x) * 100) / size,
-            dz = ((sole.world.z - pos.z) * 100) / size
-          // Release the anchor on a sharp reversal or an interrupted sprint.
-          if (Math.hypot(dx, dz) < 52 && Math.abs(angle(sole.yaw - heading)) < 0.64) {
-            x = dx * cs - dz * sn
-            z = dz * cs + dx * sn
-            yaw = angle(sole.yaw - heading)
-          } else {
-            // Rebase after pivoting without a second footfall in this stance.
-            sole.world.set(pos.x + size * 0.01 * (cs * x + sn * z), 0, pos.z + size * 0.01 * (cs * z - sn * x))
-            sole.yaw = yaw + heading
-          }
-        } else sole.planted = false
+        // The airborne pose already chose the leading foot. Continue on
+        // that side of the gait and let the trailing heel recover in flight.
+        if (landing) {
+          const front = s === -landing.lead
+          const take = smooth(0, front ? 0.52 : 0.69, loadIn)
+          x = mix(s * 14, x, take)
+          z = mix(front ? 20.34 : -26.9, z, take)
+          yaw = mix(s * (front ? 0.157 : 0.209), yaw, take)
+          pitchF = mix(front ? -0.157 : 0.45, pitchF, take)
+          lift = mix(front ? 0 : 5, lift, take)
+        }
+        const settle = quiet > 0.052 && feet[1 - i].supporting
+        sole.sample(root, heading + pivotYaw, s, dt, x, z, yaw, pitchF, lift, active, settle, active && travel > 0.54)
+        x = sole.x
+        z = sole.z
+        pitchF = sole.pitch
+        yaw = sole.yaw
+        lift = sole.lift
 
         // Roll a planted shoe about the heel or the toe, never its centre.
-        const pivot = pitchF >= 0 ? soles : -7.3
+        const pivot = pitchF >= 0 ? soles : wide ? -8.98 : -7.3
         const sine = Math.sin(pitchF),
           cosine = Math.cos(pitchF)
         const forward = pivot * (1 - cosine) + 8 * sine
-        sole.ankle.set(
-          x + forward * Math.sin(yaw),
-          8 * cosine + pivot * sine + lift * travel,
-          z + forward * Math.cos(yaw)
-        )
+        sole.ankle.set(x + forward * Math.sin(yaw), 8 * cosine + pivot * sine + lift, z + forward * Math.cos(yaw))
         sole.goal.setFromEuler(euler.set(pitchF, yaw, 0, 'YXZ'))
-        if (q < contact || !active) {
+        // Start yielding before foot strike. An abrupt ceiling constraint on
+        // contact would straighten the knee for a single frame at high fps.
+        const arrival = q >= contact ? smooth(0.77, 0.96, flight) : 1 - smooth(0, 0.42, stance)
+        pelvis.position.y = Math.min(
+          pelvis.position.y,
+          height - dip - (2.1 + 1.6 * run) * travel * arrival * smooth(0, 0.29, loadIn)
+        )
+        if (sole.supporting || !active) {
           scratch.copy(hip.position).applyQuaternion(pelvis.quaternion)
-          const dz = sole.ankle.z - scratch.z
+          const dz = sole.ankle.z - pelvis.position.z - scratch.z
           const dx = sole.ankle.x - pelvis.position.x - scratch.x
-          const ceiling = sole.ankle.y - scratch.y + Math.sqrt(Math.max(0, 82.64 ** 2 - dz * dz - dx * dx))
-          pelvis.position.y = Math.min(pelvis.position.y, Math.max(79, ceiling))
+          const ceiling = sole.ankle.y - scratch.y + Math.sqrt(Math.max(0, 81.68 ** 2 - dz * dz - dx * dx))
+          pelvis.position.y = Math.min(pelvis.position.y, Math.max(72, ceiling))
         }
 
         // Shoulder, elbow and wrist reach their extrema at different times.
         const beat = (q + 0.012) * tau
-        const armSwing = Math.cos(beat) * (19.8 + 22 * run + sprint * 7)
+        const armSwing = Math.cos(beat) * (19.8 + 22 * run + sprint * 7) * shape.swing
         const relaxArm = s === personality ? 15 : 8
         const relaxed = relaxArm + 2.41 * breath + 1.8 * sway
         const flex = (wide ? 22 : 14) + (s === personality ? 4 : 16)
-        const arm = mix(relaxed, 9 - 3 * run + armSwing, load)
-        const bend = mix(-flex - 4 * breath, -27 - 59 * run + (6 + 8 * run) * Math.cos(beat - 0.48), load)
-        const lateral = s * mix((wide ? 12 : 8.2) + breath * 1.63, 8.8 + 7 * run + 3 * Math.cos(beat), load)
+        const arm = mix(relaxed, 9 - 3 * run + armSwing + shape.tuck, load) - compression * (28 - 16 * run)
+        const bend = mix(-flex - 4 * breath, -27 - 59 * run + (6 + 8 * run) * Math.cos(beat - 0.48) + shape.bend, load)
+        const lateral =
+          s *
+          (mix((wide ? 12 : 8.2) + breath * 1.63, 8.8 + 7 * run + 3 * Math.cos(beat), load) +
+            shape.open +
+            compression * (16 - run * 9))
         const yawArm = -s * mix(6.7, 5 + 7 * run, load)
         const gesturing = ((pose === 'talk' || pose === 'listen') && s > 0) || (pose === 'hail' && s < 0)
         const hand = greeting[i]
         const extent = hand.amount(gesturing ? 1 : 0, dt, reset)
-        if (gesturing) {
+        if (pose === 'listen' && s > 0) {
+          // Leave space for the standing collar. Carry the elbow forward
+          // and keep the open hand outside the front of the jacket.
+          hand.orientation.setFromEuler(euler.set((-34 + breath * 1.6) * d, -29 * d, (wide ? 25 : 23) * d, 'YZX'))
+          hand.bend = (-108 - 1.6 * breath) * d
+        } else if (gesturing) {
           hand.orientation.copy(shoulder.quaternion)
           hand.bend = elbow.rotation.x
         }
@@ -313,20 +397,42 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
         if (extent > 0.001) shoulder.quaternion.slerp(hand.orientation, extent)
         elbow.rotation.x = mix(bend * d, hand.bend, extent)
         shoulder.position.y = 30 + 0.58 * breath + load * Math.sin(beat - 0.2) * 1.28 + s * (1 - load) * neutral * 0.7
-        wrist.rotation.set((-4 + load * (9 * Math.sin(beat - 0.64))) * d, s * (-0.2 + load * 0.22), s * 0.07)
+        wrist.rotation.set(
+          (-4 + load * (9 * Math.sin(beat - 0.64)) + dip * 0.41) * d,
+          s * (-0.2 + load * 0.22),
+          s * 0.07
+        )
         fingers.rotation.z = -s * (0.27 + load * (0.12 + 0.9 * run) + (s === 1 ? 0.06 : 0))
       }
+      if (walking && !reset && !landing) pelvis.position.y = Math.min(pelvis.position.y, previousHeight + dt * 164)
+      previousHeight = pelvis.position.y
+      if (walking) rest?.apply(pose === 'idle' && !landing, now, dt, reset, breath, load * run, drive)
+      else rest?.clear()
       inv.copy(pelvis.quaternion).invert()
       for (let i = 0; i < 2; i++) reach(limbs[i], feet[i], pelvis, scratch, inv)
+      if (pivotYaw) {
+        const { x, y, z } = pelvis.position
+        const sn = Math.sin(pivotYaw),
+          cs = Math.cos(pivotYaw)
+        pelvis.position.set(cs * x + sn * z, y, cs * z - sn * x)
+        pelvis.rotation.y += pivotYaw
+      }
     } else {
-      for (const f of feet) f.planted = false
-      head.rotation.y += turn
-      head.rotation.x += tilt
+      rest?.clear()
+      for (const f of feet) f.clear()
+      if (!overridden) {
+        head.rotation.y += turn
+        head.rotation.x += tilt
+      }
     }
     // Roots, tips and hip tags have distinct response times to a stop,
     // a head turn and the vertical acceleration at foot strike.
     const wind = smooth(0, 9.8, pace)
-    const motion = sweep(4 + 40 * wind + travel * (7 + 5.3 * Math.sin(2 * theta - 0.91)) + lean * 1.7, dt, reset)
+    const motion = sweep(
+      4 + 40 * wind + travel * (7 + 5.3 * Math.sin(2 * theta - 0.91)) + lean * 1.7 + compression * 24,
+      dt,
+      reset
+    )
     const drag = after(motion + 9 * wind + 6.4 * Math.sin(now * 5.1), dt, reset)
     const flick = flutter(rotation * 7.3 + 4.22 * sway + 5 * drive * travel, dt, reset)
     locks.rotation.set((motion + breath * 2) * d, d * flick * 0.21, d * flick * 0.58)
@@ -341,6 +447,7 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
   // Arcade poses can be sampled directly, without a live motion object.
   // A cut back to one must also release the previous speaking expression.
   function exit() {
+    rest?.clear()
     if (!performing) return
     stage?.clear()
     performing = false

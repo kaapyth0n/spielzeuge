@@ -7,10 +7,10 @@ import type { Tide } from './tide'
 // sensor and its flight. Exact ray-box clipping also shapes the map and
 // street light cones. Sampling every metre misses thin corners.
 const walls = blocks.map((b) => ({ x: b.x, z: b.z, a: b.w / 2 + 0.24, b: b.d / 2 + 0.24 }))
-export function sightDistance(a: Point, dx: number, dz: number, limit: number, pad = 0) {
+export function sightDistance(a: Point, dx: number, dz: number, limit: number, pad = 0, boxes = walls) {
   const x = Math.abs(dx) < 1e-8 ? 1e-8 : dx
   const z = Math.abs(dz) < 1e-8 ? 1e-8 : dz
-  for (const w of walls) {
+  for (const w of boxes) {
     const u = w.x - a.x,
       v = w.z - a.z,
       rx = w.a + pad,

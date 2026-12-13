@@ -1,3 +1,4 @@
+import { setLids } from './actors-expression'
 import type { ActorMotion, Body, performanceRig } from './actors-motion'
 import { Quaternion, Vector3, type Bone } from 'three'
 import { empty, mix, clamp, ramp, skeleton, rad, type Frame } from './actors-pose'
@@ -34,6 +35,7 @@ export type ActionMotion = {
   impact?: number
   dt: number
   speed?: number
+  support?: ActorMotion['support']
   side?: number
   strafe?: number
   look?: { x: number; z: number; y?: number }
@@ -143,6 +145,10 @@ export function streetPerformance(r: Body, id: number, bones: Bone[], live: Retu
   const apply = skeleton(r, wide)
   const shuffle = footwork(r)
   const memory = bones.map((j) => ({ j, p: new Vector3(), q: new Quaternion() }))
+  const lower = new Set([r.pelvis, ...r.limbs.flatMap((l) => [l.hip, l.knee, l.ankle])])
+  const upper = memory.filter((b) => !lower.has(b.j))
+  const pelvis = memory.find((b) => b.j === r.pelvis)!
+  const offset = new Quaternion()
   let trails: ReturnType<typeof slipstream> | undefined
   let last: ActionMove | undefined,
     prior: ActionMove | undefined,
@@ -216,10 +222,11 @@ export function streetPerformance(r: Body, id: number, bones: Bone[], live: Retu
     }
     if (grounded) groundBlend()
   }
-  // Free exploration uses a separate locomotion sampler. Blend the last
-  // landing frame into its advancing stride, also when the player stops.
+  // Blend a combat pose into locomotion. A hero landing has already
+  // transferred support to the walking rig on first contact.
   function resume(pose: 'idle' | 'run' | 'walk', t: number, motion: ActorMotion) {
     if (last === undefined || t < previous || t - previous > 15 || motion.performance) return false
+    if (last === 'land' && id < 3) return false
     if (!returning) {
       remember()
       returning = true
@@ -273,10 +280,36 @@ export function streetPerformance(r: Body, id: number, bones: Bone[], live: Retu
     lastX = root.position.x
     lastZ = root.position.z
     lastYaw = root.rotation.y
+    if (move === 'land' && id < 3) {
+      // Stay in locomotion during compression and recovery. Blending a
+      // complete snapshot at this point would drag both soles along the
+      // pavement for the full 180 ms of a running landing.
+      if (change) clear()
+      const speed = v.speed ?? 0
+      live(
+        speed < 0.25 ? 'idle' : speed > 3 ? 'run' : 'walk',
+        t,
+        { dt, speed, look, support: v.support },
+        { lead: mirror, first: change, progress, from: prior === 'jump' ? pelvis : undefined }
+      )
+      // Decay one signed offset from the old pose, not a fresh shortest
+      // arc every tick. A pumping arm can cross 180° during this blend.
+      const retain = 1 - ramp(0, 0.13, timer)
+      if (prior && retain > 0)
+        for (const { j, p, q } of upper) {
+          if (change) {
+            p.sub(j.position)
+            q.premultiply(offset.copy(j.quaternion).invert())
+          }
+          j.position.addScaledVector(p, retain)
+          j.quaternion.multiply(offset.identity().slerp(q, retain))
+        }
+      return
+    }
     const moving = gait(move)
     // Let the standard rig own travel, head tracking, and resets on dialogue
     // transitions. Cinematic action only overrides the named bones below.
-    live(move === 'run' ? move : 'idle', t, { dt, speed: moving ? v.speed : 0, look })
+    live(move === 'run' ? move : 'idle', t, { dt, speed: moving ? v.speed : 0, look }, undefined, !moving)
     if (!moving) {
       const flat = sample(frame, id, v, t / 60, release)
       shuffle(frame, v, dx, dz, mirror, reset)
@@ -291,7 +324,7 @@ export function streetPerformance(r: Body, id: number, bones: Bone[], live: Retu
       }
       if (face) {
         const shut = move === 'down' && progress > 0.135 && (v.ko || progress < 0.67)
-        eyes.scale.y = shut ? 0.041 : hurt(move) ? 0.42 : move === 'charge' ? 0.64 : 0.83
+        setLids(eyes, face, shut ? 0.041 : hurt(move) ? 0.42 : move === 'charge' ? 0.64 : 0.83)
         for (let i = 0; i < 2; i++) face.brows[i].rotation.z = (i ? 1 : -1) * (hurt(move) ? -0.13 : 0.11)
       }
       // The roots follow the head; the ends follow torso acceleration a

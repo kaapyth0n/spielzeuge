@@ -1,4 +1,8 @@
-import { features, handJoints } from './actors-expression'
+import { outer } from './body-coat'
+import { waist, trousers, shoes } from './body-trousers'
+import { tailoredArm } from './body-arm'
+import { principal } from './body-cut'
+import { features, handJoints, setLids } from './actors-expression'
 import { Bone, BufferGeometry, Group, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three'
 import { belt, boot, calf, costume, forearm, glove, sleeve, thigh } from './actors-costume'
 import { fabrics, streetCoat, streetHair, streetLimbs } from './actors-residents'
@@ -134,8 +138,13 @@ function humanoid(id: number, look?: number, street = false) {
     if (look !== undefined) {
       g.dye = new Map(uniforms[look].slice(1).map((tone, i) => [cast[id][2 + i], tone]))
     }
+    const hero = look === undefined && principal(id)
     g.at(pelvis)
-    if (look === undefined) {
+    if (hero) {
+      waist(g, id)
+      g.at(chest)
+      outer(g, id, body)
+    } else if (look === undefined) {
       belt(g, id)
       g.at(chest)
       costume(g, id)
@@ -155,8 +164,12 @@ function humanoid(id: number, look?: number, street = false) {
     }
     sculptHead(g, id, head, locks, eyes, pupils, face)
     if (look !== undefined) streetHair(g, id, look, locks)
-    for (const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } of limbs) {
-      if (look === undefined) {
+    for (const limb of limbs) {
+      const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } = limb
+      if (hero) {
+        tailoredArm(g, id, body, limb)
+        trousers(g, id, body, limb)
+      } else if (look === undefined) {
         g.at(shoulder)
         sleeve(g, id, s)
         g.at(elbow)
@@ -168,7 +181,8 @@ function humanoid(id: number, look?: number, street = false) {
         calf(g, id, s)
       } else streetLimbs(g, id, look, s, shoulder, elbow, wrist, hip, knee)
       g.at(ankle)
-      boot(g, id)
+      if (hero) shoes(g, id)
+      else boot(g, id)
       g.bindSeam(shoulder, chest, (y, x) => (y + 6 - s * x * 0.4) * 0.041)
       g.bindSeam(shoulder, elbow, (y) => (-y - 21) * 0.055)
       g.bindSeam(elbow, shoulder, (y) => (y + 8) * 0.043)
@@ -250,7 +264,7 @@ function humanoid(id: number, look?: number, street = false) {
       listening = pose === 'listen'
     const idle = pose === 'idle' || speaking || saluting || listening
     const phase = (((time + id * 41) % 217) + 217) % 217
-    eyes.scale.y = phase > 209 ? Math.max(0.07, Math.abs(phase - 213) / 4) : 1
+    setLids(eyes, face, phase > 209 ? Math.max(0.07, Math.abs(phase - 213) / 4) : 1)
 
     let y = 91.8 + 0.55 * breath,
       lean = 0,

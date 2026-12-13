@@ -210,6 +210,7 @@ export function encounter(scene: T.Scene) {
     const motion: ActionMotion = {
       dt,
       speed: g.speed,
+      support: leap.deck >= 0 ? floatAt(leap.deck, p.clock) : undefined,
       vy: leap.vy,
       reduced,
       air,
