@@ -4,7 +4,7 @@ import { makeSurge, stepSurge, fixedCount, colors, type Shift } from './surge-si
 import { RescueHUD } from './surge-chart'
 import { line } from './story'
 import { l, signs } from './surge-words'
-import { say, sound, externalRadio } from './ui'
+import { say, sound } from './ui'
 import { ShiftAudio } from './surge-audio'
 export { shiftHint, shiftManual } from './surge-words'
 
@@ -154,8 +154,7 @@ export function surge(setup: Setup): Run {
       }
       if (!preview) {
         hud.top(c, sim, width, lang)
-        if (sim.tick > 0 && !document.hidden)
-          audio.update(sim, externalRadio() ? undefined : sound.output, renderer?.step)
+        if (sim.tick > 0 && !document.hidden) audio.update(sim, sound.output, renderer?.step)
       }
       c.restore()
       c.canvas.dataset.layer = renderer ? 'webgl' : 'map'

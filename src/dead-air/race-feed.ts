@@ -3,6 +3,7 @@ import type { Race, Driver } from './races'
 import { drawDrive } from './race-drive'
 import { dashboard } from './race-overlay'
 import { MotorMix } from './race-motor'
+import { listener } from './race-hearing'
 import { Timelapse, type Mirage } from './race-lap'
 import type { createRaceView } from './race-view'
 
@@ -26,6 +27,7 @@ function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], riva
 export class Feed {
   lap = new Timelapse()
   private sound = new MotorMix()
+  private pilot?: Driver
   private current?: Race
   private slot?: number
   private stage?: View
@@ -42,6 +44,17 @@ export class Feed {
   }
   tick() {
     if (this.current) this.lap.tick(this.current)
+  }
+  listen(g: Game | { race: Race }, cd: number, out?: AudioNode, slot?: number) {
+    if (!out || !('race' in g) || ('result' in g && g.result) || (typeof document !== 'undefined' && document.hidden))
+      return this.quiet()
+    const race = g.race as Race
+    this.pilot = listener(race, slot, this.pilot)
+    this.sound.play(out, this.pilot, race, cd)
+  }
+  quiet() {
+    this.sound.stop()
+    this.pilot = undefined
   }
   draw(
     c: CanvasRenderingContext2D,
@@ -63,7 +76,7 @@ export class Feed {
       this.close()
       this.current = race
     }
-    if (!preview) this.sound.play(out, views[0], race, cd)
+    if (!preview) this.listen(g, cd, out, reel?.slot ?? this.slot)
     const rival = preview || reel ? undefined : this.lap.rival
     const cameras = race.relay && !reel ? views.map((p) => race.relay!.camera(race, p)) : views
     let ok = false
@@ -98,7 +111,7 @@ export class Feed {
     if (!preview && !reel) dashboard(c, race, views, lang, cd, rival)
   }
   close() {
-    this.sound.stop()
+    this.quiet()
     try {
       this.stage?.dispose()
     } catch {

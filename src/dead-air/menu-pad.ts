@@ -36,7 +36,14 @@ export class MenuPad {
   constructor(radio: Frequency) {
     this.radio = radio
   }
-  step(screen: string, playing: boolean, practice: boolean, back: () => void, pause: () => void) {
+  step(
+    screen: string,
+    playing: boolean,
+    practice: boolean,
+    back: () => void,
+    pause: () => void,
+    mixer?: (press: number) => void
+  ) {
     if (document.hidden) return
     let pad: Gamepad | undefined
     try {
@@ -64,6 +71,8 @@ export class MenuPad {
       this.previousScreen = screen
       this.focus = ''
     }
+    if (mixer) return mixer(pressed)
+    if (pressed & 256) return $('[data-action=radio]')?.click()
     if (!pressed || screen === 'world') return
     if (screen === 'play') {
       if (pressed & 512) return pause()

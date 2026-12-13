@@ -1,6 +1,10 @@
 import { rng, type Fx } from './engine'
 import { FinaleAudio, cinematic } from './finale-audio'
 
+import { StreetFoley } from './street-foley'
+import { Turntable, records, type RecordId } from './turntable'
+import type { Mixer, MusicPick, MixState, Fader } from './studio-mix'
+
 type Track = 'cruise' | 'battle' | 'night'
 type Scene = Track | 'off'
 type Note = [step: number, midi: number, length: number]
@@ -521,29 +525,97 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
       tone(out, t + 0.045, 103, 0.58, 0.36, { wave: 'triangle', to: 35, glide: 0.32 })
       break
     case 'coin':
-      tone(out, t, hz(79), 0.105, 0.15)
-      tone(out, t + 0.063, hz(84), 0.34, 0.12)
+      tone(out, t, hz(79), 0.105, 0.04)
+      tone(out, t + 0.063, hz(84), 0.34, 0.04)
       break
     case 'select':
-      tone(out, t, hz(71), 0.085, 0.118, { wave: 'triangle' })
-      tone(out, t + 0.048, hz(76), 0.111, 0.071)
+      play(out, kit.hat, t, 0.02, 0.4)
   }
 }
 
+const autoScore = { cruise: 'salt', night: 'platform', battle: 'redline' } as const
+const mixKey = 'dead-air.mix.1'
+function fade(node: GainNode | undefined, target: number, time = 0.025) {
+  if (!node) return
+  const p = node.gain,
+    t = node.context.currentTime
+  const before = p.value
+  p.cancelScheduledValues(t)
+  p.setValueAtTime(before, t)
+  p.setTargetAtTime(target, t, time)
+}
+const musicLevels: Record<Fader, number> = { effects: 100, score: 72, speech: 100 }
+/** Map 72% to .52 gain. Browser voice output has its own system gain. */
+function level(v: number) {
+  return (v / 100) ** 2
+}
+function protect(ctx: AudioContext) {
+  if (!ctx.createDynamicsCompressor) return ctx.destination
+  const limiter = ctx.createDynamicsCompressor()
+  limiter.threshold.value = -4
+  limiter.knee.value = 3
+  limiter.ratio.value = 18
+  limiter.attack.value = 0.002
+  limiter.release.value = 0.15
+  limiter.connect(ctx.destination)
+  return limiter
+}
+
 /** No automatic unlock. The caller owns gesture, visibility and mute policy. */
-export class Synth {
+export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'> {
   private ctx?: AudioContext
   private master?: GainNode
+  private voice?: GainNode
   private bed?: GainNode
+  private score?: GainNode
+  private meter?: AnalyserNode
+  private spectrum?: Uint8Array<ArrayBuffer>
   private finale = new FinaleAudio()
+  private street = new StreetFoley()
   private kit?: Kit
   private scene: Scene = 'off'
   private deck?: Deck
+  private live: Scene = 'off'
+  private pick: MusicPick = 'auto'
+  private levels = { ...musicLevels }
+  private station?: Turntable
+  private memory: Partial<Record<RecordId, number>> = {}
+  private unavailable = new Set<RecordId>()
   private last: Partial<Record<Fx, number>> = {}
+  private duckUntil = 0
+  private pending?: Scene
+  private switchTimer?: number
+  onChange?: () => void
 
+  constructor() {
+    try {
+      const data = JSON.parse(localStorage.getItem(mixKey) || '{}')
+      if (['auto', 'synth', 'off', ...Object.keys(records)].includes(data.pick)) this.pick = data.pick
+      for (const f of Object.keys(this.levels) as Fader[]) {
+        const v = data.levels?.[f]
+        if (Number.isInteger(v) && v >= 0 && v <= 100) this.levels[f] = v
+      }
+    } catch {
+      /* Private storage: these preferences remain in memory. */
+    }
+  }
+  private save() {
+    try {
+      localStorage.setItem(mixKey, JSON.stringify({ pick: this.pick, levels: this.levels }))
+    } catch {}
+  }
+  get hasEffects() {
+    return this.levels.effects > 0
+  }
+  get speech() {
+    return this.levels.speech / 100
+  }
   /** Scene effects may attach only to a context already unlocked by the UI. */
   get output(): AudioNode | undefined {
     return this.ctx?.state === 'running' ? this.master : undefined
+  }
+  get musicOutput(): AudioNode | undefined {
+    return this.output ? this.bed : undefined
   }
 
   start() {
@@ -552,14 +624,36 @@ export class Synth {
         const Audio =
           globalThis.AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
         if (!Audio) return
-        this.ctx = new Audio()
-        this.master = bus(this.ctx.destination, 0.39)
-        this.kit = drumKit(this.ctx)
-        this.bed = bus(this.master, 1)
-        this.finale.prime(this.ctx)
+        const ctx = (this.ctx = new Audio())
+        const sum = bus(protect(ctx), 0.39)
+        this.master = bus(sum, level(this.levels.effects))
+        this.kit = drumKit(ctx)
+        this.meter = ctx.createAnalyser?.()
+        if (this.meter) {
+          this.meter.fftSize = 2048
+          this.meter.smoothingTimeConstant = 0.72
+          this.meter.minDecibels = -85
+          this.meter.maxDecibels = -21
+          this.spectrum = new Uint8Array(this.meter.frequencyBinCount)
+          this.meter.connect(sum)
+        }
+        this.score = bus(this.meter ?? sum, level(this.levels.score))
+        this.voice = bus(this.score, 1)
+        this.bed = bus(this.voice, 1)
+        this.station = new Turntable(ctx, this.bed, this.memory, (failure) => {
+          if (ctx !== this.ctx) return
+          const song = this.desired()
+          if (failure && song) {
+            this.unavailable.add(song)
+            this.reconcile()
+          }
+          this.onChange?.()
+        })
+        this.finale.prime(ctx)
+        void this.street.prime(ctx)
       }
       if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
-      this.music(this.scene)
+      this.reconcile()
     } catch {
       this.stop()
     }
@@ -567,13 +661,19 @@ export class Synth {
 
   stop() {
     const ctx = this.ctx
+    clearTimeout(this.switchTimer)
+    if (this.pending) this.scene = this.pending
+    this.pending = undefined
     try {
       this.master?.disconnect()
+      this.score?.disconnect()
+      this.station?.close()
     } catch {
       /* The output may already be gone. */
     }
     try {
       this.deck?.fade()
+      this.street.reset()
     } catch {
       /* Audio is optional. */
     }
@@ -583,49 +683,142 @@ export class Synth {
       /* Already closed. */
     }
     this.ctx = this.kit = this.bed = this.master = this.deck = undefined
+    this.meter = this.spectrum = this.station = this.voice = this.score = undefined
+    this.live = 'off'
+    this.duckUntil = 0
+    this.unavailable.clear()
     this.last = {}
   }
 
-  music(scene: Scene) {
-    if (scene === this.scene && this.deck) return
-    this.scene = scene
+  private desired(): RecordId | undefined {
+    if (this.scene === 'off' || this.pick === 'off' || this.pick === 'synth') return
+    return this.pick === 'auto' ? autoScore[this.scene] : this.pick
+  }
+  private reconcile() {
+    if (!this.station || !this.bed || !this.kit) return
     try {
+      const desired = this.desired()
+      if (desired && this.levels.score && !this.unavailable.has(desired)) {
+        this.deck?.fade()
+        this.deck = undefined
+        this.live = 'off'
+        this.station.cue(desired, false, this.pick === 'auto')
+        return
+      }
+      if (this.station.key) this.station.close(true)
+      const live = this.pick === 'off' || !this.levels.score ? 'off' : this.scene
+      if (this.live === live) return
       this.deck?.fade()
       this.deck = undefined
-      if (scene !== 'off' && this.bed && this.kit) this.deck = new Deck(this.bed, this.kit, scene)
+      this.live = live
+      if (live !== 'off') this.deck = new Deck(this.bed, this.kit, live)
     } catch {
       /* Effects remain available if synthesis is unsupported. */
     }
   }
-
-  duck(seconds: number) {
-    if (!this.bed || !(seconds > 0)) return
+  music(scene: Scene, delay = 0) {
+    if (scene === this.pending) return
+    clearTimeout(this.switchTimer)
+    this.pending = undefined
+    if (scene === this.scene) return
+    if (delay && this.scene !== 'off' && scene !== 'off' && this.ctx) {
+      this.pending = scene
+      this.switchTimer = window.setTimeout(() => {
+        this.pending = undefined
+        this.music(scene)
+      }, delay)
+      return
+    }
+    this.scene = scene
+    this.reconcile()
+    this.onChange?.()
+  }
+  select(p: MusicPick) {
+    this.pick = p
+    this.save()
+    this.unavailable.clear()
+    this.reconcile()
+    this.onChange?.()
+  }
+  volume(f: Fader, value: number) {
+    if (!Number.isFinite(value)) return
+    const v = (this.levels[f] = Math.max(0, Math.min(100, Math.round(value))))
+    this.save()
+    if (f === 'effects') fade(this.master, level(v))
+    if (f === 'score') {
+      fade(this.score, level(v))
+      this.reconcile()
+      this.onChange?.()
+    }
+  }
+  seek(seconds: number) {
     try {
-      const t = this.bed.context.currentTime,
-        level = this.bed.gain
-      const value = level.value
-      level.cancelScheduledValues(t)
-      level.setValueAtTime(value, t)
-      level.setTargetAtTime(0.22, t, 0.026)
-      level.setTargetAtTime(1, t + seconds, 0.22)
+      this.station?.seek(seconds)
+    } catch {}
+  }
+  get playing(): MixState['playing'] {
+    if (this.scene === 'off') return 'tape'
+    if (!this.levels.score || this.pick === 'off') return 'off'
+    return this.station?.key ?? (this.live !== 'off' ? this.live : this.desired() ?? this.scene)
+  }
+  read(): MixState {
+    const meter = this.meter,
+      data = this.spectrum
+    let bands: number[] | undefined
+    if (meter && data && this.output) {
+      meter.getByteFrequencyData(data)
+      const scale = meter.fftSize / meter.context.sampleRate
+      let min = 1
+      bands = [65, 98, 148, 220, 330, 490, 730, 1080, 1800, 3250, 6200, 14000].map((freq) => {
+        const max = Math.min(data.length, Math.max(min + 1, Math.round(freq * scale)))
+        let peak = 0
+        for (let i = min; i < max; i++) peak = Math.max(peak, data[i])
+        min = max
+        return peak / 255
+      })
+    }
+    return {
+      pick: this.pick,
+      playing: this.playing,
+      muted: !this.ctx,
+      loading: !!this.station?.loading,
+      fallback: !!(this.desired() && this.live !== 'off'),
+      current: this.station?.position || 0,
+      duration: this.station?.duration || 0,
+      bands,
+      levels: { ...this.levels },
+    }
+  }
+
+  narration(active: boolean) {
+    fade(this.voice, active ? 0.41 : 1, active ? 0.06 : 0.22)
+    if (active && this.voice) this.voice.gain.setTargetAtTime(1, this.voice.context.currentTime + 16, 0.24)
+  }
+  duck(seconds: number) {
+    if (!this.hasEffects || !this.bed || !(seconds > 0)) return
+    try {
+      const t = this.bed.context.currentTime
+      this.duckUntil = Math.max(this.duckUntil, t + seconds)
+      fade(this.bed, 0.22, 0.026)
+      this.bed.gain.setTargetAtTime(1, this.duckUntil, 0.22)
     } catch {
       /* Optional on older audio engines. */
     }
   }
 
   fx(s: Fx) {
-    if (!this.master || !this.kit || !this.ctx || this.ctx.state !== 'running') return
+    if (!this.hasEffects || !this.master || !this.kit || !this.ctx || this.ctx.state !== 'running') return
     const t = this.ctx.currentTime
     if (t - (this.last[s] ?? -1) < gap[s]) return
     this.last[s] = t
     try {
       if (s === 'taps') this.duck(0.8)
-      if (s === 'rupture') this.duck(0.46)
+      if (s === 'rupture') this.duck(0.58)
       if (cinematic(s)) {
         if (s === 'knockout') this.duck(0.54)
-        else if (s === 'reactor') this.duck(0.62)
+        else if (s === 'reactor') this.duck(0.9)
         if (this.finale.trigger(this.master, s)) return
-      }
+      } else if (this.street.trigger(this.master, s, this.scene)) return
       effect(this.master, this.kit, s)
     } catch {
       /* Silent devices keep playing. */

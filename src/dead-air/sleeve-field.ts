@@ -6,7 +6,7 @@ import { nights } from './sleeve-stories'
 import { listens, approachSound, available } from './sleeve-locations'
 import { canCall, recordField } from './sleeve'
 import { call, fits, waitTime, greeting } from './sleeve-call'
-import { btn, icon, portrait, t, lang, fx, say, sound, externalRadio, radio } from './ui'
+import { btn, icon, portrait, t, lang, fx, say, sound } from './ui'
 import { fieldNote, Disc } from './sleeve-audio'
 import { drumKit } from './synth'
 
@@ -126,24 +126,23 @@ const songName = (id: number) =>
   id === 6 ? ticketTitle[lang] + ' · ' + takes[tape.ticket43 - 1][lang] : nights[id].name[lang]
 export function switchScore(id: number) {
   if (!score(id)) return
-  const resume = playing !== id || externalRadio()
+  const resume = playing !== id
   stopScore()
   if (resume) {
-    radio(false)
     playing = id
   }
   say((resume ? t('Кассета', 'Kassette', 'Tape') : t('Стоп', 'Stopp', 'Stop')) + ' · ' + songName(id))
 }
 export function tapeTrack(g: Tide) {
   const q = score(playing)
-  const output = sound.output
+  const output = sound.musicOutput
   if (
     !q ||
     !output ||
     g.battle.active ||
+    g.battle.outcome ||
     (g.loft?.roof === 3 && g.p.loft.quests === 15) ||
     g.p.radio.on ||
-    externalRadio() ||
     document.hidden
   ) {
     if (deck.playing) deck.stop()

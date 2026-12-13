@@ -57,7 +57,8 @@ export function clearMouse() {
 export function replayMouse(i: number) {
   if (!calls[i]) return
   clearMouse()
-  say(calls[i][lang])
+  say(calls[i][lang], 1.61)
+  sound.duck(1.65)
   const out = sound.output
   if (!out || document.hidden) return
   try {

@@ -14,6 +14,7 @@
     "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
     "test:dead-air-cast": "node scripts/dead-air-portraits.mjs && node scripts/dead-air-seams.mjs && node scripts/dead-air-stride.mjs && node scripts/dead-air-stride-landing.mjs && node scripts/dead-air-photo.mjs",
     "test:dead-air-aftermath": "node scripts/dead-air-ring-finale.mjs && node scripts/dead-air-aftershock.mjs && node scripts/dead-air-aftershock-ui.mjs && node scripts/dead-air-patrol.mjs && node scripts/dead-air-patrol-ui.mjs && node scripts/dead-air-quay-release.mjs && node scripts/dead-air-quay-view.mjs",
+    "test:dead-air-studio": "node scripts/dead-air-studio.mjs && node scripts/dead-air-player-ui.mjs && node scripts/dead-air-motors-audio.mjs && node scripts/dead-air-motors-ui.mjs && node scripts/dead-air-foley-meter.mjs && node scripts/dead-air-foley-live.mjs",
     "test:dead-air-signals": "node scripts/dead-air-directory.mjs && node scripts/dead-air-passengers.mjs && node scripts/dead-air-airwaves.mjs && node scripts/dead-air-signals.mjs && node scripts/dead-air-airwaves-ui.mjs && node scripts/dead-air-connections.mjs",
     "test:dead-air-port": "node scripts/dead-air-port.mjs && node scripts/dead-air-port-ui.mjs",
     "test:dead-air-investigation": "node scripts/dead-air-probe.mjs && node scripts/dead-air-probe-journey.mjs && node scripts/dead-air-investigation.mjs",

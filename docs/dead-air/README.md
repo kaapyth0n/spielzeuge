@@ -79,7 +79,7 @@ Your first claim grants 225 XP and 120 credits. Keep one charm active at a time.
 
 Pick **Car 07** on the title screen, on the city map or under Crew. The window seat is available before the first chapter. Choose one of six adults. The conversation can recall a previous reply, a walk or the barge. Promise how you will use a tape. Pick one of two sounds to trace its route through Port Aurora. Come within reach of the tape drone and press **E** or tap the action prompt. You keep the sound and earn 25 XP. Routes start outdoors with no job in progress.
 
-- A or B alone unlocks one ending each. To splice the two recordings into a third ending, use the mixer. Listen to the rhythm and repeat row A on B at the indicated offset, wrapping after step eight. At least one pad must be silent. You can use any bass, lead or drum rhythm. Record the mix to keep it. Play your saved tapes from the city map. The street mix yields to combat, the radio probe and Suno.
+- A or B alone unlocks one ending each. To splice the two recordings into a third ending, use the mixer. Listen to the rhythm and repeat row A on B at the indicated offset, wrapping after step eight. At least one pad must be silent. You can use any bass, lead or drum rhythm. Record the mix to keep it. Play your saved tapes from the city map. A personal tape yields to combat through the last impact, to the radio probe and to the rooftop projector. It takes priority over the station.
 - **Riff** restores a starting pattern. Tap a pad to toggle a note. **Undo** restores the last edit. Four speeds, two field tracks and an eight-bar progression play through the local synthesizer. **WAV** renders two passes and a tail in stereo at 44.1 kHz when offline audio is available. Sounds are synthesized. This feature does not use a microphone.
 - The game asks for confirmation before committing the ending. A broken promise can be repaired by recording both sounds together and sharing earphones. Choose friendship or romance to put the contact on call. Either relationship grants the same power. Use **Y** on the keyboard or the map to request help in the right situation. You can change contacts by revisiting the carriage. The six guests help with the bike, the escort, a delivery, flood water, integrity or a pursuit. They share a cooldown. Re-recording never awards more money for an ending.
 - In the illustrated meetings, play a short request on the synth or pay 50 ₡ for a gift. Listen to the example or display the steps. Friendship and romance have different replies. Breaking a promise affects support in the archive until you make amends.
@@ -139,12 +139,24 @@ Russian, German and English use the catalog preference. Browser speech is option
 
 ## Music and art
 
-The three original synth arrangements and the sound effects run locally in Web Audio. Click the FM strip or disc, choose a mix, press play in the official Suno player and minimize the player to listen during a match. Closing it restores the game score. A connection to Suno is required for these two optional embeds. They load only on request.
+Select **89.9 FM**, the disc, **N** or **Select** on the first controller. The first interaction enables audio. You can listen without a Suno account or a connection to Suno. On the desk, press **1**, **2** or **3** to keep one recording, **0** for automatic direction, **M** for the master speaker and **Esc** to close. On a controller use the D-pad, A, B, X and the shoulder buttons. Local action freezes while the desk is open. An online match continues with neutral input from the listener.
 
-- [Floodline 01](https://suno.com/song/68e94c34-a74b-4054-9663-295389c5a59e) and [Floodline 02](https://suno.com/song/2f56720b-1c71-45ee-b6a5-c566c83df141) were generated on Suno for personal, non-commercial use. No music files from Suno are bundled. See the [Suno terms](https://suno.com/terms) before commercial reuse.
+The station follows the story. It waits out brief encounters in the streets and brings in the fast cue immediately for the Warden and arcade. A manual selection overrides scene changes. Three records generated for this game on Suno Pro are streamed from the game server. Each keeps its own playhead during a visit. The club cut of Redline starts at the lift into its first full pulse. Choosing it yourself for the first time starts at the intro. The station mixes back before the silent tail.
+
+| Key | Record | Automatic scene |
+| --- | --- | --- |
+| 1 | [Salt on the Windshield](https://suno.com/song/c7800538-f792-4b60-a93a-8b9973713a2a) | The title, streets and open air |
+| 2 | [Platform Underwater](https://suno.com/song/a41fe73f-a5e1-4b70-8da5-16cd68f29371) | Conversations, interiors and Car 07 |
+| 3 | [Redline Ferry](https://suno.com/song/ebe0ed10-9718-4fae-b6c7-279ab2b36b62) | The arcade, races and longer fights |
+
+Set music, effects and speech individually. The speaker still cuts all three. Station choice and levels persist under `dead-air.mix.1`. The moving bars show the actual music bus before the shared master. Utterances run through browser speech synthesis and their own volume control. Music dips during narration and important rhythms. The three procedural arrangements are available under Synth and substitute for inaccessible music files. The old Floodline embeds are retired. They are outside this soundtrack.
+
 - The [moodboard](moodboard.html) opens locally with internet access for the linked previews. Source references are separate from the game's original images, animated sprites and 3D meshes.
 
 ## Development
+
+- `npm run test:dead-air-studio` checks actual samples before Web Audio output, scene and station changes, a blocked song, faders, seek and mute, the controller, city and race sound, and fast three-player event sequences. Use `ENGINE=webkit` to repeat in WebKit. Browser output samples establish digital signal levels only.
+- Regenerate the short original sound banks with `scripts/dead-air-foley.py` and `scripts/dead-air-street-foley.py`. Both use Python, NumPy, SciPy and FFmpeg.
 
 - `npm run test:dead-air-signals` covers the radio log, the three favours, boarding, the eight-beat desk, ticket 43 and friendship or romance across screens. Run with `ENGINE=webkit` for the other browser.
 

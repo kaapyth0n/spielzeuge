@@ -2,7 +2,7 @@ import { btn, t, lang, sound, portrait } from './ui'
 import { sites, counts, stopFor } from './port'
 import { calls, callFrom } from './port-stories'
 import { contacts } from './story'
-import { play, tone } from './synth'
+import { play, tone, bus } from './synth'
 import { bit, type Tide, type Port } from './tide'
 import './port-signals.css'
 
@@ -204,10 +204,23 @@ export function allCalls(g: Tide) {
 
 // Inharmonic cup, paper being flexed, and a hollow resin fishing float.
 // The physical gesture and radio replay share the same two strikes.
-export function strikeSign(id: number, beat: number, delay = 0) {
-  const out = sound.output
-  if (!out || document.hidden) return
+let rhythmBus: GainNode | undefined
+export function stopSign() {
+  if (!rhythmBus) return
   try {
+    rhythmBus.gain.setTargetAtTime(0, rhythmBus.context.currentTime, 0.009)
+  } catch {}
+  rhythmBus = undefined
+}
+export function strikeSign(id: number, beat: number, delay = 0) {
+  const source = sound.output
+  if (!source || document.hidden) return
+  try {
+    if (!beat || rhythmBus?.context !== source.context) {
+      stopSign()
+      rhythmBus = bus(source, 1)
+    }
+    const out = rhythmBus
     const ctx = out.context,
       t = ctx.currentTime + delay + 0.012
     const paper = id === 1
@@ -247,6 +260,7 @@ export function strikeSign(id: number, beat: number, delay = 0) {
   }
 }
 export function callSign(id: number, gap = id) {
+  sound.duck(0.35 + 0.5 * (gap + 1))
   strikeSign(id, 0)
   strikeSign(id, 1, (gap + 1) * 0.5)
 }

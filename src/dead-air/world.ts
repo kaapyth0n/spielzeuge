@@ -16,6 +16,7 @@ import {
   unlink,
 } from './ginger-link'
 import { pickRoof } from './loft-chart'
+import { gameButtons } from './controls'
 import { airMap, loftLink, loftStatus, postCard, postLog, skyPlan } from './loft-ui'
 import { post, routeHints, type Receipt } from './loft-mail'
 import { launch, roofs } from './loft-plan'
@@ -36,7 +37,7 @@ import {
 import { available } from './sleeve-locations'
 import { kitUpdate, kitHud } from './kit-ui'
 import { arrived, berth } from './port-reunion'
-import { fieldMusic, duck } from './ui'
+import { fieldMusic, duck, hush, cancelLine } from './ui'
 import { endMix } from './port-impact'
 import { buoy } from './port-leap'
 import {
@@ -63,7 +64,7 @@ import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
 import { contacts } from './story'
 import { passengers } from './port-passengers'
-import { strikeSign, callSign, routeLabel, passengerPage, allCalls } from './port-signals'
+import { strikeSign, callSign, stopSign, routeLabel, passengerPage, allCalls } from './port-signals'
 import { callFrom, eventFor, receiveCall } from './port-stories'
 import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
@@ -120,6 +121,7 @@ let enabled = false,
 let view: View, canvas: HTMLCanvasElement
 let camera: ReturnType<typeof darkroom> | undefined
 let take: Take | undefined
+let riderLine = ''
 let scene: Page = '',
   near = -1,
   site = -1,
@@ -196,7 +198,7 @@ function air() {
       shown = 0
       box.dataset.cue = ''
       if (cue.id === 30) callSign(0)
-      say(cue.line[lang])
+      say(cue.line[lang], cue.id === 30 ? 0.78 : 0)
       logLight()
       checkpoint()
     }
@@ -260,6 +262,8 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  cancelLine()
+  stopSign()
   if (scene === 'broadcast') {
     leaveDesk()
     scene = ''
@@ -299,7 +303,7 @@ export function fieldWin() {
     } catch {}
   }
 }
-function resetInput(preserveVelocity = !!camera, keepKeys = false) {
+export function resetInput(preserveVelocity = !!camera, keepKeys = false) {
   if (keepKeys) {
     pressed.delete('outer')
     pressed.delete('sprint')
@@ -375,6 +379,7 @@ function message() {
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
+  riderLine = ''
   padButtons = 0
   try {
     const active = Array.from(navigator.getGamepads()).find(Boolean)
@@ -561,7 +566,24 @@ function mapHtml() {
 function riderShot() {
   return !!view && from === 'talk' && site === rider && !bit(p.saved, rider)
 }
-function modal(next: Page, speak = true) {
+function playRider(phrase?: string) {
+  hush()
+  stopSign()
+  modal('rider', false)
+  const words = phrase || message()
+  const gap = reply >= 0 ? reply : rider
+  if (take && view) {
+    riderLine = words
+    duck(0.72 + (gap + 1) * 0.5 + 0.34)
+  } else {
+    callSign(rider, gap)
+    say(words, (gap + 1) * 0.5 + 0.34)
+  }
+}
+function modal(next: Page, speak = true, after = 0) {
+  if (next !== 'broadcast') cancelLine()
+  riderLine = ''
+  if (scene === 'rider' && next !== 'rider') stopSign()
   if (next === 'photo' && (!view || p.room || remote)) return
   if (scene === 'broadcast' && next !== 'broadcast') leaveDesk()
   const prior = camera
@@ -678,7 +700,7 @@ function modal(next: Page, speak = true) {
     if (view && take) repaint()
   }
   if (portraitLink && view) repaint()
-  if (speak) say(message())
+  if (speak) say(message(), after)
   checkpoint()
 }
 function interact() {
@@ -815,25 +837,21 @@ function command(raw: string, label = '') {
       if (scene !== 'rider') from = scene
       rider = i
       reply = -1
-      if (!riderShot()) callSign(rider)
-      modal('rider')
+      playRider()
       return
     case 'backrider':
       if (scene === 'rider') modal(from)
       return
     case 'taplisten':
       if (scene !== 'rider') return
-      if (!riderShot()) callSign(rider)
       if (reply !== rider) reply = -1
-      say(label)
-      modal('rider', false)
+      playRider(label)
       return
     case 'tapback':
       if (scene !== 'rider' || bit(p.knocks, rider) || i > 2) return
-      if (!riderShot()) callSign(rider, i)
       reply = i
       if (i === rider) p.knocks |= 1 << i
-      modal('rider')
+      playRider()
       return
     case 'lend':
       if (scene !== 'rider' || i !== rider || !bit(p.saved & p.knocks, i)) return
@@ -1129,8 +1147,12 @@ function command(raw: string, label = '') {
       const door = scene === 'talk' && site === 7
       const desk = scene === 'inspect' && p.room === 7 && furniture(game)?.id === 'mixer'
       if (scene !== 'broadcast' && !door && !desk) return
-      const spoken = pressDesk(game, i, (speak) => modal('broadcast', speak))
-      if (spoken) say(spoken)
+      let lead = 0
+      const spoken = pressDesk(game, i, (speak, after) => {
+        lead = after
+        modal('broadcast', speak, after)
+      })
+      if (spoken) say(spoken, lead)
       return
     }
   }
@@ -1213,7 +1235,7 @@ function pad() {
   try {
     const pad = Array.from(navigator.getGamepads()).find(Boolean)
     if (pad) {
-      const keys = pad.buttons.reduce((m, b, i) => (b.pressed ? m | (1 << i) : m), 0)
+      const keys = gameButtons(pad)
       const now = keys & ~padButtons
       padButtons = keys
       const axis = (i: number) => (Math.abs(pad.axes[i]) > 0.17 ? pad.axes[i] : 0)
@@ -1291,7 +1313,11 @@ export function runPort(elapsed: number) {
         const first = 0.72,
           second = first + ((reply >= 0 ? reply : rider) + 1) * 0.5
         if (take.elapsed < first && take.elapsed + take.dt >= first) strikeSign(rider, 0)
-        if (take.elapsed < second && take.elapsed + take.dt >= second) strikeSign(rider, 1)
+        if (take.elapsed < second && take.elapsed + take.dt >= second) {
+          strikeSign(rider, 1)
+          if (riderLine) say(riderLine, 0.34)
+          riderLine = ''
+        }
       }
       take.elapsed += take.dt
       repaint()
@@ -1525,7 +1551,8 @@ function refresh() {
   fieldMusic(
     game.battle.active || !!game.battle.outcome,
     !!p.room || p.below,
-    tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15)
+    tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15),
+    game.battle.pack === 3
   )
   streetStatus(game, set)
   kitUpdate(game)

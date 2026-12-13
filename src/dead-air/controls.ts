@@ -10,6 +10,25 @@ const calls = ['KeyC', 'KeyT', 'KeyY']
 const shift = () => document.querySelector('#shell.on-shift[data-screen=play]') !== null
 const keyboard = new Set<string>()
 const touch = new Map<number, number>()
+// Hold back a closing A/B until released. The next frame might be a live
+// match or an intercept, where that button means boost, attack, or call.
+const heldByMenu = new Map<number, number>()
+const pressedBits = (p: Gamepad) =>
+  p.buttons.slice(0, 16).reduce((bits, b, i) => (b.pressed ? bits | (1 << i) : bits), 0)
+export function releaseMenu() {
+  heldByMenu.clear()
+  try {
+    const first = Array.from(navigator.getGamepads()).find(Boolean)
+    if (first) heldByMenu.set(first.index, pressedBits(first))
+  } catch {}
+}
+export function gameButtons(p: Gamepad) {
+  const down = pressedBits(p)
+  const held = down & (heldByMenu.get(p.index) ?? 0)
+  if (held) heldByMenu.set(p.index, held)
+  else heldByMenu.delete(p.index)
+  return down & ~held
+}
 export function keys(count: number) {
   const first = [...touch.values()].reduce((a, b) => a | b, 0)
   const masks = bindings.map((row, i) =>
@@ -24,7 +43,8 @@ export function keys(count: number) {
     let i = Math.max(0, count - pads.length)
     for (const pad of pads) {
       if (!pad || i >= count) continue
-      const pressed = (k: number) => pad.buttons[k]?.pressed
+      const down = gameButtons(pad)
+      const pressed = (k: number) => down & (1 << k)
       masks[i++] |=
         (pressed(14) || pad.axes[0] < -0.35 ? L : 0) |
         (pressed(15) || pad.axes[0] > 0.35 ? R : 0) |

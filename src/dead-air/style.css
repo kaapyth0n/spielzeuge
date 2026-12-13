@@ -594,38 +594,14 @@ canvas {
 .score b {
   font-size: 24px;
 }
-#player:not(:empty):not([hidden]) {
-  position: absolute;
-  left: var(--pad);
-  bottom: 74px;
-  width: min(440px, 100% - var(--pad) * 2);
-  background: var(--ink);
-  border: 1px solid #695988;
-  z-index: 5;
-  box-shadow: 0 10px 36px #05011988;
-  max-height: 80%;
-  overflow: auto;
+.now .on-air {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
-#player > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px;
-}
-#player button {
-  padding: 8px;
-  font-size: 14px;
-  min-width: 34px;
-}
-#player strong {
-  font: 600 12px var(--mono);
-  flex: 1;
-  text-align: center;
-}
-iframe {
-  border: 0;
-  width: 100%;
-  display: block;
+.now .suno[hidden] {
+  display: none;
 }
 
 [data-screen='play'] #stage {
@@ -928,9 +904,6 @@ iframe {
   .invite .seat {
     margin: 0;
   }
-  #player:not(:empty):not([hidden]) {
-    bottom: 55px;
-  }
 }
 @media (orientation: landscape) and (max-height: 570px) {
   #bar {
@@ -1050,15 +1023,10 @@ iframe {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(currentColor 0 0) 0 0,
-    linear-gradient(currentColor 0 0) 100% 0,
-    linear-gradient(currentColor 0 0) 0 100%,
-    linear-gradient(currentColor 0 0) 100% 100%,
-    linear-gradient(currentColor 0 0) 0 0,
-    linear-gradient(currentColor 0 0) 100% 0,
-    linear-gradient(currentColor 0 0) 0 100%,
-    linear-gradient(currentColor 0 0) 100% 100%;
+  background: linear-gradient(currentColor 0 0) 0 0, linear-gradient(currentColor 0 0) 100% 0,
+    linear-gradient(currentColor 0 0) 0 100%, linear-gradient(currentColor 0 0) 100% 100%,
+    linear-gradient(currentColor 0 0) 0 0, linear-gradient(currentColor 0 0) 100% 0,
+    linear-gradient(currentColor 0 0) 0 100%, linear-gradient(currentColor 0 0) 100% 100%;
   background-size: 24% 2px, 24% 2px, 24% 2px, 24% 2px, 2px 27%, 2px 27%, 2px 27%, 2px 27%;
   background-repeat: no-repeat;
 }
@@ -1184,9 +1152,6 @@ iframe {
   border: 1px solid #fff7;
   padding: 5px;
   border-radius: 3px;
-}
-#player button[data-action='listen'] {
-  flex: 1;
 }
 [data-screen='play'] #bar {
   gap: 7px;
@@ -1607,40 +1572,102 @@ iframe {
   }
 }
 .moves-help {
-  display:grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-top: 1px solid #eacdfa64;
   padding-top: 12px;
-  color:#fff9eb;
-  gap:10px;
-  font-size:14px;
+  color: #fff9eb;
+  gap: 10px;
+  font-size: 14px;
 }
-.moves-help small {grid-column:1/-1;text-transform:none;letter-spacing:0;line-height:1.55}
-.ring-pick {display:flex;gap:7px;flex-wrap:wrap}
-.ring-pick button {min-height:31px;padding:5px 9px;color:var(--cyan);font-size:14px;flex:auto}
+.moves-help small {
+  grid-column: 1/-1;
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+.ring-pick {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ring-pick button {
+  min-height: 31px;
+  padding: 5px 9px;
+  color: var(--cyan);
+  font-size: 14px;
+  flex: auto;
+}
 .drills {
-  display:flex;
-  align-items:center;
-  gap:7px;
-  justify-content:center;
-  align-self:center;
-  width:min(920px,100%);
-  padding:0 6px;
-  color:#f6eeff;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: center;
+  align-self: center;
+  width: min(920px, 100%);
+  padding: 0 6px;
+  color: #f6eeff;
 }
-.drills > div {flex:1;text-align:center;line-height:1.34;font-size:14px;}
-.drills b {color:#ffd172;font-family:var(--face);display:block;text-transform:uppercase}
-.drills button {height:38px;min-width:34px;padding:6px; font-size:15px;}
-@media (max-width:520px) {
-  .moves-help {font-size:12px;gap:6px;}
-  .drills {gap:4px;}
-  .drills > div {font-size:13px;}
+.drills > div {
+  flex: 1;
+  text-align: center;
+  line-height: 1.34;
+  font-size: 14px;
 }
-@media (orientation:landscape) and (max-height:570px) {
-  .drills {height:40px;flex:none;padding:0 16px}
-  .drills > div {font-size:12px;}
-  .drills button {height:33px;}
-  .moves-help {font-size:13px;gap:4px;}
+.drills b {
+  color: #ffd172;
+  font-family: var(--face);
+  display: block;
+  text-transform: uppercase;
 }
-.score small {display:block;flex:1;font-family:inherit;text-transform:none;font-size:14px;letter-spacing:0;line-height:1.35;color:#e5e0ff;text-align:left;}
-@media (max-width:520px){.score small{font-size:12px;}}
+.drills button {
+  height: 38px;
+  min-width: 34px;
+  padding: 6px;
+  font-size: 15px;
+}
+@media (max-width: 520px) {
+  .moves-help {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .drills {
+    gap: 4px;
+  }
+  .drills > div {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  .drills {
+    height: 40px;
+    flex: none;
+    padding: 0 16px;
+  }
+  .drills > div {
+    font-size: 12px;
+  }
+  .drills button {
+    height: 33px;
+  }
+  .moves-help {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+.score small {
+  display: block;
+  flex: 1;
+  font-family: inherit;
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1.35;
+  color: #e5e0ff;
+  text-align: left;
+}
+@media (max-width: 520px) {
+  .score small {
+    font-size: 12px;
+  }
+}

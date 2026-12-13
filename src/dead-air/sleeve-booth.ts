@@ -11,7 +11,7 @@ import { sample } from './sleeve-field'
 import { Tracks } from './sleeve-audio'
 import { TapeDesk } from './sleeve-mix'
 import { listens } from './sleeve-locations'
-import { $, btn, icon, portrait, t, lang, fx, say, radio, sound, externalRadio } from './ui'
+import { $, btn, icon, portrait, t, lang, fx, say, sound } from './ui'
 import './sleeve.css'
 
 const s = tape.sleeve
@@ -396,7 +396,6 @@ export class NightBooth {
     this.before = this.page
     this.page = 'mix'
     this.desk.open(this.id, request)
-    radio(false)
   }
   private bond(n: number) {
     const was = tape.relations[this.id]
@@ -479,7 +478,6 @@ export class NightBooth {
       return false
     }
     if (this.mixing) {
-      if (act === 'spin' || act === 'guidebeat') radio(false)
       if (this.desk.action(act, i)) return true
     }
     const { q, id } = this
@@ -489,7 +487,6 @@ export class NightBooth {
         if (id !== 1 || !tape.purr) return false
         this.ticket = new Ticket()
         this.ticket.open()
-        radio(false)
         break
       case 'pledge':
         if (!q.pledge && [1, 2].includes(i)) {
@@ -606,7 +603,7 @@ export class NightBooth {
   }
   frame(dt: number) {
     this.desk.pulse()
-    this.rails.roll(this.quiet || externalRadio() || document.hidden ? undefined : sound.output)
+    this.rails.roll(this.quiet || document.hidden ? undefined : sound.output)
     if (this.stage && this.canvas) {
       try {
         if (!this.stage.step(dt, this.words, this.mood, this.shot)) this.unmountStage()

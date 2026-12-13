@@ -23,12 +23,13 @@ import {
   portAction,
   fieldWin,
   quitPort,
+  resetInput,
   runPort,
   type Exit,
 } from './world'
 import { LANG_LABEL } from '../languages'
 import { A, B, R, type Game, type Mode, type Result, type Setup } from './engine'
-import { bindControls, clearKeys, keys } from './controls'
+import { bindControls, clearKeys, releaseMenu, keys } from './controls'
 import { streets } from './streets'
 import { races, type Race } from './races'
 import { Feed } from './race-feed'
@@ -60,12 +61,12 @@ import {
   fx,
   changeLanguage,
   mute,
-  radio,
-  toggleRadio,
+  controlsForStudio,
 } from './ui'
 
 import { Frequency } from './frequency'
 import { MenuPad } from './menu-pad'
+import { studioPanel } from './studio-player'
 
 type Screen =
   | 'carriage'
@@ -197,7 +198,7 @@ const count = () => (session === 'story' || session === 'field' ? 1 : online() ?
 const scene = () =>
   ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end', 'carriage', 'crate'].includes(screen)
     ? 'night'
-    : screen === 'play' && !['side', 'drive', 'top'].includes(selected)
+    : screen === 'play'
     ? 'battle'
     : 'cruise'
 function controls(n: number) {
@@ -904,6 +905,7 @@ function depart(exit: Exit, i = 0) {
   }
 }
 function go(next: Screen, words = '') {
+  hideStereo()
   if (screen === 'home' && next !== 'home') frequency.close()
   if (next !== 'result') still.clear()
   if (next !== 'result' && next !== 'play') film.unload()
@@ -912,7 +914,7 @@ function go(next: Screen, words = '') {
   if (next !== 'play') {
     game?.dispose?.()
     game = undefined
-  } else if ($('#player iframe')) $('#player').hidden = true
+  }
   clearKeys()
   paused = false
   screen = next
@@ -1033,6 +1035,8 @@ function paint() {
   }
   if (ctx.canvas.width === 1280) ctx.scale(2, 2)
   game.draw(ctx, lang)
+  if (selected === 'side' || selected === 'top')
+    feed.listen(game, countdown, inGame() ? sound.output : undefined, wire.room?.slot)
   still.capture(game, selected, ctx.canvas)
   if (countdown > 0) {
     ctx.fillStyle = '#0c082598'
@@ -1052,7 +1056,12 @@ let lastFrame = 0,
 function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
-  menuPad.step(screen, inGame(), !!game?.dojo, back, pause)
+  const blocked = !!stereo
+  menuPad.step(screen, inGame(), !!game?.dojo, back, pause, stereo?.pad)
+  if ((blocked || stereo) && !online()) {
+    requestAnimationFrame(frame)
+    return
+  }
   if (screen === 'home') frequency.frame(elapsed / 1000)
   if (film.active) film.show(elapsed)
   else if (screen === 'world') runPort(elapsed)
@@ -1092,7 +1101,7 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 function publish() {
-  if (online() && inGame()) wire.input(keys(1)[0])
+  if (online() && inGame()) wire.input(stereo ? 0 : keys(1)[0])
 }
 function connect(joinCode?: string) {
   if (joining) return
@@ -1214,6 +1223,7 @@ function action(el: HTMLElement) {
   const act = raw.replace(/\d+$/, '')
   const i = Number(raw.slice(act.length))
   const label = el.innerText
+  if (stereo && !['lang', 'mute', 'full', 'radio', 'stop'].includes(act)) hideStereo()
   if (act !== 'mute') activate()
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
   if (screen === 'home' && frequency.action(act, i, render)) return
@@ -1228,7 +1238,7 @@ function action(el: HTMLElement) {
       if (quiet !== lounge.quiet) bar()
       return
     }
-    if (['mute', 'radio', 'listen'].includes(act)) lounge.suspend()
+    if (['mute', 'radio'].includes(act)) lounge.suspend()
   }
   switch (act) {
     case 'back':
@@ -1243,13 +1253,14 @@ function action(el: HTMLElement) {
       publish()
       changeLanguage()
       render()
-      if ($('#player iframe')) refreshPlayerLabels()
-      else if ($('#player [data-action=listen]')) radio(true)
+      if (stereo) {
+        hideStereo()
+        showStereo()
+      }
       say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':
       mute()
-      if ($('#player [data-action=listen]')) radio(true)
       bar()
       say(t('Звук включён', 'Ton an', 'Sound on'))
       break
@@ -1259,28 +1270,20 @@ function action(el: HTMLElement) {
       say(el.title)
       break
     case 'radio':
-      toggleRadio()
-      bar()
-      say('Floodline. Suno.')
-      break
-    case 'min':
-      $('#player').hidden = true
-      say(t('Свёрнуто', 'Minimiert', 'Minimized'))
-      break
-    case 'listen':
-      mute()
-      radio(true)
-      bar()
-      say('Floodline. Suno.')
-      break
-    case 'track':
-      radio(true, i)
-      say('Floodline ' + (i + 1))
+      if (stereo) hideStereo()
+      else {
+        showStereo()
+        say(
+          t(
+            'Студия. Музыка, эффекты и голос.',
+            'Studio. Musik, Effekte und Stimme.',
+            'Studio. Music, effects and voice.'
+          )
+        )
+      }
       break
     case 'stop':
-      radio(false)
-      bar()
-      say(t('Радио', 'Radio', 'Radio'))
+      hideStereo()
       break
     case 'crate':
       if (screen === 'home') session = 'local'
@@ -1567,9 +1570,29 @@ function action(el: HTMLElement) {
       break
   }
 }
-function refreshPlayerLabels() {
-  $('#player [data-action=min]').setAttribute('aria-label', t('Свернуть', 'Minimieren', 'Minimize'))
-  $('#player [data-action=stop]').setAttribute('aria-label', t('Закрыть', 'Schließen', 'Close'))
+let stereo: ReturnType<typeof studioPanel> | undefined
+function hideStereo() {
+  if (!stereo) return
+  stereo.dispose()
+  stereo = undefined
+  releaseMenu()
+  $('#player').hidden = true
+  clearKeys()
+  if (screen === 'world') resetInput()
+}
+function showStereo() {
+  if (screen === 'world') resetInput()
+  if (!online()) feed.quiet()
+  clearKeys()
+  film.suspend()
+  const host = $('#player')
+  host.dataset.online = String(online() && inGame())
+  host.hidden = false
+  stereo = studioPanel(
+    host,
+    controlsForStudio(hideStereo, () => action($('[data-action=mute]')))
+  )
+  publish()
 }
 shell.addEventListener('click', (event) => {
   const el = (event.target as Element).closest<HTMLElement>('[data-action]')
@@ -1585,21 +1608,32 @@ shell.addEventListener('input', (event) => {
       .slice(0, 5)
 })
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') {
-    if ($('#player iframe') && !$('#player').hidden) $('#player').hidden = true
-    else back()
+  if (stereo) return
+  if (
+    e.code === 'KeyN' &&
+    !e.repeat &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !(e.target as Element).matches?.('input,textarea,select,[contenteditable]')
+  ) {
+    e.preventDefault()
+    return $('[data-action=radio]')?.click()
   }
+  if (e.code === 'Escape') back()
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
   if (screen === 'carriage') lounge.key(e)
-  if (screen === 'home' && (!$('#player iframe') || $('#player').hidden)) frequency.key(e)
+  if (screen === 'home') frequency.key(e)
 })
-bindControls(inGame, publish)
+bindControls(() => !stereo && inGame(), publish)
 window.addEventListener('blur', () => {
   clearKeys()
   publish()
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    hideStereo()
+    feed.quiet()
     lounge.suspend()
     film.suspend()
     if (inGame() && !online()) pause()
@@ -1612,6 +1646,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', () => {
+  hideStereo()
   frequency.close()
   lounge.dispose()
   feed.close()

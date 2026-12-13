@@ -360,7 +360,7 @@ export function leaveDesk() {
 
 // All new actions are namespaced under the pre-existing cast command.
 // Narrow the accepted actions at each stage as well as disabling buttons.
-export function pressDesk(g: Tide, code: number, refresh: (speak: boolean) => void) {
+export function pressDesk(g: Tide, code: number, refresh: (speak: boolean, after: number) => void) {
   const a = g.p.airwaves
   const r = a.draft,
     sent = a.tapes[track]
@@ -408,7 +408,9 @@ export function pressDesk(g: Tide, code: number, refresh: (speak: boolean) => vo
     else if (play || screen === 'witness')
       hear(scope, screen === 'mix' ? 'monitor' : screen === 'air' ? 'send' : screen === 'reply' ? 'answer' : 'witness')
   }
-  refresh(id < 0 && code !== 5)
+  const lead =
+    !scope || record?.legacy ? 0 : id >= 0 || screen === 'check' ? 0.84 : play || screen === 'witness' ? 2.54 : 0
+  refresh(id < 0 && code !== 5, lead)
   if (id >= 0 && r) {
     const text = soundOf(id) + '. ' + beatsLabel() + ' ' + slotNumbers(r, id) + '. ' + warning(r)
     $('.af-notice').innerText = text

@@ -33,10 +33,21 @@ export class ToySpeech {
     synth.speak(priming)
   }
 
-  speak(word: string, lang: Lang): void {
+  speak(word: string, lang: Lang, volume = 1, speaking?: (active: boolean) => void): void {
     if (!this.ready) return
     const generation = ++this.generation
     const utterance = this.makeUtterance(word, lang)
+    utterance.volume = Math.max(0, Math.min(1, volume))
+    if (speaking) {
+      const ended = () => {
+        if (generation === this.generation) speaking(false)
+      }
+      utterance.addEventListener('start', () => {
+        if (generation === this.generation) speaking(true)
+      })
+      utterance.addEventListener('end', ended)
+      utterance.addEventListener('error', ended)
+    }
     this.hold(utterance)
 
     const play = (): void => {

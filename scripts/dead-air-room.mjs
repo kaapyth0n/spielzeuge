@@ -110,6 +110,19 @@ try {
   await mobile.waitForTimeout(2750) // Allow the on-screen countdown to finish.
   for (const bit of [16, 1, 2, 16]) await mobile.locator('[data-bit="' + bit + '"]').tap()
 
+  // A listener can operate a local mixer while the other two players race.
+  // Dismissing it must not send a spurious back, pause, or rematch.
+  await mobile.locator('#bar [data-action="radio"]').tap()
+  await mobile.locator('#player[data-online="true"] .sp-warning').waitFor()
+  await mobile.locator('#bar [data-action="mute"]').tap()
+  await mobile.locator('[data-pick="salt"]').tap()
+  await mobile.locator('.sp-title').filter({ hasText: 'Salt on the Windshield' }).waitFor()
+  await mobile.waitForFunction(() => Number(document.querySelector('.sp-seek').value) > 0)
+  assert.equal(await host.locator('#player').isVisible(), false)
+  assert.equal(await guest.locator('#player').isVisible(), false)
+  await mobile.locator('#player [data-action="stop"]').tap()
+  await screen(mobile, 'play')
+  await click(mobile, 'mute')
   const finishes = await all(async (p, i) => {
     await p.locator('#shell:not([data-screen="play"])').waitFor({ timeout: 105000 })
     assert.equal(await p.locator('#shell').getAttribute('data-screen'), 'result')
@@ -140,10 +153,13 @@ try {
   await click(host, 'next')
   await track(['Выше прилива', 'Über der Flut', 'High tide'])
   await start()
+  await guest.locator('#bar [data-action="radio"]').tap()
   await click(mobile, 'back')
   await screen(mobile, 'online')
   players.pop()
   await lobby(code, 2)
+  assert.ok(await guest.locator('#player').isHidden())
+  assert.ok(await guest.locator('#stage').evaluate((el) => !el.inert))
   await all(async (p, i) => {
     await p.locator('.invite').getByText(['Матч прерван', 'Spiel abgebrochen'][i]).waitFor()
   })

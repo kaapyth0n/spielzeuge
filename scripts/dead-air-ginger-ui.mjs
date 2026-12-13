@@ -205,8 +205,28 @@ async function check(base, lang, width, height, flat, missing = false) {
       await click('catlog')
       await page.locator('[data-action=catgift1]').waitFor()
     }
+    if (!missing) {
+      // The note starts first. Switching language during the intro must drop
+      // any pending narration, including one queued before the switch.
+      await page.evaluate(() => (window.voices.length = 0))
+      await click('catlisten1')
+      await click('lang')
+      await page.waitForTimeout(1670)
+      assert.ok(!(await page.evaluate(() => window.voices.some(([, s]) => /остановку|Haltestelle|stop/.test(s)))))
+      await click('lang')
+      await click('lang')
+    }
     await click('catlisten1')
-    if (!missing) assert.match(await page.evaluate(() => window.voices.at(-1)[1]), /остановку|Haltestelle|stop/)
+    if (!missing) {
+      // rAF belongs to the deterministic simulation above. Audio is wall time.
+      await page.waitForFunction(() => /остановку|Haltestelle|stop/.test(window.voices.at(-1)?.[1]), undefined, {
+        polling: 55,
+        timeout: 4000,
+      })
+      const [locale, text] = await page.evaluate(() => window.voices.at(-1))
+      assert.equal(locale.slice(0, 2), lang)
+      assert.match(text, /остановку|Haltestelle|stop/)
+    }
     await click('catgift1')
     if (!missing) {
       assert.equal((await profile()).purr, 2)

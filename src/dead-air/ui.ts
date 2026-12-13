@@ -1,6 +1,8 @@
 import { LANG_LABEL, loadLang, nextLang, saveLang } from '../languages'
 import { ToySpeech } from '../speech'
 import { Synth } from './synth'
+import { records } from './turntable'
+import type { Mixer } from './studio-mix'
 import type { Fx } from './engine'
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -40,23 +42,39 @@ export function portrait(id: number) {
 }
 export const sound = new Synth()
 let voice: ToySpeech | undefined
-let muted = false,
-  external = false
+let muted = false
 try {
   muted = localStorage.getItem('dead-air.mute') === '1'
 } catch {}
 try {
   voice = new ToySpeech()
 } catch {}
-function hush() {
+let waiting: number | undefined
+export function cancelLine() {
+  clearTimeout(waiting)
+  waiting = undefined
+}
+export function hush() {
+  cancelLine()
   try {
+    sound.narration(false)
     voice?.silence()
   } catch {}
 }
-export function say(text: string) {
-  if (text && !muted && !document.hidden)
+export function say(text: string, after = 0) {
+  cancelLine()
+  if (after > 0 && text && !muted && !document.hidden && sound.speech && sound.output && sound.hasEffects) {
+    hush()
+    const language = lang
+    waiting = window.setTimeout(() => {
+      if (lang === language) say(text)
+    }, after * 1000)
+    return
+  }
+  if (text && sound.speech && !muted && !document.hidden)
     try {
-      voice?.speak(text, lang)
+      sound.narration(false)
+      voice?.speak(text, lang, sound.speech, (active) => sound.narration(active))
     } catch {}
 }
 export function fx(s: Fx) {
@@ -76,7 +94,6 @@ export function activate() {
 export function stop() {
   hush()
   sound.stop()
-  if (external) radio(false)
 }
 export function changeLanguage() {
   hush()
@@ -96,29 +113,46 @@ export function mute() {
   if (muted) stop()
   else activate()
 }
-export function radio(on: boolean, track = 0) {
-  const player = $('#player')
-  external = on
-  if (!on) {
-    player.replaceChildren()
-    return
+export function controlsForStudio(close: () => void, toggle: () => void): Mixer {
+  return {
+    close,
+    mute: toggle,
+    read: () => ({ ...sound.read(), muted }),
+    select: (pick) => {
+      activate()
+      sound.select(pick)
+    },
+    seek: (at) => sound.seek(at),
+    volume: (id, v) => {
+      if (id === 'speech') hush()
+      sound.volume(id, v)
+    },
   }
-  if (muted) {
-    player.innerHTML =
-      '<div>' +
-      btn('listen', t('Включить звук', 'Ton an', 'Unmute') + ' · Suno') +
-      btn('stop', icon('cross'), '', `aria-label="${t('Закрыть', 'Schließen', 'Close')}"`) +
-      '</div>'
-    player.hidden = false
-    return
-  }
-  const id = ['68e94c34-a74b-4054-9663-295389c5a59e', '2f56720b-1c71-45ee-b6a5-c566c83df141'][track]
-  player.innerHTML = `<div>${btn('track0', '01', track ? '' : 'chosen')}${btn('track1', '02', track ? 'chosen' : '')}
-  <strong>FLOODLINE / SUNO</strong>${btn('min', '—', '', `aria-label="${t('Свернуть', 'Minimieren', 'Minimize')}"`)}
-  ${btn('stop', icon('cross'), '', `aria-label="${t('Закрыть', 'Schließen', 'Close')}"`)}</div>
-  <iframe title="Floodline · Suno" src="https://suno.com/embed/${id}" width="760" height="240" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`
-  player.hidden = false
 }
+function nowPlaying() {
+  const playing = sound.playing
+  if (playing === 'off') return t('Тишина', 'Stille', 'Silence')
+  if (playing === 'tape') return 'CAR 07 / MIX'
+  return {
+    night: 'After Hours',
+    battle: 'Hot Circuit',
+    cruise: 'Coastal Drive',
+    salt: records.salt.title,
+    platform: records.platform.title,
+    redline: records.redline.title,
+  }[playing]
+}
+function updateLabel() {
+  const target = $('#footer .now')
+  if (!target) return
+  const track = nowPlaying()
+  target.setAttribute('aria-label', t('Музыка', 'Musik', 'Music') + ' · ' + track)
+  const label = target.querySelector<HTMLElement>('.on-air')
+  if (label) label.textContent = track
+  const badge = target.querySelector<HTMLElement>('.suno')
+  if (badge) badge.hidden = !(sound.playing in records)
+}
+sound.onChange = updateLabel
 
 export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise' | 'off', online: boolean, paused: boolean) {
   document.documentElement.lang = lang
@@ -154,35 +188,25 @@ export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise' | 'o
   )}
   ${document.fullscreenEnabled ? iconButton('full', 'full', t('Во весь экран', 'Vollbild', 'Fullscreen')) : ''}
   </div>`
-  const track = external
-    ? 'FLOODLINE / SUNO'
-    : scene === 'off'
-    ? 'CAR 07 / MIX'
-    : scene === 'night'
-    ? 'AFTER HOURS'
-    : scene === 'battle'
-    ? 'HOT CIRCUIT'
-    : 'COASTAL DRIVE'
   const bars = Array.from({ length: 13 }, (_, i) => `<i style="--n:${((i * 53) % 9) + 3}"></i>`).join('')
   $('#footer').innerHTML = `${btn(
     'radio',
-    `<span class="meter" aria-hidden="true">${bars}</span> 89.9 FM <b>/</b> ${track} ${icon('disc')}${
-      external ? '' : '<span class="suno">SUNO</span>'
-    }`,
-    'now',
-    `aria-label="${t('Музыка', 'Musik', 'Music')} · ${track} · Suno"`
+    `<span class="meter" aria-hidden="true">${bars}</span> 89.9 FM <b>/</b> <span class="on-air"></span> ${icon(
+      'disc'
+    )}<span class="suno">SUNO</span>`,
+    'now'
   )}
   <span class="age">16+</span>`
   document.body.classList.toggle('muted', muted)
-  sound.music(external ? 'off' : scene)
+  const open = $('[data-action=radio]')
+  open.setAttribute('aria-keyshortcuts', 'N')
+  open.title = t('Музыка и звук', 'Musik und Ton', 'Music and sound') + ' · N'
+  if (screen !== 'world') sound.music(scene)
+  updateLabel()
 }
-export const externalRadio = () => external
-export function toggleRadio() {
-  if (external) $('#player').hidden = !$('#player').hidden
-  else radio(true)
-}
-
-// Keep an explicitly selected external station playing through combat.
-export function fieldMusic(fight: boolean, interior: boolean, tape = false) {
-  if (!external) sound.music(tape ? 'off' : fight ? 'battle' : interior ? 'night' : 'cruise')
+export function fieldMusic(fight: boolean, interior: boolean, tape = false, boss = false) {
+  sound.music(
+    tape ? 'off' : fight ? 'battle' : interior ? 'night' : 'cruise',
+    fight ? (boss ? 0 : 2200) : interior ? 450 : 260
+  )
 }

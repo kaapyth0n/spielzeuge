@@ -132,6 +132,16 @@ The final broadcast uses the same three rhythms. Its eight beats carry both the 
 
 **Recheck.** Five touch runs with near-continuous motion recorded 6.93–7.20 seconds of the opening call. In a separate fast interruption, reopening the diary, changing language and listening after a reload worked. The three routes were checked against 24 starting times each. Without a pulse, the first route had 15 clean runs instead of 11. The cinema had 14 clean runs with a pulse instead of 12. The dock retained its harder tuning. Simulations exercised 64 packed destination combinations, 18 staged arrivals, 15,360 mixer configurations and 149 broadcasts. Three approaches preserve a distinction between an old ending with incomplete history, a recording made now and a later Choir transmission. These are scripted tests, not evidence that a first-time player understands all the clues.
 
+## 14 · Three stations
+
+**Review.** The previous optional external player bypassed the game's audio graph, and changing scene retriggered the local arrangement. A dense three-player flight produced 23 events in one second. A single held note played too many roles. In a separate failure, a field cassette resumed over the Warden's last moments because the fight had ended before its conclusion had played. The council selected a local station with scene memory. One proposal would have loaded around 233 MB of decoded stereo for the three records. The version tested here streams at most two records during the handoff.
+
+**Changes.** Three Suno Pro instrumentals, separate remembered faders, a manual record lock, actual frequency levels, three optional synth arrangements and failure recovery. The station passes through the same master as the effects. Browser narration starts its own dip on the start event. It waits for the passenger's reply rhythm or Ginger's six piano notes. A new line, mute, a language change or leaving the scene drops stale speech. An escort can now hear the entire Warden release before a saved tape returns.
+
+The everyday effects bank has 58 takes across twelve actions, including a different touch for a switch and for a coin. Rapid bursts thin out and the loudest impact has room to decay. All three road views have a continuous engine that follows the local driver or a single listener in split screen. Motor tone, intake and wheels respond to load, terrain and speed. Traffic, rain, a moving motorcycle and individual footfalls take distance and cover into account.
+
+**Recheck.** On this Mac both WebKit and Chrome produced nonzero post-master samples after a gesture, a seek, a change of scene and a return from mute. Blocking the three recordings triggered the local fallback. Fading effects to zero left music playing. The desk fit six viewport sizes down to 320 × 568 and 568 × 320. A local relay race with three separate browser profiles continued while one passenger used the desk. All three clients saw the same scores of 8,809, 6,957 and 9,929. During a rematch a departing client returned the other two to the lobby and released the menu. Browser output and synthetic inputs leave physical speakers, installed narrator quality, touch hardware and interruption by phone calls untested.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -150,5 +160,5 @@ The final broadcast uses the same three rhythms. Its eight beats carry both the 
 | Vertical shooter | The early route decision changes the escort. The final threat is shared. | Compare success and damage for each barge and test a different last phase per route. |
 | Co-op | The shared city is a timed rescue. A host leaving ends the room. | Try separate devices on mixed connections, including recovery after a network interruption. |
 | Art and animation | The arcade has fewer pose samples than the street. Clothing is skinned and has no collision simulation. | Check hand contact in grapples, crowd visibility, silhouettes at 1× and long runs on a handheld. |
-| Sound and voices | Local synth and spatial effects work offline. Browser narration depends on installed voices. | Test speech intelligibility against the score on real speakers and headphones. |
+| Sound and voices | Streaming depends on local assets and browser playback policy. The installed narrator and the physical device affect intelligibility. | Test speech intelligibility against the score on real speakers and headphones. |
 | Distribution | Browser builds and automated input leave controller comfort, handheld thermals and store packaging untested. | Conduct unassisted sessions on physical hardware before defining a desktop release. |
