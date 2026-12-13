@@ -122,7 +122,7 @@ export function switchBox(s: Kit, x: number, y: number, z: number, c: Paint) {
   for (let i = 0; i < 6; i++)
     s.front(x + ((i % 3) - 1) * 0.059, y + 0.067 + Math.floor(i / 3) * 0.06, z + 0.044, 0.045, 0.04, ink)
 }
-function door(s: Kit, radio: boolean) {
+export function door(s: Kit, radio: boolean) {
   const paint = radio ? lead : wood
   const color = radio ? cold : gold
   s.box(0, 0, -0.061, 2.43, 3.16, 0.198, ink)

@@ -129,7 +129,7 @@ export class Warden {
       case 'wake':
       case 'stun':
       case 'wave':
-        this.target(g.p)
+        this.target(g.kit.lure ?? g.p)
         break
       case 'tell':
         this.phase('slam', this.chain ? 0.29 : 0.38)
@@ -149,7 +149,7 @@ export class Warden {
       }
       case 'recover':
         if (this.followUp) {
-          this.target(g.p, true)
+          this.target(g.kit.lure ?? g.p, true)
         } else {
           this.phase('wave', this.rage ? 2.72 : 2.08)
         }

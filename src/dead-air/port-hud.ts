@@ -1,4 +1,7 @@
+import {listens,onMap} from './sleeve-locations'
+import {tape} from './profile'
 import { streets, duelHud } from './port-strike-map'
+import { kitMap, kitGlass } from './kit-glass'
 import { layout, localOverlay } from './port-room-map'
 import { aerials } from './port-receiver'
 import { directions, destination } from './port-path'
@@ -128,6 +131,23 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   }
   streets(c, g, style)
   aerials(c, g, city)
+  if(!p.below&&!p.room){
+    for(const [id,q]of listens.entries()){
+      if(!onMap(p,q,p.course,g.scan,id,tape.sleeve.found))continue
+      const size=city?2.36:hud?1.18:1.55
+      c.save()
+      c.translate(q.x,q.z)
+      c.rotate(a)
+      c.fillStyle=p.course===10+id?'#66fff0':'#ffbb64'
+      c.strokeStyle='#100926'
+      c.lineWidth=size*.35
+      c.fillRect(-size,-size*.7,size*2,size*1.4)
+      c.strokeRect(-size,-size*.7,size*2,size*1.4)
+      c.fillStyle='#160c34'
+      for(const n of [-1,1])c.fillRect((n*.42-.23)*size,-.31*size,.46*size,.51*size)
+      c.restore()
+    }
+  }
   sites.forEach((s, i) => {
     if (!g.visible(i) || (s.secret && bit(p.found, i))) return
     const target = !g.p.course && g.destination === i,
@@ -146,6 +166,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.fillText(safe ? '✓' : s.glyph, 0, 0.2)
     c.restore()
   })
+  kitMap(c, g, style)
   for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
   arrow(c, '#fff', p.x, p.z, city ? 3.1 : hud ? 2.36 : 1.36, p.bearing)
   c.restore()
@@ -173,6 +194,7 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
   }
   c.clearRect(0, 0, w, h)
   if (p.room) return localOverlay(c, game, view, w, h)
+  kitGlass(c, game, view, w, h)
   duelHud(c, game, view, w, h)
   const target = game.destination
   const q = sites[target],

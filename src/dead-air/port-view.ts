@@ -1,3 +1,4 @@
+import { flyingRecords } from './sleeve-rig'
 import { lightTrail } from './port-velocity'
 import { barge } from './dredger-barge'
 import { arrived, berth } from './port-reunion'
@@ -87,6 +88,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const skirmish = encounter(scene)
   const pontoons = ferries(scene)
   const equipment = probeArt(scene)
+  const records = flyingRecords(scene)
   const rail = skyline(scene)
   const city = buildArchitecture(scene, blocks, props)
   const port = canal(),
@@ -163,6 +165,7 @@ export function createView(canvas: HTMLCanvasElement) {
       people.update(game)
       traffic.update(game)
       equipment.update(game)
+      records.update(game)
       pontoons(game, reduced)
       skirmish.update(game, dt, reduced, !!take)
       sentinel.update(t, dark, p, game.battle.boss, reduced, low, game.battle.pods)
@@ -352,6 +355,7 @@ export function createView(canvas: HTMLCanvasElement) {
       ferry?.dispose()
       sentinel.dispose()
       equipment.dispose()
+      records.dispose()
       people.dispose()
       for (const m of markers) m.dispose()
       city.dispose()

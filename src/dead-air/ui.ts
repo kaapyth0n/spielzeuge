@@ -117,7 +117,7 @@ export function radio(on: boolean, track = 0) {
   player.hidden = false
 }
 
-export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise', online: boolean, paused: boolean) {
+export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise' | 'off', online: boolean, paused: boolean) {
   document.documentElement.lang = lang
   const playing = screen === 'play'
   const home = screen === 'home'
@@ -153,6 +153,8 @@ export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise', onl
   </div>`
   const track = external
     ? 'FLOODLINE / SUNO'
+    : scene === 'off'
+    ? 'CAR 07 / MIX'
     : scene === 'night'
     ? 'AFTER HOURS'
     : scene === 'battle'
@@ -171,12 +173,13 @@ export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise', onl
   document.body.classList.toggle('muted', muted)
   sound.music(external ? 'off' : scene)
 }
+export const externalRadio = () => external
 export function toggleRadio() {
   if (external) $('#player').hidden = !$('#player').hidden
   else radio(true)
 }
 
 // Keep an explicitly selected external station playing through combat.
-export function fieldMusic(fight: boolean, interior: boolean) {
-  if (!external) sound.music(fight ? 'battle' : interior ? 'night' : 'cruise')
+export function fieldMusic(fight: boolean, interior: boolean, tape = false) {
+  if (!external) sound.music(tape ? 'off' : fight ? 'battle' : interior ? 'night' : 'cruise')
 }

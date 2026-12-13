@@ -1,6 +1,7 @@
 import type { Tide } from './tide'
 import type { View } from './port-hud'
-import { furnishings, labels, resident } from './port-indoors'
+import { venueObjective, venueTarget } from './room-stories'
+import { isHost, furnishings, labels, resident } from './port-indoors'
 import { roomBoxes } from './room-plan'
 import { contacts } from './story'
 import { lang, t, btn } from './ui'
@@ -8,20 +9,27 @@ import { sites } from './port'
 import { radioObjective } from './port-probe'
 
 export function roomName(g: Tide, id: string) {
-  return id === 'kira' || id === 'nika' ? contacts[resident(g)][0][lang] : labels[id][lang]
+  return isHost(id) ? contacts[resident(g)][0][lang] : labels[id][lang]
 }
 const symbol = ['●', '♫', '◆', '✦', '✦', '↓']
+const icon = (name: string, i: number) =>
+  name === 'starter' ? 'ϟ' : name === 'projector' ? '◉' : name === 'dispatch' || name === 'booth' ? '☎︎' : symbol[i]
 const pigment = ['#ff7398', '#73fff1', '#ffe588', '#efd5ff', '#efd5ff', '#f7a94a']
+export function roomObjective(g: Tide) {
+  return g.p.room === 1 || g.p.room === 8 ? venueObjective(g) : radioObjective(g.p.radio)
+}
 export function floorGuide(g: Tide) {
   const id = g.p.room
   if (!id) return ''
   return `<article class="pr-atlas">
     <div class="pr-map"><h2>${sites[id].name[lang]}</h2><canvas width="804" height="700" id="pr-big"></canvas></div>
-    <div class="pr-sites"><h3 data-voice>${radioObjective(g.p.radio)[lang]}</h3>
+    <div class="pr-sites"><h3 data-voice>${roomObjective(g)[lang]}</h3>
     ${furnishings[id]
-      .map((q, i) => `<span><b style="color:${pigment[i]}">${i + 1}　${symbol[i]}　${roomName(g, q.id)}</b></span>`)
+      .map(
+        (q, i) => `<span><b style="color:${pigment[i]}">${i + 1}　${icon(q.id, i)}　${roomName(g, q.id)}</b></span>`
+      )
       .join('')}
-    ${btn('manual', t('Настройка приёмника', 'Empfänger einstellen', 'Tuning the receiver'))}
+    ${id === 1 || id === 8 ? '' : btn('manual', t('Настройка приёмника', 'Empfänger einstellen', 'Tuning the receiver'))}
     ${btn('outside', labels.door[lang], 'hot')}
     </div>
   </article>`
@@ -41,8 +49,8 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.translate(w * 0.5, h * (style === 'flat' ? 0.525 : 0.5))
   c.scale(scale, scale)
   if (!city) c.rotate(-p.ra)
-  c.fillStyle = id === 7 ? '#241b44' : '#412339'
-  const stroke = id === 7 ? '#9081ce' : '#dc8e7c'
+  c.fillStyle = id === 8 ? '#153242' : id === 7 ? '#241b44' : '#412339'
+  const stroke = id === 8 ? '#5dced9' : id === 7 ? '#9081ce' : '#dc8e7c'
   c.lineWidth = 0.11
   c.strokeStyle = stroke
   c.fillRect(-7, -6, 14, 12)
@@ -71,10 +79,18 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.lineTo(-0.41, 0.44)
   c.fill()
   c.restore()
+  const target = venueTarget(g)
   furnishings[id].forEach((q, i) => {
     c.save()
     c.translate(q.x, q.z)
     if (!city) c.rotate(p.ra)
+    if (q.id === target) {
+      c.strokeStyle = '#ffe89b'
+      c.lineWidth = 0.11
+      c.beginPath()
+      c.arc(0, 0, 0.739, 0, Math.PI * 2)
+      c.stroke()
+    }
     c.fillStyle = pigment[i]
     c.beginPath()
     c.arc(0, 0, city ? 0.42 : 0.49, 0, Math.PI * 2)
@@ -84,7 +100,7 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.textBaseline = 'middle'
     c.font = '800 ' + Math.max(11, Math.floor(scale * 0.62)) + 'px sans-serif'
     c.fillStyle = '#100926'
-    c.fillText(city ? String(i + 1) : symbol[i], 0, 0)
+    c.fillText(city ? String(i + 1) : icon(q.id, i), 0, 0)
     c.restore()
   })
   c.restore()
@@ -92,8 +108,32 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
 export function localOverlay(c: C, game: Tide, view: View, w: number, h: number) {
   const { p } = game
   if (!p.room || !view) return
+  const target = venueTarget(game)
   furnishings[p.room].forEach((q, i) => {
     const coords = view.project(q, q.y + 0.24)
+    if (!coords && q.id === target) {
+      const dx = q.x - p.rx,
+        dz = q.z - p.rz
+      const side = dx * Math.cos(p.ra) + dz * Math.sin(p.ra)
+      const ahead = dx * Math.sin(p.ra) - dz * Math.cos(p.ra)
+      if (Math.hypot(dx, dz) > 1.94) {
+        c.save()
+        const direction = side > 0 ? 1 : -1
+        c.translate(direction > 0 ? w - 24 : 24, h * 0.484)
+        c.rotate(ahead < -0.9 ? direction * 0.66 : 0)
+        c.fillStyle = '#ffe89b'
+        c.strokeStyle = '#10091fd9'
+        c.lineWidth = 2
+        c.beginPath()
+        c.moveTo(direction * 9, 0)
+        c.lineTo(-direction * 5, -8)
+        c.lineTo(-direction * 5, 8)
+        c.closePath()
+        c.fill()
+        c.stroke()
+        c.restore()
+      }
+    }
     if (!coords || coords.y < 0.14 || coords.y > 0.83 || coords.x < 0.04 || coords.x > 0.96) return
     c.save()
     const size = w < 600 ? 10 : 12
@@ -109,7 +149,13 @@ export function localOverlay(c: C, game: Tide, view: View, w: number, h: number)
     c.font = '700 ' + (size + 1) + 'px sans-serif'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.fillText(symbol[i], 0, 1)
+    c.fillText(icon(q.id, i), 0, 1)
+    if (q.id === target) {
+      c.beginPath()
+      c.arc(0, 0, size + 4, 0, Math.PI * 2)
+      c.strokeStyle = '#ffe89b'
+      c.stroke()
+    }
     c.restore()
   })
 }

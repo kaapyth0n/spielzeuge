@@ -1,3 +1,4 @@
+import { listens } from './sleeve-locations'
 import { arrived, berth } from './port-reunion'
 import { gaps, pontoon } from './port-leap'
 import { packs } from './quay-types'
@@ -17,6 +18,11 @@ export function optional(g: Tide) {
           : line('Третье убежище', 'Dritte Zuflucht', 'Third refuge'),
     }
   if (p.escort >= 0) return
+  if (p.course >= 10 && p.course < 10 + listens.length)
+    return {
+      ...listens[p.course - 10],
+      skill: line('Ищи дрон с кассетой', 'Drohne mit Kassette suchen', 'Find the drone carrying a tape'),
+    }
   const i = p.course - 1
   const book = i < 4 ? packs[i] : gaps[i - 4]
   if (!book) return

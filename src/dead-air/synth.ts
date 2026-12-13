@@ -131,7 +131,7 @@ const tau = Math.PI * 2
 
 // Render a short stereo drum kit once per context. The snare tail is a
 // diffuse, abruptly gated wash behind three closely spaced bursts of noise.
-function drumKit(ctx: BaseAudioContext) {
+export function drumKit(ctx: BaseAudioContext) {
   const rand = rng(899)
   function sample(seconds: number, synth: (t: number, n: number, side: number) => number) {
     const buffer = ctx.createBuffer(2, Math.ceil(seconds * 32000), 32000)
@@ -183,7 +183,7 @@ export function bus(out: AudioNode, volume: number, pan = 0) {
   return gain
 }
 
-function play(out: AudioNode, buffer: AudioBuffer, t: number, volume: number, rate = 1) {
+export function play(out: AudioNode, buffer: AudioBuffer, t: number, volume: number, rate = 1) {
   const src = out.context.createBufferSource()
   src.buffer = buffer
   src.playbackRate.value = rate

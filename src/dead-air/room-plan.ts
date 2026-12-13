@@ -1,12 +1,35 @@
-export type RoomId = 7 | 9
+export type RoomId = 1 | 7 | 8 | 9
+export const isRoomId = (id: number): id is RoomId => id === 1 || id === 7 || id === 8 || id === 9
 export type RoomBox = { x: number; z: number; a: number; b: number; h: number }
 export type RoomSpot = {
   x: number
   y: number
   z: number
-  id: 'nika' | 'mixer' | 'tape' | 'kira' | 'jukebox' | 'ticket'
+  id:
+    | 'nika'
+    | 'mixer'
+    | 'tape'
+    | 'kira'
+    | 'jukebox'
+    | 'ticket'
+    | 'grom'
+    | 'projector'
+    | 'canister'
+    | 'vega'
+    | 'starter'
+    | 'helmet'
 }
 export const roomSpots = {
+  1: {
+    host: { id: 'grom', x: -2.42, z: -3.24, y: 1.88 },
+    main: { id: 'projector', x: 2.17, z: 1.74, y: 1.57 },
+    clue: { id: 'canister', x: -3.78, z: 2.38, y: 1.05 },
+  },
+  8: {
+    host: { id: 'vega', x: 3.26, z: -0.81, y: 1.88 },
+    main: { id: 'starter', x: -2.59, z: 0.69, y: 1.03 },
+    clue: { id: 'helmet', x: 4.29, z: 1.97, y: 1.27 },
+  },
   7: {
     host: { id: 'nika', x: -3.35, z: -2.5, y: 1.88 },
     main: { id: 'mixer', x: 0, z: -2.25, y: 1.12 },
@@ -25,6 +48,37 @@ function box(x: number, z: number, w: number, d: number, h: number): RoomBox {
   return { x, z, a: w * 0.5, b: d * 0.5, h }
 }
 export const roomBoxes: Record<RoomId, RoomBox[]> = {
+  1: [
+    box(0, -5.64, 13.97, 0.72, 5), // Screen and velvet curtains
+    box(-5.59, -4.76, 1.53, 1.1, 2.1), // House phone
+    box(5.58, -4.82, 1.81, 0.94, 2.3),
+    ...[-1, 1].flatMap((d) => [-1.42, 0.09].map((z) => box(d * 3.54, z, 4.35, 0.93, 1.21))),
+    box(2.17, 1.74, 1.06, 1.42, 2.33), // Mobile projector
+    box(-3.78, 2.38, 2.87, 1.12, 1.26),
+    box(-4.84, 5.25, 3.54, 1.3, 1.32),
+    box(4.82, 4.86, 3.63, 1.56, 1.34),
+    box(6.39, 2.6, 0.9, 1.94, 1.88),
+    box(-6.64, 0.15, 0.68, 6.08, 3.74),
+    box(6.64, 0.15, 0.68, 6.08, 3.74),
+  ],
+  8: [
+    // Tangent slices around the angled chassis and scissor lift.
+    box(-1.92, -1.23, 1.26, 2.66, 1.29),
+    box(-0.91, -1.63, 0.93, 2.91, 1.76),
+    box(0, -2.14, 0.91, 2.95, 1.84),
+    box(0.96, -2.68, 1.08, 2.96, 1.81),
+    box(2, -3.12, 1.12, 2.64, 1.47),
+    box(-2.59, 0.69, 1.09, 0.86, 1.31),
+    box(4.34, 1.94, 2.93, 1.14, 1.6),
+    box(6.42, 2.4, 1.16, 4.96, 2.57),
+    box(4.72, 5.36, 3.52, 1.19, 2.72),
+    box(-4.42, 3.64, 2.74, 1.17, 1.19),
+    box(-6.39, 2.25, 1.23, 6.21, 2.72),
+    box(-6.23, -3.09, 1.38, 3.74, 2.63),
+    box(-4.54, -5.46, 3.98, 1.1, 1.95),
+    box(4.64, -5.54, 3.58, 0.91, 2.73),
+    box(6.42, -3.13, 1.16, 5.12, 2.77),
+  ],
   7: [
     box(0, -2.36, 4.84, 1.56, 1.26), // desk
     box(-1.37, -1.92, 0.94, 0.33, 1.81), // microphone boom

@@ -1,3 +1,17 @@
+import {
+  switchScore,
+  tapeTrack,
+  stopScore,
+  nearestSong,
+  findSong,
+  objectCard,
+  crewMap,
+  helpCrew,
+  planSound,
+  repeatSong,
+} from './sleeve-field'
+import { available } from './sleeve-locations'
+import { kitUpdate, kitHud } from './kit-ui'
 import { arrived, berth } from './port-reunion'
 import { fieldMusic } from './ui'
 import { buoy } from './port-leap'
@@ -16,7 +30,8 @@ import './port-strike.css'
 import { memoryPhoto } from './port-machine'
 import { changeRoom, labels } from './port-indoors'
 import { propsFor } from './port-theatre'
-import { floorGuide } from './port-room-map'
+import { isRoomId } from './room-plan'
+import { floorGuide, roomObjective } from './port-room-map'
 import { readout, dial, handBook, recPanel } from './port-receiver'
 import { listen, radioToggle, tune, radioObjective } from './port-probe'
 import type { Take } from './port-stage'
@@ -49,8 +64,8 @@ import { directions, destination } from './port-path'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
-export type Exit = 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
-type Page = 'field' | 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
+export type Exit = 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
+type Page = 'sound' | 'field' | 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
 let enabled = false,
   ready = false,
   loading = false
@@ -140,11 +155,21 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  stopScore()
   checkpoint()
   enabled = false
   take = undefined
   resetInput()
   streetAudio(undefined)
+}
+export const meetStatus = () => ({ walk: p.memories, answers: p.answers, vera: p.berth, available: available(game) })
+export function locateRecord(i: number) {
+  if (!planSound(game, i)) return false
+  scene = ''
+  try {
+    localStorage.setItem(PORT_SAVE, JSON.stringify(p))
+  } catch {}
+  return true
 }
 export const partner = () => game.p.out
 export const strollLabel = (id: number) => inviteWalk(game, id)
@@ -211,6 +236,7 @@ export function portMarkup() {
  <div id="pr-speed" hidden><i id="pr-velocity"></i> <small>${t('км/ч', 'km/h', 'km/h')}</small></div>
  <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
  ${shortcuts()}
+ ${kitHud()}
  <div class="pr-keys">
  ${button('guide', 'H', guide())}
  ${button('mount', 'B', mount())}
@@ -376,6 +402,7 @@ function mapHtml() {
      : ''
  }
  ${arrived(p) && (!p.berth || (p.berth === 1 && p.escort >= 0)) ? btn('path8', berth.name[lang], 'hot') : ''}
+ ${crewMap(game)}
  ${btn('field', fieldLabel(), 'pr-wave-log')}
  <button type="button" class="pr-wave-log" data-action="manual"><span>FM　89.9 <b>${
    radioObjective(p.radio)[lang]
@@ -401,7 +428,9 @@ function modal(next: Page, speak = true) {
         'pr-close',
         'aria-label="' + closeLabel() + '"'
       )}${
-        scene === 'field'
+        scene === 'sound'
+          ? objectCard()
+          : scene === 'field'
           ? fieldBook(game)
           : scene === 'map'
           ? mapHtml()
@@ -457,6 +486,10 @@ function modal(next: Page, speak = true) {
   checkpoint()
 }
 function interact() {
+  if (findSong(game)) {
+    modal('sound')
+    return
+  }
   const prop = things.interact()
   if (prop === 'outside') {
     pitch = 0
@@ -486,6 +519,10 @@ export function portAction(raw: string, label: string) {
   if (
     [
       'closeport',
+      'crate',
+      'crewcall',
+      'untrack',
+      'sample',
       'manual',
       'field',
       'outside',
@@ -505,7 +542,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(pick|path|date|way|job|cast|train|memory)\d+$/.test(raw)
+    /^(pick|path|date|carriage|trackscore|way|job|cast|train|memory)\d+$/.test(raw)
   ) {
     command(raw, label)
     return true
@@ -517,6 +554,23 @@ function command(raw: string, label = '') {
     i = Number(raw.slice(act.length))
   if (act !== 'sprint') fx('select')
   switch (act) {
+    case 'trackscore':
+      switchScore(i)
+      modal('', false)
+      refresh()
+      return
+    case 'sample':
+      repeatSong()
+      return
+    case 'untrack':
+      if (p.course >= 10) p.course = 0
+      modal('')
+      return
+    case 'crewcall':
+      helpCrew(game)
+      if (scene) modal('', false)
+      else checkpoint()
+      return
     case 'path':
       if (i === 8 && arrived(p)) p.course = 9
       else if (i === 7) p.course = 0
@@ -558,7 +612,7 @@ function command(raw: string, label = '') {
       else listen(game, act === 'ping')
       break
     case 'inside':
-      if ((site === 7 || site === 9) && changeRoom(game, site)) {
+      if (isRoomId(site) && changeRoom(game, site)) {
         pitch = 0
         modal('', false)
         refresh()
@@ -613,6 +667,8 @@ function command(raw: string, label = '') {
       if (game.leap.elevated) return
       interact()
       return
+    case 'carriage':
+    case 'crate':
     case 'date':
     case 'mods':
     case 'people':
@@ -697,6 +753,7 @@ const bindings: Record<string, string> = {
   KeyZ: 'dialdown',
   KeyX: 'dialup',
   KeyE: 'interact',
+  KeyY: 'crewcall',
   KeyM: 'map',
   KeyB: 'mount',
   KeyH: 'guide',
@@ -954,14 +1011,16 @@ function refresh() {
         ? labels.tape[lang]
         : p.room === 9 && !p.radio.relay && !(p.radio.clues & 32)
         ? labels.ticket[lang]
-        : radioObjective(p.radio)[lang]
+        : roomObjective(game)[lang]
   }
   set('#pr-tip', tip)
   $('[data-port=mount]').hidden = p.below && p.escort < 0
   near = game.nearest()
   const prop = game.leap.elevated || game.battle.active ? undefined : things.nearby()
-  $('.pr-use').hidden = !prop && near < 0
-  if (prop) set('.pr-use span', prop.label)
+  const sample = nearestSong(game)
+  $('.pr-use').hidden = !sample && !prop && near < 0
+  if (sample) set('.pr-use span', sample)
+  else if (prop) set('.pr-use span', prop.label)
   else if (near >= 0) set('.pr-use span', sites[near].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01
@@ -986,7 +1045,8 @@ function refresh() {
   set('.pr-alert', msg)
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
-  fieldMusic(game.battle.active, !!p.room || p.below)
+  fieldMusic(game.battle.active, !!p.room || p.below, tapeTrack(game))
   streetStatus(game, set)
+  kitUpdate(game)
   air()
 }

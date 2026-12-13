@@ -53,7 +53,7 @@ function city() {
 }
 
 export function portWindow(root: T.Group, id: RoomId, clocks: Clocks) {
-  const radio = id === 7
+  const radio = id === 7 || id === 8
   const w = radio ? 11.62 : 10.18,
     h = radio ? 3.24 : 2.26
   const map = city()

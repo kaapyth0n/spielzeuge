@@ -54,6 +54,16 @@ Fight poses snapped between a few frames. Most attacks boiled down to a single b
 - The run now has roof drones to carry and a charged counterpulse. Flight has two cargo routes to defend. Pilots can trade firing time for a rescue. A team using rescues and splitting across contacts cleared all 18 trials in each mode with delayed steering and occasional wrong decisions. One active player with two idle partners managed 0/18 on the causeway and 3/18 in flight. Dedicated tests cover 108 escort runs, individual statistics and credit limits. Silhouettes can still coincide at identical positions.
 - Chromium and WebKit checked real game controls and translated results. Rendering and audio are optional. These pilots measure repeatability and detect missing tactics. Difficulty for a new human player remains an open question.
 
+## 06 · The last express
+
+In the archive, the six dates used a common rejection line. An incorrect response was an invitation to guess again. Spending credits almost always settled the question. Walking the streets with someone and choosing a build had little bearing on a new meeting.
+
+- Six seated conversations use live faces, eye lines, shoulder and hand poses, rain on glass and a personal prop on the table. The composition can move from a wide shot to a keepsake without reloading the scene. When a graphics context is unavailable the illustrated meeting remains playable. A phone in landscape used to hide a decorative label that had become the entry button. Moved the button into free horizontal space and retested the flow down to 320 × 640.
+- Twelve unique field sounds link meetings to actual city coordinates, map lines, experience, permanent tape choices and six situational assists. The early version of the mixer awarded the third choice for loading a preset. Each character now asks for an echo at a different interval. An exhaustive check of 65,536 pairs per character covers all rotations, rests and accidental matches. Separately tested the two promises against all three endings for six people, broken promises, one-time payouts in the UI and the cooldown rules.
+- The music editor uses live scheduling and a separate offline render. A recorded 124 BPM tape returned 5,656,796 bytes, distinct left and right channels and a peak below full scale. These measurements do not check speakers or whether someone enjoys listening to a mix. The two field syllables in Vega’s tape are synthetic vowel sounds. The voices in the text are narrated by the device.
+- The garage and cinema share a story across two physical rooms. Each room supports exploring the evidence, trying out alternatives, a lasting choice, and a telephone. The simulation tests all four outcomes in either order. A third-person player can reach both without an arcade clear.
+- The equipment test follows a running escort on a fixed route. With a winch the largest gap to the group fell from 20 m to 3.92 m. The trip changed from 10.47 s to 8.28 s and used more stamina. A defensive loadout left 54 health against three strikes with only a mirror, 86 using phase early and 100 with parry, reflection and a timed phase. The tests agree across 30, 60 and 120 Hz. There are 27 combinations including the stock kit. The city bonuses stay out of multiplayer.
+
 ## What to challenge next
 
 | Area | Failure to look for |

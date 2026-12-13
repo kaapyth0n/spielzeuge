@@ -75,7 +75,7 @@ export class Player {
   }
   hurt(g: Tide, source: Point, damage: number, kind: QuayThreat['kind']) {
     const h = this.unit
-    if (h.dodge > 0 || h.resist > 0 || h.hp <= 0) return
+    if (h.dodge > 0 || h.resist > 0 || h.hp <= 0 || g.kit.evade > 0) return
     const front = inArc(h, h.yaw, source, 3.8)
     const guardable = kind === 'rush' || kind === 'jab' || kind === 'heavy'
     if (guardable && h.perfect > 0 && this.guarding) {
@@ -89,6 +89,14 @@ export class Player {
       g.stamina = Math.min(100, g.stamina + 22)
       h.yaw = facing(h, source)
       pose(h, 'parry', 0.21)
+      return
+    }
+    // A precise parry above keeps the mirror for the next contact. The
+    // automatic catch does not award the manual parry's free counter.
+    if (kind !== 'wave' && g.kit.reflect(g)) {
+      if (guardable || kind === 'sweep') this.squad.parry(source as Unit)
+      h.resist = 0.19
+      this.emit('block', h.key, h)
       return
     }
     const blocked = this.guarding && front && guardable

@@ -265,14 +265,15 @@ export class Squad {
       })
   }
   private approach(g: Tide, a: Unit, h: Unit, dt: number) {
-    const d = dist(a, h),
-      yaw = facing(a, h),
+    const aim = g.kit.bait(g, a, h) ?? h
+    const d = dist(a, aim),
+      yaw = facing(a, aim),
       wall = a.role === 'wall',
       echo = a.role === 'echo'
     a.yaw = turn(a.yaw, yaw, 1 - Math.exp(-dt * 12))
     const gap = wall ? 2.45 : echo ? 2.98 : 2.04
     const rush = a.role === 'rush' && d > 2.42 && d < 4.96 && a.count % 3 !== 2
-    if (!a.cool && !this.reserve && (d < gap || rush) && lineOfSight(a, h)) {
+    if (!a.cool && !this.reserve && (d < gap || rush) && lineOfSight(a, aim)) {
       a.yaw = yaw
       this.start(a, wall ? 'heavy' : echo ? 'sweep' : rush ? 'rush' : 'jab')
       return

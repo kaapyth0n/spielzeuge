@@ -2,11 +2,19 @@ import type { Tide } from './tide'
 import { bit, cells, relays } from './tide'
 import { sites } from './port'
 import { line, type Text } from './story'
+import { venueCue, isVenue } from './room-stories'
 import { labels } from './port-indoors'
 
-export type Cue = { person: number; title: Text; line: Text; choices: { key: string; label: Text }[] }
-export const isDetail = (id: string) => ['power', 'picture', 'letter', 'cup'].includes(id)
+export type Cue = {
+  preview?: number
+  person: number
+  title: Text
+  line: Text
+  choices: { key: string; label: Text }[]
+}
+export const isDetail = (id: string) => isVenue(id) || ['power', 'picture', 'letter', 'cup'].includes(id)
 export function detail(g: Tide, id: string, action = ''): Cue {
+  if (isVenue(id)) return venueCue(g, id, action)
   const { p } = g
   const title = labels[id]
   const choices: Cue['choices'] = []
@@ -152,7 +160,11 @@ export function detail(g: Tide, id: string, action = ''): Cue {
     }
     option(
       'mast',
-      line('Сделать мачту · защита от прилива', 'Mast bauen · Schutz vor Flut', 'Make a mast · protection from surges')
+      line(
+        'Сделать мачту · защита от прилива',
+        'Mast bauen · Schutz vor Flut',
+        'Make a mast · protection from surges'
+      )
     )
   }
   return tell(

@@ -170,6 +170,10 @@ export function atSite(g: Tide, id: number) {
       'inside',
       id === 7
         ? t('Войти в студию', 'Ins Studio gehen', 'Enter the studio')
+        : id === 1
+        ? t('Войти в кинозал', 'In den Kinosaal gehen', 'Enter the auditorium')
+        : id === 8
+        ? t('Войти в бокс', 'In die Garage gehen', 'Enter the garage')
         : t('Зайти в «Соль»', 'In den Imbiss gehen', 'Enter Salt'),
       true
     )

@@ -1,9 +1,10 @@
 import { berth } from './port-reunion'
+import { StreetKit } from './kit-control'
 import { Leap } from './port-leap'
 import { Quay, packs, type QuayEvent } from './quay'
 import { radioTick } from './port-probe-scan'
 import { roomStep, type InteriorId } from './port-indoors'
-import { roomOpen } from './room-plan'
+import { isRoomId, roomOpen } from './room-plan'
 import { readRadioSave } from './port-probe-state'
 import {
   unpark,
@@ -71,6 +72,7 @@ export const fresh = () => ({
   entered: 0,
   wired: 0,
   keepsakes: 0,
+  props: 0,
   berth: 0,
   course: 0,
   victory: 0,
@@ -78,13 +80,13 @@ export const fresh = () => ({
   radio: readRadioSave(undefined),
 })
 export type Port = ReturnType<typeof fresh>
-export type Crew = { hero: number; gear: number[]; relations: number[]; cash: number; xp: number }
+export type Crew = { hero: number; gear: number[]; relations: number[]; cash: number; xp: number; kit?: number }
 export function readPort(): Port {
   const p = fresh()
   try {
     const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
     obj.radio = readRadioSave(obj.radio)
-    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 9 || obj.course === 8) obj.course = 0
+    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 21 || obj.course === 8) obj.course = 0
     if (!Number.isInteger(obj.berth) || obj.berth < 0 || obj.berth > 2 || !obj.radio.vera || !(obj.victory & 8))
       obj.berth = 0
     if (
@@ -103,7 +105,7 @@ export function readPort(): Port {
       return p
     if (obj.room) {
       if (
-        (obj.room !== 7 && obj.room !== 9) ||
+        !isRoomId(obj.room) ||
         obj.below ||
         obj.out >= 0 ||
         obj.train >= 0 ||
@@ -210,6 +212,7 @@ export class Tide {
   crew: Crew
   inform: (note: Notice) => void
   leap = new Leap()
+  kit = new StreetKit()
   battle = new Quay((e) => this.record(e))
   events: (QuayEvent & { time: number })[] = []
   private bursting = false
@@ -224,6 +227,7 @@ export class Tide {
   sprint = false
   lean = 0
   bank = 0
+  companionTide=0
   overdrive = 0
   impact = 0
   cameraFree = 0
@@ -241,11 +245,13 @@ export class Tide {
     this.p = p
     this.crew = crew
     this.inform = inform
+    this.kit.sync(this)
     for (const g of this.guards) Object.assign(g, patrol(g.id, p.clock))
     if ((p.escort >= 0 || p.out >= 0) && !p.van.length) p.van.push(pt(p.x, p.z))
   }
   private record(e: QuayEvent) {
     const p = this.p
+    if (e.kind === 'parry') this.kit.add(2)
     this.events.push({ ...e, time: p.clock })
     if (this.events.length > 52) this.events.shift()
     if (e.kind === 'start') {
@@ -314,6 +320,7 @@ export class Tide {
     }
   }
   private recover() {
+    this.kit.clear()
     const p = this.p,
       refuge = this.active(4) && p.z < 0 ? sites[4] : pt(0, 58)
     this.abandon()
@@ -365,7 +372,11 @@ export class Tide {
     return true
   }
   get inWater() {
-    return this.p.below && (this.flooded(this.p) || (this.tail && this.flooded(this.tail)))
+    if (this.p.clock < this.companionTide || !this.p.below) return false
+    return (
+      (!this.kit.protectedWater(this) && this.flooded(this.p)) ||
+      (this.tail && !this.kit.protectedWater(this, true) && this.flooded(this.tail))
+    )
   }
   get circuit() {
     return pumps.filter((id) => this.active(id)).length
@@ -374,6 +385,7 @@ export class Tide {
     const p = this.p
     if (p.out >= 0 || !stations.includes(i) || this.range > 8 || p.job >= 0 || p.train >= 0) return
     p.below = !p.below
+    this.kit.sync(this)
     p.ride = false
     p.x = sites[i].x
     p.z = sites[i].z
@@ -452,6 +464,7 @@ export class Tide {
       this.damage = 5
       if (p.integrity <= 0) {
         const station = stations.reduce((a, b) => (dist(p, sites[a]) < dist(p, sites[b]) ? a : b))
+        this.kit.clear()
         this.abandon()
         p.train = -1
         p.target = station
@@ -535,6 +548,7 @@ export class Tide {
     }
     if (this.p.below) return
     this.p.ride = !this.p.ride
+    this.kit.releaseBike()
     this.vx = this.vz = this.lean = this.cameraFree = this.bank = this.overdrive = 0
     if (this.p.ride) this.p.yaw = Math.PI - this.p.bearing
     this.inform(
@@ -677,13 +691,15 @@ export class Tide {
     this.waiting = false
   }
   get pulsePeriod() {
-    return 8 - this.crew.gear[1] * 0.6 - Number(this.crew.relations[5] === 3) * 1.5
+    return 8 - this.crew.gear[1] * 0.6 - Number(this.crew.relations[5] === 3) * 1.5 + this.kit.extraPeriod
   }
   pulse() {
     if (this.p.room) return
-    if (this.cooldown > 0) return
+    this.kit.sync(this)
+    if (this.cooldown > 0 && !this.kit.second(this, night(this.p))) return
     this.cooldown = this.pulsePeriod
     this.scan = 0.75
+    if (this.kit.deploy(this)) return
     this.bursting = true
     let n = 0
     if (!this.p.below)
@@ -705,6 +721,7 @@ export class Tide {
       c = this.crew
     if (c.relations[3] === 3) p.power &= ~(1 << 4)
     p.clock += dt
+    this.kit.tick(this, dt)
     this.cooldown = Math.max(0, this.cooldown - dt)
     this.scan = Math.max(0, this.scan - dt)
     this.flash = Math.max(0, this.flash - dt)
@@ -719,10 +736,10 @@ export class Tide {
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
     if (this.sprint) {
-      this.stamina = Math.max(0, this.stamina - dt * (p.ride ? 31 : 20))
+      this.stamina = Math.max(0, this.stamina - dt * this.kit.cost(this))
       if (this.stamina === 0) this.exhaustion = true
     } else {
-      this.stamina = Math.min(100, this.stamina + dt * (13 + c.gear[2] * 2))
+      this.stamina = Math.min(100, this.stamina + dt * (13 + c.gear[2] * 2) * this.kit.regen)
       if (this.stamina >= 26) this.exhaustion = false
     }
     const speed = p.ride
@@ -737,6 +754,7 @@ export class Tide {
       const steer = clamp(input.x, -1, 1)
       const throttle = clamp(-input.z, -1, 1)
       const forward = this.vx * Math.sin(p.yaw) + this.vz * Math.cos(p.yaw)
+      this.kit.steer(this, dt, steer, throttle, forward, input.sprint)
       this.overdrive = Math.max(0, this.overdrive - dt)
       // Vega's corner exit. Hold boost through the corner and straighten up
       // under power. A collision, braking or releasing boost cancels the line.
@@ -750,16 +768,22 @@ export class Tide {
           this.bank = 0
         }
       } else this.overdrive = this.bank = 0
-      const target = throttle >= 0 ? (speed + (this.overdrive ? 9 : 0)) * throttle : 4.2 * throttle
+      const burst = this.overdrive ? 9 : this.kit.launch && this.sprint ? 7 : 0
+      const target = throttle >= 0 ? (speed + burst) * throttle : 4.2 * throttle
       const rate = throttle !== 0 && target * forward >= 0 ? 2.65 : 6.5
-      const velocity = mix(forward, target, 1 - Math.exp(-dt * rate))
-      const turnRate = 2.76 - clamp(Math.abs(velocity) / 16, 0, 1) * 0.86
+      const velocity = this.kit.coast
+        ? Math.hypot(this.vx, this.vz) * Math.exp(-dt * 0.24)
+        : mix(forward, target, 1 - Math.exp(-dt * rate))
+      const turnRate = this.kit.coast ? 3.35 : 2.76 - clamp(Math.abs(velocity) / 16, 0, 1) * 0.86
       p.yaw -= steer * turnRate * dt
       this.lean = mix(this.lean, steer * clamp(velocity / 25, -0.13, 0.37), 1 - Math.exp(-dt * 7))
-      const grip = 1 - Math.exp(-dt * (this.sprint ? 6 : 11))
+      const grip = 1 - Math.exp(-dt * (this.kit.coast ? 4.3 : this.sprint ? 6 : 11))
       const slip = (this.vx * Math.cos(p.yaw) - this.vz * Math.sin(p.yaw)) * (1 - grip)
-      this.vx = velocity * Math.sin(p.yaw) + slip * Math.cos(p.yaw)
-      this.vz = velocity * Math.cos(p.yaw) - slip * Math.sin(p.yaw)
+      // On an unpowered slide the side-slip comes out of the remaining
+      // momentum. Steering by itself cannot accelerate the bike.
+      const drive = this.kit.coast ? Math.sqrt(Math.max(0, velocity ** 2 - slip ** 2)) : velocity
+      this.vx = drive * Math.sin(p.yaw) + slip * Math.cos(p.yaw)
+      this.vz = drive * Math.cos(p.yaw) - slip * Math.sin(p.yaw)
       this.cameraFree = Math.max(0, this.cameraFree - dt)
       if (!this.cameraFree && (Math.abs(velocity) > 0.3 || Math.abs(steer) > 0.01))
         p.bearing = turn(a, Math.PI - p.yaw, 1 - Math.exp(-dt * 10))
@@ -788,6 +812,7 @@ export class Tide {
     if (p.ride && !yielded && before - this.speed > 6 && this.impact <= 0) {
       this.overdrive = this.bank = 0
       this.impact = 0.38
+      this.kit.crash()
       this.stamina = Math.max(0, this.stamina - 24)
       if (p.job >= 0) p.seconds -= 1.5
       this.inform(
@@ -796,6 +821,7 @@ export class Tide {
           : report('Сбавь скорость', 'Tempo runter', 'Slow down', 'hit')
       )
     }
+    this.kit.travel(this, this.speed * dt)
     if (!p.ride && this.speed > 0.1) p.yaw = turn(p.yaw, Math.atan2(this.vx, this.vz), k)
     this.leap.end(this)
     const size = Math.max(1, len)
@@ -848,7 +874,7 @@ export class Tide {
       p.van.unshift(tail)
     }
     if (this.waiting) return
-    let step = (p.out >= 0 ? 5.1 : 4.15 + Number(this.crew.relations[1] === 3) * 0.65) * dt
+    let step = (p.out >= 0 ? 5.1 : this.kit.tow ? 7.7 : 4.15 + Number(this.crew.relations[1] === 3) * 0.65) * dt
     while (step > 0 && p.van.length > 2 && this.range > 2.2) {
       tail = this.tail
       const target = p.van[1],
@@ -889,12 +915,16 @@ export class Tide {
       return
     }
     const tail = this.tail
-    const group = p.escort >= 0 && tail && (!this.waiting || dist(tail, g) < 5) && dist(tail, g) < dist(p, g)
+    const hidden = this.kit.phase > 0
+    const group = p.escort >= 0 && tail && (!this.waiting || dist(tail, g) < 5) &&
+      (hidden ? !this.kit.linked(this) : dist(tail, g) < dist(p, g))
     const q = group ? tail : p
+    if (this.kit.distract(this, g, q, dt)) return
     const d = dist(q, g)
     const angle = Math.atan2(q.x - g.x, q.z - g.z)
     const noise = p.ride ? 10 : this.sprint ? 6 : 2.6
-    const spot = (g.pursuit || d < noise || Math.cos(g.yaw - angle) > 0.65) && d < reach(g) && lineOfSight(g, q)
+    if (hidden && !group) g.pursuit = g.alert = 0
+    const spot = (!hidden || group) && (g.pursuit || d < noise || Math.cos(g.yaw - angle) > 0.65) && d < reach(g) && lineOfSight(g, q)
     const jam = this.active(6)
     g.alert = clamp(g.alert + dt * (spot ? (jam ? 0.65 : 1.55) : -1.1), 0, 1)
     if (g.alert >= 1) g.pursuit = 3.2
@@ -906,6 +936,12 @@ export class Tide {
     g.x = mix(g.x, target.x, k)
     g.z = mix(g.z, target.z, k)
     if (hunt && d < 2.8 && !this.grace && !g.lock && spot) {
+      if (this.kit.reflect(this, !!group)) {
+        g.stun = 5.5
+        g.alert = g.pursuit = 0
+        p.jams++
+        return
+      }
       g.lock = p.escort === 0 && !p.saved ? 2.85 : 2.2
       this.flash = 0.5
       this.damage = 9

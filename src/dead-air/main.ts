@@ -1,10 +1,17 @@
+import { kitAction, kitPanel } from './kit-ui'
 import '@fontsource/russo-one/latin-400.css'
 import '@fontsource/russo-one/cyrillic-400.css'
 import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-mono/cyrillic-600.css'
 import '@fontsource-variable/manrope'
 import './style.css'
+import { NightBooth, album } from './sleeve-booth'
+import { listens } from './sleeve-locations'
+import { nights } from './sleeve-stories'
+const lounge = new NightBooth()
 import {
+  meetStatus,
+  locateRecord,
   partner,
   walkWith,
   strollLabel,
@@ -51,6 +58,8 @@ import {
 } from './ui'
 
 type Screen =
+  | 'carriage'
+  | 'crate'
   | 'world'
   | 'quest'
   | 'home'
@@ -143,7 +152,7 @@ const rankName = () => t('Ур.', 'Stufe', 'Lv.') + ' ' + two(rank())
 const runAt = () => chapters[tape.chapter]
 const count = () => (session === 'story' || session === 'field' ? 1 : online() ? wire.room!.count : players)
 const scene = () =>
-  ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end'].includes(screen)
+  ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end', 'carriage', 'crate'].includes(screen)
     ? 'night'
     : screen === 'play' && !['side', 'drive', 'top'].includes(selected)
     ? 'battle'
@@ -165,7 +174,11 @@ function home() {
       ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P')}
       ${item('story', 'cassette', t('Архив', 'Archiv', 'Archive'), '1P')}
     </nav>
-    <div class="home-meta"><span></span> ${t('Открытый мир', 'Offene Welt', 'Open world')}　/　2089</div>
+    ${btn(
+      'crate',
+      '<span></span> 00:07　/　' + t('Вагон 07', 'Wagen 07', 'Car 07') + '　' + icon('heart'),
+      'home-meta'
+    )}
   </section>`
 }
 function group() {
@@ -283,6 +296,7 @@ function dates() {
   return `<section class="panel roster">${kicker(
     '89.9 / ' + t('После полуночи', 'Nach Mitternacht', 'After midnight')
   )}${title(t('Свидания', 'Dates', 'Dates'))}
+    ${btn('crate', icon('cassette') + t('Вагон 07', 'Wagen 07', 'Car 07'), 'nt-roster')}
     <div class="people">${contacts
       .map((c, i) =>
         btn(
@@ -312,9 +326,14 @@ function date() {
       ? (contact % 2 ? [1, 0] : [0, 1]).map((i) => btn('answer' + i, c[i === 0 ? 5 : 6][lang])).join('')
       : v === 2
       ? btn(
+          'arrange' + contact,
+          t('Свести самим · бесплатно', 'Selbst mischen · gratis', 'Mix it ourselves · free'),
+          'hot'
+        ) +
+        btn(
           'gift',
           t('Записать наш микстейп', 'Unser Mixtape aufnehmen', 'Record our mixtape') + ' · 50 ₡',
-          'hot',
+          '',
           tape.cash < 50 ? 'disabled' : ''
         ) +
         (tape.cash < 50
@@ -326,7 +345,8 @@ function date() {
               )
             )
           : '')
-      : pla('people', t('К команде', 'Zur Crew', 'Back to crew'))
+      : pla('carriage' + contact, t('Вагон 07', 'Wagen 07', 'Car 07') + ' · ' + nights[contact].name[lang]) +
+        btn('people', t('К команде', 'Zur Crew', 'Back to crew'))
   const sayThis =
     reply?.[lang] ??
     (v === 0
@@ -346,7 +366,7 @@ function date() {
     <strong class="hearts">${'♥'.repeat(v)}${'♡'.repeat(3 - v)}</strong>
     <p data-voice>${sayThis}</p><div class="choices">${
     reply
-      ? btn('talk', t('Ещё раз', 'Noch mal', 'Try again'))
+      ? btn('talk', t('Я слушаю', 'Ich höre zu', 'I’m listening'))
       : (session === 'field' ? strollLabel(contact) : '') + choices
   }</div></article></section>`
 }
@@ -357,6 +377,7 @@ function mods() {
     t('Каркас · улицы', 'Rahmen · Straße', 'Frame · streets'),
   ]
   return `<section class="panel middle">${group()}${title(t('Прокачка', 'Upgrades', 'Upgrades'))}
+    ${kitPanel()}
     ${kicker(t('Боец', 'Kämpfer', 'Fighter'))}
     <div class="fighters">${[0, 1, 2]
       .map((i) =>
@@ -672,6 +693,8 @@ function results() {
   </section>`
 }
 const views: Record<Screen, () => string> = {
+  crate: album,
+  carriage: () => lounge.markup(),
   world: portMarkup,
   quest,
   home,
@@ -694,7 +717,7 @@ function make(mode: Mode, setup: Setup) {
   )
 }
 function bar() {
-  chrome(screen, scene(), online(), paused)
+  chrome(screen, screen === 'carriage' && lounge.mixing ? 'off' : scene(), online(), paused)
 }
 function render(reset = false) {
   const offset = reset ? 0 : stage.scrollTop
@@ -707,6 +730,7 @@ function render(reset = false) {
   bar()
   stage.innerHTML = views[screen]()
   if (screen === 'world') portWords = mountPort(depart)
+  if (screen === 'carriage') lounge.mount()
   stage.scrollTop = offset
   preview?.dispose?.()
   if ($('#preview')) {
@@ -725,7 +749,13 @@ function render(reset = false) {
   if (film.active) film.show(0)
 }
 let portWords = ''
+function launchNight(i: number, mix = false) {
+  lounge.open(i, meetStatus(), mix)
+  go('carriage', mix ? t('Микшер', 'Mixer', 'Mixer') : '')
+}
 function depart(exit: Exit, i = 0) {
+  if (exit === 'crate') return go('crate')
+  if (exit === 'carriage') return launchNight(i)
   if (exit === 'home') {
     session = 'local'
     go('home', 'Dead Air')
@@ -746,6 +776,7 @@ function depart(exit: Exit, i = 0) {
 function go(next: Screen, words = '') {
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'world' && next !== 'world') quitPort()
+  if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
   if (next !== 'play') {
     game?.dispose?.()
     game = undefined
@@ -855,6 +886,7 @@ function frame(now: number) {
   lastFrame = now
   if (film.active) film.show(elapsed)
   else if (screen === 'world') runPort(elapsed)
+  else if (screen === 'carriage') lounge.frame(elapsed / 1000)
   else if (inGame()) {
     if (online()) publish()
     else {
@@ -953,6 +985,14 @@ function back() {
     return
   }
   if (screen === 'home') return
+  if (screen === 'carriage') {
+    if (lounge.mixing) {
+      lounge.action('retire', 0)
+      bar()
+    } else go('crate')
+    return
+  }
+  if (screen === 'crate') return go(session === 'field' ? 'world' : session === 'story' ? 'people' : 'home')
   if (screen === 'play' && !online() && !paused) {
     pause()
     return
@@ -981,9 +1021,17 @@ function action(el: HTMLElement) {
   const i = Number(raw.slice(act.length))
   const label = el.innerText
   if (act !== 'mute') activate()
-  if (act !== 'mute' && act !== 'lang') fx('select')
+  if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
   if (film.active && film.action(act)) return
   if (screen === 'world' && portAction(raw, label)) return
+  if (screen === 'carriage') {
+    const mixing = lounge.mixing
+    if (lounge.action(act, i)) {
+      if (mixing !== lounge.mixing) bar()
+      return
+    }
+    if (['mute', 'radio', 'listen'].includes(act)) lounge.suspend()
+  }
   switch (act) {
     case 'back':
     case 'exit':
@@ -1035,6 +1083,27 @@ function action(el: HTMLElement) {
       radio(false)
       bar()
       say(t('Радио', 'Radio', 'Radio'))
+      break
+    case 'crate':
+      if (screen === 'home') session = 'local'
+      go('crate')
+      break
+    case 'arrange':
+    case 'carriage':
+      launchNight(i, act === 'arrange')
+      break
+    case 'locate':
+      if (locateRecord(i)) {
+        session = 'field'
+        go('world', listens[i].name[lang] + ' · ' + listens[i].where[lang])
+      } else
+        say(
+          t(
+            'Заверши вылазку и выйди на улицу.',
+            'Beende den Einsatz und geh nach draußen.',
+            'Finish the outing and head outside.'
+          )
+        )
       break
     case 'world':
       session = 'field'
@@ -1191,15 +1260,15 @@ function action(el: HTMLElement) {
     case 'gift': {
       const v = tape.relations[contact]
       if (act === 'gift' && (tape.cash < 50 || v !== 2)) return
-      if (act === 'place' && i !== contact % 3)
-        reply = line(
-          'Не сегодня. Послушай ещё раз…',
-          'Heute nicht. Hör noch mal genau hin.',
-          'Not tonight. Listen to the hint again.'
-        )
-      else if (act === 'answer' && i !== 0)
-        reply = line('Мимо. Дай мне минуту.', 'Daneben. Gib mir eine Minute.', 'That hurt. Give me a minute.')
-      else {
+      if (act === 'place' && i !== contact % 3) {
+        reply = nights[contact].place
+        tape.sleeve.scenes[contact].slight |= 1
+        save()
+      } else if (act === 'answer' && i !== 0) {
+        reply = nights[contact].stumble
+        tape.sleeve.scenes[contact].slight |= 2
+        save()
+      } else {
         if (act === 'gift') tape.cash -= 50
         tape.relations[contact]++
         tape.xp += 25
@@ -1211,6 +1280,9 @@ function action(el: HTMLElement) {
     }
     case 'mods':
       go('mods')
+      break
+    case 'kit':
+      kitAction(i, render)
       break
     case 'hero':
       tape.hero = i
@@ -1294,6 +1366,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    lounge.suspend()
     film.suspend()
     if (inGame() && !online()) pause()
     clearKeys()
@@ -1305,6 +1378,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', () => {
+  lounge.dispose()
   feed.close()
   film.stop()
   checkpoint()

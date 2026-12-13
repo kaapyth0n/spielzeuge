@@ -17,19 +17,24 @@ function floorTile(id: RoomId) {
     c.fillRect(x, y, w, h)
   }
   fill(0, 0, w, h, '#120f22')
-  const count = radio ? 14 : 22,
-    rows = radio ? 12 : 19
+  const count = id === 1 ? 10 : radio || id === 8 ? 14 : 22,
+    rows = id === 1 ? 10 : radio || id === 8 ? 12 : 19
   const a = w / count,
     b = h / rows
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < count; i++) {
       const x = i * a,
         y = j * b
-      const tile = radio
-        ? ['#39405a', '#343755', '#3e3a56'][Math.floor(rand() * 3)]
-        : (i + j) % 2
-          ? '#ab8068'
-          : '#3a343d'
+      const tile =
+        id === 1
+          ? ['#612142', '#76324a', '#582246'][Math.floor(rand() * 3)]
+          : id === 8
+            ? ['#383c51', '#3a475f', '#41455c'][Math.floor(rand() * 3)]
+            : radio
+              ? ['#39405a', '#343755', '#3e3a56'][Math.floor(rand() * 3)]
+              : (i + j) % 2
+                ? '#ab8068'
+                : '#3a343d'
       fill(x + 1, y + 1, a - 2, b - 2, tile)
       fill(x + 1, y + 1, a - 2, 1.26, '#fff6d342')
       fill(x + 1, y + 1, 1.2, b - 2, '#efe5c72b')
@@ -55,6 +60,57 @@ function floorTile(id: RoomId) {
         c.stroke()
       }
     }
+  if (id === 1) {
+    const runner = c.createLinearGradient(w / 2 - 126, 0, w / 2 + 126, 0)
+    runner.addColorStop(0, '#481224')
+    runner.addColorStop(0.51, '#aa2c34')
+    runner.addColorStop(1, '#481224')
+    fill(w / 2 - 126, 0, 252, h, runner)
+    for (const d of [-1, 1]) {
+      for (const inset of [118, 110, 89]) fill(w / 2 + inset * d, 0, 2, h, '#eca854')
+      for (let j = 0; j < 21; j++) {
+        c.save()
+        c.translate(w / 2 + d * 100, j * 58)
+        c.rotate(Math.PI / 4)
+        fill(-5, -5, 10, 10, '#ed9339')
+        c.restore()
+      }
+    }
+    for (let i = 0; i < 10000; i++)
+      fill(w / 2 - 109 + rand() * 218, rand() * h, 2, 4, rand() < 0.5 ? '#0000001c' : '#ffc79030')
+  }
+  if (id === 8) {
+    c.save()
+    c.translate(w / 2, 3.84 * s)
+    c.rotate(-0.506)
+    for (const d of [-1, 1]) {
+      const x = d * 287
+      fill(x - 2, -177, 5, 353, '#ffb045')
+      fill(-285, d * 171, 571, 4, '#ffb045')
+      fill(-278, d * 169, 555, 2, '#12182c')
+      for (let k = 0; k < 8; k++) {
+        c.save()
+        c.translate(x + d * 21, k * 44 - 136)
+        c.rotate(0.61)
+        fill(-15, -11, 28, 12, '#ffc056')
+        c.restore()
+      }
+      for (let i = 0; i < 49; i++) fill(-492 + i * 15, d * 101, 12, 22, '#1b102756')
+    }
+    c.restore()
+    for (let j = 0; j < 83; j++) {
+      const x = rand() * w,
+        y = rand() * h
+      c.fillStyle = '#14153360'
+      c.beginPath()
+      c.ellipse(x, y, rand() ** 3 * 37, rand() * 19, rand() * 3, 0, 6.284)
+      c.fill()
+    }
+    for (const x of [156, w - 190]) {
+      fill(x, 135, 34, h - 270, '#1c1c2a')
+      for (let j = 0; j < 96; j++) fill(x + 3, 136 + j * 9, 28, 5, j % 7 ? '#554957' : '#ba8958')
+    }
+  }
   // Repeated handling wears off the paint around the tools and the entrance.
   for (let i = 0; i < 13500; i++)
     fill(rand() * w, rand() * h, rand() ** 4 * 9 + 0.5, rand() * 2.2, i % 2 ? '#ffdee333' : '#0b041f36')
@@ -143,7 +199,7 @@ export function parquet(scene: T.Scene, root: T.Group, id: RoomId, clocks: Clock
       vec3 pigment=texture2D(atlas,tiles).rgb;
       vec3 direct=illumination(world,vec3(0.,1.,0.),eye,.4)*pigment;
       vec2 uv=reflection.xy/reflection.w*.5+.5;
-      vec2 edge=abs(fract(tiles*vec2(${id === 7 ? '14.,12.' : '22.,19.'}))-.5);
+      vec2 edge=abs(fract(tiles*vec2(${id === 1 ? '10.,10.' : id === 7 || id === 8 ? '14.,12.' : '22.,19.'}))-.5);
       float seams=1.-smoothstep(.42,.497,max(edge.x,edge.y));
       float ripple=sin(world.x*3.3+world.z*6.)*cos(world.z*27.+world.x*4.);
       uv+=(1.-seams)*texel*.85;
@@ -156,7 +212,7 @@ export function parquet(scene: T.Scene, root: T.Group, id: RoomId, clocks: Clock
       float shade=smoothstep(.001,.043,pigment.r+pigment.g+pigment.b);
       float fresnel=1.-clamp(eye.y,.0,1.);
       float wet=(.12+fresnel*fresnel*.31)*shade*(.48+.52*seams);
-      direct+=reflectionColor*wet*${id === 7 ? 'vec3(.87,.86,1.)' : 'vec3(1.,.75,.65)'};
+      direct+=reflectionColor*wet*${id === 1 ? 'vec3(.52,.46,.57)' : id === 7 || id === 8 ? 'vec3(.87,.86,1.)' : 'vec3(1.,.75,.65)'};
       gl_FragColor=vec4(direct,1.);
       #include <colorspace_fragment>
     }`,

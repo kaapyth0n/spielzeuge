@@ -1,11 +1,19 @@
 import { clamp, dist, mix, pt, sites, turn } from './port'
-import { roomOpen, roomSpots, type RoomId } from './room-plan'
+import { isRoomId, roomOpen, roomSpots, type RoomId } from './room-plan'
 import { line, type Text } from './story'
 import type { Port, Tide, DriverInput } from './tide'
 
 export type InteriorId = RoomId | 0
 export const threshold = { id: 'door', x: 0, z: 5.54, y: 1.55 }
 export const details = {
+  1: [
+    { id: 'seat', x: 4.36, z: -1.42, y: 0.84 },
+    { id: 'booth', x: -5.59, z: -4.58, y: 1.49 },
+  ],
+  8: [
+    { id: 'waybill', x: -4.22, z: 3.64, y: 1.07 },
+    { id: 'dispatch', x: -5.87, z: -2.77, y: 1.49 },
+  ],
   7: [
     { id: 'power', x: -6.44, z: 0.19, y: 2.27 },
     { id: 'picture', x: -4.73, z: 2.88, y: 0.64 },
@@ -16,10 +24,22 @@ export const details = {
   ],
 }
 export const furnishings: Record<RoomId, { x: number; y: number; z: number; id: string }[]> = {
+  1: [...Object.values(roomSpots[1]), ...details[1], threshold],
+  8: [...Object.values(roomSpots[8]), ...details[8], threshold],
   7: [...Object.values(roomSpots[7]), ...details[7], threshold],
   9: [...Object.values(roomSpots[9]), ...details[9], threshold],
 }
 export const labels: Record<string, Text> = {
+  grom: line('Гром', 'Grom', 'Grom'),
+  vega: line('Вега', 'Vega', 'Vega'),
+  projector: line('Кинопроектор', 'Filmprojektor', 'Film projector'),
+  canister: line('Коробка с плёнкой', 'Filmdose', 'Film can'),
+  seat: line('Кресло B14', 'Sitz B14', 'Seat B14'),
+  booth: line('Телефон киномеханика', 'Vorführtelefon', 'Projectionist’s phone'),
+  starter: line('Пусковой блок', 'Starterbatterie', 'Starter pack'),
+  helmet: line('Шлем Веги', 'Vegas Helm', 'Vega’s helmet'),
+  waybill: line('Путевой лист', 'Fahrtenbuch', 'Driver’s log'),
+  dispatch: line('Телефон диспетчера', 'Leitstellentelefon', 'Dispatch phone'),
   nika: line('Ника', 'Nika', 'Nika'),
   kira: line('Кира', 'Kira', 'Kira'),
   mixer: line('Монтажный пульт', 'Mischpult', 'Mixing desk'),
@@ -32,13 +52,16 @@ export const labels: Record<string, Text> = {
   letter: line('Незапечатанный конверт', 'Offener Umschlag', 'Unsealed envelope'),
   door: line('На улицу', 'Nach draußen', 'Back outside'),
 }
+export const isHost = (id: string) => id === 'nika' || id === 'kira' || id === 'vega' || id === 'grom'
 export function resident(g: Tide) {
+  if (g.p.room === 1) return 4
+  if (g.p.room === 8) return g.crew.hero === 0 ? 1 : 0
   return g.p.room === 7 ? 5 : g.crew.hero === 2 ? 1 : 2
 }
 export function admission(g: Tide, id: number) {
   const { p } = g
   return (
-    (id === 7 || id === 9) &&
+    isRoomId(id) &&
     !p.room &&
     !g.battle.active &&
     !g.leap.elevated &&
@@ -59,9 +82,9 @@ export function changeRoom(g: Tide, id: InteriorId) {
     p.rz = 3.12
     p.ra = 0
     p.ry = Math.PI
-    p.entered |= id === 7 ? 1 : 2
+    p.entered |= { 7: 1, 9: 2, 8: 4, 1: 8 }[id]
   } else {
-    p.bearing = p.room === 7 ? Math.PI : 0
+    p.bearing = p.room === 7 || p.room === 1 || p.room === 8 ? Math.PI : 0
     p.yaw = Math.PI - p.bearing
     g.grace = Math.max(g.grace, 2.4)
   }
@@ -82,7 +105,7 @@ export function furniture(g: Tide) {
   let current
   for (const item of furnishings[p.room]) {
     const distance = Math.hypot(p.rx - item.x, p.rz - item.z)
-    const near = item.id === 'door' ? 1.73 : item.id === 'nika' || item.id === 'kira' ? 2.48 : 1.98
+    const near = item.id === 'door' ? 1.73 : isHost(item.id) ? 2.48 : 1.98
     if (distance <= near && distance < d) {
       current = item
       d = distance

@@ -1,4 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { venuePrint } from './room-venue-print'
 import { rng } from './engine'
 import type { Tile } from './room-kit'
 import type { RoomId } from './room-plan'
@@ -631,6 +632,7 @@ export function roomAtlas(id: RoomId) {
       c.restore()
     }
   })
+  if (id === 1 || id === 8) venuePrint(c, id === 8, grain)
   const map = new CanvasTexture(sheet)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
@@ -648,9 +650,9 @@ export function roomAtlas(id: RoomId) {
       return undefined
     }
   }
-  void Promise.all([load('crew'), load(radio ? 'cover' : 'date4')]).then(([cast, cover]) => {
+  void Promise.all([load('crew'), load(id === 8 ? 'date0' : radio ? 'cover' : 'date4')]).then(([cast, cover]) => {
     if (disposed) return
-    if (cover) framed(print.cover, cover)
+    if (cover && id !== 1) framed(print.cover, cover)
     if (cast) print.photos.forEach((t, i) => framed(t, cast, [0, 1, 2, 5][i]))
     map.needsUpdate = true
   })

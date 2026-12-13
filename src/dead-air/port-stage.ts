@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, dist, mix, pt, type Point } from './port'
+import { prop } from './room-stories'
 import { room } from './room-view'
 import { roomBoxes, roomSpots, type RoomId } from './room-plan'
 import { localPoint, resident, furnishings } from './port-indoors'
@@ -13,6 +14,7 @@ import type { Tide } from './tide'
 export type Take = {
   site: number
   object?: string
+  preview?: number
   text: string
   mood: ActorMood
   elapsed: number
@@ -31,17 +33,17 @@ function sight(id: RoomId, a: Point, b: Point) {
   for (let i = 1; i <= count; i++) if (blocked(id, mix(a.x, b.x, i / count), mix(a.z, b.z, i / count))) return false
   return true
 }
-function general(scene: T.Scene, id: RoomId) {
-  scene.background = new T.Color(id === 7 ? 0x210f3d : 0x1e132c)
-  const art = room(scene, id)
+// Keep only one furnishing atlas and reflection target resident. Cast rigs
+// can be reused between venues, notably Ruslan in the diner and garage.
+function company(scene: T.Scene) {
   const actors = new Map<number, Rig>()
-  function host(n: number) {
+  function host(id: RoomId, n: number) {
     for (const entry of actors.values()) entry.root.visible = false
     let npc = actors.get(n)
     if (!npc) {
       npc = createActor([0, 1, 2, 6, 7, 8][n])
       npc.root.add(contact(1.37, 1.04))
-      npc.root.rotation.y = id === 7 ? 0.65 : 0.94
+      npc.root.rotation.y = id === 8 ? -0.91 : id === 7 ? 0.65 : 0.94
       scene.add(npc.root)
       actors.set(n, npc)
     }
@@ -50,7 +52,7 @@ function general(scene: T.Scene, id: RoomId) {
     npc.root.position.set(a.x, 0.044, a.z)
     return npc
   }
-  return { scene, art, host }
+  return host
 }
 export function performances(camera: T.PerspectiveCamera, reduced: boolean) {
   const shot = setupShot(camera)
@@ -94,9 +96,51 @@ export function performances(camera: T.PerspectiveCamera, reduced: boolean) {
   }
   return { exchange, resume }
 }
+// Object shots sit on the useful side of the control, even if the player
+// managed to approach the machine from behind. Once the choice is made,
+// cut to the result: the screen, the bank of chargers or the cab light.
+function insert(camera: T.PerspectiveCamera, item: string, bits: number, bottom: number) {
+  const narrow = camera.aspect < 0.94
+  const gap = clamp(bottom, 0.22, 0.52)
+  const frame = (x: number, y: number, z: number, a: number, b: number, c: number, fov: number, distance = 1.48) => {
+    const pull = narrow ? distance : 1
+    camera.position.set(a + (x - a) * pull, b + (y - b) * pull, c + (z - c) * pull)
+    const pad = Math.tan((fov * Math.PI) / 360) * Math.hypot(x - a, y - b, z - c) * pull * gap * 0.79
+    camera.lookAt(a, b - pad, c)
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+    return true
+  }
+  switch (item) {
+    case 'booth':
+      return frame(-4.83, 1.97, -3.11, -5.56, 1.49, -4.47, 44)
+    case 'dispatch':
+      return frame(-4.25, 1.86, -2.36, -5.81, 1.49, -2.77, 44, 1.25)
+    case 'projector':
+      if (bits & (prop.faces | prop.film))
+        return frame(narrow ? 0.21 : -1.74, 2.4, narrow ? 4.7 : 2.17, 0, 2.73, -5.52, narrow ? 79 : 45, 1)
+      return frame(0.1, 2.12, 1.65, 2.07, 1.52, 1.74, 51)
+    case 'canister':
+      return frame(-3.34, 2.25, 3.54, -3.78, 1.12, 2.38, 41)
+    case 'seat':
+      return frame(4.4, 1.64, -2.29, 4.36, 0.62, -1.47, 42, 1.25)
+    case 'waybill':
+      return frame(-3.95, 2.1, 4.39, -4.22, 1.054, 3.64, 41)
+    case 'helmet':
+      return frame(3.66, 1.74, 3.13, 4.29, 1.26, 1.97, 44)
+    case 'starter':
+      if (bits & prop.car) return frame(-3.2, 2.56, 2.14, -0.26, 1.26, -2.2, 44, 1.45)
+      if (bits & prop.grid) return frame(3.1, 1.97, -1.96, 6.17, 1.54, -2.67, 48, 1.1)
+      return frame(-2.01, 1.69, 2.4, -2.59, 0.898, 0.69, 45)
+    default:
+      return false
+  }
+}
 type Stage = ReturnType<typeof performances>
 export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: boolean) {
-  const rooms = new Map<RoomId, ReturnType<typeof general>>()
+  const scene = new T.Scene(),
+    host = company(scene)
+  let art: ReturnType<typeof room> | undefined, current: RoomId | undefined
   let prior: RoomId | undefined,
     zoom = 2.61
   function follow(g: Tide, id: RoomId, pitch: number, dt: number) {
@@ -130,18 +174,19 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     camera.lookAt(p.rx + s * 1.25 + c * shoulder * arm, 1.38 - 0.42 * lift, p.rz - c * 1.25 + s * shoulder * arm)
   }
   function draw(g: Tide, id: RoomId, hero: Rig, dt: number, dark: number, pitch: number, take?: Take) {
-    let interior = rooms.get(id)
-    if (!interior) {
-      interior = general(new T.Scene(), id)
-      rooms.set(id, interior)
+    if (!art || current !== id) {
+      art?.dispose()
+      scene.background = new T.Color(id === 7 ? 0x210f3d : 0x1e132c)
+      art = room(scene, id)
+      current = id
     }
-    const { scene, art } = interior
     const p = g.p,
       at = localPoint(p)
-    const npc = interior.host(resident(g))
+    const npc = host(id, resident(g))
     const person = roomSpots[id].host
     const time = p.clock + (take?.elapsed ?? 0)
-    art.update(time, dark, p.power, p.keepsakes)
+    const props = p.props | (take?.preview ?? 0)
+    art.update(time, dark, p.power, p.keepsakes, props)
     if (hero.root.parent !== scene) scene.add(hero.root)
     hero.root.visible = true
     if (take && take.object === person.id) {
@@ -149,7 +194,9 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     } else {
       stage.resume()
       const inspect = take && furnishings[id].find((n) => n.id === take.object)
-      if (inspect && take) {
+      if (inspect && take && insert(camera, inspect.id, props, take.bottom)) {
+        hero.root.visible = false
+      } else if (inspect && take) {
         // A detail shot starts on the player's side of the object.
         const yaw = Math.atan2(at.x - inspect.x, at.z - inspect.z)
         const d = Math.min(1.76, Math.max(1.0, dist(at, inspect)))
@@ -171,9 +218,19 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
       hero.root.rotation.set(0, p.ry, 0, 'YXZ')
       const look = dist(at, person) < 3.7 ? { x: person.x, z: person.z } : undefined
       hero.animate(g.speed > 3 ? 'run' : g.speed > 0.16 ? 'walk' : 'idle', time * 60, { dt, speed: g.speed, look })
-      const goal = dist(at, person) < 4.2 ? Math.atan2(at.x - person.x, at.z - person.z) : id === 7 ? 0.64 : 1.1
+      const goal =
+        dist(at, person) < 4.2
+          ? Math.atan2(at.x - person.x, at.z - person.z)
+          : id === 8
+            ? -0.91
+            : id === 1
+              ? 0.46
+              : id === 7
+                ? 0.64
+                : 1.1
       const angle = npc.root.rotation.y
-      npc.root.rotation.y = angle + (1 - Math.exp(-5 * dt)) * Math.atan2(Math.sin(goal - angle), Math.cos(goal - angle))
+      npc.root.rotation.y =
+        angle + (1 - Math.exp(-5 * dt)) * Math.atan2(Math.sin(goal - angle), Math.cos(goal - angle))
       npc.animate(dist(at, person) < 2.78 ? 'listen' : 'idle', time * 60 + 81, {
         dt,
         speed: 0,
@@ -183,18 +240,17 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     return scene
   }
   function dispose() {
-    for (const entry of rooms.values()) {
-      entry.art.dispose()
-      entry.scene.traverse((n) => {
-        if (n instanceof T.Mesh) {
-          n.geometry.dispose()
-          const materials = Array.isArray(n.material) ? n.material : [n.material]
-          for (const mat of materials) mat.dispose()
-          if (n instanceof T.SkinnedMesh) n.skeleton.dispose()
-        }
-      })
-    }
-    rooms.clear()
+    art?.dispose()
+    scene.traverse((n) => {
+      if (n instanceof T.Mesh) {
+        n.geometry.dispose()
+        const materials = Array.isArray(n.material) ? n.material : [n.material]
+        for (const mat of materials) mat.dispose()
+        if (n instanceof T.SkinnedMesh) n.skeleton.dispose()
+      }
+    })
+    scene.clear()
+    art = undefined
   }
   return { draw, dispose }
 }

@@ -1,3 +1,4 @@
+import { prop } from './room-stories'
 import * as T from 'three'
 import type { RoomId } from './room-plan'
 import type { Clocks } from './room-kit'
@@ -10,6 +11,7 @@ export function illumination(id: RoomId) {
  uniform float night;
  uniform float day;
  uniform float lane;
+ uniform int props;
  vec3 lamp(vec3 P, vec3 N, vec3 V, vec3 L, vec3 tint, float gloss){
    vec3 path=L-P;
    float d=dot(path,path);
@@ -29,8 +31,33 @@ export function illumination(id: RoomId) {
    vec3 light;
    vec2 win;
    ${
-     id === 7
+     id === 1
        ? `
+   vec3 slide=(props & ${prop.film})!=0?vec3(3.21,1.63,.45):(props & ${prop.faces})!=0?vec3(2.07,.42,.71):vec3(.32,.68,1.76);
+   light=mix(vec3(.33,.21,.38),vec3(.2,.13,.31),night)*bounce;
+   light+=lamp(P,N,V,vec3(.45,3.55,-4.95),slide*2.7,gloss);
+   light+=lamp(P,N,V,vec3(-4.42,3.28,-2.36),vec3(3.12,.54,.32),gloss);
+   light+=lamp(P,N,V,vec3(4.41,3.06,-2.27),vec3(2.31,.37,.31),gloss);
+   light+=lamp(P,N,V,vec3(-3.93,2.52,2.08),vec3(2.34,1.3,.41),gloss);
+   light+=lamp(P,N,V,vec3(2.03,3.12,2.38),vec3(.41,.89,2.32),gloss);
+   light+=lamp(P,N,V,vec3(.5,2.11,4.94),vec3(1.48,.24,.31),gloss);
+   light+=max(0.,-N.z)*slide*.28;
+   win=P.xz+vec2(0.,26.);
+   `
+       : id === 8
+         ? `
+   light=mix(vec3(.37,.42,.51),vec3(.23,.24,.41),night)*bounce;
+   light+=lamp(P,N,V,vec3(.58,3.42,-.65),vec3(.27,1.42,3.09),gloss);
+   light+=lamp(P,N,V,vec3(-3.23,2.91,.73),vec3(3.81,.61,.35),gloss);
+   light+=lamp(P,N,V,vec3(4.38,2.82,1.74),vec3(2.6,1.7,.64),gloss);
+   light+=lamp(P,N,V,vec3(-4.48,2.47,3.67),vec3(.71,1.71,2.32),gloss);
+   light+=lamp(P,N,V,vec3(-5.12,2.32,-3.18),vec3(2.71,1.15,.42),gloss);
+   light+=lamp(P,N,V,vec3(4.97,2.62,-2.34), (props & ${prop.grid})!=0?vec3(.11,4.13,2.19):vec3(2.52,.11,.44),gloss);
+   light+=max(0.,-N.z)*mix(vec3(.28,.65,1.32),vec3(1.08,.56,.31),bright);
+   win=P.xz;
+   `
+         : id === 7
+           ? `
    light=mix(vec3(.32,.33,.51),vec3(.17,.14,.29),night)*bounce;
    light+=lamp(P,N,V,vec3(-3.9,3.54,-2.61),vec3(1.95,.26,.56),gloss);
    light+=lamp(P,N,V,vec3(1.86,3.22,-2.34),vec3(.33,1.18,2.4),gloss);
@@ -40,7 +67,7 @@ export function illumination(id: RoomId) {
    light+=max(.0,-N.z)*mix(vec3(.37,.32,.6),vec3(.81,.52,.33),bright)*(.32+.68*bright);
    win=P.xz;
    `
-       : `
+           : `
    light=mix(vec3(.47,.35,.34),vec3(.29,.18,.23),night)*bounce;
    light+=lamp(P,N,V,vec3(-2.51,2.4,1.85),vec3(2.88,1.42,.51),gloss);
    light+=lamp(P,N,V,vec3(-3.08,3.01,-2.44),vec3(2.72,1.23,.54),gloss);

@@ -44,6 +44,21 @@ On a controller, move and look with the two sticks, interact with A and back out
 
 Touch uses a left stick, a right-side camera drag and on-screen controls. Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
 
+## Car 07 and the two sides of a tape
+
+Pick **Car 07** on the title screen, on the city map or under Crew. The window seat is available before the first chapter. Choose one of six adults. The conversation can recall a previous reply, a walk or the barge. Promise how you will use a tape. Pick one of two sounds to trace its route through Port Aurora. Come within reach of the tape drone and press **E** or tap the action prompt. You keep the sound and earn 25 XP. Routes start outdoors with no job in progress.
+
+- A or B alone unlocks one ending each. To splice the two recordings into a third ending, use the mixer. Listen to the rhythm and repeat row A on B at the indicated offset, wrapping after step eight. At least one pad must be silent. You can use any bass, lead or drum rhythm. Record the mix to keep it. Play your saved tapes from the city map. The street mix yields to combat, the radio probe and Suno.
+- **Riff** restores a starting pattern. Tap a pad to toggle a note. **Undo** restores the last edit. Four speeds, two field tracks and an eight-bar progression play through the local synthesizer. **WAV** renders two passes and a tail in stereo at 44.1 kHz when offline audio is available. Sounds are synthesized. This feature does not use a microphone.
+- The game asks for confirmation before committing the ending. A broken promise can be repaired by recording both sounds together and sharing earphones. Choose friendship or romance to put the contact on call. Either relationship grants the same power. Use **Y** on the keyboard or the map to request help in the right situation. You can change contacts by revisiting the carriage. The six guests help with the bike, the escort, a delivery, flood water, integrity or a pursuit. They share a cooldown. Re-recording never awards more money for an ending.
+- In the old illustrated meetings, mixing a tape yourself is now a free alternative to paying 50 ₡.
+
+### Garage, cinema and equipment
+
+Explore the garage and the cinema in either order. Both have a physical prop puzzle, an installation you can preview before fixing its state, and a red phone. Compare the records for seat B14. Dial digits persist when moving between phones. Revisit after the call for the aftermath.
+
+**Character** has three sockets. Try one of four presets or mix your own. The gyro rewards controlled throttle exits, the winch tows a tight convoy, the mirror catches one impact, and the decoy can lure a patrol away. Spend charge to repeat a pulse or briefly phase through danger. A module replaces another effect, raises its cost or increases its cooldown. Keep stock hardware on any socket. The loadout applies to the port only.
+
 ## Arcade and archive
 
 - **Archive** uses the player's chosen fighter, RPG upgrades, rank and bond bonuses. Retry after a loss to keep partial XP and credits. The engine, pulse and frame groups improve races, shooters and street games respectively. The three-digit receiver lights up each correct digit. Two close relationships open the third archive ending. New Season + preserves upgrades, bonds, the cat and records.
@@ -91,6 +106,7 @@ Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run
 - `npm run test:dead-air-depth` compares responsive pilots with repetitive inputs. `npm run test:dead-air-port` checks the field and the browser UI. See the [iteration log](field-notes.md) for risks, results and the playtest cycle.
 - `npm run test:dead-air-highway` checks the three racing modes, competitive routes, the garage unlock, personal ghosts, replay, photos and fallback in a browser.
 - `npm run test:dead-air-yard` covers the moving ferries, reaction-time and repetition tests for melee and the Warden, a mobile street fight and the linked ending at the west pier.
+- `npm run test:dead-air-night` checks 36 promise/ending pairs, six support abilities, recording and exporting audio, persistence, the garage and cinema, and the three equipment sockets. Browser scripts take `BASE_URL` and `SHOTS`.
 - `npm run test:dead-air-investigation` runs radio logic, field navigation and responsive browser tests across the two interiors and three outdoor instruments.
 - `node scripts/dead-air-actors.mjs --proof` renders the skinned 3D models and checks poses. Omit the flag to bake the six WebP animation sheets used by the street games and the horizontal shooter.
 - `npm run test:dead-air` starts temporary Vite instances for deterministic simulations and a full campaign using a virtual frame clock. Use `MOBILE=1 ENGINE=webkit node scripts/dead-air-campaign.mjs` to check touch controls on WebKit.

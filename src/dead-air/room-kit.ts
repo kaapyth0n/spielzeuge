@@ -43,8 +43,9 @@ export type Clocks = {
   power: { value: number }
   day: { value: number }
   lane: { value: number }
+  props: { value: number }
 }
-type Spin = (clock: number) => number
+type Spin = (clock: number, props: number) => number
 type Motor = { frame: T.Matrix4; body: Kit; axis: 'x' | 'y' | 'z'; angle: Spin }
 const origin = () => new T.Matrix4()
 
@@ -261,8 +262,8 @@ export class Kit {
       const mesh = new T.Mesh(body.geometry(), material)
       pivot.add(mesh)
       root.add(pivot)
-      return (t: number) => {
-        mesh.rotation[axis] = angle(t)
+      return (t: number, flags: number) => {
+        mesh.rotation[axis] = angle(t, flags)
       }
     })
     const variants = this.variants.map(({ body, show }) => {
@@ -313,7 +314,7 @@ export class Kit {
     this.lamps = []
     this.variants = []
     return (clock: number, keepsakes: number) => {
-      for (const move of movers) move(clock)
+      for (const move of movers) move(clock, keepsakes)
       for (const apply of variants) apply(keepsakes)
     }
   }

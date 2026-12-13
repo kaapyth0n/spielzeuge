@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { cinema, projection } from './room-cinema'
+import { garage, coupe } from './room-garage'
 import { studio } from './room-studio'
 import { diner } from './room-diner'
 import { envelope } from './room-fixtures'
@@ -10,7 +12,7 @@ import { portWindow } from './room-window'
 
 export function room(scene: T.Scene, id: RoomId) {
   const root = new T.Group()
-  root.name = id === 7 ? '89.9' : 'SOL'
+  root.name = { 1: 'AURORA', 7: '89.9', 8: 'VEGA', 9: 'SOL' }[id]
   const kit = new Kit(),
     map = roomAtlas(id)
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -20,26 +22,36 @@ export function room(scene: T.Scene, id: RoomId) {
     power: { value: 0 },
     day: { value: 0 },
     lane: { value: 0 },
+    props: { value: 0 },
   }
-  envelope(kit, id)
-  if (id === 7) studio(kit)
-  else diner(kit)
+  if (id === 1) cinema(kit)
+  else if (id === 8) garage(kit)
+  else {
+    envelope(kit, id)
+    if (id === 7) studio(kit)
+    else diner(kit)
+  }
   const move = kit.build(root, id, map, clocks)
-  const glass = portWindow(root, id, clocks)
+  const glass = id === 1 ? undefined : portWindow(root, id, clocks)
+  const car = id === 8 ? coupe(root) : undefined
+  if (id === 1) projection(root, map, clocks)
   const releaseFloor = parquet(scene, root, id, clocks)
   scene.add(root)
   return {
-    update(clock: number, night: number, power = 0, keepsakes = 0) {
+    update(clock: number, night: number, power = 0, keepsakes = 0, props = 0) {
       const t = reduced ? 0 : clock
       clocks.time.value = t
       clocks.night.value = night
       clocks.power.value = power
       clocks.day.value = Math.max(0, -Math.sin((clock * Math.PI) / 230)) ** 1.5
       clocks.lane.value = ((t * 7.82 + 8) % 39) - 19.5
-      move(t, keepsakes)
+      clocks.props.value = props
+      move(t, id === 1 || id === 8 ? props : keepsakes)
+      car?.update(t, night, props)
     },
     dispose() {
       root.removeFromParent()
+      car?.dispose()
       releaseFloor()
       const materials = new Set<T.Material>()
       root.traverse((obj) => {
@@ -50,7 +62,7 @@ export function room(scene: T.Scene, id: RoomId) {
       })
       for (const m of materials) m.dispose()
       map.dispose()
-      glass.dispose()
+      glass?.dispose()
     },
   }
 }
