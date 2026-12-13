@@ -56,7 +56,7 @@ Touch uses a left stick, a right-side camera drag and on-screen controls. Standa
 
 ## Ginger and the collar camera
 
-From the port press **M** and choose **07 Ginger** or start the five clues in the Archive. Once you find the cat, use the same map entry or visit him on foot near the east pier. His camera has its own clock. You can return with **M** or B on a controller. The courier, escort and street checkpoint remain where you left them.
+From the port press **M** and choose **07 Ginger** or start the five clues in the Archive. Tap the objects in the studio to magnify them. A gold check marks a discovery. After a false lead use Clue to hear the current question again. Once you find the cat, use the same map entry or visit him on foot near the east pier. His camera has its own clock. You can return with **M** or B on a controller. The courier, escort and street checkpoint remain where you left them.
 
 Stand still for a moment. A scent trail turns around buildings and leads to a moving clockwork mouse. Use WASD, arrows or the left stick to follow. Hold **Shift** or push the touch stick past the rim to dash. Slow down before getting close. When the marker turns green, pounce with **Space**, the on-screen button or A on a controller. Recover the three recordings in any order in 89 seconds. After a win, replay the piano phrases from the collar menu or try **Night watch** with 30 seconds.
 

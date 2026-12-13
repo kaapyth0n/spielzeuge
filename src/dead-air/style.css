@@ -992,45 +992,175 @@ iframe {
   width: 100%;
   margin-top: 8px;
 }
+[data-screen='quest'] #sky {
+  background-image: url(/dead-air/art/docks.webp);
+  filter: blur(7px) brightness(0.5);
+}
 .investigate {
-  width: min(100%, 920px);
+  width: min(100%, 1040px, max(590px, 114dvh));
   margin: auto;
+  box-shadow: 0 24px 80px #0a031ab8;
 }
 .investigate article {
   position: relative;
   aspect-ratio: 16/9;
-  background: center/cover;
+  width: 100%;
+  container-type: inline-size;
+  background: center/100% 100% url(/dead-air/art/studio.webp);
+  isolation: isolate;
 }
 .investigate .panel {
-  padding: 18px 24px;
+  padding: clamp(12px, 2vw, 22px);
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 .investigate p {
   margin: 8px 0;
 }
+.investigate strong {
+  color: #ffd798;
+}
 .ginger {
-  position: absolute;
-  width: 27%;
-  bottom: 3%;
-  left: 36%;
-  filter: drop-shadow(0 6px 0 #0c0819);
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
 }
 .lens {
   position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 9.7cqw, 88px);
+  height: clamp(29px, 7.7cqw, 68px);
   transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  font: 400 28px var(--face);
-  background: #10052088;
-  border-radius: 50%;
-  border: 2px solid var(--cyan);
-  color: var(--cyan);
+  color: #94fff8;
+  background: none;
+  border: none;
   padding: 0;
-  box-shadow: 0 0 16px #36ded1a6;
+  overflow: visible;
 }
-.lens:hover {
+.lens i {
+  position: absolute;
+  inset: 12%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #16072e);
+}
+.lens i:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(currentColor 0 0) 0 0,
+    linear-gradient(currentColor 0 0) 100% 0,
+    linear-gradient(currentColor 0 0) 0 100%,
+    linear-gradient(currentColor 0 0) 100% 100%,
+    linear-gradient(currentColor 0 0) 0 0,
+    linear-gradient(currentColor 0 0) 100% 0,
+    linear-gradient(currentColor 0 0) 0 100%,
+    linear-gradient(currentColor 0 0) 100% 100%;
+  background-size: 24% 2px, 24% 2px, 24% 2px, 24% 2px, 2px 27%, 2px 27%, 2px 27%, 2px 27%;
+  background-repeat: no-repeat;
+}
+.lens.known {
+  color: #ffe4a0;
+}
+.lens.known i:before {
+  content: '✓';
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  text-align: center;
+  width: 1.45em;
+  color: #18052a;
+  background: #ffda84;
+  border-radius: 100%;
+  font: 900 clamp(10px, 1.55cqw, 17px) / 1.45 var(--mono);
+  aspect-ratio: 1;
+  z-index: 1;
+}
+.lens:hover,
+.lens:focus-visible {
+  outline: none;
   color: white;
-  background: #e92567;
-  border-color: white;
+  background: none;
+}
+.lens:focus-visible i,
+.lens:hover i {
+  box-shadow: 0 0 16px #72ffe077;
+  background: #71fff32e;
+}
+.probe-cut {
+  display: none;
+  position: absolute;
+  left: calc(50% + var(--cut-x));
+  top: calc(50% + var(--cut-y));
+  width: 32cqw;
+  pointer-events: none;
+  aspect-ratio: 16/9;
+  background: url(/dead-air/art/studio.webp) no-repeat;
+  background-size: 600% 600%;
+  box-shadow: 0 0 0 2px #86fffb, 0 0 0 6px #160d2aa8, 0 12px 30px #13072a;
+}
+.probe-cut b {
+  position: absolute;
+  left: -2px;
+  top: 100%;
+  background: #86fffb;
+  color: #180828;
+  font: 800 clamp(10px, 1.75cqw, 17px) var(--mono);
+  padding: 0.35em 0.72em;
+}
+.lens.examined .probe-cut {
+  display: block;
+}
+.lens:focus-visible,
+.lens:hover {
+  z-index: 2;
+}
+.lens:focus-visible .probe-cut,
+.lens:hover .probe-cut {
+  display: block;
+}
+@media (min-width: 861px) and (min-aspect-ratio: 4/3) {
+  .investigate {
+    display: grid;
+    width: min(100%, 1640px, 210dvh);
+    grid-template-columns: 69% 31%;
+    align-items: stretch;
+  }
+  .investigate article {
+    align-self: center;
+  }
+  .investigate .panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: clamp(6px, 1.1vw, 22px);
+    background: linear-gradient(145deg, #25163ced, #0d0a23f5);
+  }
+  .investigate .panel button {
+    width: 100%;
+  }
+  .investigate p {
+    line-height: 1.55;
+    font-size: clamp(14px, 1.36vw, 22px);
+  }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 610px) {
+  .investigate {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 61% 39%;
+    align-items: center;
+  }
+  .investigate .panel {
+    padding: 12px;
+  }
+  .investigate p {
+    font-size: clamp(12px, 2vw, 16px);
+  }
 }
 .on-date #sky {
   background-position: 30% 45%;
@@ -1132,10 +1262,6 @@ iframe {
   }
   #footer .meter i:nth-child(2n) {
     display: none;
-  }
-  .lens {
-    height: 39px;
-    width: 39px;
   }
 }
 @media (max-width: 370px) {

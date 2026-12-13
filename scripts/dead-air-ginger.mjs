@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'vite'
 import { Tide, fresh, GingerTrail, den, dist, gingerDemo, open, pt } from './dead-air-ginger-pilot.mjs'
 
 const rest = { x: 0, z: 0, sprint: false, jump: false }
@@ -214,4 +215,65 @@ for (const ride of [true, false]) {
   assert.ok(metro[2] > base[2])
   if (ride) assert.ok(motor[1] > base[1] + 1)
   else assert.equal(motor[1], base[1])
+}
+
+// Exercise both camera entry points from a restored roof and the final
+// fraction of a frame through the same save/restore path as the real HUD.
+const cameraServer = await createServer({
+  cacheDir: 'tmp/ginger-camera-cache',
+  logLevel: 'error',
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+})
+const storage = new Map()
+const globals = ['window', 'document', 'localStorage'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)])
+try {
+  const page = {
+    window: { location: { search: '' } },
+    document: { hidden: true, querySelector: () => ({ classList: { add() {}, remove() {} } }) },
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+  }
+  for (const [k, value] of Object.entries(page)) Object.defineProperty(globalThis, k, { configurable: true, value })
+  const load = (n) => cameraServer.ssrLoadModule('/src/dead-air/' + n + '.ts')
+  const link = await load('ginger-link')
+  const { tape, restore } = await load('profile')
+  const { roofs } = await load('loft-plan')
+  const p = fresh()
+  const roof = roofs[3]
+  Object.assign(p.loft, { deck: roof.id, x: roof.x, z: roof.z, mail: 1, sealed: true })
+  const player = new Tide(p, tape, () => {})
+  assert.equal(player.loft.roof, roof.id)
+  const before = JSON.stringify(player.leap.saved(p))
+  tape.clue = 5
+  tape.purr = 1
+  const verifyCamera = (cam) => {
+    assert.equal(cam.guards.length, 0)
+    assert.equal(cam.loft.active, false)
+    assert.equal(cam.leap.y, 0)
+    assert.equal(dist(cam.p, den), 0)
+    assert.notEqual(cam.p.loft, p.loft)
+    assert.notEqual(cam.p.radio, p.radio)
+  }
+  link.catPortrait(player, true)
+  verifyCamera(link.portraitLink)
+  link.catPortrait(player, false)
+  link.catStart(player, true)
+  verifyCamera(link.remote.cam)
+  const cat = link.remote.cat
+  const target = cat.mice[2]
+  cat.mice[0].found = cat.mice[1].found = true
+  Object.assign(cat, { count: 2, x: target.x, z: target.z, air: 0.1, elapsed: cat.limit - 0.003 })
+  assert.equal(link.catTick(1000 / 60, rest), true)
+  assert.equal(cat.result, 'won')
+  assert.equal(cat.elapsed, cat.limit)
+  assert.equal(restore().pawBest, 3000)
+  assert.equal(restore().pawGift, true)
+  assert.equal(JSON.stringify(player.leap.saved(p)), before)
+  assert.equal(player.loft.roof, roof.id)
+  console.log('Both collar cameras isolated from the rooftop. A final catch at 30.00 survives reload.')
+} finally {
+  for (const [k, desc] of globals) {
+    if (desc) Object.defineProperty(globalThis, k, desc)
+    else delete globalThis[k]
+  }
+  await cameraServer.close()
 }

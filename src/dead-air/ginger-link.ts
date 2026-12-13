@@ -121,12 +121,10 @@ type Link = { cam: Tide; cat: GingerTrail; pounce: boolean }
 export let remote: Link | undefined
 let result: GingerTrail | undefined
 export let portraitLink: Tide | undefined
-export function catPortrait(g: Tide, on: boolean) {
-  if (!on) {
-    portraitLink = undefined
-    return
-  }
-  portraitLink = new Tide(
+// Both views use a private ground checkpoint. Restoring the player's deck
+// here would put the collar on their last roof, far from the cat's den.
+function collarCamera(g: Tide, yaw: number) {
+  const cam = new Tide(
     {
       ...g.p,
       x: den.x,
@@ -135,7 +133,7 @@ export function catPortrait(g: Tide, on: boolean) {
       room: 0,
       below: false,
       bearing: 0,
-      yaw: 0,
+      yaw,
       out: -1,
       job: -1,
       escort: -1,
@@ -143,11 +141,16 @@ export function catPortrait(g: Tide, on: boolean) {
       train: -1,
       van: [],
       radio: { ...g.p.radio, on: false },
+      loft: { ...g.p.loft, deck: -1 },
     },
     g.crew,
     () => {}
   )
-  portraitLink.guards.length = 0
+  cam.guards.length = 0
+  return cam
+}
+export function catPortrait(g: Tide, on: boolean) {
+  portraitLink = on ? collarCamera(g, 0) : undefined
 }
 export const catClose = (g: Tide) => portraitLink === g
 export const catWon = () => tape.pawGift
@@ -281,27 +284,7 @@ export function catStart(g: Tide, hard: boolean) {
       }
     }
   })
-  const p = {
-    ...g.p,
-    x: cat.x,
-    z: cat.z,
-    ride: false,
-    room: 0 as const,
-    below: false,
-    clock: g.p.clock,
-    bearing: 0,
-    yaw: Math.PI,
-    out: -1,
-    job: -1,
-    escort: -1,
-    train: -1,
-    course: 0,
-    van: [],
-    radio: { ...g.p.radio, on: false },
-  }
-  const cam = new Tide(p, g.crew, () => {})
-  cam.guards.length = 0
-  remote = { cat, cam, pounce: false }
+  remote = { cat, cam: collarCamera(g, cat.yaw), pounce: false }
   cat.life = 2
   result = undefined
   $('#port').classList.add('gc-active')

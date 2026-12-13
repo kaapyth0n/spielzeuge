@@ -141,7 +141,38 @@ async function check(base, lang, width, height, flat, missing = false) {
     await command('map')
     await click('catlog')
     await page.locator('.investigate').waitFor()
-    for (const i of [5, 3, 2, 4, 0]) await click('inspect' + i)
+    // Use object positions on the artwork instead of the locations of
+    // the buttons. This catches a misaligned hit area on small screens.
+    const article = page.locator('.investigate article')
+    const tapObject = async (x, z) => {
+      await article.scrollIntoViewIfNeeded()
+      const box = await article.boundingBox()
+      await page.touchscreen.tap(box.x + x * box.width, box.y + z * box.height)
+    }
+    await grab('first')
+    await tapObject(0.528, 0.22)
+    await page.locator('[data-action=clue]').waitFor()
+    await click('clue')
+    for (const [i, x, y] of [
+      [5, 0.93, 0.47],
+      [3, 0.913, 0.2],
+      [2, 0.765, 0.8],
+      [4, 0.609, 0.496],
+      [0, 0.712, 0.63],
+    ]) {
+      await tapObject(x, y)
+      if (i !== 0) {
+        const lens = page.locator('.lens.examined')
+        assert.equal(await lens.getAttribute('data-action'), 'inspect' + i)
+        const box = await article.boundingBox()
+        const crop = await lens.locator('.probe-cut').boundingBox()
+        assert.ok(
+          crop && Math.abs(crop.x - box.x - box.width * 0.03) < 3 && Math.abs(crop.y - box.y - box.height * 0.28) < 3
+        )
+      }
+      if (i === 2) await grab('coffee')
+    }
+    await page.locator('img.ginger').evaluate((img) => img.decode())
     await grab('lost')
     await click('collar')
     await page.locator('.gc-sheet').waitFor()

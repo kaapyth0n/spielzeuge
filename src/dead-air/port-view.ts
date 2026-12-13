@@ -305,8 +305,13 @@ export function createView(canvas: HTMLCanvasElement) {
           )
       }
     })
-    game.guards.forEach((g, i) => {
-      const { shell, cone, mark } = scouts[i]
+    // With no patrol in the collar feed, clear all previously lit markers.
+    scouts.forEach(({ shell, cone, mark, set }, i) => {
+      const g = game.guards[i]
+      if (!g) {
+        shell.visible = cone.visible = mark.visible = false
+        return
+      }
       shell.visible = dist(p, g) < 45 && !(g.stun === 1 && g.alert === 0)
       cone.visible = mark.visible = shell.visible && !g.stun
       if (!shell.visible) return
@@ -315,7 +320,7 @@ export function createView(canvas: HTMLCanvasElement) {
       cone.position.set(g.x, 0.091, g.z)
       cone.scale.setScalar(reach(g))
       cone.rotation.y = g.yaw
-      scouts[i].set(reduced ? 0 : t, g.alert)
+      set(reduced ? 0 : t, g.alert)
       mark.position.set(g.x, 0.1, g.z)
       mark.scale.setScalar(1 + g.alert * 1.7)
     })

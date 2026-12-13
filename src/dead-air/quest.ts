@@ -1,11 +1,12 @@
 import { line } from './story'
-import { btn, lang, t } from './ui'
+import { btn, lang, t, sound } from './ui'
+import { bus, tone } from './synth'
 import { tape, save } from './profile'
 
 const reel = [
   {
-    x: 71,
-    y: 70,
+    x: 71.5,
+    y: 63.4,
     name: line('Дека', 'Rekorder', 'Tape deck'),
     hint: line(
       'Пусто. В щели застрял оранжевый волосок.',
@@ -14,8 +15,8 @@ const reel = [
     ),
   },
   {
-    x: 49,
-    y: 16,
+    x: 52.6,
+    y: 20.2,
     name: line('Мачта', 'Sendemast', 'Mast'),
     hint: line(
       'Три короткие вспышки. Перерыв. Три короткие.',
@@ -24,8 +25,8 @@ const reel = [
     ),
   },
   {
-    x: 46,
-    y: 84,
+    x: 76.8,
+    y: 80,
     name: line('Кружка', 'Becher', 'Mug'),
     hint: line(
       'Кофе холодный. На дне монетка из старого метро.',
@@ -34,8 +35,8 @@ const reel = [
     ),
   },
   {
-    x: 86,
-    y: 15,
+    x: 91,
+    y: 19,
     name: line('Фикус', 'Ficus', 'Fig tree'),
     hint: line(
       'В земле следы лап. Кто-то любит высоту.',
@@ -44,14 +45,14 @@ const reel = [
     ),
   },
   {
-    x: 60,
-    y: 45,
+    x: 61,
+    y: 50,
     name: line('Микрофон', 'Mikrofon', 'Microphone'),
     hint: line('На ветрозащите шерсть. Апчхи!', 'Fell am Windschutz. Hatschi!', 'Fur on the windscreen. Achoo!'),
   },
   {
-    x: 91,
-    y: 49,
+    x: 93,
+    y: 47,
     name: line('Экран', 'Monitor', 'Monitor'),
     hint: line(
       'Камера 07. Автобусное депо. Дождь на пустой остановке.',
@@ -105,11 +106,56 @@ const steps = [
 const found = line(
   'Руслан забрал кота. Из депо Рыжий носит домой заводных мышей. Попробуем поймать их вместе?',
   'Ruslan hat seinen Kater wieder. Er bringt Blechmäuse aus dem Depot mit. Gehen wir zusammen auf die Jagd?',
-  'Ruslan has his cat back. Now the route seven mascot purrs on the radio before every shift.'
+  'Ruslan got his cat back. Ginger brings clockwork mice home from the depot. Shall we catch them together?'
 )
 let examined = -1
+// Six close sounds from the objects under the studio lens. The mast
+// repeats exactly the rhythm described by its visual clue.
+function listen(index: number) {
+  const out = sound.output
+  if (!out || document.hidden) return
+  try {
+    const channel = bus(out, 0.39, (reel[index].x / 100 - 0.72) * 1.8)
+    const at = out.context.currentTime
+    const note = (offset: number, hz: number, to: number, len: number, volume: number) =>
+      tone(channel, at + offset, hz, len, volume, { to, glide: len * 0.6, cut: 2200, endCut: 810, attack: 0.004 })
+    switch (index) {
+      case 0:
+        note(0, 149, 49, 0.066, 0.21)
+        note(0.067, 637, 188, 0.23, 0.09)
+        note(0.22, 415, 612, 0.23, 0.13)
+        note(0.31, 604, 346, 0.29, 0.11)
+        break
+      case 1:
+        for (const offset of [0, 0.1, 0.2, 0.47, 0.57, 0.67]) note(offset, 880, 880, 0.064, 0.09)
+        break
+      case 2:
+        for (const [k, v] of [
+          [1, 0.12],
+          [1.68, 0.088],
+          [2.28, 0.057],
+        ]) {
+          note(0, 923 * k, 920 * k, 0.47, v)
+          note(0.142, 1196 * k, 1194 * k, 0.32, v * 0.68)
+        }
+        break
+      case 3:
+        for (let i = 0; i < 8; i++) note(i * 0.038, 212 + i * 46, 76 + i * 7, 0.074, 0.061)
+        break
+      case 4:
+        for (let i = 0; i < 3; i++) note(i * 0.128, 128, 56, 0.14, 0.22 / (i + 1))
+        break
+      case 5:
+        note(0, 144, 714, 0.18, 0.12)
+        note(0.116, 714, 716, 0.13, 0.09)
+    }
+  } catch {
+    /* Each sound also has a visible cue. */
+  }
+}
 export function inspect(index: number) {
-  if (tape.clue === steps.length) return
+  if (tape.clue === steps.length || !reel[index]) return
+  listen(index)
   examined = index
   if (steps[tape.clue][0] !== index) return
   examined = -1
@@ -122,28 +168,41 @@ export function inspect(index: number) {
 }
 export function quest(field = false) {
   const complete = tape.clue === steps.length
-  const scene = complete ? 'docks' : 'studio'
+  const target = examined < 0 ? steps[tape.clue - 1]?.[0] : examined
   const narration = complete ? found[lang] : examined === -1 ? steps[tape.clue][1][lang] : reel[examined].hint[lang]
+  const detail = target == null ? '' : reel[target].name[lang]
   return `<section class="investigate">
-    <article style="background-image:url('/dead-air/art/${scene}.webp')">
+    <article>
       ${
         complete
-          ? cat()
+          ? `<img class="ginger" src="/dead-air/art/ginger.webp" alt="${t(
+              'Рыжий в порту',
+              'Der Kater am Hafen',
+              'Ginger at the port'
+            )}">`
           : reel
-              .map((obj, i) =>
-                btn(
+              .map((obj, i) => {
+                const done = steps.slice(0, tape.clue).some(([id]) => id === i)
+                // The detail finder is an enlarged, fixed crop of the actual item.
+                const u = (obj.x * 6 - 50) / 5,
+                  v = (obj.y * 6 - 50) / 5
+                return btn(
                   'inspect' + i,
-                  '＋',
-                  'lens',
-                  `style="left:${obj.x}%;top:${obj.y}%" title="${obj.name[lang]}" aria-label="${obj.name[lang]}"`
+                  `<i></i><span class="probe-cut" aria-hidden="true" style="background-position:${u}% ${v}%"><b>${obj.name[lang]}</b></span>`,
+                  'lens' + (done ? ' known' : '') + (i === target ? ' examined' : ''),
+                  `style="left:${obj.x}%;top:${obj.y}%;--cut-x:${3 - obj.x}cqw;--cut-y:${
+                    (28 - obj.y) * 0.5625
+                  }cqw" aria-label="${obj.name[lang]}"`
                 )
-              )
+              })
               .join('')
       }
     </article>
     <div class="panel">
       <small>${t('Рыжий · Квест', 'Kater · Suche', 'Ginger · Quest')}　${tape.clue} / 5</small>
-      <p data-voice>${narration}</p>
+      <p data-voice>${
+        !complete && detail ? `<strong>${examined < 0 ? '✓ ' : ''}${detail}.</strong> ` : ''
+      }${narration}</p>
       ${
         complete
           ? btn('collar', t('Играть за Рыжего', 'Kater steuern', 'Play as Ginger'), 'hot') +
@@ -160,13 +219,4 @@ export function quest(field = false) {
 }
 export function clue() {
   examined = -1
-}
-function cat() {
-  return `<svg class="ginger" viewBox="0 0 42 32" shape-rendering="crispEdges" aria-hidden="true">
-   <path fill="#f88547" d="M5 6H8V8H10V10H17V8H19V6H22V18H25V19H29V22H33V19H35V13H38V22H36V25H30V28H8V24H11V20H5Z"/>
-   <path fill="#ffe2af" d="M8 16H19V20H16V28H8V24H12V20H8ZM35 13V9H38V13Z"/>
-   <path fill="#1e1535" d="M7 13H11V15H7ZM16 13H20V15H16ZM12 16H15V18H12Z"/>
-   <path fill="#b55042" d="M11 10H13V12H11ZM15 10H17V12H15ZM22 18H24V22H22ZM26 19H28V23H26Z"/>
-   <path fill="#24cfbf" d="M10 20H22V22H10Z"/>
-  </svg>`
 }

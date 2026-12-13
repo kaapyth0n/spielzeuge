@@ -94,17 +94,31 @@ One player could complete a rescue for three people while the others stood still
 
 **Evidence.** Each of 24 pilot settings ran from 89 initial states. Following the moving trail with decisions 267 ms apart won 89/89 against the short clock. A fixed route managed 80/89. Repeated blind leaps with a dash won 2/89. Walking alone still won 88/89 with precise knowledge of mouse positions. This gives room for error in the first outing, while the short clock still favours route knowledge. Verified all three effects separately and replayed the recordings in three languages. Speech tests observe calls to the browser. Actual voices depend on the device.
 
-## What to challenge next
+## 10 · A cup of cold coffee
 
-| Area | Failure to look for |
-| --- | --- |
-| World and story | Does following an arrow replace interpreting a clue? Does anyone live behind the front doors? |
-| Conversations and dating | Does a character remember an uncomfortable decision? Does a date change a place, a route or an ally? |
-| RPG | Is buying the next number always best? Can two builds solve the same encounter differently? |
-| Brawl and duel | Does a readable animation commit an attacker? Are spacing, timing and defence worth learning against each opponent? |
-| Platforming | Can the player see the safe landing early enough? Is movement expressive between mandatory jumps? |
-| Side, top and perspective races | Do courses teach different lines? Is a rival worth studying or just another obstacle? |
-| Run and flight | Does the next section ask for a different position or tactic? Can players read the cause of defeat? |
-| Co-op | Is a friend a useful partner beyond contributing damage or another score? |
-| Sound and presentation | Can a listener locate a threat? Does the music react to a meaningful turn in a scene? |
-| Delivery | Does an actual deployed build survive resumed play, three languages, gamepads and unavailable browser APIs? |
+**Review.** The functional test could solve the studio quest perfectly. On a 360 × 740 screen a tap near the painted mug instead selected the recorder. The old button for coffee was over a chair. The text left little room to connect a response to an object. A camera entered from a rooftop could also inherit that altitude and leave patrol graphics in the frame.
+
+**Change.** Place six focus brackets on the actual objects. The finder enlarges the selected detail, names it, remembers discoveries and plays a different sound for each prop. The mast sounds the rhythm that the text describes. The end frame is taken from the port renderer. It shows Ginger with his collar in front of the depot. Use a separate ground checkpoint for both collar views and clamp the final simulation step to the remaining time.
+
+**Recheck.** The UI test taps the painted items in image coordinates, including a false lead, checks the crop and decodes the final shot. The separate rooftop test starts at Orion and checks the sealed letter and return point. A live WebGL check counted six visible patrol elements before the collar, zero through its camera and six after returning. An exact last-frame win now survives a reload. The previous public build also finished a three-browser extraction and a relay with four passes, three avoided interruptions and matching totals in 59.5 seconds.
+
+## Remaining gaps by discipline
+
+| Area | Remaining limit | Next test |
+| --- | --- | --- |
+| World | Four interiors and the metro still leave most doors closed. Crowd routines are short. | Follow one resident for an entire tide and give them a destination the player can change. |
+| Narrative and investigation | Broadcasts respond to discoveries. The studio clue chain still has one order. | Hide the destination marker for a new group and note where the trail goes cold. |
+| Dating | Six authored encounters carry decisions. The long-term response is mostly a bonus and remembered lines. | Return after a broken promise and evaluate whether the other person takes initiative. |
+| RPG | Twenty-seven loadouts share many situations where the same tactic works. | Compare no gear, recovery and burst against fixed routes, with hands on the controls. |
+| Brawl | Combos and revives have value. A few encounters repeat the same wave shape. | Measure how long a two-person group can safely stay together in one lane. |
+| Duel | Timing works against AI. The nine drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |
+| Platforming | The express and cables reward practice on a known route. | Watch whether a first-time player sees the far landing on a small phone. |
+| Side race | Trick timing and rails are readable, but success depends heavily on learning the prompts. | Compare perfect tricks with a run prioritising heat and passing. |
+| Canal race | The current and buoy line compete for attention, particularly with three cameras. | Record misread buoys near traffic in split screen. |
+| Freeway | Two detours, a ghost and drafting sustain time trials on a limited road network. | Compare line choices across repeated club finishes. |
+| Horizontal shooter | A carried drone creates a choice. The underlying stage still repeats patterns. | Count how often both high and low routes matter after the first rescue. |
+| Vertical shooter | The early route decision changes the escort. The final threat is shared. | Compare success and damage for each barge and test a different last phase per route. |
+| Co-op | The shared city is a timed rescue. A host leaving ends the room. | Try separate devices on mixed connections, including recovery after a network interruption. |
+| Art and animation | Three-dimensional city, ring and race scenes coexist with smaller baked animation sets. | Compare silhouette, contact and ease of reading actions at handheld size. |
+| Sound and voices | Local synth and spatial effects work offline. Browser narration depends on installed voices. | Test speech intelligibility against the score on real speakers and headphones. |
+| Distribution | Browser builds and automated input leave controller comfort, handheld thermals and store packaging untested. | Conduct unassisted sessions on physical hardware before defining a desktop release. |

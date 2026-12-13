@@ -139,7 +139,10 @@ export class GingerTrail {
     this.emit('leap')
   }
   tick(dt: number, input: Paws) {
-    if (this.result) return
+    if (this.result || dt <= 0) return
+    // A catch at the buzzer counts. Never simulate movement past the limit
+    // or store a finishing time the profile would reject on reload.
+    dt = Math.min(dt, this.remaining)
     this.elapsed += dt
     this.cooldown = Math.max(0, this.cooldown - dt)
     this.life = Math.max(0, this.life - dt)
