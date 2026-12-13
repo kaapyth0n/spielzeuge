@@ -1612,3 +1612,41 @@ iframe {
     flex: 0 1 auto;
   }
 }
+.moves-help {
+  display:grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  border-top: 1px solid #eacdfa64;
+  padding-top: 12px;
+  color:#fff9eb;
+  gap:10px;
+  font-size:14px;
+}
+.moves-help small {grid-column:1/-1;text-transform:none;letter-spacing:0;line-height:1.55}
+.ring-pick {display:flex;gap:7px;flex-wrap:wrap}
+.ring-pick button {min-height:31px;padding:5px 9px;color:var(--cyan);font-size:14px;flex:auto}
+.drills {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  justify-content:center;
+  align-self:center;
+  width:min(920px,100%);
+  padding:0 6px;
+  color:#f6eeff;
+}
+.drills > div {flex:1;text-align:center;line-height:1.34;font-size:14px;}
+.drills b {color:#ffd172;font-family:var(--face);display:block;text-transform:uppercase}
+.drills button {height:38px;min-width:34px;padding:6px; font-size:15px;}
+@media (max-width:520px) {
+  .moves-help {font-size:12px;gap:6px;}
+  .drills {gap:4px;}
+  .drills > div {font-size:13px;}
+}
+@media (orientation:landscape) and (max-height:570px) {
+  .drills {height:40px;flex:none;padding:0 16px}
+  .drills > div {font-size:12px;}
+  .drills button {height:33px;}
+  .moves-help {font-size:13px;gap:4px;}
+}
+.score small {display:block;flex:1;font-family:inherit;text-transform:none;font-size:14px;letter-spacing:0;line-height:1.35;color:#e5e0ff;text-align:left;}
+@media (max-width:520px){.score small{font-size:12px;}}

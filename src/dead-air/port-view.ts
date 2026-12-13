@@ -92,11 +92,12 @@ export function createView(canvas: HTMLCanvasElement) {
   const port = canal(),
     bus = van(),
     bike = motor(),
+    spring = circle(1, '#ffbd58', 0.86, 0.05),
     pulse = circle(1, '#52ffed', 0.9, 0.05)
   const curve = lightTrail(scene)
   const bikeShadow = contact(1.33, 3.38, 0.95)
   bike.add(bikeShadow)
-  scene.add(port.fixed, port.closed, port.moving, bus, bike, pulse)
+  scene.add(port.fixed, port.closed, port.moving, bus, bike, pulse, spring)
   bus.position.set(13, 0.02, 36.5)
   bus.rotation.y = -Math.PI * 0.5
   let vera: ReturnType<typeof unit> | undefined
@@ -215,6 +216,12 @@ export function createView(canvas: HTMLCanvasElement) {
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
     if (!speaking) hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')
 
+    spring.visible = game.leap.flare > 0 && !p.ride
+    if (spring.visible) {
+      spring.position.set(p.x, Math.max(0.09, game.leap.y - 0.06 - (0.34 - game.leap.flare) * 4.3), p.z)
+      spring.scale.setScalar(0.43 + (0.34 - game.leap.flare) * 3.1)
+      spring.material.opacity = game.leap.flare * 2.83
+    }
     pulse.visible = game.scan > 0
     pulse.position.set(p.x, Math.max(0.13, game.leap.y + 0.13), p.z)
     pulse.scale.setScalar((game.radius * (0.751 - game.scan)) / 0.75)

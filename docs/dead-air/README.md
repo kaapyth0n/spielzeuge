@@ -58,6 +58,13 @@ Touch uses a left stick, a right-side camera drag and on-screen controls. Standa
 - Select the solo club circuit for a consistent layout. Your best run returns as a translucent ghost. Switch to a random course on the arcade card. The club record stays on this device. The result screen has a local replay until you exit. Skip to race events, switch drivers, choose an angle, change speed or scrub the time bar. Photo saves a clean PNG without the dashboard. The four camera angles need WebGL.
 - **Dock bikes** can leap, duck, flip, vent heat or dash right to a grind rail. Follow the arrows after mounting it. **Harbour boats** can slalom for charge, follow gold buoys or bank current in a turn with B. Both courses support passing for charge, defending it and racing for contested pickups.
 
+### Rooftops, ring and relief convoy
+
+- In the **Steel ring** and **Exclusion zone** cards pick the first fighter or enter training. All nine drills run the combat simulation without awarding XP or saving progress. The two rows under the portrait show health and charge. The blue strip shows B recovery. Guard strain drops after you let go. A second player in a duel is a rival. In a street fight the crew shares the goal.
+- Up + A launches. Release the controls, then hit A when the target is airborne. Down + A sweeps. Press forward + B close to throw through guard or back + B to roll for 14 charge. A + B spends 24 on an elbow or 100 on three hits. In a duel, tap down on yellow and hit A to riposte, jump over red, or attack from a jump with A. In the street, time B on yellow, follow up a partner's hit to share energy, or hold B without moving beside a fallen teammate. Each teammate can get up once. A throw can knock through a group. Lure a gang into a marked lane, then sidestep.
+- In **High tide** use A to jump twice and B to dash. Cassettes refresh B. Hold up under an anchor to catch its cable, pump with the horizontal controls and release up in the gold sector. A clean release lifts teammates who fall through the updraft. Hit all nine releases for 2,100 points. Upper recordings hold express 07 for 1.6 seconds each. Beat its nose to the tower for 1,900 extra points. Reaching the tower first among the crew ends the run. From the city's depot roof, a win unlocks a second mid-air C for 18 stamina in Port Aurora.
+- On the **causeway**, climb to pick up a downed drone or go low to retrieve a dropped one. Briefly releasing A charges a shot that cancels red fire. In **Corridor zero**, release A in a route box, then protect your chosen medical or freight barge. In either mode, let go of A near a downed teammate to assist. Split up at the Jammer's cyan contacts. The results list individual contributions.
+
 | Seat | Directions | A | B |
 | --- | --- | --- | --- |
 | P1 or any online client | Arrow keys | Z | X |
@@ -80,6 +87,7 @@ The three original synth arrangements and the sound effects run locally in Web A
 Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run dev:radio` in separate terminals. Vite proxies WebSockets and health requests to localhost port 8789. All local play works without the relay.
 
 - `npm test` and `npm run build` cover project checks and bundling.
+- `npm run test:dead-air-ring` exercises buffered inputs and team mechanics, the cable and express routes, escort rewards and the nine playable lessons. Set `ENGINE=webkit` for the browser portions.
 - `npm run test:dead-air-depth` compares responsive pilots with repetitive inputs. `npm run test:dead-air-port` checks the field and the browser UI. See the [iteration log](field-notes.md) for risks, results and the playtest cycle.
 - `npm run test:dead-air-highway` checks the three racing modes, competitive routes, the garage unlock, personal ghosts, replay, photos and fallback in a browser.
 - `npm run test:dead-air-yard` covers the moving ferries, reaction-time and repetition tests for melee and the Warden, a mobile street fight and the linked ending at the west pier.

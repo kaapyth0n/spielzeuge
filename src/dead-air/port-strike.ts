@@ -170,6 +170,19 @@ export function fieldBook(g: Tide) {
    'Lauf an und spring mit C. Lande bei einer Überquerung auf allen drei Generatoren für eine Zelle. Fang am Fischmarkt an. Rot kündigt das Abtauchen an.',
    'Take a run-up and jump with C. Land on all three generators in one crossing to recover a power cell. Start at the fish market. Red means a platform is about to sink.'
  )}</p>
+ <p>${
+   bit(p.cleared, 10)
+     ? t(
+         'Пружина депо · ещё раз нажми прыжок в воздухе. Расходует 18 выносливости.',
+         'Depotfeder · in der Luft erneut springen. Kostet 18 Ausdauer.',
+         'Depot spring · jump again in midair. Costs 18 stamina.'
+       )
+     : t(
+         'Заверши забег на крыше депо, чтобы получить второй прыжок.',
+         'Schließe den Lauf auf dem Depotdach ab, um den Doppelsprung zu erhalten.',
+         'Complete the depot roof run to unlock a double jump.'
+       )
+ }</p>
  <p>${t(
    'На сенсорном экране вытяни стик за кольцо, чтобы бежать. Второй рукой жми прыжок.',
    'Zum Rennen den Stick über den Rand ziehen. Mit der anderen Hand springen.',
@@ -218,6 +231,7 @@ export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
   const close = b.active || (onFoot && b.near >= 0 && !p.radio.on)
   const water = onFoot && pontoon(p) ? buoy(p) : -1
   const root = $('#port')
+  root.classList.toggle('pr-spring', bit(p.cleared, 10) && l.air && !l.kicked && l.flight > 0.15 && g.stamina >= 18)
   root.classList.toggle('pr-combat', b.active)
   root.classList.toggle('pr-ready', close)
   root.classList.toggle('pr-ferry', water >= 0)

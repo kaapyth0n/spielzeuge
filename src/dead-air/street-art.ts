@@ -164,16 +164,29 @@ function deck(c: Ctx, y: number, offset: number, col: string, time: number) {
   }
 }
 
-export function water(c: Ctx, t: number) {
-  fade(c, 315, 360, '#d32782', '#171535')
-  for (let i = 0; i < 185; i++) {
-    const x = (i * 177 - Math.floor(t / ((i % 3) + 1)) * 2) % 700
-    box(c, i % 2 ? blue + '6b' : '#f7baff77', ((x + 700) % 700) - 55, 316 + ((i * 13) % 43), 4 + ((i * 13) % 39), 1)
+export function water(c: Ctx, t: number, offset: number) {
+  const tint = offset < 2000 ? rose : offset < 4810 ? '#ab88ed' : blue
+  fade(c, 315, 360, offset < 2000 ? '#d32782' : '#414181', '#070921')
+  // Reverse a shallow slice of the scene into the flood, wavy scanlines
+  // spaced further apart at the near edge. The HUD is drawn afterwards.
+  c.save()
+  const source = c.canvas
+  if (source?.width) {
+    c.globalAlpha = 0.72
+    for (let i = 0; i < 15; i++) {
+      const d = Math.round((2 + i * 0.45) * Math.sin(t * 0.13 + i))
+      c.drawImage(source, 0, 308 - i * 6, 640, 5, d, 315 + i, 640, 1)
+    }
+  }
+  c.restore()
+  for (let i = 0; i < 122; i++) {
+    const u = (i * 177 - Math.floor(t / ((i % 3) + 1)) * 2 - offset) % 700
+    box(c, i % 3 ? tint + '6b' : '#f7baff77', ((u + 700) % 700) - 55, 316 + ((i * 13) % 14), 2 + ((i * 13) % 27), 1)
   }
   for (let i = 0; i < 80; i++) {
     const y = Math.round(314 + Math.sin((t + i * 6) * 0.08) * 2)
-    box(c, rose, i * 8, y, 8, 7)
-    box(c, i % 3 ? white : blue, i * 8, y, 8, 2)
+    box(c, tint + 'ae', i * 8, y, 8, 2)
+    box(c, i % 3 ? white : tint, i * 8, y, 8, 1)
   }
 }
 
@@ -251,10 +264,11 @@ export function painter(mode: 'duel' | 'brawl' | 'jump', hero: number, count: nu
     if (duel) box(c, '#6e062731', 0, 0, 640, 360)
     if (jump) box(c, '#160d4c38', 0, 0, 640, 360)
     const spacing = duel ? 565 : 510
-    for (let i = -1; i < 3; i++) {
-      const px = i * spacing + (duel ? 37 : 30) - (Math.floor(offset * 0.56) % spacing)
-      if (px > -360 && px < 669) crane(c, px, jump ? 334 : duel ? 273 : 221, col, t)
-    }
+    if (!jump)
+      for (let i = -1; i < 3; i++) {
+        const px = i * spacing + (duel ? 37 : 30) - (Math.floor(offset * 0.56) % spacing)
+        if (px > -360 && px < 669) crane(c, px, jump ? 334 : duel ? 273 : 221, col, t)
+      }
     if (duel) stadium(c, t, crew, hero, count)
     fade(c, 0, 83, '#0c061edb', '#12072c00')
     if (!jump) deck(c, duel ? 276 : 219, offset, col, t)

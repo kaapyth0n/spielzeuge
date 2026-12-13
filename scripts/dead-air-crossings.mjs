@@ -23,6 +23,22 @@ try {
   }
   assert.ok(Math.max(...heights) > 1.64 && Math.max(...heights) < 1.86)
   assert.equal(g.leap.air, false, 'Do not auto-repeat a held jump')
+  for (const win of [false, true]) {
+    const a = game(0, 58, 8)
+    if (win) a.win(10)
+    const ys = []
+    let kicks = 0
+    for (let n = 0; n < 128; n++) {
+      const before = a.leap.kicked
+      a.tick(1 / 60, { ...stand, jump: n === 0 || n === 25 || n === 39 })
+      if (!before && a.leap.kicked) kicks++
+      ys.push(a.leap.y)
+    }
+    assert.equal(kicks, win ? 1 : 0)
+    assert.equal(a.leap.air, false)
+    if (win) assert.ok(Math.max(...ys) > 2.7 && Math.max(...ys) < 3.05)
+    else assert.ok(Math.max(...ys) < 1.86)
+  }
   const fail = game(26, 8.36, 8)
   for (let n = 0; n < 104; n++) {
     fail.tick(1 / 60, { ...stand, jump: n === 0, z: -1 })

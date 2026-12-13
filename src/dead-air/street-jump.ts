@@ -1,3 +1,6 @@
+import { refinery, wash } from './street-detail'
+import { Express, shoreline, railTime, expressGuide } from './street-sky'
+import { cables, handle, relay, swing, paintCable, results, total, cableGuide, type Line } from './street-cable'
 import { A, B, D, U, L, R, type Setup, type Game, type Lang } from './engine'
 import { trim } from './street-sprites'
 import {
@@ -32,7 +35,13 @@ interface Ledge {
   waterway: boolean
 }
 
-interface Runner {
+export interface Runner {
+  line?: Line
+  links: number
+  assists: number
+  lock: number
+  rocket: number
+  flow: number
   id: number
   index: number
   x: number
@@ -113,6 +122,9 @@ const phase = (time: number, index: number) => (time + 37 * index) % phaseLength
 export function jump(setup: Setup): Game {
   const { count, hero, fx, power } = setup
   const art = painter('jump', hero, count)
+  const train = new Express()
+  const city = shoreline()
+  const hooks = cables()
   let end = 0
   const ledges: Ledge[] = route.map(([gap, w, y, deck = 'roof'], index) => {
     const x = end + gap
@@ -124,6 +136,11 @@ export function jump(setup: Setup): Game {
   const start = ledges[0]
   const startX = 87
   const runners: Runner[] = Array.from({ length: count }, (_, index) => ({
+    links: 0,
+    assists: 0,
+    lock: 0,
+    rocket: 0,
+    flow: 0,
     index,
     id: (hero + index) % 3,
     x: startX,
@@ -194,6 +211,8 @@ export function jump(setup: Setup): Game {
     p.fall++
     p.streak = p.chain = 0
     p.rescue = 35
+    p.line = undefined
+    p.flow = p.lock = p.rocket = 0
     p.ledge = null
     p.vx = p.vy = p.dash = p.queue = p.stun = 0
     burst(p, blue, Math.min(p.y, 313))
@@ -235,7 +254,8 @@ export function jump(setup: Setup): Game {
     if (p.charge) p.charge--
     if (p.queue) p.queue--
     if (p.chain && !--p.chain) p.streak = 0
-    if (edge & (U | A)) p.queue = 8
+    const attached = handle(p, hooks, input, edge, fx)
+    if (!attached && edge & (U | A)) p.queue = 8
     if (p.ledge) {
       p.x += p.ledge.drift
       p.y = p.ledge.y
@@ -248,10 +268,11 @@ export function jump(setup: Setup): Game {
         p.jumps = 1
       }
     } else if (p.grace && !--p.grace) p.jumps = Math.min(p.jumps, 1)
-    if (!p.stun && !p.dash) {
+    if (!p.stun && !p.dash && !attached) {
       if (axis) p.face = axis
       const speed = (p.ledge?.deck === 'rail' ? 5.3 : 2.91 + power * 0.035) * axis
-      p.vx += clamp(speed - p.vx, -0.69, 0.69)
+      const control = p.rocket && axis * p.vx >= 0 ? 0.057 : 0.69
+      p.vx += clamp(speed - p.vx, -control, control)
       if (p.queue && p.jumps) {
         p.queue = 0
         p.y -= 1
@@ -270,7 +291,8 @@ export function jump(setup: Setup): Game {
     }
     const prior = p.y
     const dashing = p.dash > 0
-    if (p.dash) {
+    if (attached) swing(p, axis)
+    else if (p.dash) {
       p.dash--
       p.x += 7.6 * p.face
       p.vy = 0
@@ -295,6 +317,8 @@ export function jump(setup: Setup): Game {
         p.vy = 0
         p.jumps = 2
         p.ledge = p.checkpoint = l
+        p.line = undefined
+        p.rocket = 0
       }
       const dist = Math.abs(p.x - l.x - l.w / 2)
       const spikes = l.deck === 'spikes' && dist < 21 && p.y > l.y - 22
@@ -306,6 +330,8 @@ export function jump(setup: Setup): Game {
         p.ledge = null
         p.flash = zap ? 32 : 64
         p.stun = 13
+        p.line = undefined
+        p.rocket = 0
         p.streak = p.chain = 0
         p.fall++
         burst(p, rose)
@@ -323,6 +349,7 @@ export function jump(setup: Setup): Game {
           p.bonus += 600
           p.records |= 1 << (tape.record - 1)
           if (!tape.claimed) {
+            train.brake()
             transmission = tape.record
             radioUntil = time + 190
             limit += 180
@@ -358,19 +385,28 @@ export function jump(setup: Setup): Game {
       }
     }
     for (const p of runners) advance(p, keys[p.index] || 0)
+    relay(runners, hooks, fx)
     const lead = Math.max(...runners.map((p) => p.x))
     // Keep at least one reached checkpoint visible. A rescue cannot skip a
     // difficult gap for the leader or score free distance for an idle guest.
+    train.tick(time, goal, lead)
+    if (train.overtake === 46 && train.ahead) fx('snap')
     const lastSafe = Math.max(...runners.map((p) => p.checkpoint.anchor)) + 22
     scroll = Math.min(lastSafe, clamp(Math.round(lead - 239), scroll, Math.min(goal - 508, scroll + 9)))
     const won = runners.some((p) => p.x >= goal && p.ledge === tower)
     if (won || time >= limit) {
       game.result = {
         won,
+        highlights: runners.map((p) => {
+          const h = results(p)
+          const win = p.x >= goal && p.ledge === tower && !train.finish
+          if (!win) return h
+          return { ru: h.ru + ' · Обогнал 07 +1900', de: h.de + ' · Vor 07 +1900', en: h.en + ' · Beat 07 +1900' }
+        }),
         scores: runners.map(
           (p) =>
             Math.max(0, Math.floor(p.x - startX - p.assisted) + p.tapes * 80 + p.bonus - p.fall * 45) +
-            (p.x >= goal && p.ledge === tower ? 3000 + Math.ceil((limit - time) / 6) : 0)
+            (p.x >= goal && p.ledge === tower ? 3000 + (train.finish ? 0 : 1900) + Math.ceil((limit - time) / 6) : 0)
         ),
       }
     }
@@ -406,12 +442,7 @@ export function jump(setup: Setup): Game {
     } else {
       box(c, '#16132e', x + 14, y + 16, l.w - 28, 145)
       box(c, '#30214d', x + 16, y + 25, l.w - 32, 3)
-      for (let j = 25; j < l.w - 47; j += 32) {
-        box(c, '#342352', x + j, y + 35, 25, 118)
-        box(c, '#0a0a23', x + j + 3, y + 38, 21, 111)
-        for (let k = 0; k < 8; k++)
-          box(c, (j + k + l.index) % 4 === 0 ? '#693169' : '#27254a', x + j + 4, y + 41 + k * 11, 18, 4)
-      }
+      refinery(c, x, y, l.w, l.index, time)
     }
     girder(c, x, y, l.w, col, 20)
     if (l.deck === 'shutter') {
@@ -457,6 +488,10 @@ export function jump(setup: Setup): Game {
       box(c, col, px - 19, y - 63, 39, 2)
       box(c, col, px - 19, y - 46, 39, 1)
       if (l.waterway) {
+        if (runners.some((p) => p.line && Math.abs(p.line.hook.x - x - scroll - l.w) < 172)) {
+          text(c, '↑', px, y - 54, gold, 15)
+          return
+        }
         text(c, 'A', px, y - 54, white, 15)
         for (const [j, key] of ['B', 'A'].entries()) {
           const cx = x + l.w + 38 + j * 128
@@ -514,6 +549,12 @@ export function jump(setup: Setup): Game {
   }
 
   function guide(lang: Lang) {
+    const player = runners[setup.view ?? 0] || runners[0]
+    if (player.line) return cableGuide(lang, player)
+    if (player.flow)
+      return player.links === total
+        ? words(lang, 'ВСЕ ДЕВЯТЬ · БОНУС +2100', 'ALLE NEUN · BONUS +2100', 'ALL NINE · BONUS +2100')
+        : words(lang, 'ПОПУТНЫЙ ВЕТЕР', 'RÜCKENWIND', 'TAILWIND') + '  ' + player.links + '/' + total + '    B ●'
     if (time < radioUntil) {
       const code = '07 / 0' + transmission + words(lang, '   +3 с   ', '   +3 s   ', '   +3 s   ')
       if (transmission === 1)
@@ -546,7 +587,8 @@ export function jump(setup: Setup): Game {
         )
       )
     }
-    const front = Math.max(...runners.map((p) => p.x))
+    if (hooks.some((h) => h.x > player.x + 5 && h.x - player.x < 231)) return cableGuide(lang, player)
+    const front = player.x
     for (const l of ledges) {
       if (l.waterway && front > l.x - 75 && front < l.x + l.w + 220)
         return words(
@@ -570,6 +612,7 @@ export function jump(setup: Setup): Game {
           'A A TO REACH THE RECORDING · ↓ DROP THROUGH'
         )
     }
+    if (time % 374 < 120 || train.overtake || time < 208) return expressGuide(train, time, lang)
     return words(
       lang,
       'КАССЕТЫ ЗАРЯЖАЮТ B · СЕРИЯ ДАЁТ БОЛЬШЕ ОЧКОВ',
@@ -581,8 +624,10 @@ export function jump(setup: Setup): Game {
   function draw(c: Ctx, lang: Lang) {
     c.save()
     art.skyline(c, time, scroll)
+    city.rear(c, time, scroll, train)
     if (goal - scroll < 692) drawTower(c)
     for (const l of ledges) if (l.x + l.w >= scroll && l.x <= scroll + 640) drawStage(c, l)
+    paintCable(c, scroll, time, runners, hooks)
     for (const tape of tapes) {
       if (tape.claimed === (1 << count) - 1 || tape.x < scroll - 20 || tape.x > scroll + 660) continue
       const x = tape.x - scroll,
@@ -605,6 +650,12 @@ export function jump(setup: Setup): Game {
       const x = p.x - scroll + 17 * (close.indexOf(p) - (close.length - 1) / 2)
       let y = p.y
       if (p.ledge) box(c, col, x - 13, y - 1, 26, 2)
+      if (p.rocket) {
+        for (let i = 0; i < 8; i++) {
+          const length = (time * 6 + i * 11) % 72
+          box(c, i % 2 ? col : gold, x - length * p.face, y - 3 - i * 5, Math.min(24, length) * p.face, 1)
+        }
+      }
       if (p.dash) {
         for (let j = 3; j > 0; j--) {
           c.save()
@@ -627,15 +678,22 @@ export function jump(setup: Setup): Game {
         : Math.abs(p.vx) > 0
         ? 'run'
         : 'idle'
-      art.sprite(c, p.id, pose, time, x, y, 0.59, p.face)
+      c.shadowColor = col
+      c.shadowBlur = 3.5
+      if (p.line) {
+        c.translate(x, y - 29)
+        c.rotate(Math.atan2(p.line.hook.x - p.x, p.y - 29 - p.line.hook.y) * 0.65)
+        art.sprite(c, p.id, 'rise', time, 0, 29, 0.649, p.face)
+      } else art.sprite(c, p.id, pose, time, x, y, 0.649, p.face)
       c.restore()
-      y = Math.max(42, y - 60)
+      y = Math.max(42, y - 69)
       if (count > 1) text(c, 'P' + (p.index + 1), x, y, col, 11)
       for (let j = 0; j < 2; j++) box(c, j < p.jumps ? col : dark, x - 7 + j * 8, y + 7, 6, 2)
     }
-    water(c, time)
+    water(c, time, scroll)
+    wash(c, time, scroll)
     for (const s of sparks) box(c, s.col, s.x - scroll, s.y, 2, 2)
-    art.rain(c, time, scroll)
+    if (scroll > 1940 && scroll < 4830) art.rain(c, time, scroll)
     for (const p of runners) {
       const x = [10, 448, 10][p.index],
         y = p.index === 2 ? 47 : 10,
@@ -651,10 +709,21 @@ export function jump(setup: Setup): Game {
       if (p.streak > 1) text(c, '×' + p.streak, x + 131, y + 7, blue, 11)
       for (let j = 0; j < 3; j++) box(c, p.records & (1 << j) ? gold : '#583148', x + j * 11, y + 30, 9, 3)
     }
-    text(c, words(lang, 'ВЫШКА', 'FUNKTURM', 'TOWER'), 320, 19, gold, 13)
-    text(c, String(Math.ceil((limit - time) / 60)), 320, 38, limit - time < 600 ? rose : white, 19)
+    const h = runners[setup.view ?? 0] || runners[0]
+    const lit = 1 << h.index
+    path(c, '#06051ad9', 223, 4, 417, 4, 405, 41, 235, 41)
+    text(c, words(lang, 'ВЫШКА', 'FUNKTURM', 'TOWER'), 276, 16, gold, 12)
+    for (const eye of hooks) {
+      const x = 244 + eye.id * 9
+      const color = eye.lit & lit ? gold : h.line?.hook === eye ? blue : '#624569'
+      path(c, color, x, 26, x + 4, 30, x, 34, x - 4, 30)
+    }
+
+    text(c, String(Math.ceil((limit - time) / 60)), 366, 24, limit - time < 600 ? rose : white, 19)
     box(c, '#0b081ddb', 0, 330, 640, 24)
-    text(c, guide(lang), 320, 342, time < radioUntil ? gold : white, 13)
+    railTime(c, train, time, h.x, goal)
+    const note = guide(lang)
+    text(c, note, 320, 342, time < radioUntil ? gold : white, Math.min(13, 994 / note.length))
     c.restore()
   }
 

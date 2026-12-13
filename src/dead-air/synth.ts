@@ -410,6 +410,11 @@ class Deck {
 }
 
 const gap: Record<Fx, number> = {
+  clang: 0.074,
+  rush: 0.142,
+  heavy: 0.083,
+  snap: 0.12,
+  sling: 0.23,
   hit: 0.065,
   jump: 0.086,
   boost: 0.23,
@@ -422,6 +427,28 @@ const gap: Record<Fx, number> = {
 function effect(out: AudioNode, kit: Kit, s: Fx) {
   const t = out.context.currentTime
   switch (s) {
+    case 'clang':
+      play(out, kit.hat, t, 0.17, 1.22)
+      for (const f of [733, 1103, 1558, 2108]) tone(out, t, f, 0.18, 0.057, { to: f * 0.94, glide: 0.13 })
+      break
+    case 'rush':
+      play(out, kit.hat, t, 0.119, 0.5)
+      tone(out, t, 130, 0.18, 0.127, { wave: 'triangle', to: 505, glide: 0.161, attack: 0.073, hold: 0.04 })
+      break
+    case 'heavy':
+      play(out, kit.snare, t, 0.248, 0.72)
+      play(out, kit.kick, t, 0.31, 1.24)
+      tone(out, t, 176, 0.25, 0.3, { to: 45, glide: 0.064, hold: 0.041 })
+      break
+    case 'snap':
+      play(out, kit.hat, t, 0.144, 1.14)
+      tone(out, t, 297, 0.1, 0.152, { to: 185, glide: 0.056 })
+      tone(out, t + 0.06, 576, 0.14, 0.118, { to: 332, glide: 0.065 })
+      break
+    case 'sling':
+      play(out, kit.crash, t, 0.13, 1.63)
+      tone(out, t, 338, 0.29, 0.135, { wave: 'triangle', to: 1401, glide: 0.246, pan: 0.24 })
+      break
     case 'boost':
       play(out, kit.crash, t, 0.23, 0.95)
       for (const side of [-1, 1]) {

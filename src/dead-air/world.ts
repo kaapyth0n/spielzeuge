@@ -835,7 +835,9 @@ export function runPort(elapsed: number) {
   autoLook(game, elapsed / 1000)
   if (p.room) p.ra += angle
   else p.bearing += angle
+  const kicked = game.leap.kicked
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  if (!kicked && game.leap.kicked) fx('sling')
   if (regroup !== -1) {
     if ((p.escort < 0 && p.out < 0) || game.waiting || dist(p, sites[regroup]) > 3.4) regroup = -1
     else if (game.tail && dist(game.tail, sites[regroup]) < 9 && game.range < (p.out >= 0 ? 7 : 11)) {

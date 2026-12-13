@@ -1,0 +1,71 @@
+import * as T from 'three'
+import { company } from './ring-cast'
+import { stadium } from './ring-stage'
+import { lens } from './port-lens'
+import type { Turn } from './ring-view'
+
+export function openRing(duel: boolean, preview: boolean) {
+  const canvas = document.createElement('canvas')
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
+  if (!gl) return
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: false })
+  const scene = new T.Scene()
+  const u = duel ? 90 : 54,
+    sin = duel ? 0.2 : 0.32,
+    cos = Math.sqrt(1 - sin * sin),
+    floor = duel ? 319 : 269
+  const low = preview || window.innerWidth < 900 || (navigator.hardwareConcurrency || 6) < 5
+  const camera = new T.OrthographicCamera(-320 / u, 320 / u, 180 / u, -180 / u, 0.1, 86)
+  const offset = (floor - 180) / (u * cos)
+  camera.position.set(0, offset + 17 * sin, 17 * cos)
+  camera.lookAt(0, offset, 0)
+  const key = new T.DirectionalLight(0xffb871, 2.25)
+  const blue = new T.DirectionalLight(0x55eaff, 2.46)
+  const back = new T.DirectionalLight(0xff478d, 1.65)
+  key.position.set(-3, 5, 4)
+  blue.position.set(1, 1, -1)
+  back.position.set(-2, 0.1, -1)
+  scene.add(key, blue, back, new T.HemisphereLight(0xffe6ec, 0x855bcb, 1.66))
+  const stage = stadium(scene, duel, low)
+  const players = company(scene, duel, low)
+  const grade = lens(renderer, low ? 0 : 4)
+  const width = preview ? 640 : low ? 960 : 1280
+  renderer.setSize(width, (width * 9) / 16, false)
+  let lost = false
+  const recover = (e: Event) => {
+    e.preventDefault()
+    lost = true
+  }
+  const restore = () => {
+    lost = false
+  }
+  canvas.addEventListener('webglcontextlost', recover)
+  canvas.addEventListener('webglcontextrestored', restore)
+  function draw(c: CanvasRenderingContext2D, state: Turn) {
+    if (lost || gl!.isContextLost()) return false
+    const { elapsed, offset, wave, round, field, victor, transition } = state
+    stage.update(elapsed, wave, offset, round, state.alarm, victor ? 1 : Math.min(1, state.shake / 6))
+    players.update(field, elapsed, victor, transition)
+    const flare = state.stop > 0 ? Math.min(1, state.shake / 6) : 0
+    key.intensity = 2.25 + flare * 0.74
+    blue.intensity = 2.46 + flare * 0.7
+    back.intensity = 1.65 + 0.74 * Number(state.alarm > 0 && state.alarm % 21 < 11)
+    grade.expose(scene, camera, 0.46, flare * 0.19, preview)
+    c.save()
+    c.imageSmoothingEnabled = true
+    c.drawImage(canvas, 0, 0, 640, 360)
+    c.restore()
+    return true
+  }
+  function dispose() {
+    canvas.removeEventListener('webglcontextlost', recover)
+    canvas.removeEventListener('webglcontextrestored', restore)
+    stage.dispose()
+    players.dispose()
+    grade.dispose()
+    scene.clear()
+    renderer.dispose()
+    renderer.forceContextLoss()
+  }
+  return { draw, dispose, canvas }
+}

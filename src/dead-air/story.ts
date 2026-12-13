@@ -16,9 +16,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Зона отчуждения', 'Sperrzone', 'Exclusion zone'),
     line('Уличная драка', 'Straßenkampf', 'Beat ’em up'),
     line(
-      'Выдержи 3 волны. ↕ ↔ шаг · A серия · нажми B на жёлтой вспышке для контратаки.',
-      'Überstehe 3 Wellen. ↕ ↔ Laufen · A Kombo · bei Gelb B zum Kontern drücken.',
-      'Survive 3 waves. ↕ ↔ move · A combo · tap B on the yellow flash to counter.'
+      'Выдержи три волны. A серия · B контрудар на жёлтой вспышке. Удерживай B рядом с павшим другом. Приёмы в паузе.',
+      'Drei Wellen. A Kombo · bei Gelb B zum Kontern. Halte B neben einem gefallenen Partner. Techniken im Pausenmenü.',
+      'Survive three waves. A combo · B counter on yellow. Hold B by a downed partner to revive. See moves in pause.'
     ),
   ],
   side: [
@@ -34,18 +34,18 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Коридор ноль', 'Korridor Null', 'Corridor zero'),
     line('Вертикальный шутер', 'Vertikal-Shooter', 'Vertical shooter'),
     line(
-      '↕ ↔ полёт · A огонь · нажми B для импульса. Голубые маяки снимают щит. Рискованные пролёты заряжают B.',
-      '↕ ↔ Flug · A Feuer · B Impuls. Blaue Baken brechen den Schild. Knappes Ausweichen lädt B auf.',
-      '↕ ↔ fly · A fire · tap B to pulse. Cyan beacons break the shield. Near misses recharge B.'
+      '↕ ↔ полёт · A огонь · B импульс. Отпусти A в рамке и прикрой баржу. Рядом с упавшим отпусти A для спасения. Голубые маяки снимают щит.',
+      '↕ ↔ fliegen · A Feuer · B Impuls. A im Feld loslassen und Kahn schützen. A bei Gestürzten loslassen, um zu helfen. Blaue Baken knacken den Schild.',
+      '↕ ↔ fly · A fire · B pulse. Release A in a box and guard the barge. Release A near a downed pilot to revive. Cyan beacons break the shield.'
     ),
   ],
   duel: [
     line('Стальной круг', 'Stahlring', 'Steel ring'),
     line('Файтинг', 'Duell', 'Fighting'),
     line(
-      'Два раунда. ← → шаг · A серия · B пробой · ↓ парируй жёлтый удар · ↑ прыгай над красным.',
-      'Zwei Siege. ← → Laufen · A Kombo · B Blockbrecher · ↓ Gelb parieren · ↑ über Rot springen.',
-      'Win twice. ← → move · A combo · B guard break · ↓ parry yellow · ↑ jump over red.'
+      'Два раунда до победы. A серия · B рывок · ↓ на жёлтый, ↑ на красный. Полный заряд и A+B дают три удара. Список приёмов в паузе.',
+      'Gewinne zwei Runden. A Kombo · B Sprint · ↓ bei Gelb, ↑ bei Rot. Volle Energie und A+B für drei Treffer. Techniken im Pausenmenü.',
+      'Win two rounds. A combo · B rush · ↓ on yellow, ↑ on red. A+B at full charge for three hits. Pause for the move list.'
     ),
   ],
   top: [
@@ -61,18 +61,18 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Выше прилива', 'Über der Flut', 'High tide'),
     line('Платформер', 'Plattformer', 'Platformer'),
     line(
-      'К вышке! ← → бег · A дважды прыжок · B рывок · ↓ сквозь верхние мостки. Кассеты заряжают B.',
-      'Zum Turm! ← → Laufen · zweimal A Doppelsprung · B Sprint · ↓ durch Stege. Kassetten laden B auf.',
-      'Reach the tower. ← → run · double tap A to double jump · B dash · ↓ drop through catwalks. Tapes refill B.'
+      '← → бег · A дважды прыжок · B рывок · ↓ спрыгнуть. В воздухе держи ↑ для троса. Отпусти на золотой дуге и подбрось друзей потоком.',
+      '← → Laufen · zweimal A Doppelsprung · B Sprint · ↓ fallen. In der Luft ↑ zum Einhaken halten. Bei Gold loslassen für Aufwind im Team.',
+      '← → run · double tap A to double jump · B dash · ↓ drop through. Hold ↑ in the air to latch. Release on gold to give allies an updraft.'
     ),
   ],
   run: [
     line('Линия огня', 'Feuerlinie', 'Line of fire'),
     line('Беги и стреляй', 'Run and Gun', 'Run and gun'),
     line(
-      '← → бег · A огонь · B прыжок · ↓ под барьер. Касайся голубых маяков, чтобы снять щит Глушителя.',
-      '← → Laufen · A Feuer · B Sprung · ↓ Ducken. Berühre blaue Baken, um den Schild zu knacken.',
-      '← → run · A fire · B jump · ↓ duck. Touch cyan beacons to break the Jammer’s shield.'
+      '← → бег · A огонь, пауза заряжает ×4 · B прыжок · ↓ пригнись. Держи ↑ на крышу за дроном. Отпусти A у шлюза или раненого. Маяки снимают щит.',
+      '← → laufen · A Feuer, Pause lädt ×4 · B Sprung · ↓ ducken. ↑ halten, Drohne vom Dach holen. An der Luke oder bei Verletzten A loslassen. Baken brechen den Schild.',
+      '← → run · A fire, pause to charge ×4 · B jump · ↓ duck. Hold ↑ to reach the drone. Release A at the hatch or near a downed ally. Beacons break the shield.'
     ),
   ],
 }

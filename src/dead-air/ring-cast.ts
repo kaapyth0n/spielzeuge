@@ -1,0 +1,71 @@
+import type { Scene, SkinnedMesh, BufferGeometry } from 'three'
+import { createActor, createFighter } from './actors'
+import type { Fighter } from './street-fight'
+import { performance } from './ring-cast-motion'
+import { feedback } from './ring-cast-flash'
+import { exposure } from './ring-cast-echo'
+import { kit } from './ring-cast-kit'
+import { lightRig } from './ring-cast-ink'
+
+export function company(scene: Scene, duel: boolean, low: boolean) {
+  const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const uniforms = new Map<number, BufferGeometry>()
+  function outfit(f: Fighter) {
+    const id = f.id
+    const a = id < 3 ? createActor(id) : createFighter(id)
+    const { root, body } = a
+    const mesh = body.pelvis.parent as SkinnedMesh
+    if (id < 3) {
+      if (!uniforms.has(id)) uniforms.set(id, kit(mesh, id, body))
+      mesh.geometry = uniforms.get(id)!
+    }
+    const ink = lightRig(mesh, body, id, duel, low)
+    root.scale.setScalar(id === 5 ? 1.23 : 1)
+    scene.add(root, ink.contact)
+    const play = performance(body, f, duel)
+    const marks = feedback(scene, body, f, duel, low || reduce)
+    const echoes = low || reduce ? undefined : exposure(scene, mesh, f)
+    return {
+      draw(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0) {
+        const beat = play(field, elapsed, victor, transition)
+        if (!beat) return
+        const { cue, damage, shield, flare } = beat
+        ink.update(f, elapsed, damage, cue.charge, flare, shield)
+        marks.draw(elapsed, beat)
+        echoes?.draw(elapsed, cue)
+      },
+      dispose() {
+        root.removeFromParent()
+        ink.dispose()
+        marks.dispose()
+        echoes?.dispose()
+        a.dispose()
+      },
+    }
+  }
+  const actors = new Map<Fighter, ReturnType<typeof outfit>>()
+  function update(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0) {
+    for (const [f, a] of actors)
+      if (!field.includes(f)) {
+        a.dispose()
+        actors.delete(f)
+      }
+    for (const f of field) {
+      let a = actors.get(f)
+      if (!a) {
+        a = outfit(f)
+        actors.set(f, a)
+      }
+      a.draw(field, elapsed, victor, transition)
+    }
+  }
+  return {
+    update,
+    dispose: () => {
+      for (const a of actors.values()) a.dispose()
+      actors.clear()
+      for (const part of uniforms.values()) part.dispose()
+      uniforms.clear()
+    },
+  }
+}

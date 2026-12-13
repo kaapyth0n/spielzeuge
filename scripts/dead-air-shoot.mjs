@@ -10,7 +10,7 @@ const L = 1,
   D = 8,
   A = 16,
   B = 32
-async function practice() {
+export async function practice() {
   const server = await createServer({
     logLevel: 'error',
     server: { ws: false, middlewareMode: true, hmr: false, watch: null },
@@ -22,7 +22,7 @@ async function practice() {
           if (!id.endsWith('shoot.ts')) return
           return code.replace(
             'return game',
-            'game.view=()=>({crew,drones,relay,gates,pulses,rays,pods,phase}); return game'
+            'game.view=()=>({crew,drones,relay,gates,pulses,rays,pods,phase,escort,echoes}); return game'
           )
         },
       },
@@ -37,7 +37,7 @@ async function practice() {
 }
 
 const toward = (dx, zone = 9) => (Math.abs(dx) < zone ? 0 : dx > 0 ? R : L)
-function run({ crew: [p], drones, relay, gates, pulses, rays }) {
+function run({ crew: [p], drones, relay, gates, pulses, rays, escort }) {
   const boss = drones.find((d) => d.type === 3)
   const move = toward((relay?.x ?? (boss ? 226 : 112)) - p.x)
   const gate = gates.find((g) => !(g.passed & 1) && g.x - p.x > -12 && g.x - p.x < 105)
@@ -48,6 +48,9 @@ function run({ crew: [p], drones, relay, gates, pulses, rays }) {
   }
   const alert = pulses.find((g) => g.delay < 26)
   if (alert) return A | move | (alert.lane === 224 ? D : p.y === 258 ? B : 0)
+  const strike = escort.warning
+  if (strike && !strike.cancelled && strike.delay < 28 && Math.abs(p.x - strike.x) < 45 && p.y === 258)
+    return A | B | move
   if (relay && Math.abs(p.x - relay.x) < 84 && relay.y < 230 && p.y === 258) return A | move | B
   if (
     p.y === 258 &&
@@ -58,14 +61,17 @@ function run({ crew: [p], drones, relay, gates, pulses, rays }) {
   if (boss && !relay && boss.y < 177 && p.y === 258) return A | B | move
   return A | move
 }
-function fly({ crew: [p], drones, relay, gates, pulses, rays, pods }) {
+function fly({ crew: [p], drones, relay, gates, pulses, rays, pods, escort }) {
   const boss = drones.find((d) => d.type === 3)
   const gate = gates.find((g) => !(g.passed & 1) && p.y - g.y > -10 && p.y - g.y < 105)
   const closest = drones.filter((d) => d.y < p.y).sort((a, b) => b.y - a.y)[0]
   const pod = pods.find((q) => q.y > p.y - 95 && q.y < p.y + 30)
   const aim = gate || relay || boss || pod || closest
   let x = aim?.x ?? 320
-  const y = gate ? 282 : relay?.y ?? (boss ? 291 : 270)
+  let y = gate ? 282 : relay?.y ?? (boss ? 291 : 270)
+  const strike = escort.warning
+  if (strike && !strike.cancelled && strike.delay < 35 && Math.abs(y - strike.y) < 28)
+    y = strike.y < 230 ? strike.y + 50 : strike.y - 50
   const pulse = pulses.find((w) => w.delay < 34 && Math.abs(w.lane - p.x) < 60)
   if (pulse) x = pulse.lane > 320 ? pulse.lane - 90 : pulse.lane + 90
   const danger = rays.find((r) => r.owner < 0 && Math.abs(r.x - p.x) < 32 && Math.abs(r.y - p.y) < 56)
@@ -76,8 +82,8 @@ function fly({ crew: [p], drones, relay, gates, pulses, rays, pods }) {
   return A | toward(x - p.x) | (Math.abs(y - p.y) < 10 ? 0 : y > p.y ? D : U) | (burst ? B : 0)
 }
 
-const pilots = { run, fly }
-function record(shoot, mode, setup, pilot = pilots[mode], period = 4) {
+export const pilots = { run, fly }
+export function record(shoot, mode, setup, pilot = pilots[mode], period = 4) {
   const game = shoot(mode, { count: 1, level: 0, hero: 0, seed: 899, power: 0, ...setup, fx: () => {} })
   const masks = []
   let input = 0

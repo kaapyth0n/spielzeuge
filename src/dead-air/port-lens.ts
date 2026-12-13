@@ -96,7 +96,7 @@ export function lens(renderer: T.WebGLRenderer, samples = 4) {
   }
   function expose(
     objects: T.Scene,
-    camera: T.PerspectiveCamera,
+    camera: T.Camera,
     dark: number,
     burst: number,
     low: boolean,

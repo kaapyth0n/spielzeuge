@@ -78,6 +78,43 @@ const stage = $('#stage')
 const feed = new Feed()
 const film = new Cassette()
 let clubTrack = true
+let fighter = 0
+const isRing = () => selected === 'brawl' || selected === 'duel'
+function movesHelp() {
+  return `<div class="moves-help">
+  <span>↑ + A　${t('Апперкот → ещё A', 'Aufwärtshaken → A', 'Launcher → A')}</span>
+  <span>↓ + A　${t('Подсечка', 'Feger', 'Sweep')}</span>
+  <span>→ + B　${t('Бросок вблизи', 'Nahwurf', 'Throw up close')}</span>
+  <span>← + B　${t('Перекат · 14', 'Rolle · 14', 'Roll · 14')}</span>
+  <span>A + B　${t('Локоть · 24', 'Ellbogen · 24', 'Elbow · 24')}</span>
+  <span>A + B　${t('Серия · 100', 'Serie · 100', 'Finisher · 100')}</span>
+  <small>${t(
+    'Стрелки для бойца слева. Если сменил сторону, поменяй ← и → местами.',
+    'Pfeile gelten links. Auf der rechten Seite ← und → tauschen.',
+    'Directions assume you face right. Swap ← and → on the other side.'
+  )}</small></div>`
+}
+const drillNav = () => `<div class="drills">
+  ${btn('drillBack', '◀', '', 'aria-label="' + t('Предыдущий приём', 'Vorige Technik', 'Previous move') + '"')}
+  <div><b id="lesson">${game?.dojo?.lesson(lang)}</b><span id="exercise">${game?.dojo?.help(lang)}</span></div>
+  ${btn('drillNext', '▶', '', 'aria-label="' + t('Следующий приём', 'Nächste Technik', 'Next move') + '"')}
+  ${btn(
+    'leaveGym',
+    '×',
+    '',
+    'aria-label="' + t('Закончить занятие', 'Training beenden', 'Leave training') + '"'
+  )}</div>`
+function practiceNotice(spoken = false) {
+  if (!game?.dojo || !$('#lesson')) return
+  const drill = game.dojo
+  const text = drill.help(lang)
+  const label = drill.lesson(lang)
+  if ($('#exercise').textContent !== text || $('#lesson').textContent !== label || spoken) {
+    $('#exercise').textContent = text
+    $('#lesson').textContent = label
+    if (spoken || drill.good) say(drill.good ? text : label + '. ' + text)
+  }
+}
 let lastRace: Race | undefined
 const shell = $('#shell')
 let game: Game | undefined,
@@ -407,7 +444,13 @@ function card(button: string, n: number) {
     <div class="monitor"><canvas id="preview" width="640" height="360" aria-hidden="true"></canvas></div>
     ${kicker(track()[1][lang] + ' / ' + t('Рекорд', 'Rekord', 'Best') + ' ' + (tape.best[selected] || '—'))}
     ${title(track()[0][lang])}${help()}${controls(n)}${
-    selected === 'drive' && screen === 'arcade' && n === 1 ? clubPick() : ''
+    selected === 'drive' && screen === 'arcade' && n === 1
+      ? clubPick()
+      : isRing() && screen === 'arcade'
+      ? `<div class="ring-pick">${
+          btn('fighter', 'P1 · ' + who(fighter) + ' ↻') + btn('gym', t('Тренировка', 'Training', 'Training'))
+        }</div>`
+      : ''
   }${button}
   </article>`
 }
@@ -483,20 +526,24 @@ function playing() {
     `<button data-bit="${bit}" aria-label="${names[Math.log2(bit)]}">${label}</button>`
   return `<div class="cabinet">
     <canvas id="game" ${
-      selected === 'drive' ? 'class="chase" width="1280" height="720"' : 'width="640" height="360"'
+      ['drive', 'brawl', 'duel'].includes(selected)
+        ? 'class="chase" width="1280" height="720"'
+        : 'width="640" height="360"'
     } aria-label="${track()[0][lang]}"></canvas>
     <div class="pad">
       <div class="dpad">${button(1, '◀')}${button(4, '▲')}${button(8, '▼')}${button(2, '▶')}</div>
       <div class="ab">${button(32, 'B')}${button(16, 'A')}</div>
     </div>
-    <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${track()[2][lang]} ${controls(
-    online() ? 1 : count()
-  )}</div>
+    ${game?.dojo ? drillNav() : ''}
+    <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${
+    game?.dojo ? '' : track()[2][lang]
+  } ${controls(online() ? 1 : count())}</div>
     ${
       paused
         ? `<div class="overlay"><div class="panel middle">${title(t('Пауза', 'Pause', 'Pause'))}${help()}${controls(
             count()
           )}
+    ${isRing() ? movesHelp() : ''}
     ${pla('pause', t('Продолжить', 'Weiter', 'Resume'))}${btn('exit', t('Выйти', 'Verlassen', 'Exit'))}</div></div>`
         : ''
     }
@@ -583,12 +630,23 @@ function results() {
     ${kicker(track()[0][lang])}
     <h1 data-voice>${win ? t('Победа', 'Gewonnen', 'Victory') : t('Сбой сигнала', 'Signalverlust', 'Signal lost')}</h1>
     ${report()}
+    ${
+      win && session === 'field' && selected === 'jump'
+        ? hint(
+            t(
+              'Пружина депо · в городе нажми C ещё раз в воздухе. Расходует 18 выносливости.',
+              'Depotfeder · in der Stadt in der Luft erneut C drücken. Kostet 18 Ausdauer.',
+              'Depot spring · press C again in midair in town. Costs 18 stamina.'
+            )
+          )
+        : ''
+    }
     ${score.scores
       .map(
         (n, i) =>
           `<div class="score ${n === best ? 'high' : ''}"><span>P${i + 1} ${
             online() && wire.room!.slot === i ? '◀' : ''
-          }</span><b>${n}</b></div>`
+          }</span>${score.highlights?.[i] ? `<small>${score.highlights[i][lang]}</small>` : ''}<b>${n}</b></div>`
       )
       .join('')}
     ${hint('+' + bonus + ' XP　 /　 +' + Math.round(bonus * 0.75) + ' ₡')}
@@ -650,8 +708,16 @@ function render(reset = false) {
   stage.innerHTML = views[screen]()
   if (screen === 'world') portWords = mountPort(depart)
   stage.scrollTop = offset
+  preview?.dispose?.()
   if ($('#preview')) {
-    preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
+    preview = make(selected, {
+      count: 1,
+      level: 0,
+      power: 0,
+      hero: screen === 'arcade' && isRing() ? fighter : 0,
+      seed: 42,
+      fx: () => {},
+    })
     for (let i = 0; i < 86; i++) preview.tick([A])
   } else preview = undefined
   if (screen !== 'play' && (!preview || selected !== 'drive')) feed.close()
@@ -680,8 +746,10 @@ function depart(exit: Exit, i = 0) {
 function go(next: Screen, words = '') {
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'world' && next !== 'world') quitPort()
-  if (next !== 'play') game = undefined
-  else if ($('#player iframe')) $('#player').hidden = true
+  if (next !== 'play') {
+    game?.dispose?.()
+    game = undefined
+  } else if ($('#player iframe')) $('#player').hidden = true
   clearKeys()
   paused = false
   screen = next
@@ -692,11 +760,12 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
   const story = session === 'story' || session === 'field'
   const personal = session === 'local' && count() === 1 && selected === 'drive' && clubTrack
   if (personal) seed = club
+  game?.dispose?.()
   game = make(selected, {
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
-    hero: story ? tape.hero : 0,
+    hero: story ? tape.hero : session === 'local' && isRing() ? fighter : 0,
     view: wire.room?.slot,
     seed,
     fx,
@@ -741,6 +810,7 @@ function advance(input: number[]) {
     feed.tick()
     film.capture(game)
   }
+  if (game.dojo) practiceNotice()
   if (game.result) finish(game.result)
 }
 function paint() {
@@ -763,8 +833,8 @@ function paint() {
     ctx.restore()
     return
   }
+  if (ctx.canvas.width === 1280) ctx.scale(2, 2)
   game.draw(ctx, lang)
-  ctx.restore()
   if (countdown > 0) {
     ctx.fillStyle = '#0c082598'
     ctx.fillRect(0, 0, 640, 360)
@@ -776,6 +846,7 @@ function paint() {
     ctx.fillStyle = '#55ffe6'
     ctx.fillText(track()[0][lang].toUpperCase(), 320, 233)
   }
+  ctx.restore()
 }
 let lastFrame = 0,
   previewTick = 0
@@ -789,7 +860,7 @@ function frame(now: number) {
     else {
       time += elapsed
       while (time >= 1000 / 60 && game) {
-        advance(keys(count()))
+        advance(keys(game.dojo ? 1 : count()))
         time -= 1000 / 60
       }
     }
@@ -799,7 +870,17 @@ function frame(now: number) {
     const c = $<HTMLCanvasElement>('#preview').getContext('2d')!
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (let j = 0; j < 2; j++) preview.tick([A | B | (selected === 'jump' ? R : 0)])
-      if (preview.result) preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
+      if (preview.result) {
+        preview.dispose?.()
+        preview = make(selected, {
+          count: 1,
+          level: 0,
+          power: 0,
+          hero: screen === 'arcade' && isRing() ? fighter : 0,
+          seed: 42,
+          fx: () => {},
+        })
+      }
     }
     c.save()
     if (selected === 'drive') feed.draw(c, preview, lang, 0, undefined, true)
@@ -1018,6 +1099,28 @@ function action(el: HTMLElement) {
         render()
         say(label)
       }
+      break
+    case 'fighter':
+      fighter = (fighter + 1) % 3
+      render()
+      say(who(fighter))
+      break
+    case 'gym':
+      film.unload()
+      game?.dispose?.()
+      game = streets('duel', { count: 1, level: 0, seed: 899, power: 0, hero: fighter, fx, practice: true })
+      time = countdown = 0
+      go('play')
+      practiceNotice(true)
+      break
+    case 'drillBack':
+    case 'drillNext':
+      game?.dojo?.shift(act === 'drillBack' ? -1 : 1)
+      clearKeys()
+      practiceNotice(true)
+      break
+    case 'leaveGym':
+      go('arcade', t('Аркада', 'Arcade', 'Arcade'))
       break
     case 'course':
       clubTrack = !clubTrack

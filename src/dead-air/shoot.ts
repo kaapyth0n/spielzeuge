@@ -1,10 +1,23 @@
+import { railScene, canalScene, skiff, bossRig, firstLight } from './shoot-detail'
+import { escortBehind, escortFront, radioHud, emergency, escortOrder, squadTags } from './shoot-support-art'
+import { Escort } from './shoot-escort'
 import { A, B, U, D, L, R, rng, type Game, type Mode, type Setup } from './engine'
 import { atlas, trim } from './street-sprites'
-import { blue, gold, path, text, words } from './street-art'
+import { blue, gold, path, text, words, white } from './street-art'
 
 type Point = { x: number; y: number }
-type Drone = Point & { hp: number; age: number; type: number; hit: number; base: number; aim: number; wind: number }
-type Ray = Point & { dx: number; dy: number; owner: number; grazed?: number }
+type Drone = Point & {
+  marks: number[]
+  volley: number[]
+  hp: number
+  age: number
+  type: number
+  hit: number
+  base: number
+  aim: number
+  wind: number
+}
+type Ray = Point & { dx: number; dy: number; owner: number; grazed?: number; charged?: boolean }
 type Gate = Point & { passed: number; high: boolean; center: number }
 type Relay = Point & { boss: boolean; ttl: number }
 type Pulse = { lane: number; delay: number }
@@ -13,6 +26,7 @@ const near = (p: Point, q: Point, x: number, y: number) => Math.abs(p.x - q.x) <
 const ink = '#100e29',
   hot = '#ff4667',
   light = '#ffedb4'
+const focusTime = 32
 const backdrops = new Map<string, HTMLImageElement>()
 function background(name: string) {
   if (typeof Image === 'undefined') return null
@@ -31,7 +45,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
     pose = atlas(vertical ? [] : Array.from({ length: count }, (_, i) => (hero + i) % 3))
   const bg = background(vertical ? 'canal' : 'rail')
   const life = (vertical ? 7 : 8) + Math.ceil(power / 2)
-  const segment = Math.round((vertical ? 27 : 24) * (1 + 0.46 * (count - 1)))
+  const segment = Math.round((vertical ? 27 : 24) * (1 + 0.61 * (count - 1)))
   const maxBoss = 3 * segment
   const crew = Array.from({ length: count }, (_, i) => ({
     x: vertical ? 320 + 65 * (i - (count - 1) / 2) : 95 + i * 54,
@@ -43,6 +57,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
     shield: 0,
     score: 0,
     charge: 100,
+    focus: 0,
     burst: 0,
     spread: 0,
     duck: false,
@@ -51,6 +66,8 @@ export function shoot(mode: Mode, setup: Setup): Game {
     beat: 0,
     link: 0,
   }))
+  let won = false
+  const bursts = crew.map(() => 0)
   let ticks = 0,
     shake = 0,
     kills = 0
@@ -60,6 +77,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
   const pods: (Point & { heal: boolean })[] = [],
     gates: Gate[] = []
   let relay: Relay | undefined
+  const echoes: Relay[] = []
   let phase = 0,
     cycle = 0
   const pulses: Pulse[] = []
@@ -68,11 +86,13 @@ export function shoot(mode: Mode, setup: Setup): Game {
     for (let i = 0; i < n; i++)
       parts.push({ x: p.x, y: p.y, dx: sparks() * 8 - 4, dy: sparks() * 8 - 4, owner, time: 8 + sparks() * 18 })
   }
+  const escort = new Escort(vertical, crew, life, fx, shower)
   function hurt(p: (typeof crew)[number]) {
     if (p.shield > 0 || p.hp <= 0 || p.burst > 0) return
     p.shield = 74
     p.combo = p.beat = 0
     p.hp--
+    escort.hurt(crew.indexOf(p))
     shake = 8
     fx('hit')
     shower(p, -1, 22)
@@ -81,18 +101,31 @@ export function shoot(mode: Mode, setup: Setup): Game {
   function shield(d: Drone) {
     return d.type === 3 ? !!relay?.boss : d.age < (d.type === 2 ? 48 : 25)
   }
-  function hit(d: Drone, i: number, amount: number) {
-    if (shield(d) && (amount === 1 || d.type === 3)) {
+  // Resolve a frame as a whole. A shared last hit (including three
+  // simultaneous pulses) credits each pilot without favouring a slot.
+  function hit(d: Drone, volley: number[], strength = 1) {
+    const total = volley.reduce((sum, n) => sum + n, 0)
+    if (!total || d.hp <= 0) return
+    if (shield(d) && (strength === 1 || d.type === 3)) {
       d.hit = 2
       return
     }
-    d.hp -= amount
+    const remaining = d.type === 3 && phase < 2 ? maxBoss - (phase + 1) * segment : 0
+    const damage = Math.min(total * strength, d.hp - remaining)
+    for (const [i, n] of volley.entries()) {
+      if (!n) continue
+      const value = (damage * n) / total
+      d.marks[i] += value
+      escort.team[i].damage += value
+      shower(d, i, 4)
+    }
+    d.hp -= damage
     d.hit = 4
-    shower(d, i, 4)
     if (d.type === 3 && phase < 2 && d.hp <= maxBoss - (phase + 1) * segment) {
       phase++
       d.hp = maxBoss - phase * segment
       signal(true, phase)
+      escort.phase(phase)
       cycle = 0
       pulses.length = 0
     }
@@ -101,19 +134,28 @@ export function shoot(mode: Mode, setup: Setup): Game {
       shake = 6
       fx('boom')
       shower(d, -1, d.type === 3 ? 60 : 18)
-      const p = crew[i]
-      p.combo = Math.min(8, p.combo + 1)
-      p.beat = 150
-      p.score += d.type === 3 ? 2500 : 120 + 30 * p.combo
+      // A finisher cannot take credit for the whole fight. Split the base
+      // value by actual damage; each contributor builds their own streak.
+      const total = d.marks.reduce((a, v) => a + v, 0)
+      d.marks.forEach((value, j) => {
+        if (value <= 0) return
+        const p = crew[j]
+        p.combo = Math.min(8, p.combo + 1)
+        p.beat = 150
+        p.score += Math.round(((d.type === 3 ? 2500 : 120 + 30 * p.combo) * value) / total)
+        if (value < total) escort.team[j].assist++
+      })
       if (kills % 4 === 0) pods.push({ x: d.x, y: d.y, heal: kills % 8 === 0 })
-      if (d.type === 3) end(true)
+      if (d.type === 3) won = true
     }
   }
   function end(won: boolean) {
-    game.result = { won, scores: crew.map((p) => p.score + (won ? p.hp * 100 : 0)) }
+    game.result = { won, highlights: escort.highlights(), scores: crew.map((p) => p.score + (won ? p.hp * 100 : 0)) }
   }
   function spawn(type: number, x: number, y: number) {
     drones.push({
+      marks: crew.map(() => 0),
+      volley: crew.map(() => 0),
       x,
       y,
       hp: type === 3 ? maxBoss : type === 1 ? 4 : 2,
@@ -131,22 +173,50 @@ export function shoot(mode: Mode, setup: Setup): Game {
     const x = vertical ? [220, 425, 312][n] : [349, 123, 378][n]
     const y = vertical ? [205, 235, 173][n] : [251, 175, 216][n]
     relay = { x: x + Math.round(rand() * 44 - 22), y, boss, ttl: boss ? Infinity : 245 }
+    echoes.length = 0
+    // Each live team member has a target. Contacts persist even when a
+    // partner goes down; one pilot can still finish the circuit alone.
+    if (boss) {
+      const team = crew.filter((p) => p.hp > 0).length
+      if (team > 1)
+        echoes.push({
+          x: vertical ? [421, 211, 445][n] : [121, 392, 115][n],
+          y: vertical ? [264, 201, 253][n] : [175, 248, 255][n],
+          boss: true,
+          ttl: Infinity,
+        })
+      if (team > 2)
+        echoes.push({
+          x: vertical ? [322, 313, 196][n] : [241, 254, 232][n],
+          y: vertical ? [284, 298, 286][n] : [256, 237, 164][n],
+          boss: true,
+          ttl: Infinity,
+        })
+    }
     fx('select')
   }
   function link() {
     if (!relay) return
-    const p = crew.find((p) => p.hp > 0 && near(p, relay!, 24, 27))
-    if (p) {
-      p.score += relay.boss ? 450 : 320
-      p.link = 55
-      p.charge = Math.min(100, p.charge + 35)
-      p.shield = Math.max(p.shield, 36)
-      p.spread = Math.max(p.spread, relay.boss ? 24 : 155)
-      if (!relay.boss) p.hp = Math.min(life, p.hp + 1)
-      shower(relay, crew.indexOf(p), 22)
-      fx('coin')
-      relay = undefined
-    } else if (--relay.ttl <= 0) relay = undefined
+    const pending: Relay[] = []
+    for (const node of [relay, ...echoes]) {
+      const nearby = crew.filter((p) => p.hp > 0 && near(p, node, 24, 27))
+      if (nearby.length) {
+        for (const p of nearby) {
+          escort.team[crew.indexOf(p)].link++
+          p.score += Math.floor((node.boss ? 450 : 320) / nearby.length)
+          p.link = 55
+          p.charge = Math.min(100, p.charge + 35)
+          p.shield = Math.max(p.shield, 36)
+          p.spread = Math.max(p.spread, node.boss ? 24 : 155)
+          if (!node.boss) p.hp = Math.min(life, p.hp + 1)
+        }
+        shower(node, crew.indexOf(nearby[0]), 22)
+        fx('coin')
+      } else if (--node.ttl > 0) pending.push(node)
+    }
+    relay = pending.shift()
+    echoes.length = 0
+    echoes.push(...pending)
   }
   function target() {
     const alive = crew.filter((p) => p.hp > 0)
@@ -204,7 +274,14 @@ export function shoot(mode: Mode, setup: Setup): Game {
       d.x = Math.max(534, d.x - 2)
       d.y = 204 + (39 + phase * 6) * Math.sin((0.022 + phase * 0.003) * d.age)
     }
+    escort.sweep(phase, cycle, hurt)
     const beat = cycle % 208
+    if (vertical && ((phase > 0 && beat === 68) || (count > 1 && beat === 142))) {
+      // The arms on the aerial rig launch interceptors on alternate banks.
+      // Their searchlight uses the same wind-up as an earlier canal diver.
+      const side = d.x < 320 ? 1 : -1
+      spawn(2, clamp(d.x + side * 100, 156, 484), d.y + 15)
+    }
     if (vertical && phase > 0 && beat === 112) {
       const x = d.x < 320 ? 405 : 235
       gates.push({ x, center: x, y: -22, passed: 0, high: false })
@@ -221,7 +298,14 @@ export function shoot(mode: Mode, setup: Setup): Game {
       if (!p) return
       const lane = vertical ? p.x : phase === 1 || p.y < 220 ? 224 : 262
       pulses.push({ lane, delay: 58 })
-      if (phase === 2 && vertical) pulses.push({ lane: lane > 320 ? 215 : 425, delay: 58 })
+      // In formation the aerial array can lock an extra lane for each
+      // pilot. Merge overlapping guards and keep at least half the canal free.
+      if (vertical) {
+        for (const q of crew) {
+          if (q.hp > 0 && pulses.every((w) => Math.abs(w.lane - q.x) > 36)) pulses.push({ lane: q.x, delay: 58 })
+        }
+        if (phase === 2 && pulses.length === 1) pulses.push({ lane: lane > 320 ? 215 : 425, delay: 58 })
+      }
       fx('select')
     }
     // A late second warning forces another sidestep or a quick low slide.
@@ -245,6 +329,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
   function tick(keys: number[]) {
     if (game.result) return
     ticks++
+    escort.start(ticks)
     if (shake) shake--
     if (ticks < bossTime - 140) {
       if (ticks % 570 === 250) signal(false, Math.floor(ticks / 570))
@@ -258,14 +343,19 @@ export function shoot(mode: Mode, setup: Setup): Game {
       }
       if (ticks % Math.max(32, 65 - 6 * count - Math.floor(ticks / 160)) === 0) {
         const type = Math.floor(rand() * 3)
-        if (vertical) spawn(type, 187 + rand() * 265, -16)
-        else spawn(type, 660, type === 2 ? 259 : 190 + rand() * 66)
+        if (vertical) {
+          const x = 187 + rand() * 265
+          spawn(type, x, -16)
+          if (count > 1 && ticks > 520 && Math.floor(ticks / 120) % 4 === count - 2) spawn(2, x > 320 ? 190 : 450, -34)
+        } else spawn(type, 660, type === 2 ? 259 : 190 + rand() * 66)
       }
     }
     if (ticks === bossTime) {
       spawn(3, vertical ? 320 : 700, vertical ? -50 : 236)
       signal(true, 0)
+      escort.phase(0)
     }
+    bursts.fill(0)
     crew.forEach((p, i) => {
       if (p.hp <= 0) return
       const k = keys[i]
@@ -284,24 +374,21 @@ export function shoot(mode: Mode, setup: Setup): Game {
         if (k & B && !(p.prev & B) && p.charge >= 100) {
           p.charge = 0
           p.burst = 40
-          fx('boost')
-          shake = 5
-          for (const d of drones) if (d.hp > 0) hit(d, i, d.type === 3 ? 4 : 6)
-          for (let j = rays.length - 1; j >= 0; j--) if (rays[j].owner < 0) rays.splice(j, 1)
+          bursts[i] = 1
         }
       } else {
-        if (k & (B | U) && !(p.prev & (B | U)) && p.y === 258) {
-          p.dy = -8.9
-          fx('jump')
+        escort.move(i, k)
+        if (!(k & A) && p.focus < focusTime) {
+          p.focus++
+          if (p.focus === focusTime) fx('select')
         }
-        p.dy += 0.36
-        p.y = Math.min(258, p.y + p.dy)
-        if (p.y === 258) p.dy = 0
-        p.duck = !!(k & D) && p.y === 258
       }
       p.prev = k
       if (k & A && p.cd <= 0) {
         p.cd = 9 - Math.floor(power / 2)
+        const focused = p.focus === focusTime
+        p.focus = 0
+        if (focused) fx('boost')
         // The beam tracks the closest viable target within a forward cone.
         let slope = 0,
           dist = 700
@@ -313,19 +400,38 @@ export function shoot(mode: Mode, setup: Setup): Game {
             dist = forward
           }
         }
+        for (const h of escort.hunters) {
+          const forward = p.y - h.y
+          if (forward > 0 && forward < dist && Math.abs(h.x - p.x) < 45) {
+            slope = clamp((h.x - p.x) / forward, -0.85, 0.85)
+            dist = forward
+          }
+        }
         for (const a of p.spread > 0 ? [-0.16, 0, 0.16] : [0]) {
+          const charged = focused && a === 0
+          const speed = charged ? 12 : 9
           rays.push({
+            charged,
             x: p.x,
             y: p.y + (vertical ? 0 : p.duck ? 3 : -10),
-            dx: vertical ? (slope + a) * 9 : 9,
-            dy: vertical ? -9 : (slope + a) * 9,
+            dx: vertical ? (slope + a) * speed : speed,
+            dy: vertical ? -speed : (slope + a) * speed,
             owner: i,
           })
         }
         if (i === 0 || ticks % 4 === 0) fx('shot')
       }
     })
+    if (bursts.some(Boolean)) {
+      fx('boost')
+      shake = 5
+      for (const d of drones) hit(d, bursts, d.type === 3 ? 4 : 6)
+      escort.burst(bursts)
+      for (let j = rays.length - 1; j >= 0; j--) if (rays[j].owner < 0) rays.splice(j, 1)
+      if (won) return end(true)
+    }
     link()
+    escort.moveEscort(keys, gates)
     for (let j = gates.length - 1; j >= 0; j--) {
       const g = gates[j]
       if (vertical) {
@@ -335,7 +441,11 @@ export function shoot(mode: Mode, setup: Setup): Game {
       crew.forEach((p, i) => {
         if (g.passed & (1 << i) || p.hp <= 0) return
         if (vertical ? Math.abs(p.y - g.y) < 10 : Math.abs(p.x - g.x) < 13) {
-          const safe = vertical ? Math.abs(p.x - g.x) < 56 : g.high ? p.duck : p.y < 214
+          const safe = vertical
+            ? Math.abs(p.x - g.x) < 56
+            : g.high
+            ? p.duck || escort.onDeck(i) || (escort.overpass(g.x) && Math.abs(p.y - (escort.car?.y ?? 0)) < 16)
+            : p.y < 214
           if (!safe) hurt(p)
           else {
             p.score += 80 + p.combo * 10
@@ -361,10 +471,25 @@ export function shoot(mode: Mode, setup: Setup): Game {
       else pattern(d)
       for (const p of crew) if (near(d, p, boss ? 47 : 20, boss ? 35 : 20)) hurt(p)
     }
-    for (let j = rays.length - 1; j >= 0; j--) {
-      const r = rays[j]
+    for (const r of rays) {
       r.x += r.dx
       r.y += r.dy
+    }
+    // A half-second of silence (also while helping someone) banks a single
+    // counterpulse. Check the two fronts after motion, before hit detection.
+    if (!vertical && rays.some((r) => r.charged)) {
+      for (let j = rays.length - 1; j >= 0; j--) {
+        const r = rays[j]
+        if (r.owner >= 0) continue
+        const shot = rays.find((p) => p.charged && near(p, r, 18, 16))
+        if (shot) {
+          shower(r, shot.owner, 6)
+          rays.splice(j, 1)
+        }
+      }
+    }
+    for (let j = rays.length - 1; j >= 0; j--) {
+      const r = rays[j]
       let gone = r.y < 0 || r.y > 360 || r.x < 0 || r.x > 640
       if (r.owner < 0) {
         for (const [i, p] of crew.entries()) {
@@ -393,16 +518,23 @@ export function shoot(mode: Mode, setup: Setup): Game {
             if (!vertical) p.spread = Math.max(57, p.spread)
           }
         }
-      } else
+      } else if (escort.intercept(r, r.owner)) gone = true
+      else
         for (const d of drones) {
           if (d.hp > 0 && near(r, d, d.type === 3 ? 45 : 16, d.type === 3 ? 34 : 14)) {
-            hit(d, r.owner, 1)
+            d.volley[r.owner] += r.charged ? 4 : 1
             gone = true
             break
           }
         }
       if (gone) rays.splice(j, 1)
     }
+    for (const d of drones) {
+      hit(d, d.volley)
+      d.volley.fill(0)
+    }
+    escort.resolveHunters()
+    if (won) return end(true)
     for (let j = parts.length - 1; j >= 0; j--) {
       const r = parts[j]
       r.x += r.dx
@@ -417,7 +549,9 @@ export function shoot(mode: Mode, setup: Setup): Game {
         q.x -= 2
         q.y = Math.min(q.y + 1.5, 258)
       }
-      const p = crew.find((p) => p.hp > 0 && near(p, q, 24, 28))
+      const p = crew
+        .filter((p) => p.hp > 0 && near(p, q, 24, 28))
+        .sort((a, b) => (q.heal ? a.hp - b.hp : a.spread - b.spread))[0]
       if (p) {
         if (q.heal) p.hp = Math.min(life, p.hp + (vertical ? 1 : 2))
         else p.spread = 255
@@ -438,6 +572,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
         c.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h))
       }
       function label(str: string, x: number, y: number, color: string, size = 12) {
+        c.textBaseline = 'alphabetic'
         c.font = 'bold ' + size + 'px "IBM Plex Mono",monospace'
         c.fillStyle = color
         c.textAlign = 'center'
@@ -461,34 +596,10 @@ export function shoot(mode: Mode, setup: Setup): Game {
           if (x < -640) c.drawImage(bg, x + 1280, 0, 640, 360)
         }
       }
-      if (vertical) {
-        for (const x of [138, 500]) {
-          box('#100b30ba', x - 11, 0, 23, 360)
-          for (let y = ((ticks * 2) % 47) - 48; y < 360; y += 47) box('#4ff9ef', x, y, 2, 31)
-        }
-      } else {
-        box('#230f31', 0, 283, 640, 77)
-        for (let x = -((ticks * 3) % 110); x < 640; x += 110) {
-          box('#50254a', x, 282, 109, 16)
-          box('#ff9873', x, 283, 108, 3)
-          box('#804266', x + 2, 289, 90, 3)
-          box('#100e24', x, 298, 107, 48)
-          box('#ff4776', x + 6, 310, 25, 4)
-          for (let i = 0; i < 4; i++) box('#38345e', x + 55 + i * 10, 305, 6, 26)
-        }
-        box('#7772a5', 0, 342, 640, 2)
-        box('#100d29', 0, 347, 640, 12)
-        for (let j = 0; j < 20; j++) {
-          const x = ((1128 + j * 281 - ((ticks * 2) % 1128)) % 1128) - 80
-          const y = 246 + ((j * 19) % 34)
-          box('#ffd3a681', x, y, 9 + (j % 8), 1)
-        }
-        for (let x = 590 - ((ticks * 2) % 680); x < 640; x += 680) {
-          box(ink, x, 128, 9, 154)
-          box(ink, x - 22, 140, 51, 5)
-          box(hot, x, 125, 9, 6)
-        }
-      }
+      if (!bg?.naturalWidth) firstLight(c, vertical, ticks)
+      if (vertical) canalScene(c, ticks)
+      else railScene(c, ticks)
+      escortBehind(c, escort, lang)
       // The arrow points into the live gap. Using the same center as the
       // collision test keeps the moving shutters legible at the last second.
       for (const g of gates) {
@@ -509,6 +620,14 @@ export function shoot(mode: Mode, setup: Setup): Game {
           }
           text(c, '▼', g.x, g.y, blue, 15)
         } else if (g.high) {
+          c.save()
+          if (escort.car && escort.overpass(g.x)) {
+            const roof = escort.car.y + 25
+            c.beginPath()
+            c.rect(0, 0, 640, roof - 68)
+            c.rect(0, roof + 6, 640, 260 - roof)
+            c.clip()
+          }
           box(ink, g.x - 12, 0, 24, 246)
           box('#3c2047', g.x - 10, 32, 20, 211)
           for (let j = 40; j < 247; j += 21) {
@@ -517,6 +636,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
           box(ink, g.x - 16, 223, 32, 25)
           box(hot, g.x - 15, 244, 30, 3)
           text(c, '↓', g.x, 234, light, 19)
+          c.restore()
         } else {
           box(ink, g.x - 14, 240, 28, 43)
           box(hot, g.x - 9, 244, 18, 38)
@@ -524,6 +644,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
           text(c, 'B ↑', g.x, 228, light, 14)
         }
       }
+      escortFront(c, escort, lang)
       for (const wave of pulses) {
         const { lane, delay } = wave
         const high = lane === 224
@@ -568,6 +689,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
         const flare = d.hit > 0 && !shield(d)
         const pulse = Math.round(3 * Math.sin(d.age * 0.25))
         const wing = Math.round(7 * Math.sin(d.age * 0.065))
+        bossRig(c, d, vertical, d.age, phase, accent, cycle % 208, shield(d))
         c.save()
         c.translate(Math.round(d.x), Math.round(d.y))
         for (const m of [-1, 1]) {
@@ -697,8 +819,8 @@ export function shoot(mode: Mode, setup: Setup): Game {
         }
         c.restore()
       }
-      if (relay) {
-        const { x, y } = relay
+      for (const node of relay ? [relay, ...echoes] : []) {
+        const { x, y } = node
         const ring = 24 + 3 * Math.sin(ticks * 0.12)
         const core = drones.find((d) => d.type === 3)
         if (core) {
@@ -716,7 +838,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
         c.strokeStyle = blue
         c.lineWidth = 2
         c.beginPath()
-        c.arc(x, y, ring, -Math.PI / 2, Math.PI * (2 * Math.min(1, relay.ttl / 245) - 0.5))
+        c.arc(x, y, ring, -Math.PI / 2, Math.PI * (2 * Math.min(1, node.ttl / 245) - 0.5))
         c.stroke()
         for (let i = 0; i < 5; i++) {
           const h = 4 + Math.round(7 * Math.abs(Math.sin(ticks * 0.09 + i * 1.6)))
@@ -729,6 +851,21 @@ export function shoot(mode: Mode, setup: Setup): Game {
         box(p.heal ? '#5affaa' : '#ffe582', p.x - 8, p.y - 8, 16, 16)
         label(p.heal ? '+' : '×3', p.x, p.y + 4, ink, 12)
       }
+      for (const r of rays) {
+        if (r.owner < 0) continue
+        const tint = trim[r.owner]
+        if (r.charged) {
+          const { x, y } = r
+          path(c, tint + '91', x - 39, y, x - 9, y - 9, x + 13, y, x - 9, y + 9)
+          box(gold, x - 15, y - 4, 25, 9)
+          box(white, x - 12, y - 2, 24, 5)
+          box(tint, x - 2, y - 14, 4, 29)
+          box(white, x - 1, y - 9, 2, 19)
+        } else {
+          box(tint, r.x - 3, r.y - 3, vertical ? 6 : 15, vertical ? 15 : 6)
+          box('#fff', r.x - 1, r.y - 1, vertical ? 2 : 11, vertical ? 11 : 2)
+        }
+      }
       crew.forEach((p, i) => {
         if (p.hp <= 0) return
         const color = trim[i]
@@ -736,65 +873,51 @@ export function shoot(mode: Mode, setup: Setup): Game {
         const x = Math.round(p.x),
           y = Math.round(p.y)
         if (vertical) {
-          c.save()
-          c.translate(x, y)
-          for (const m of [-1, 1]) {
-            c.save()
-            c.scale(m, 1)
-            path(c, ink, 3, -15, 17, 0, 25, -2, 26, 16, 6, 10)
-            path(c, '#524670', 5, -10, 17, 2, 23, 1, 24, 12, 10, 8)
-            path(c, color, 10, -4, 18, 2, 22, -1, 22, 6, 12, 6)
-            box('#ffeaff', 21, 1, 2, 7)
-            box(color, 17, 10, 2, 6 + (ticks % 7))
-            c.restore()
-          }
-          c.restore()
-          for (let n = 0; n < 10; n++) {
-            box(ink, x - n * 2 - 1, y + n * 3 - 18, n * 4 + 3, 5)
-            box(n < 6 ? '#ebdfed' : color, x - n * 2, y + n * 3 - 17, n * 4 + 1, 3)
-          }
-          for (const s of [-1, 1]) {
-            box(ink, x + 10 * s - 4, y - 5, 8, 22)
-            box('#ad9cc1', x + 10 * s - 3, y - 3, 6, 13)
-            box(color, x + 10 * s - 2, y + 12, 4, 12 + (ticks % 6))
-            box('#fff', x + 10 * s - 1, y + 12, 2, 8)
-          }
-          box('#2c1e49', x - 4, y - 10, 9, 19)
-          box(color, x - 2, y - 8, 5, 11)
-          box('#fff', x - 1, y - 7, 2, 6)
-          if (p.burst > 0) {
-            c.strokeStyle = color
-            c.lineWidth = 3
-            c.beginPath()
-            c.arc(x, y, 16 + (40 - p.burst) * 10, 0, 7)
-            c.stroke()
-          }
+          skiff(c, p, (hero + i) % 3, color, ticks)
         } else {
-          const stance = p.duck ? 'duck' : y < 257 ? (p.dy < 0 ? 'aimRise' : 'aimFall') : 'aim'
+          const stance = p.duck ? 'duck' : !escort.onDeck(i) && y < 257 ? (p.dy < 0 ? 'aimRise' : 'aimFall') : 'aim'
           c.drawImage(pose((i + hero) % 3, stance, ticks), x - 53, y - 47, 118, 78)
           const handX = x + (p.duck ? 19 : 16),
             handY = y + (p.duck ? 3 : stance === 'aimFall' ? -8 : -12)
           box(ink, handX - 1, handY - 5, 24, 9)
           box(color, handX + 1, handY - 3, 19, 3)
           box('#a683ac', handX + 7, handY + 1, 10, 2)
+          if (p.focus >= 7) {
+            const r = 2 + Math.floor(p.focus / 7)
+            box(p.focus === focusTime ? gold : color, handX + 24 - r, handY - r, 2 * r, 2 * r)
+            box(white, handX + 23, handY - 2, 4, 4)
+            if (p.focus === focusTime) text(c, 'A ×4', handX + 25, handY - 14, gold, 11)
+          }
           if (p.cd > 5) path(c, light, handX + 23, handY - 4, handX + 38, handY - 1, handX + 23, handY + 3)
         }
         c.globalAlpha = 1
-        const top = Math.max(54, y - (vertical ? 34 : 42))
-        if (count > 1) text(c, 'P' + (i + 1), x, top, color, 11)
-        if (p.link || p.graze) {
-          const line = p.link ? words(lang, 'СВЯЗЬ', 'VERBUNDEN', 'LINKED') : vertical ? '+16%' : '×3'
-          text(c, line, clamp(x, 39, 601), top - (count > 1 ? 14 : 0), p.link ? blue : gold, 12)
+        if (p.shield > 0) {
+          c.strokeStyle = color + 'c9'
+          c.lineWidth = 2
+          c.beginPath()
+          c.ellipse(
+            x,
+            y,
+            vertical ? 29 : 26,
+            vertical ? 31 : 34,
+            0,
+            -Math.PI / 2,
+            Math.PI * (2 * Math.min(1, p.shield / 74) - 0.5)
+          )
+          c.stroke()
         }
       })
+      squadTags(c, escort, lang)
       for (const r of rays) {
         if (r.owner < 0) {
-          box(ink, r.x - 6, r.y - 6, 13, 13)
-          box(hot, r.x - 5, r.y - 5, 11, 11)
-          box(light, r.x - 3, r.y - 3, 7, 7)
-        } else {
-          box(trim[r.owner], r.x - 3, r.y - 3, vertical ? 6 : 15, vertical ? 15 : 6)
-          box('#fff', r.x - 1, r.y - 1, vertical ? 2 : 11, vertical ? 11 : 2)
+          const { x, y, dx, dy } = r
+          path(c, hot + 'b9', x - 4, y, x - dx * 5, y - dy * 5, x + 4, y, x, y + 5)
+          box(ink, x - 5, y - 7, 11, 15)
+          box(ink, x - 7, y - 5, 15, 11)
+          box(hot, x - 4, y - 6, 9, 13)
+          box(hot, x - 6, y - 4, 13, 9)
+          box(light, x - 3, y - 3, 7, 7)
+          box('#fff', x - 2, y - 2, 3, 3)
         }
       }
       for (const p of parts) box(p.owner < 0 ? (p.time < 8 ? hot : light) : trim[p.owner], p.x, p.y, 3, 3)
@@ -812,27 +935,46 @@ export function shoot(mode: Mode, setup: Setup): Game {
         label(String(p.score).padStart(5, '0'), x + 116, 20, '#fff')
         if (vertical) box(p.charge === 100 ? blue : light, x + 24, 23, (life * 7 * p.charge) / 100, 3)
         else if (p.spread > 0) box(gold, x + 24, 23, life * 7 * Math.min(1, p.spread / 255), 3)
+        if (!vertical && p.focus)
+          box(p.focus === focusTime ? gold : blue, x + 24, 27, (life * 7 * p.focus) / focusTime, 2)
         if (p.combo > 1) text(c, '×' + p.combo, x + 9, 27, gold, 9)
       })
       if (ticks < bossTime) {
-        box('#372647', 313, 14, 110, 4)
-        box(hot, 313, 14, (110 * ticks) / bossTime, 4)
-        label('◆', 425, 20, light)
+        box('#372647', 313, 7, 110, 4)
+        box(hot, 313, 7, (110 * ticks) / bossTime, 4)
+        text(c, '◆', 426, 9, light, 10)
       } else {
         label(String(Math.ceil((5040 - ticks) / 60)), 369, 22, light, 16)
       }
+      radioHud(c, escort, lang, !!boss)
       if (ticks > bossTime - 130 && ticks < bossTime) {
         box(ink, 160, 135, 320, 45)
         label({ ru: '⚠ ГЛУШИТЕЛЬ', de: '⚠ STÖRSENDER', en: '⚠ THE JAMMER' }[lang], 320, 166, hot, 22)
       }
       const active = pulses[0]
       const next = gates.find((g) => crew.some((p, i) => p.hp && !(g.passed & (1 << i))))
+      const imminent =
+        !vertical &&
+        next &&
+        crew.some(
+          (p, i) => p.hp && !(next.passed & (1 << i)) && !escort.onDeck(i) && next.x - p.x < 136 && next.x - p.x > 0
+        )
+      const mission = emergency(escort, lang) || (imminent ? '' : escortOrder(escort, lang))
       const hint = active
         ? vertical
           ? words(lang, 'УЙДИ С ПОЛОСЫ', 'SPUR WECHSELN', 'LEAVE THE RED LANE')
           : active.lane === 224
           ? words(lang, '↓ ПРИГНИСЬ', '↓ DUCKEN', '↓ DUCK')
           : words(lang, 'B ПРЫЖОК', 'B SPRINGEN', 'B JUMP')
+        : mission
+        ? mission
+        : echoes.length
+        ? words(
+            lang,
+            'РАЗДЕЛИТЕСЬ · СОБЕРИТЕ ВСЕ МАЯКИ',
+            'AUFTEILEN · ALLE BAKEN BERÜHREN',
+            'SPLIT UP · TOUCH EVERY BEACON'
+          )
         : relay?.boss
         ? words(
             lang,
@@ -840,7 +982,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
             'BAKE BERÜHREN · SCHILD BRECHEN',
             'TOUCH THE BEACON · BREAK THE SHIELD'
           )
-        : next && !vertical
+        : next && !vertical && !crew.every((p, i) => !p.hp || escort.onDeck(i))
         ? next.high
           ? words(lang, '↓ ПОД БАРЬЕР', '↓ UNTER DER SPERRE DURCH', '↓ DUCK UNDER THE BARRIER')
           : words(lang, 'B ПЕРЕПРЫГНИ БАРЬЕР', 'B ÜBER DIE SPERRE SPRINGEN', 'B JUMP THE BARRIER')
@@ -850,9 +992,23 @@ export function shoot(mode: Mode, setup: Setup): Game {
         ? words(lang, 'ЩИТ СНЯТ · A БЕЙ ПО ЯДРУ', 'SCHILD AUS · A AUF DEN KERN', 'SHIELD DOWN · A HIT THE CORE')
         : vertical
         ? words(lang, 'ПРОЛЕТАЙ ВПРИТИРКУ · ЗАРЯД B', 'KNAPP AUSWEICHEN · B AUFLADEN', 'DODGE CLOSE · RECHARGE B')
+        : ticks % 340 < 208
+        ? words(
+            lang,
+            'ОТПУСТИ A НА ПОЛСЕКУНДЫ · УДАР ×4 ГАСИТ ОГОНЬ',
+            'A KURZ LOSLASSEN · ×4 FÄNGT SCHÜSSE AB',
+            'RELEASE A FOR HALF A SECOND · ×4 CANCELS SHOTS'
+          )
         : words(lang, 'УВОРАЧИВАЙСЯ ВПРИТИРКУ · ЗАЛП ×3', 'KNAPP AUSWEICHEN · SALVE ×3', 'DODGE CLOSE · ×3 SPREAD')
       box('#0e0828df', 0, 338, 640, 22)
-      text(c, hint, 320, 350, active ? gold : relay ? blue : light, 13)
+      text(
+        c,
+        hint,
+        320,
+        350,
+        active || (escort.warning && !escort.warning.cancelled) ? gold : mission ? white : relay ? blue : light,
+        14
+      )
       c.restore()
     },
   }

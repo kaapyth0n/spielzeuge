@@ -63,6 +63,8 @@ export class Leap {
   air = false
   landing = 0
   flight = 0
+  kicked = false
+  flare = 0
   deck = -1
   lane = -1
   origin = 0
@@ -86,7 +88,8 @@ export class Leap {
   }
   reset() {
     this.y = this.vy = this.landing = this.flight = this.grace = this.queued = this.origin = this.crossed = 0
-    this.air = this.pressed = false
+    this.air = this.pressed = this.kicked = false
+    this.flare = 0
     this.deck = this.lane = -1
   }
   private fall(g: Tide) {
@@ -115,7 +118,24 @@ export class Leap {
       return
     }
     this.landing = Math.max(0, this.landing - dt)
-    this.queued = jump && !this.pressed ? 0.154 : Math.max(0, this.queued - dt)
+    this.flare = Math.max(0, this.flare - dt)
+    const kick =
+      jump &&
+      !this.pressed &&
+      this.air &&
+      !this.kicked &&
+      this.flight > 0.15 &&
+      this.y >= 0 &&
+      g.stamina >= 18 &&
+      Boolean(p.cleared & (1 << 10))
+    if (kick) {
+      this.kicked = true
+      this.queued = this.grace = 0
+      this.vy = 6.9
+      this.flare = 0.34
+      g.stamina -= 18
+    }
+    this.queued = !kick && jump && !this.pressed ? 0.154 : Math.max(0, this.queued - dt)
     this.pressed = jump
     if (this.deck >= 0) {
       const was = floatAt(this.deck, this.time - dt),
@@ -217,7 +237,7 @@ export class Leap {
       if (this.air) this.landing = 0.18
       this.y = solid
       this.vy = 0
-      this.air = false
+      this.air = this.kicked = false
       this.deck = id
       this.grace = 0
       if (id >= 0) this.crossed |= 1 << id % 3

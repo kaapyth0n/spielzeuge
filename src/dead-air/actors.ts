@@ -483,6 +483,7 @@ function humanoid(id: number, look?: number, street = false) {
   animate('idle', 0)
   return {
     root,
+    body,
     animate,
     action,
     dispose: () => {

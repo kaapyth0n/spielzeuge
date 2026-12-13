@@ -7,8 +7,21 @@ export const L = 1,
   A = 16,
   B = 32
 export type Mode = 'brawl' | 'duel' | 'jump' | 'side' | 'top' | 'drive' | 'run' | 'fly'
-export type Fx = 'hit' | 'jump' | 'boost' | 'coin' | 'boom' | 'shot' | 'select'
+export type Fx =
+  | 'hit'
+  | 'jump'
+  | 'boost'
+  | 'coin'
+  | 'boom'
+  | 'shot'
+  | 'select'
+  | 'clang'
+  | 'rush'
+  | 'heavy'
+  | 'snap'
+  | 'sling'
 export interface Setup {
+  practice?: boolean
   count: number
   level: number
   seed: number
@@ -18,6 +31,7 @@ export interface Setup {
   fx: (s: Fx) => void
 }
 export interface Result {
+  highlights?: Record<Lang, string>[]
   won: boolean
   scores: number[]
 }
@@ -25,6 +39,15 @@ export interface Game {
   tick(keys: number[]): void
   draw(c: CanvasRenderingContext2D, lang: Lang): void
   result?: Result
+  dispose?(): void
+  dojo?: {
+    lesson(lang: Lang): string
+    help(lang: Lang): string
+    shift(dir: number): void
+    good: boolean
+    page: number
+    passed: number
+  }
 }
 export function rng(seed: number) {
   let n = seed >>> 0
