@@ -312,7 +312,8 @@ void main(){
   float runnel=noise(vec2(p.x*24.+n,v.y*6.+time*3.1));
   wet=mix(wet,vec3(.008,.142,.239)+vec3(.07,.46,.54)*runnel*runnel,edge);
   wet=mix(wet,vec3(.094,.208,.341),1.-exp(-.000729*dot(cameraPosition-v,cameraPosition-v)));
-  gl_FragColor=vec4(wet,clamp(.27+.5*level+.26*shine+.5*foam,.0,.94));
+  gl_FragColor=sRGBTransferEOTF(vec4(wet,clamp(.27+.5*level+.26*shine+.5*foam,.0,.94)));
+  #include <colorspace_fragment>
 }`
 
 // Each pump has two counter-rotating impellers. Power changes their

@@ -22,7 +22,8 @@ import {
   walkLabel,
   echoCount,
 } from './port-radio'
-import { directions, chart, glass, mapTitle, type View } from './port-hud'
+import { directions } from './port-path'
+import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
 export type Exit = 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
@@ -149,13 +150,25 @@ export function portMarkup() {
  <div class="pr-hud">
  <div class="pr-head">
  <strong id="pr-district"></strong><small id="pr-clock"></small>
- <div id="pr-info" aria-label="${savedLabel()}"></div>
+ <div id="pr-info"><span title="${savedLabel()}">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-10 16-10 16 0M3 9v6m-3-3h6"/></svg><b id="pr-relief"></b></span>
+ <span title="${t(
+   'Батареи',
+   'Batterien',
+   'Batteries'
+ )}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M11 1h9l-6 8h6L7 24l3-11H4z"/></svg><b id="pr-stock"></b></span>
+ <span title="${t(
+   'Голоса',
+   'Stimmen',
+   'Voices'
+ )}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 9v6m5-9v12m5-16v20m5-15v10m5-8v6"/></svg><b id="pr-sound"></b></span></div>
  <div class="pr-line"><i id="pr-life"></i></div><div class="pr-line pr-boost"><i id="pr-gas"></i></div>
  </div>
- <div class="pr-goal"><div id="pr-hint"></div><div id="pr-tip"></div></div>
+ <div class="pr-goal"><span id="pr-next" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 23 22 12 16 1 22Z"/></svg></span><div id="pr-hint"></div><div id="pr-tip"></div></div>
  <button data-port="map" class="pr-radar" aria-label="${mapLabel()}"><canvas id="pr-mini" width="300" height="300"></canvas><span>M　 /　 ${mapLabel()}</span></button>
  <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
  <div class="pr-use" hidden>${button('interact', 'E', '')}</div>
+ <div id="pr-speed" hidden><i id="pr-velocity"></i> <small>${t('км/ч', 'km/h', 'km/h')}</small></div>
  <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
  <div class="pr-keys">
  ${button('guide', 'H', guide())}
@@ -193,8 +206,30 @@ export function mountPort(onExit: typeof leave) {
     canvas = document.createElement('canvas')
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault()
+      game.trafficFree = undefined
+      view?.dispose()
       view = undefined
-      if (enabled) $('#pr-display').replaceChildren()
+      if (enabled) {
+        $('#pr-display').replaceChildren()
+        $('#port').dataset.view = 'map'
+      }
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (view || loading) return
+      loading = true
+      void import('./port-view')
+        .then((m) => {
+          view = m.createView(canvas)
+          if (enabled && view) {
+            $('#pr-display').replaceChildren(canvas)
+            $('#port').dataset.view = '3d'
+            repaint()
+          }
+        })
+        .catch((e) => console.warn('Port Aurora 2D', e))
+        .finally(() => {
+          loading = false
+        })
     })
   }
   function show() {
@@ -523,10 +558,10 @@ function pad() {
         const act = now & 1 ? 'interact' : now & 2 ? 'pulse' : now & 4 ? 'mount' : now & 512 ? 'map' : ''
         if (act) command(act)
       }
-      return { x: axis(0), z: axis(1), turn: axis(2), sprint: !!(keys & 32) }
+      return { x: axis(0), z: axis(1), turn: axis(2), look: axis(3), sprint: !!(keys & 32) }
     }
   } catch {}
-  return { x: 0, z: 0, turn: 0, sprint: false }
+  return { x: 0, z: 0, turn: 0, look: 0, sprint: false }
 }
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
@@ -539,6 +574,7 @@ export function runPort(elapsed: number) {
     sprint: held('ShiftLeft', 'ShiftRight', 'sprint') || controller.sprint,
   }
   if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
+  pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
   p.bearing += (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
   if (regroup !== -1) {
@@ -549,9 +585,9 @@ export function runPort(elapsed: number) {
       return
     }
   }
-  streetAudio(game)
   if (p.clock - savedAt > 2) checkpoint()
   repaint()
+  streetAudio(game, view?.cars, view?.landing)
 }
 function repaint() {
   const glassCanvas = $<HTMLCanvasElement>('#pr-glass')
@@ -579,16 +615,24 @@ function refresh() {
     String(Math.floor(time)).padStart(2, '0') + ':' + String(Math.floor((time % 1) * 60)).padStart(2, '0')
   )
   set('#pr-district', p.below ? subwayLabel() : names[district(p)][lang])
-  set('#pr-info', '✚ ' + rescued(p) + '/42　 ϟ ' + cells(p) + '　 ♫ ' + echoCount(game) + '/3')
+  set('#pr-relief', rescued(p) + '/42')
+  set('#pr-stock', String(cells(p)))
+  set('#pr-sound', echoCount(game) + '/3')
+  $('#pr-speed').hidden = !p.ride
+  if (p.ride) {
+    set('#pr-velocity', String(Math.round(game.speed * 3.6)))
+    $('#pr-speed').style.setProperty('--rpm', Math.round(Math.min(1, game.speed / 21) * 100) + '%')
+  }
   $('#pr-life').style.width = p.integrity + '%'
   $('#pr-gas').style.width = game.stamina + '%'
   const goal = $('#pr-hint')
   goal.style.color = tone(game.destination)
+  $('.pr-goal').style.setProperty('--goal', tone(game.destination))
   const d = dist(sites[game.destination], p)
   const ahead = directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? sites[game.destination]
   const angle = Math.atan2(ahead.x - p.x, p.z - ahead.z) - p.bearing
-  const arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8]
-  set('#pr-hint', arrow + ' ' + mapTitle(game) + '  /  ' + Math.round(d) + ' m')
+  $('#pr-next svg').style.transform = 'rotate(' + angle + 'rad)'
+  set('#pr-hint', mapTitle(game) + '  /  ' + Math.round(d) + t(' м', ' m', ' m'))
   let tip = go() + ' · M'
   if (!p.saved && p.clock < 20)
     tip = matchMedia('(pointer:coarse)').matches
@@ -609,10 +653,13 @@ function refresh() {
     tip = echoCount(game) < 3 ? t('Найди три голоса', 'Finde drei Stimmen', 'Find three voices') : go()
   else if (p.saved) tip = savedLabel() + ' ' + rescued(p) + '/42　·　' + guide() + ' H'
   if (p.ride && p.job < 0)
-    tip =
-      Math.round(game.speed * 3.6) +
-      ' ' +
-      t('км/ч · ← → руль · ↓ тормоз', 'km/h · ← → lenken · ↓ Bremse', 'km/h · ← → steer · ↓ brake')
+    tip = matchMedia('(pointer:coarse)').matches
+      ? t('В стороны — руль · вниз — тормоз', 'Seitwärts lenken · unten bremsen', 'Steer sideways · down to brake')
+      : t(
+          '← → руль · ↓ тормоз · Shift турбо',
+          '← → lenken · ↓ Bremse · Shift Turbo',
+          '← → steer · ↓ brake · Shift boost'
+        )
   if (p.below)
     tip =
       waterTip(game) +
@@ -629,7 +676,9 @@ function refresh() {
   set('[data-port=mount] span', mount())
   const cooling = game.cooldown > 0.01
   set('[data-port=pulse] span', cooling ? game.cooldown.toFixed(1) + ' s' : pulse())
-  $('[data-port=pulse]').classList.toggle('cooling', cooling)
+  const pulseButton = $('[data-port=pulse]')
+  pulseButton.classList.toggle('cooling', cooling)
+  pulseButton.style.setProperty('--charge', Math.max(0, 100 - (game.cooldown * 100) / game.pulsePeriod) + '%')
   const threat = !p.below && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
   const msg =
     expires > p.clock && notice

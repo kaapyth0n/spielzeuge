@@ -11,20 +11,17 @@ import {
 import { rng } from './engine'
 import {
   cityAtlas,
-  consoleWall,
-  sanctuary,
-  tunnel,
-  tag,
   entrances,
   facades,
   logo,
   metal,
-  portrait,
   signs,
-  sticker,
   stripes,
-  vent,
+  portrait as stationPoster,
 } from './architecture-atlas'
+import { prints, posters, blades } from './architecture-prints'
+import { roofs, spanAlley } from './architecture-districts'
+import { groundFloor } from './architecture-frontage'
 import {
   aqua,
   Batch,
@@ -37,7 +34,6 @@ import {
   sides,
   white,
   type Street,
-  type Tint,
   type Vec,
 } from './architecture-mesh'
 import { antenna, furnish, tank } from './architecture-props'
@@ -48,7 +44,14 @@ export type Prop = Lot & {
   kind: 'palm' | 'lamp' | 'bench' | 'vending' | 'crate' | 'barrier' | 'stall' | 'sign' | 'rail' | 'tank' | 'antenna'
 }
 
-function billboard({ solid: s, lights: l }: Street, x: number, y: number, z: number, w: number, kind: Block['kind']) {
+function billboard(
+  { solid: s, lights: l }: Street,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  kind: Block['kind']
+) {
   const color = signs[kind][1]
   s.box(x, y, z, w, w / 4, 0.27, ink)
   s.front(x, y, z + 0.145, w, w / 4, white, logo(kind))
@@ -57,59 +60,17 @@ function billboard({ solid: s, lights: l }: Street, x: number, y: number, z: num
   l.glow(x, y + w / 8, z - 0.17, w * 1.6, w * 0.6, color, 0.21)
 }
 
-function marquee({ solid: s, lights: l }: Street, w: number, z: number, color: Tint, awning: boolean) {
-  if (awning) {
-    for (let i = 0; i < 14; i++) {
-      const left = w * (i / 14 - 0.5),
-        right = left + w / 14,
-        tint = i % 2 === 0 ? color : 0xeadaad
-      s.quad([left, 2.93, z + 1.33], [right, 2.93, z + 1.33], [right, 3.8, z], [left, 3.8, z], tint)
-      s.front((left + right) / 2, 2.7, z + 1.33, w / 14, 0.235, tint, undefined, 0.62)
-    }
-    for (let i = 0; i < 5; i++) {
-      const x = w * (i / 5 - 0.4)
-      s.drum(x, 2.24, z + 0.96, 0.22, 0.46, color, 8)
-      for (const y of [2.26, 2.62]) s.box(x, y, z + 0.96, 0.38, 0.035, 0.4, ink)
-      l.glow(x, 2.44, z + 1.2, 1.8, 1.7, color, 0.43)
-    }
-  } else {
-    s.box(0, 3.11, z + 0.48, w, 0.36, 1.45, dark)
-    s.box(0, 3.23, z + 1.2, w, 0.087, 0.07, color)
-    s.front(0, 3.36, z + 1.21, w, 0.028, edge)
-    l.glow(0, 3.26, z + 1.26, w * 1.6, 1.2, color, 0.32)
-    for (const dir of sides) s.beam([dir * w * 0.415, 3.38, z + 1.12], [dir * w * 0.415, 4.52, z], 0.05, iron)
-  }
-  l.spill(0, z + 1, w * 1.23, 7, color, 0.34)
-  for (const dir of sides) l.spill(dir * w * 0.32, z + 1.6, 1.4, 8, color, 0.27)
-}
-
-// Every lot has a service alley. Windows and shutters extend around all sides,
-// so the route through the back streets has its own details and landmarks.
-function shell(city: Street, b: Block) {
-  const { solid: s, lights: l, shade } = city
-  const { kind, w, h, d, seed } = b
-  const z = d / 2,
-    half = w / 2,
-    color = signs[kind][1]
-  const factory = ['depot', 'garage', 'pump', 'warehouse'].includes(kind)
-  const open = ['market', 'cafe', 'shrine'].includes(kind)
-  const retail =
-    open || kind === 'club' || kind === 'radio' || kind === 'arcade' || kind === 'clinic' || kind === 'hotel'
+function shell(city: Street, art: Batch, b: Block) {
+  const { solid: s, shade } = city
+  const { w, d, kind, h, seed } = b,
+    z = d * 0.5
+  const color = signs[kind][1]
   const broken = kind === 'ruin'
+  const factory = ['depot', 'garage', 'pump', 'warehouse'].includes(kind)
+  const surface = facades[factory ? 1 : kind === 'radio' ? 0 : seed % 4]
   const stories = Math.max(1, Math.round((h - 3.8) / 10))
   const floor = (h - 3.8) / stories
-  const surface = facades[factory ? 1 : kind === 'radio' ? 0 : seed % 4]
-  const street =
-    kind === 'radio' || kind === 'arcade'
-      ? consoleWall
-      : kind === 'shrine'
-      ? sanctuary
-      : kind === 'apartments' || kind === 'clinic' || broken
-      ? tunnel
-      : entrances[retail ? (open ? 0 : 1) : 2 + (seed % 2)]
   shade.spill(0, 0, w * 1.74, d * 1.7, 0x030011, 0.95, 0.018)
-
-  s.box(0, 0, 0, w, 3.8, d, 0xcac0ec, metal)
   for (let i = 0; i < stories; i++) {
     const y = 3.8 + i * floor
     s.box(0, y, 0, w, floor, d, white, broken ? metal : surface)
@@ -120,57 +81,7 @@ function shell(city: Street, b: Block) {
     s.box(0, y - 0.09, 0, w + 0.39, 0.26, d + 0.39, dark)
     s.box(0, y + 0.12, 0, w + 0.4, 0.035, d + 0.4, edge)
   }
-  // Facing the alley, no exposed empty slabs.
-  const reverse =
-    kind === 'shrine'
-      ? sanctuary
-      : broken
-      ? tunnel
-      : seed % 4 === 0
-      ? entrances[1]
-      : seed % 4 === 1
-      ? tunnel
-      : seed % 4 === 2
-      ? entrances[2]
-      : entrances[0]
-  s.front(0, 0.01, -z - 0.01, -w * 0.68, 3.63, white, reverse)
-  s.front(-half * 0.79, 0.85, -z - 0.03, -1.7, 0.86, white, seed % 3 === 0 ? tag : sticker)
-  for (const dir of sides) {
-    const x = dir * (half + 0.014)
-    const panel = (start: number, y: number, width: number, height: number, tile: typeof metal) =>
-      s.quad(
-        [x, y, start + dir * width],
-        [x, y, start],
-        [x, y + height, start],
-        [x, y + height, start + dir * width],
-        white,
-        tile
-      )
-    const side =
-      kind === 'radio'
-        ? consoleWall
-        : kind === 'shrine'
-        ? sanctuary
-        : factory
-        ? dir === 1
-          ? tunnel
-          : entrances[2]
-        : [entrances[1], tunnel, entrances[3], entrances[0]][(seed + dir) % 4]
-    panel(-dir * d * 0.33, 0.03, d * 0.66, 3.6, side)
-    panel(dir * d * 0.35, 0.79, d * 0.13, 0.97, seed % 2 === 0 ? tag : sticker)
-    if (kind === 'radio' && dir === 1) panel(-dir * d * 0.27, 4.27, d * 0.54, d * 0.54, portrait)
-    s.box(x, 3.38, 0, 0.115, 0.09, d * 0.63, dir === 1 ? color : aqua)
-    l.spill(x + dir, 0, 5, d * 0.82, dir === 1 ? color : aqua, 0.18)
-    const column = dir * (half - 0.34)
-    s.box(column, 0, 0, 0.51, h + 0.36, d + 0.28, dark)
-    s.front(column, 0.45, z + 0.16, 0.5, 0.92, white, stripes)
-    if (!broken) s.front(column, 3.95, z + 0.155, 0.09, h - 4.1, color)
-    s.box(column, 0.25, -z - 0.17, 0.16, h - 0.18, 0.16, iron)
-    for (const y of [0.44, 2.3, h - 0.44]) s.box(column, y, -z - 0.16, 0.29, 0.12, 0.32, edge)
-    s.front(column, 1.88, -z - 0.301, -0.14, 0.42, gold)
-  }
-  // Continuous lower sill, roof coping, parapet and flashing.
-  s.box(0, 0.02, 0, w + 0.24, 0.17, d + 0.24, dark)
+  s.top(0, 3.8, 0, w, d, ink)
   s.box(0, h, 0, w + 0.4, 0.35, d + 0.4, iron)
   s.top(0, h + 0.36, 0, w, d, 0xbbb5e1, metal)
   s.box(0, h - 0.28, 0, w + 0.27, 0.25, d + 0.27, ink)
@@ -179,50 +90,20 @@ function shell(city: Street, b: Block) {
     s.box(0, h + 0.32, -0.1 * d, w * 0.43, 1.14, d * 0.31, 0xbfb1dc, metal)
     s.box(0, h + 1.44, -0.1 * d, w * 0.45, 0.09, d * 0.32, dark)
   }
-  const span = w * (factory ? 0.74 : retail ? 0.8 : 0.55)
-  s.front(0, 0.175, z + 0.024, span, 3.57, broken ? 0x74849b : white, street)
-  if (!broken) {
-    marquee(city, span + 0.18, z, color, open)
-    if (retail || factory) billboard(city, 0, 3.66, z + 0.38, Math.min(w * 0.61, (h - 3.4) * 3.65), kind)
-    else s.front(0, 3.62, z + 0.27, 3.4, 0.85, white, logo(kind))
-  }
-  for (const dir of sides) {
-    const x = (span / 2 + 0.24) * dir
-    s.box(x, 0, z + 0.115, 0.34, 3.87, 0.23, iron)
-    s.front(x, 0.4, z + 0.244, 0.08, 2.47, broken ? ink : color)
-    s.front(x, 0.1, z + 0.245, 0.34, 0.54, white, stripes)
-    if (!broken) l.glow(x, 1.62, z + 0.26, 1, 4.2, color, 0.48)
-    if (!retail) s.front(dir * (half - 1.42), 1, z + 0.06, 1.32, 1.32, white, vent)
-  }
-  if (['radio', 'hotel', 'garage', 'cafe', 'club', 'arcade', 'clinic', 'apartments'].includes(kind)) projecting(city, b)
-  for (const dir of sides) {
-    // Projected cooling units with striped housings and patch panels.
-    const x = dir * (half + 0.25),
-      y = broken ? 2.45 : 4.65
-    s.box(x, y, -z * 0.72, 0.57, 1.16, 2.43, iron)
-    for (const offset of [-0.57, 0.57]) {
-      const zz = -z * 0.72 + offset,
-        outer = x + dir * 0.299
-      s.quad(
-        [outer, y + 0.07, zz + dir * 0.51],
-        [outer, y + 0.07, zz - dir * 0.51],
-        [outer, y + 1.09, zz - dir * 0.51],
-        [outer, y + 1.09, zz + dir * 0.51],
-        white,
-        vent
-      )
-    }
-  }
+  if (
+    ['radio', 'hotel', 'garage', 'cafe', 'club', 'arcade', 'clinic', 'apartments', 'market', 'shrine'].includes(kind)
+  )
+    projecting(city, art, b)
 }
 
 // A blade sign reads from both approaches along a street, even when the
 // storefront itself is edge-on to the camera.
-function projecting({ solid: s, lights: l }: Street, b: Block) {
+function projecting({ solid: s, lights: l }: Street, art: Batch, b: Block) {
   const dir = b.kind === 'radio' || b.seed % 2 === 0 ? 1 : -1
-  const w = b.kind === 'radio' ? 0.77 : Math.min(1.37, (b.h - 2.2) / 4)
+  const w = b.kind === 'radio' ? 1.28 : Math.min(1.37, (b.h - 2.2) / 4)
   const x = dir * (b.w / 2 + w * 0.57),
     z = b.d * 0.45,
-    y = b.kind === 'radio' ? 2.78 : 3.49
+    y = b.kind === 'radio' ? 3.18 : 3.49
   const left = x - w / 2,
     right = x + w / 2,
     top = y + 4 * w
@@ -233,18 +114,30 @@ function projecting({ solid: s, lights: l }: Street, b: Block) {
     const zz = z + 0.175 * f
     const a = f === 1 ? left : right,
       c = f === 1 ? right : left
-    s.quad([a, top, zz], [a, y, zz], [c, y, zz], [c, top, zz], white, logo(b.kind))
+    const index =
+      b.kind === 'radio'
+        ? 0
+        : b.kind === 'clinic'
+          ? 1
+          : b.kind === 'cafe'
+            ? 2
+            : b.kind === 'club' || b.kind === 'market'
+              ? 3
+              : -1
+    if (index >= 0) art.front(x, y, zz, w * f, w * 4, white, blades[index])
+    else s.quad([a, top, zz], [a, y, zz], [c, y, zz], [c, top, zz], white, logo(b.kind))
     l.glow(x, y + w * 2, z + 0.19 * f, w * 2.7, w * 5.2, color, 0.4)
   }
   s.box(x + dir * (w * 0.5 + 0.054), y, z, 0.056, 4 * w, 0.23, color)
   l.spill(x, z, 3.92, 5.6, color, 0.23)
 }
 
-function residences(city: Street, b: Block) {
+function residences(city: Street, art: Batch, b: Block) {
   const { solid: s, lights: l } = city
   const { kind, w, h, d, seed } = b
   const z = d / 2,
     color = signs[kind][1]
+  const portrait = posters[kind === 'tower' ? 3 : kind === 'hotel' ? 2 : 1]
   const ad = kind === 'tower' || kind === 'hotel' || kind === 'club' || kind === 'arcade'
   if (ad) {
     const side = seed % 2 === 1 ? 1 : -1
@@ -252,13 +145,13 @@ function residences(city: Street, b: Block) {
     const y = h - width - 0.36
     if (width > 3.1) {
       s.box(0, y, -z - 0.21, width + 0.32, width, 0.38, ink)
-      s.front(0, y, -z - 0.42, -width, width, white, portrait)
+      art.front(0, y, -z - 0.42, -width, width, white, portrait)
       l.glow(0, y + width / 2, -z - 0.45, width * 1.65, width * 1.65, pink, 0.15)
     }
     if (h > 12) {
       const size = w * 0.59
       s.box(side * w * 0.067, h - size - 1, z + 0.32, size + 0.32, size + 0.12, 0.6, ink)
-      s.front(side * w * 0.067, h - size - 0.94, z + 0.633, size, size, white, portrait)
+      art.front(side * w * 0.067, h - size - 0.94, z + 0.633, size, size, white, portrait)
       l.glow(0, h - size * 0.5, z + 0.65, size * 1.6, size * 1.4, pink, 0.21)
     }
     for (const dir of sides) {
@@ -420,13 +313,16 @@ function powerLines({ solid: s }: Street, a: Block, b: Block) {
   }
 }
 
-function roof(city: Street, b: Block) {
+function roof(city: Street, art: Batch, b: Block) {
   const { solid: s, lights: l } = city
   const { kind, w, h, d, seed } = b
   const random = rng(seed * 257)
   if (kind === 'shrine') shrine(city, b)
   if (kind === 'radio') {
     antenna(city, 0, h + 1.55, -d * 0.15, 14.4)
+    s.box(0, 4.27, -d * 0.5 - 0.31, 6.51, 6.51, 0.49, ink)
+    s.front(0, 4.39, -d * 0.5 - 0.58, -6.27, 6.27, white, stationPoster)
+    l.glow(0, 7.53, -d * 0.5 - 0.61, 9.3, 9.3, pink, 0.24)
     for (const dir of sides) {
       s.box(dir * w * 0.29, h, d * 0.31, 0.22, 2.42, 0.23, dark)
       s.beam([dir * w * 0.29, h + 2.42, d * 0.31], [dir * w * 0.29, h, d * 0.11], 0.09, iron)
@@ -457,7 +353,7 @@ function roof(city: Street, b: Block) {
       s.beam([x, h + height, z], tip, 0.067, iron)
     }
   }
-  if (['club', 'arcade', 'tower', 'apartments', 'hotel'].includes(kind)) residences(city, b)
+  if (['club', 'arcade', 'tower', 'apartments', 'hotel'].includes(kind)) residences(city, art, b)
   if (['garage', 'depot', 'warehouse', 'pump'].includes(kind)) industrial(city, b)
   if (['market', 'cafe', 'clinic'].includes(kind)) antenna(city, w * 0.29, h + 0.4, -d * 0.3, 3.3)
 }
@@ -468,6 +364,49 @@ export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) 
   const map = new CanvasTexture(cityAtlas())
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 2
+  const cutout = prints()
+  const details = new MeshBasicMaterial({
+    map: cutout,
+    side: DoubleSide,
+    vertexColors: true,
+    alphaTest: 0.49,
+    alphaToCoverage: true,
+  })
+  // UV zones on the cutout sheet identify the flexible palm strips and
+  // electronic ads. Motion costs no texture uploads or extra render passes.
+  const wind = { value: 0 }
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!reduced)
+    details.onBeforeCompile = (shader) => {
+      shader.uniforms.streetTime = wind
+      shader.vertexShader =
+        'uniform float streetTime;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+      #include <begin_vertex>
+      if(uv.x<0.25 && uv.y<0.125){
+        float weight=uv.x*uv.x*16.;
+        float gust=streetTime*1.83+position.x*0.52+position.z*0.42;
+        transformed.x+=weight*(0.154*sin(gust)+0.045*sin(gust*2.35));
+        transformed.y+=weight*0.098*cos(gust*1.47);
+      }
+    `
+        )
+      shader.fragmentShader =
+        'uniform float streetTime;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+      #include <map_fragment>
+      if(vMapUv.y>0.75){
+        float line=fract(vMapUv.y*4.+streetTime*0.28+floor(vMapUv.x*4.)*.29);
+        float mask=1.-smoothstep(.0,.13,abs(line-.5));
+        diffuseColor.rgb+=mask*vec3(.043,.075,.096);
+      }
+    `
+        )
+    }
   const surface = new MeshBasicMaterial({ map, vertexColors: true, side: DoubleSide })
   const shade = new MeshBasicMaterial({
     map,
@@ -479,14 +418,22 @@ export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) 
   const light = shade.clone()
   light.blending = AdditiveBlending
   shade.forceSinglePass = light.forceSinglePass = true
-  const cells = new Map<string, Street>()
+  // Each buffer stores near-only details, then shared silhouettes, then a
+  // distant substitute. Switching an index range neither uploads geometry
+  // nor adds a draw call, including in the reflected street view.
+  const ranges = new Map<Batch, { shared: number; far: number }>()
+  const levels: { x: number; z: number; mesh: Mesh; nearCount: number; farStart: number }[] = []
+  const cells = new Map<string, Street & { art: Batch; x: number; z: number }>()
   function at(p: Lot) {
-    const key = Math.floor((p.x + 100) / 50) + ',' + Math.floor((p.z + 100) / 50)
+    const x = Math.floor(p.x / 50) * 50 + 25,
+      z = Math.floor(p.z / 50) * 50 + 25
+    const key = x + ',' + z
     let cell = cells.get(key)
     if (!cell) {
-      cell = { solid: new Batch(), shade: new Batch(true), lights: new Batch(true) }
+      cell = { x, z, art: new Batch(), solid: new Batch(), shade: new Batch(true), lights: new Batch(true) }
       cells.set(key, cell)
     }
+    cell.art.origin(p)
     cell.solid.origin(p)
     cell.shade.origin(p)
     cell.lights.origin(p)
@@ -494,28 +441,66 @@ export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) 
   }
   for (const b of blocks) {
     const city = at(b)
-    shell(city, b)
-    roof(city, b)
+    groundFloor(city, city.art, b)
+    const adjacent = blocks.find((other) => other.z === b.z && other.x > b.x + 12 && other.x < b.x + 21)
+    if (adjacent) spanAlley(city, b, adjacent)
+  }
+  for (const p of props) furnish(at(p), p)
+  for (const c of cells.values())
+    for (const batch of [c.solid, c.art, c.lights, c.shade]) ranges.set(batch, { shared: batch.count, far: 0 })
+  for (const b of blocks) {
+    const city = at(b)
+    shell(city, city.art, b)
+    roof(city, city.art, b)
+    roofs(city, b)
     const next = blocks.find((other) => other.z === b.z && other.x > b.x + 23 && other.x < b.x + 29)
     // Keep an unobstructed view of the setting sun on the central avenue.
     if (next && b.seed % 3 !== 0 && !(b.x < 0 && next.x > 0)) powerLines(city, b, next)
   }
-  for (const p of props) furnish(at(p), p)
-  for (const { solid, lights, shade: shadow } of cells.values()) {
+  for (const [batch, r] of ranges) r.far = batch.count
+  for (const p of props) furnish(at(p), p, true)
+  for (const b of blocks) {
+    const { solid: s, lights: l } = at(b),
+      z = b.d * 0.5
+    s.box(0, 0, 0, b.w, 3.8, b.d, 0xd4c0dc, metal)
+    s.front(0, 0.18, z + 0.033, b.w * 0.84, 3.1, white, entrances[b.seed % 4])
+    s.front(0, 3.68, z + 0.49, b.w * 0.58, b.w * 0.145, white, logo(b.kind))
+    s.front(0, 3.28, z + 0.47, b.w * 0.79, 0.12, signs[b.kind][1])
+    s.front(0, 0.15, -z - 0.036, -b.w * 0.76, 3.12, white, entrances[(b.seed + 3) % 4])
+    l.glow(0, 3.91, z + 0.55, b.w, 6, signs[b.kind][1], 0.36)
+  }
+  for (const { x, z, solid, art, lights, shade: shadow } of cells.values()) {
     for (const [batch, material] of [
       [solid, surface],
+      [art, details],
       [shadow, shade],
       [lights, light],
     ] as const) {
       const mesh = new Mesh(batch.finish(), material)
+      const r = ranges.get(batch)!
+      mesh.geometry.setDrawRange(0, r.far)
+      levels.push({ mesh, x, z, nearCount: r.far, farStart: r.shared })
       mesh.renderOrder = material === light ? 2 : material === shade ? 1 : 0
       group.add(mesh)
     }
   }
+  ranges.clear()
   cells.clear()
   scene.add(group)
   return {
-    update(seconds: number, night: number) {
+    update(seconds: number, night: number, position?: { x: number; z: number }) {
+      wind.value = seconds
+      for (const row of levels) {
+        const { mesh, x, z } = row
+        // Hysteresis prevents repeated detail changes when idling at a boundary.
+        const radius = mesh.geometry.drawRange.start === 0 ? 67 : 63
+        const distant = position && (position.x - x) ** 2 + (position.z - z) ** 2 > radius * radius
+        const start = distant ? row.farStart : 0
+        const count = distant ? mesh.geometry.index!.count - start : row.nearCount
+        mesh.visible = count > 0
+        mesh.geometry.setDrawRange(start, count)
+      }
+      details.color.setRGB(1 + 0.1 * night, 1.04 + 0.04 * night, 1 + 0.16 * night)
       surface.color.setRGB(1.09 - 0.12 * night, 1.13 - 0.19 * night, 1.02 + 0.08 * night)
       light.opacity = (0.54 + 0.43 * night) * (0.997 + 0.003 * Math.sin(seconds * 14.37))
     },
@@ -525,6 +510,8 @@ export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) 
       surface.dispose()
       shade.dispose()
       light.dispose()
+      cutout.dispose()
+      details.dispose()
       map.dispose()
     },
   }

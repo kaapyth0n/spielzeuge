@@ -5,6 +5,8 @@ import { createServer } from 'vite'
 const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null } })
 const { Tide, fresh, cells, bit, rescued, readPort, PORT_SAVE } = await v.ssrLoadModule('/src/dead-air/tide.ts')
 const { sites, dist, open, route, tunnel, pt, lineOfSight, clamp } = await v.ssrLoadModule('/src/dead-air/port.ts')
+const { parking } = await v.ssrLoadModule('/src/dead-air/port-parking.ts')
+const { circulation } = await v.ssrLoadModule('/src/dead-air/port-flow.ts')
 await v.close()
 function test(offset = 0) {
   const p = fresh()
@@ -51,6 +53,44 @@ function test(offset = 0) {
     assert.equal(g.nearest(), id, JSON.stringify({ stats, at: [p.x, p.z], events }))
   }
   return { g, p, events, go, idle, reach }
+}
+// All occupied service bays must accept a pre-traffic save, including its
+// last evacuation breadcrumbs, without dropping the player's progress.
+for (const spot of parking) {
+  const prior = {
+    ...fresh(),
+    ...pt(spot.x, spot.z),
+    saved: 3,
+    found: 1 << 14,
+    power: 32,
+    escort: 2,
+    van: [pt(spot.x, spot.z)],
+  }
+  globalThis.localStorage = { getItem: () => JSON.stringify(prior) }
+  const moved = readPort()
+  assert.equal(moved.saved, 3)
+  assert.equal(moved.escort, 2)
+  assert.equal(moved.found, 1 << 14)
+  for (const q of [moved, moved.van[0]]) {
+    assert.ok(open(q.x, q.z, true), JSON.stringify({ spot, q }))
+    assert.ok(dist(q, spot) < 3)
+  }
+  delete globalThis.localStorage
+}
+{
+  const { p, g } = test()
+  const traffic = circulation()
+  traffic.reset(p, false)
+  g.trafficFree = (x, z) => traffic.free(x, z, p, p.ride)
+  for (let i = 0; i < 210; i++) {
+    g.tick(1 / 60, { x: 0, z: -1, sprint: false })
+    traffic.advance(p.clock, 1 / 60, [p], p.ride)
+  }
+  assert.ok(p.z < 44, 'The first zebra must be reachable on foot')
+  const car = traffic.cars[0]
+  Object.assign(p, pt(car.x, car.z))
+  traffic.reset(p, false)
+  assert.ok(car.hidden, 'Traffic may not spawn on a checkpoint')
 }
 for (const [id, s] of sites.entries()) {
   assert.ok(id < 23 || id >= 28 ? open(s.x, s.z, false) : tunnel(s.x, s.z), 'blocked site ' + id)

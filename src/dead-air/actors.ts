@@ -1,8 +1,11 @@
 import { Bone, BufferGeometry, Group, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three'
-import { belt, boot, calf, costume, forearm, sleeve, thigh } from './actors-costume'
+import { belt, boot, calf, costume, forearm, glove, sleeve, thigh } from './actors-costume'
+import { fabrics, streetCoat, streetHair, streetLimbs } from './actors-residents'
 import { cast, sculptHead } from './actors-head'
 import { Pattern, celMaterial, sides, tau } from './actors-mesh'
 import type { Pose } from './street-sprites'
+import { performanceRig, type ActorMotion } from './actors-motion'
+export type { ActorMotion } from './actors-motion'
 
 // Geometry and shader are shared across clones. Skeletons and clocks belong
 // to the individual actor. A full rig occupies one draw call.
@@ -47,14 +50,25 @@ const uniforms = [
   [7, 0x35314d, 0x736582, 0x763147, 0xf99069, 0xfca071],
   [8, 0x7f3538, 0xc66251, 0x42545b, 0xa2dbce, 0xffaf52],
   [0, 0xc6834c, 0xffcd85, 0x40589c, 0x7e99d5, 0x8be4ff],
+  [7, 0x2a2332, 0x695464, 0x63567e, 0xbcafd3, 0xba6bf8],
+  [6, 0xd1a664, 0xffdfa1, 0xd77a41, 0xffc971, 0x56cfcc],
+  [2, 0x1d192b, 0x5c4867, 0x2c2340, 0xb5395c, 0xef2e59],
+  [1, 0x311b16, 0x644436, 0x47604d, 0xf1ad60, 0x86c759],
+  [8, 0x4c879e, 0xaaffec, 0xe7ded7, 0xd38987, 0x7fffe8],
+  [0, 0x1c1730, 0x715ba3, 0x67354f, 0xd992ac, 0xff619b],
+  [1, 0x575258, 0xb9a6b0, 0xd6812f, 0xf9cb65, 0x70e2fb],
+  [6, 0x482729, 0xbe8060, 0x8e3645, 0xefa767, 0xfcec41],
+  [7, 0x2c2d31, 0x4a4741, 0x2d3f55, 0x9caab5, 0x2cd6be],
+  [2, 0x379678, 0x84e7bf, 0x503a40, 0xb29884, 0xfd7956],
 ]
+export const residentCount = uniforms.length
 
 export function createActor(id: number) {
   return humanoid(cast[id] ? id : 0)
 }
 
 export function createResident(look: number) {
-  return humanoid(uniforms[look][0], look)
+  return humanoid(uniforms[look % uniforms.length][0], look % uniforms.length)
 }
 
 export type Gesture = Pose | 'talk' | 'hail' | 'listen'
@@ -77,83 +91,77 @@ function humanoid(id: number, look?: number) {
   const head = joint(chest, 0, 45, 1.5)
   const locks = joint(head, 0, id === 6 ? 26 : 19, id === 6 ? -13 : -3)
   const eyes = joint(head, 0, 14.4, 0)
+  const pupils = joint(eyes, 0, 0, 0)
+  const ends = joint(locks, 0, -8, -9)
+  const ribbon = joint(pelvis, -15.4, 0, -11.5)
   const limbs = sides.map((s) => {
     const shoulder = joint(chest, s * (19.8 + big * 5), 30, 0)
     const elbow = joint(shoulder, 0, -28, 0)
+    const wrist = joint(elbow, 0, -23.2, 0)
+    const fingers = joint(wrist, 0, -6.68, 0)
     const hip = joint(pelvis, s * (9 + big * 1.2), -2, 0)
     const knee = joint(hip, 0, -41, 0)
     const ankle = joint(knee, 0, -42, 0)
-    return { s, shoulder, elbow, hip, knee, ankle }
+    ankle.name = s < 0 ? 'Left boot' : 'Right boot'
+    return { s, shoulder, elbow, wrist, fingers, hip, knee, ankle }
   })
 
+  head.name = 'Gaze'
   pelvis.updateMatrixWorld(true)
   let geometry = models.get(key)
   if (!geometry) {
     const g = new Pattern(bones)
+    g.civilian = look !== undefined
     if (look !== undefined) {
       g.dye = new Map(uniforms[look].slice(1).map((tone, i) => [cast[id][2 + i], tone]))
     }
     g.at(pelvis)
-    belt(g, id)
-    g.at(chest)
-    costume(g, id)
-    if (look !== undefined && look % 2 === 0) {
-      // Canvas courier satchel and diagonal straps, worn over the insignia.
+    if (look === undefined) {
+      belt(g, id)
+      g.at(chest)
+      costume(g, id)
+    } else {
       g.loft(
-        0x282639,
+        fabrics[look],
         [
-          [2, 13.4, 5, -15],
-          [6.8, 14.6, 6, -16],
-          [25, 14.6, 6, -16.3],
-          [29.3, 10.4, 5.26, -16.1],
+          [-10, 13, 10],
+          [-5, 17.7 + big, 12.3],
+          [3, 16 + big, 11.5],
+          [8, 15, 10.2],
         ],
-        8,
-        0.62
+        10
       )
-      g.line(
-        0x796478,
-        [
-          [-12.4, 16, -21.2],
-          [0, 13.8, -22.2],
-          [12.4, 16, -21.2],
-        ],
-        1.3
-      )
-      for (const s of sides) {
-        g.line(
-          0x433345,
-          [
-            [s * 13, 23.7, -13.1],
-            [s * 15, 36, -7.3],
-            [s * 16.4, 37, 6.1],
-            [s * 14, 23, 15.1],
-            [s * 11.6, 6.7, 12.5],
-          ],
-          1.67
-        )
-        g.line(
-          0xffc874,
-          [
-            [s * 8, 7.3, -22],
-            [s * 8, 18.7, -21.9],
-          ],
-          1.07
-        )
-      }
+      g.at(chest)
+      streetCoat(g, id, look)
     }
-    sculptHead(g, id, head, locks, eyes)
-    for (const { s, shoulder, elbow, hip, knee, ankle } of limbs) {
-      g.at(shoulder)
-      sleeve(g, id, s)
-      g.at(elbow)
-      forearm(g, id, s)
-      g.at(hip)
-      thigh(g, id, s)
-      g.at(knee)
-      calf(g, id, s)
+    sculptHead(g, id, head, locks, eyes, pupils)
+    if (look !== undefined) streetHair(g, id, look, locks)
+    for (const { s, shoulder, elbow, wrist, fingers, hip, knee, ankle } of limbs) {
+      if (look === undefined) {
+        g.at(shoulder)
+        sleeve(g, id, s)
+        g.at(elbow)
+        forearm(g, id, s)
+        glove(g, id, s, wrist, fingers)
+        g.at(hip)
+        thigh(g, id, s)
+        g.at(knee)
+        calf(g, id, s)
+      } else streetLimbs(g, id, look, s, shoulder, elbow, wrist, hip, knee)
       g.at(ankle)
       boot(g, id)
+      g.bindSeam(shoulder, chest, (y, x) => (y + 6 - s * x * 0.4) * 0.041)
+      g.bindSeam(shoulder, elbow, (y) => (-y - 21) * 0.055)
+      g.bindSeam(elbow, shoulder, (y) => (y + 8) * 0.043)
+      g.bindSeam(hip, pelvis, (y) => (y + 11) * 0.041)
+      g.bindSeam(hip, knee, (y) => (-y - 34) * 0.047)
+      g.bindSeam(knee, hip, (y, _, z) => (z > 7 ? 0 : (y + 8) * 0.045))
+      g.bindSeam(knee, ankle, (y) => (-y - 34) * 0.049)
+      g.bindSeam(ankle, knee, (y) => y * 0.051)
     }
+    g.bindSeam(chest, pelvis, (y) => (12 - y) * 0.043)
+    g.bindSeam(locks, ends, (y) => (-y - 6) / 15)
+    g.bindSeam(pelvis, ribbon, (y, x, z) => (x < -10 && z < -13.1 ? -y / 9 : 0))
     geometry = g.finish()
     models.set(key, geometry)
   }
@@ -165,7 +173,23 @@ function humanoid(id: number, look?: number) {
   mesh.scale.setScalar(0.01)
   root.add(mesh)
 
-  function animate(pose: Gesture, time: number) {
+  const live = performanceRig({ root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs }, id, !!big)
+  function animate(pose: Gesture, time: number, motion?: ActorMotion) {
+    // The live locomotion owns all of these joints. Avoid running the arcade
+    // pose sampler as well on the most common frames in the city.
+    if (motion && (pose === 'walk' || pose === 'run' || pose === 'idle')) {
+      live(pose, time, motion)
+      return
+    }
+    pelvis.rotation.set(0, 0, 0)
+    ribbon.rotation.set(0, 0, 0)
+    ends.rotation.set(0, 0, 0)
+    pupils.rotation.set(0, 0, 0)
+    for (const { s, wrist, shoulder, fingers } of limbs) {
+      wrist.rotation.set(0, 0, 0)
+      shoulder.position.y = 30
+      fingers.rotation.z = -s * (pose === 'idle' ? 0.31 : 1.22)
+    }
     const aim = pose === 'aim' || pose === 'aimRise' || pose === 'aimFall' || pose === 'duck'
     const run = pose === 'run' || pose === 'aim',
       moving = run || pose === 'walk'
@@ -412,6 +436,7 @@ function humanoid(id: number, look?: number) {
       elbow.rotation.x = bend * rad
       legPose(hip, knee, ankle, s, y, foot)
     }
+    if (motion) live(pose, time, motion)
   }
 
   animate('idle', 0)

@@ -1,4 +1,5 @@
 import {
+  unpark,
   onPlatform,
   stations,
   stopFor,
@@ -74,6 +75,10 @@ export function readPort(): Port {
       )
     )
       return p
+    if (!obj.below) {
+      unpark(obj, !!(obj.power & 32))
+      for (const q of obj.van) unpark(q, !!(obj.power & 32))
+    }
     if (
       obj.out < -1 ||
       obj.out > 5 ||
@@ -151,6 +156,7 @@ function guard(id: number) {
 export type Guard = ReturnType<typeof guard>
 export const reach = (g: Guard) => (g.pursuit ? 17 : 13)
 export class Tide {
+  trafficFree?: (x: number, z: number) => boolean
   p: Port
   crew: Crew
   inform: (note: Notice) => void
@@ -517,9 +523,12 @@ export class Tide {
     p.target = this.goal()
     this.waiting = false
   }
+  get pulsePeriod() {
+    return 8 - this.crew.gear[1] * 0.6 - Number(this.crew.relations[5] === 3) * 1.5
+  }
   pulse() {
     if (this.cooldown > 0) return
-    this.cooldown = 8 - this.crew.gear[1] * 0.6 - Number(this.crew.relations[5] === 3) * 1.5
+    this.cooldown = this.pulsePeriod
     this.scan = 0.75
     let n = 0
     if (!this.p.below)
@@ -587,14 +596,21 @@ export class Tide {
     }
     const prev = pt(p.x, p.z)
     const before = Math.hypot(this.vx, this.vz)
-    const free = (x: number, z: number) => (p.below ? tunnel(x, z) : open(x, z, this.bridge))
+    let yielded = false
+    const free = (x: number, z: number) => {
+      if (p.below) return tunnel(x, z)
+      if (!open(x, z, this.bridge)) return false
+      if (!this.trafficFree || this.trafficFree(x, z)) return true
+      yielded = true
+      return false
+    }
     if (free(p.x + dt * this.vx, p.z)) p.x += dt * this.vx
     else this.vx = 0
     if (free(p.x, p.z + dt * this.vz)) p.z += dt * this.vz
     else this.vz = 0
     this.speed = dist(p, prev) / dt
     this.impact = Math.max(0, this.impact - dt)
-    if (p.ride && before - this.speed > 6 && this.impact <= 0) {
+    if (p.ride && !yielded && before - this.speed > 6 && this.impact <= 0) {
       this.impact = 0.38
       this.stamina = Math.max(0, this.stamina - 24)
       if (p.job >= 0) p.seconds -= 1.5

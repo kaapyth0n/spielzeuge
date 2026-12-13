@@ -90,6 +90,23 @@
   padding: 10px 18px 10px 13px;
   border-left: 3px solid var(--cyan);
 }
+.pr-head,
+.pr-goal {
+  min-width: 220px;
+  max-width: min(390px, 44vw);
+  background: linear-gradient(98deg, #0b0a21ef 10%, #130d2ac7 67%, #130b2622);
+  border: none;
+  padding-left: 15px;
+}
+.pr-head::before,
+.pr-goal::before {
+  content: '';
+  position: absolute;
+  inset: 5px auto 5px 0;
+  width: 3px;
+  background: var(--goal, var(--cyan));
+  box-shadow: 0 0 12px var(--goal, var(--cyan));
+}
 .pr-head strong {
   font: 400 18px/1.2 var(--face);
 }
@@ -105,8 +122,57 @@
   color: var(--cyan);
 }
 #pr-info {
+  display: flex;
+  align-items: center;
+  gap: 20px;
   margin: 5px 0;
   color: #ffdea0;
+}
+#pr-info span {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+}
+#pr-info b {
+  font: inherit;
+  color: #fff4ea;
+}
+#pr-info span:first-child {
+  color: var(--cyan);
+}
+#pr-info span:last-child {
+  color: #ffa0c1;
+}
+#pr-speed {
+  position: absolute;
+  right: 24px;
+  bottom: 83px;
+  text-shadow: 0 3px 4px #0f0b20;
+  font: 400 44px/1 var(--face);
+  text-align: right;
+  background: linear-gradient(90deg, transparent, #100b27c9);
+  padding: 6px 12px 10px 24px;
+  min-width: 148px;
+}
+#pr-speed small {
+  font: 600 16px/1 var(--mono);
+  color: var(--cyan);
+}
+#pr-speed:after,
+.pr-control[data-port='pulse']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: var(--rpm);
+  height: 4px;
+  background: repeating-linear-gradient(90deg, transparent 0 2px, #bcffff 2px 8px);
+  filter: drop-shadow(0 0 3px var(--cyan));
+}
+.pr-control[data-port='pulse']::after {
+  inset: auto auto -1px 0;
+  width: var(--charge);
+  height: 2px;
+  background: currentColor;
 }
 .pr-line {
   height: 5px;
@@ -116,7 +182,7 @@
 }
 .pr-line i {
   display: block;
-  background: var(--cyan);
+  background: linear-gradient(90deg, #12cee6, var(--cyan));
   height: 100%;
 }
 .pr-boost {
@@ -129,6 +195,27 @@
 .pr-goal {
   top: 168px;
   border-color: #ffc571;
+  padding-left: 56px;
+  min-width: 0;
+}
+#pr-next {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--goal);
+  transform: translateY(-50%);
+  width: 33px;
+  height: 33px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #140b26b8;
+  box-shadow: 0 0 12px #100719aa;
+}
+#pr-next svg {
+  width: 65%;
+  height: 65%;
 }
 #pr-hint {
   font: 400 16px/1.4 var(--face);
@@ -139,10 +226,10 @@
   top: 70px;
   width: clamp(127px, 15.6vw, 204px);
   aspect-ratio: 1;
-  border: 2px solid #ebc8ff6b;
+  border: 1px solid #abfff5b0;
   border-radius: 100%;
   padding: 0;
-  box-shadow: 0 1px 18px #12072155;
+  box-shadow: 0 0 0 4px #160b2e8a, 0 1px 18px #12072185;
 }
 .pr-radar canvas {
   width: 100%;
@@ -206,6 +293,7 @@
   gap: 8px;
 }
 .pr-control {
+  position: relative;
   font: 400 14px/1.2 var(--face);
   gap: 0.55em;
   padding: 0.6em 0.84em 0.6em 0.55em;
@@ -218,8 +306,9 @@
   padding: 0.26em 0.4em;
   min-width: 1.9em;
   border-radius: 3px;
-  background: #fae3ed;
-  color: var(--ink);
+  background: #ded8ff17;
+  border: 1px solid #fffc;
+  color: #fff;
 }
 .pr-control[data-port='pulse'] {
   border-color: #69f7ecb0;
@@ -394,6 +483,15 @@
     border-radius: 50%;
     border: 1px solid #fff;
   }
+  #pr-speed {
+    right: 12px;
+    bottom: 124px;
+    font-size: 32px;
+    min-width: 106px;
+  }
+  #pr-speed small {
+    font-size: 13px;
+  }
   .pr-keys {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -468,10 +566,23 @@
   }
   .pr-radar span {
     font-size: 10px;
+    white-space: nowrap;
     padding: 5px 8px;
   }
+  #pr-info {
+    gap: 11px;
+  }
+  .pr-head {
+    max-width: 65vw;
+  }
+  #pr-next {
+    width: 23px;
+    height: 23px;
+    left: 8px;
+  }
   .pr-goal {
-    top: 122px;
+    top: 119px;
+    padding-left: 37px;
     max-width: 66vw;
   }
   .pr-alert {
@@ -510,13 +621,32 @@
     gap: 4px;
   }
 }
+@media (max-width: 425px) and (min-height: 551px) {
+  .pr-alert {
+    top: max(200px, 28%);
+  }
+  .pr-goal {
+    max-width: calc(100vw - 120px);
+  }
+  .pr-radar span {
+    padding: 5px;
+  }
+  #pr-hint {
+    font-size: 12px;
+  }
+  #pr-info,
+  #pr-tip {
+    font-size: 10px;
+  }
+}
 @media (max-height: 550px) {
   .pr-head {
     padding: 3px 7px;
   }
   .pr-goal {
-    top: 114px;
-    padding: 3px 7px;
+    top: 108px;
+    max-width: min(325px, 50vw);
+    padding: 3px 7px 3px 37px;
   }
   .pr-alert {
     top: 3%;
@@ -530,6 +660,12 @@
   }
   .pr-radar {
     width: 86px;
+  }
+  #pr-speed {
+    right: 12px;
+    bottom: 104px;
+    font-size: 23px;
+    padding: 4px 8px 8px;
   }
   .pr-keys {
     bottom: 8px;

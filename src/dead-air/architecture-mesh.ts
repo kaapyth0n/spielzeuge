@@ -36,6 +36,9 @@ export class Batch {
     this.cos = Math.cos(yaw)
     this.sin = Math.sin(yaw)
   }
+  get count() {
+    return this.faces.length
+  }
   finish() {
     const geo = new BufferGeometry()
     geo.setIndex(this.faces)

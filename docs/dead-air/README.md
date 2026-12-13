@@ -1,6 +1,6 @@
 # DEAD AIR 89.9 · 16+
 
-[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md)
+[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md) · [Field builds](iterations.md)
 
 Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. Start in **Port Aurora** for the free-roaming, single-player story. Explore a coastal city and a flooded underground railway in third person. The earlier eight chapters, depot cat, three radio puzzles and six illustrated dates remain available in **Archive**. Arcade and Online are separate multiplayer modes.
 
@@ -11,7 +11,7 @@ Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on
 - Four M markers connect the surface to nine underground halls. On the lower line, high water comes every 24 seconds. Wait on dry platforms, accounting for the back of your group. A pump drains its own branch. Two powered pumps let you decide between draining the railway permanently and sending one train for a group. If you send the train, meet it at the designated station within 29 seconds. If you miss it, call again from the hub.
 - The map opens Character and Crew. Vega rides faster, Ruslan withstands more damage and Kira has a longer pulse range. Pick a different crew member to invite them on a walk. Walking together, reaching the heart on the map and answering their question awards a bond point and your choice of resources. Each walk has one persistent outcome per profile. Close relationships confer further field bonuses listed in the log.
 - The diner offers three timed routes. Turn into corners early on the bike. Impacts cost time. Your first delivery on each route awards a cell. In an escort, holding your position and keeping the group close can be worth more than a sprint. Use a pulse to stun nearby drones or reveal stashes.
-- Progress is saved on this browser. The city has a separate checkpoint from the archive and shares the hero, gear, bonds, XP, cash and best arcade scores. The Three.js renderer loads on entry to the city. Devices without WebGL 2 have an overhead route view using the same simulation.
+- Progress is saved on this browser. The city has a separate checkpoint from the archive and shares the hero, gear, bonds, XP, cash and best arcade scores. The Three.js renderer loads on entry to the city. Devices without WebGL 2 have an overhead route view with the same missions and parked vehicles. The 3D view also runs live traffic. Cars brake for pedestrians. Leave time to go around a stopped queue. When the graphics context recovers, the view switches back to 3D without leaving the mission.
 
 | Field action | Keyboard or mouse |
 | --- | --- |

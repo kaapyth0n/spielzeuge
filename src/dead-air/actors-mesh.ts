@@ -11,6 +11,7 @@ import {
   UniformsUtils,
   Vector3,
 } from 'three'
+import { insignia } from './actors-print'
 
 // All patterns are in centimetres, +Z is the front. Each cut of cloth, strand
 // or piece of armour goes into the same indexed, rigidly skinned mesh.
@@ -28,8 +29,11 @@ export const tau = Math.PI * 2
 export class Pattern {
   private positions: number[] = []
   private faces: number[] = []
+  private transfers: number[] = []
   private colors: number[] = []
   private joints: number[] = []
+  private weights: number[] = []
+  civilian = false
   private bind = new Vector3()
   private index = 0
   private color = new Color()
@@ -50,7 +54,9 @@ export class Pattern {
     this.positions.push(x + this.bind.x, y + this.bind.y, z + this.bind.z)
     this.color.setHex(this.dye?.get(c) ?? c)
     this.colors.push(this.color.r, this.color.g, this.color.b, this.rim)
+    this.transfers.push(0, 0)
     this.joints.push(this.index, 0, 0, 0)
+    this.weights.push(1, 0, 0, 0)
     return this.positions.length / 3 - 1
   }
 
@@ -94,9 +100,28 @@ export class Pattern {
     for (let i = 1; i < corners.length - 1; i++) this.faces.push(first, first + i, first + i + 1)
   }
 
+  stamp(tile: number, surface: (u: number, v: number) => V, cols = 8, rows = 5) {
+    const first = this.positions.length / 3
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const u = i / cols,
+          v = j / rows
+        const k = this.vertex(ink, ...surface(u, v))
+        this.transfers[2 * k] = ((tile % 2) + 0.008 + u * 0.984) * 0.5
+        this.transfers[2 * k + 1] = 1 - (Math.floor(tile / 2) + 0.008 + v * 0.984) * 0.5
+      }
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const a = first + j * (cols + 1) + i,
+          b = a + cols + 1
+        this.faces.push(a, b, a + 1, b, b + 1, a + 1)
+      }
+  }
+
   // Sweep an elliptical section along a seam, hair lock or cable. Variable
   // widths let locks of hair split into fine points and fabric gather in folds.
   line(c: Tone, points: V[], radii: number | number[], normal: V = [0, 0, 1], depth = 1, n = 6) {
+    if (this.civilian) n = Math.min(4, n)
     const start = this.positions.length / 3
     const path = points.map((p) => new Vector3(...p))
     const u = new Vector3(),
@@ -122,6 +147,7 @@ export class Pattern {
   // Smooth the silhouette of the leading hair strands without tessellating
   // all the smaller locks and highlights.
   lock(c: Tone, points: V[], radii: number[], normal: V = [0, 0, 1], depth = 1) {
+    if (this.civilian) return this.line(c, points, radii, normal, depth, 5)
     const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)))
     const path = curve.getPoints(points.length * 2 - 2).map((p) => p.toArray() as V)
     const widths = path.map((_, i) => (radii[i >> 1] + radii[(i + 1) >> 1]) / 2)
@@ -129,6 +155,7 @@ export class Pattern {
   }
 
   gem(c: Tone, [x, y, z]: V, w: number, h = w, d = w, n = 8) {
+    if (this.civilian) n = Math.min(5, n)
     this.loft(
       c,
       [
@@ -142,15 +169,30 @@ export class Pattern {
     )
   }
 
+  // Weight vertices near a joint across the two adjacent bones. Local-space
+  // masks keep hard armour plates rigid while the fabric underneath folds.
+  bindSeam(source: Bone, neighbor: Bone, mask: (y: number, x: number, z: number) => number) {
+    const from = this.bones.indexOf(source),
+      to = this.bones.indexOf(neighbor)
+    const p = source.getWorldPosition(new Vector3())
+    for (let k = 0, j = 0; k < this.joints.length; k += 4, j += 3) {
+      if (this.joints[k] !== from || this.weights[k + 1]) continue
+      const w = Math.min(1, mask(this.positions[j + 1] - p.y, this.positions[j] - p.x, this.positions[j + 2] - p.z))
+      if (w <= 0) continue
+      this.joints[k + 1] = to
+      this.weights[k] = 1 - w
+      this.weights[k + 1] = w
+    }
+  }
+
   finish() {
     const geo = new BufferGeometry()
     geo.setIndex(this.faces)
     geo.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
+    geo.setAttribute('uv', new Float32BufferAttribute(this.transfers, 2))
     geo.setAttribute('pigment', new Float32BufferAttribute(this.colors, 4))
     geo.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
-    const weights = new Float32Array(this.joints.length)
-    for (let i = 0; i < weights.length; i += 4) weights[i] = 1
-    geo.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+    geo.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
     geo.computeVertexNormals()
     return geo
   }
@@ -160,7 +202,7 @@ export class Pattern {
 // the dark city and the orthographic sprite pass. Use the scene's own fog.
 export function celMaterial() {
   return new ShaderMaterial({
-    uniforms: UniformsUtils.clone(UniformsLib.fog),
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), inkTransfer: { value: insignia() } },
     fog: true,
     side: DoubleSide,
     forceSinglePass: true,
@@ -172,6 +214,7 @@ export function celMaterial() {
       attribute vec4 pigment;
       varying vec4 vPaint;
       varying vec3 vN;
+      varying vec2 vPatch;
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
@@ -181,6 +224,7 @@ export function celMaterial() {
         #include <skinning_vertex>
         #include <project_vertex>
         #include <fog_vertex>
+        vPatch = uv;
         vN = transformedNormal;
         vPaint = pigment;
       }
@@ -188,20 +232,28 @@ export function celMaterial() {
     fragmentShader: `
       #include <common>
       #include <fog_pars_fragment>
+      uniform sampler2D inkTransfer;
       varying vec4 vPaint;
       varying vec3 vN;
+      varying vec2 vPatch;
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 pigment=vPaint.rgb;
+        if(vPatch.x>0.0){
+          vec4 transfer=texture2D(inkTransfer,vPatch);
+          if(transfer.a<0.44) discard;
+          pigment=transfer.rgb;
+        }
         float key = dot(n, vec3(-0.49, 0.64, 0.59));
-        float lit = smoothstep(0.01, 0.10, key);
-        float shine = smoothstep(0.765, 0.82, key);
+        float lit = smoothstep(-0.15, 0.19, key);
+        float shine = smoothstep(0.771, 0.91, key);
         float fill = clamp(dot(n, vec3(0.5, 0.1, 0.86)), 0.0, 1.0);
-        vec3 shadow = vec3(0.38,0.27,0.49) + 0.10 * fill;
-        vec3 paint = vPaint.rgb * mix(shadow, vec3(0.94,0.89,0.98) + 0.1 * key, lit);
-        paint += shine * (vec3(0.026,0.026,0.037) + vPaint.rgb * 0.23);
-        float edge = 1.0 - smoothstep(0.19, 0.34, abs(n.z));
+        vec3 shadow = vec3(0.32,0.24,0.46) + 0.16 * fill;
+        vec3 paint = pigment * mix(shadow, vec3(0.94,0.89,0.98) + 0.1 * key, lit);
+        paint += shine * (vec3(0.026,0.026,0.037) + pigment * 0.23);
+        float edge = 1.0 - smoothstep(0.125, 0.32, abs(n.z));
         vec3 rim = mix(vec3(1.0,0.045,0.35), vec3(0.03,0.86,1.0), smoothstep(-0.2,0.2,n.x));
-        paint += rim * edge * smoothstep(-0.92, 0.22, n.y) * (vPaint.a * 0.62);
+        paint += rim * edge * smoothstep(-0.92, 0.22, n.y) * (vPaint.a * 0.46);
         paint += rim * smoothstep(0.75, 0.95, abs(n.x)) * vPaint.a * 0.055;
         gl_FragColor = vec4(paint, 1.0);
         #include <colorspace_fragment>

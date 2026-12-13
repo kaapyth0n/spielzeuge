@@ -1,21 +1,11 @@
-import { blocks, roadsX, roadsZ, axes, spans, clearView, dist, sites, tone, route, pt, type Point } from './port'
+import { directions } from './port-path'
+import { parking } from './port-parking'
+import { blocks, roadsX, roadsZ, axes, spans, clearView, dist, sites, tone, pt, type Point } from './port'
 import { bit, reach, type Tide } from './tide'
 import { lang } from './ui'
 import type { createView } from './port-view'
 
 export type View = ReturnType<typeof createView>
-let path: Point[] = [],
-  last = '',
-  sample = pt(400, 400)
-export function directions(g: Tide) {
-  const key = g.destination + '/' + g.bridge + '/' + g.p.below
-  if (key !== last || dist(sample, g.p) > 1.3) {
-    sample = pt(g.p.x, g.p.z)
-    last = key
-    path = route(g.p, sites[g.destination], g.bridge, g.p.below)
-  }
-  return path
-}
 type C = CanvasRenderingContext2D
 function arrow(c: C, color: string, x: number, z: number, r: number, yaw: number) {
   c.save()
@@ -66,9 +56,9 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
         c.fillRect(x - 7.5, z - 7.5, 15, 15)
       }
   } else {
-    c.fillStyle = '#2c2844'
+    c.fillStyle = hud ? '#16122e' : '#2c2844'
     c.fillRect(-94, -84, 188, 168)
-    c.fillStyle = '#47405b'
+    c.fillStyle = hud ? '#353054' : '#47405b'
     for (const x of roadsX) c.fillRect(x - 4, -84, 8, 168)
     for (const z of roadsZ) c.fillRect(-93, z - 4, 186, 8)
     c.fillStyle = '#184369'
@@ -77,22 +67,37 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
       c.fillStyle = x && !g.bridge ? '#65a8b8' : x || g.bridge ? '#76c9e6' : '#b53a65'
       c.fillRect(x - 4, -7.5, 8, 15)
     }
+    c.fillStyle = '#60648b'
+    for (const q of parking) c.fillRect(q.x - 1.6, q.z - 0.68, 3.2, 1.36)
     for (const b of blocks) {
       c.fillStyle = '#0c0920'
       c.fillRect(b.x - b.w / 2, b.z - b.d / 2 + 0.9, b.w, b.d)
-      c.fillStyle = b.h > 13 ? '#9c75ad' : '#746493'
+      c.fillStyle = b.h > 13 ? '#664d82' : '#483b6c'
       c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
-      c.fillStyle = '#b394c8'
+      c.fillStyle = '#ae8ecc'
       c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, 0.41)
     }
   }
-  c.strokeStyle = '#ffe18c'
-  c.lineWidth = hud ? 0.78 : 0.6
+  c.strokeStyle = '#21142d'
+  c.lineWidth = hud ? 1.53 : 1.23
   c.lineJoin = 'round'
   c.beginPath()
   c.moveTo(p.x, p.z)
   for (const q of directions(g)) c.lineTo(q.x, q.z)
   c.stroke()
+  c.strokeStyle = '#ffcb54'
+  c.lineWidth = hud ? 0.81 : 0.61
+  c.stroke()
+  if (hud) {
+    const glow = c.createRadialGradient(p.x, p.z, 1, p.x, p.z, 18)
+    glow.addColorStop(0, '#89fdfa52')
+    glow.addColorStop(1, '#58faff03')
+    c.fillStyle = glow
+    c.beginPath()
+    c.moveTo(p.x, p.z)
+    c.arc(p.x, p.z, 18, a - Math.PI / 2 - 0.65, a - Math.PI / 2 + 0.65)
+    c.fill()
+  }
   const dot = (q: Point, r: number, color: string) => {
     c.beginPath()
     c.arc(q.x, q.z, r, 0, Math.PI * 2)
@@ -139,6 +144,15 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   arrow(c, '#fff', p.x, p.z, city ? 3.1 : hud ? 2.36 : 1.36, p.bearing)
   c.restore()
   if (hud) {
+    c.save()
+    c.translate(w * 0.5, h * 0.5)
+    c.rotate(-a)
+    for (let i = 0; i < 64; i++) {
+      c.rotate(Math.PI / 32)
+      c.fillStyle = i % 4 === 3 ? '#98f8fa' : '#d6a5ff77'
+      c.fillRect(-1, -w * 0.49, 2, i % 4 === 3 ? 8 : 4)
+    }
+    c.restore()
     c.fillStyle = '#ffedcd'
     c.font = 'bold 22px monospace'
     c.textAlign = 'center'
@@ -152,21 +166,6 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
     return
   }
   c.clearRect(0, 0, w, h)
-  const path = directions(game)
-  for (let i = 1; i < Math.min(11, path.length - 1); i += 2) {
-    const q = path[i],
-      n = path[i + 1]
-    if (!clearView(q, p, p.below)) break
-    const a = view.project(q, 0.13),
-      b = view.project(n, 0.13)
-    if (a && b && dist(q, p) > 2.4) {
-      const x = a.x * w,
-        y = a.y * h
-      if (Math.abs(x - w / 2) < h * 0.114 && y > h * 0.47) continue
-      const angle = Math.atan2((b.x - a.x) * w, (a.y - b.y) * h)
-      arrow(c, '#ffdb93ce', x, y, Math.min(8, 90 / (dist(q, p) + 1)), angle)
-    }
-  }
   const target = game.destination
   const q = sites[target],
     d = dist(q, p)
@@ -186,7 +185,22 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
     for (const g of game.guards) {
       if (!g.alert && !g.pursuit) continue
       const q = view.project(g, 3.65)
-      if (q) {
+      if (!q) {
+        const angle = Math.atan2(g.x - p.x, p.z - g.z) - p.bearing
+        c.save()
+        c.translate(w * 0.5, h * 0.555)
+        c.rotate(angle)
+        const r = Math.min(w * 0.24, h * 0.196)
+        c.beginPath()
+        c.arc(0, 0, r, -Math.PI * 0.5 - 0.24, -Math.PI * 0.5 + 0.24)
+        c.lineWidth = 4
+        c.strokeStyle = g.pursuit ? '#ff365e' : '#ffb869'
+        c.shadowBlur = 6
+        c.shadowColor = '#210619'
+        c.stroke()
+        arrow(c, c.strokeStyle, 0, -r - 6, 9, 0)
+        c.restore()
+      } else {
         c.fillStyle = '#191020'
         c.fillRect(q.x * w - 24, q.y * h, 48, 5)
         c.fillStyle = g.pursuit ? '#ff326a' : '#ffe988'

@@ -1,3 +1,4 @@
+import { parkedObstacles } from './port-parking'
 import type { Block, Prop } from './architecture'
 import { rng, type Mode } from './engine'
 import { line, type Text } from './story'
@@ -71,6 +72,22 @@ for (const p of props) {
   obstacles.push({ x: p.x, z: p.z, a, b: p.kind === 'bench' ? 0.35 : p.kind === 'stall' ? 0.87 : a })
 }
 obstacles.push({ x: 13, z: 36.5, a: 4.32, b: 1.36 })
+obstacles.push(...parkedObstacles)
+
+// Checkpoints made before the service bays were occupied may be inside
+// a parked car. Keep the route and progression, moving just to the kerb.
+export function unpark(q: Point, bridge: boolean) {
+  const box = parkedObstacles.find((o) => Math.abs(q.x - o.x) < o.a + 0.38 && Math.abs(q.z - o.z) < o.b + 0.38)
+  if (!box) return
+  const sides = [
+    pt(box.x - box.a - 0.4, q.z),
+    pt(box.x + box.a + 0.4, q.z),
+    pt(q.x, box.z - box.b - 0.4),
+    pt(q.x, box.z + box.b + 0.4),
+  ]
+  const free = sides.filter((o) => open(o.x, o.z, bridge)).sort((a, b) => dist(a, q) - dist(b, q))[0]
+  if (free) Object.assign(q, free)
+}
 export const spans = [-44, 0, 44]
 export function open(x: number, z: number, bridge: boolean, r = 0.38) {
   if (Math.abs(x) > 93 - r || Math.abs(z) > 84 - r) return false

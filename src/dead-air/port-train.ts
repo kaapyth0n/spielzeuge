@@ -1,3 +1,4 @@
+import { expressPosition } from './port-passby'
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, type Scene } from 'three'
 import { aqua, Batch, dark, edge, gold, ink, iron, pink, sides, white, type Vec } from './architecture-mesh'
 import { model } from './traffic'
@@ -195,9 +196,8 @@ export function skyline(scene: Scene) {
   scene.add(rail, train, ...ships)
   return {
     update(time: number, night: number) {
-      const t = time + 4.4
-      const dir = Math.floor(t / 24) % 2 === 0 ? 1 : -1
-      train.position.set(dir * (-207 + (t % 24) * 22), 8.36, -5)
+      const { x, z, dir } = expressPosition(time)
+      train.position.set(x, 8.36, z)
       train.rotation.y = dir === 1 ? 0 : Math.PI
       train.visible = Math.abs(train.position.x) < 206
       material.opacity = 0.56 + 0.41 * night

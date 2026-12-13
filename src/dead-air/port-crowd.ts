@@ -1,5 +1,6 @@
-import { CircleGeometry, Group, Mesh, MeshBasicMaterial, type Scene } from 'three'
-import { createResident, type Gesture } from './actors'
+import { Group, type Scene } from 'three'
+import { contact } from './port-light'
+import { createResident, residentCount, type Gesture } from './actors'
 import { clamp, dist, lineOfSight, mix, open, pt, sites, turn, type Point } from './port'
 import { bit, night, type Tide } from './tide'
 
@@ -242,28 +243,21 @@ export function crowd(scene: Scene) {
   group.name = 'Port residents'
   scene.add(group)
   const shifts = routines()
-  const disk = new CircleGeometry(0.52, 16).rotateX(-Math.PI / 2)
-  const shade = new MeshBasicMaterial({ color: 0x0d0a21, transparent: true, opacity: 0.62, depthWrite: false })
-  const pool = new Map<number, ReturnType<typeof createResident>[]>()
+  const shadow = contact(1.34, 1.05)
+  // One avatar per outfit. People keep their rig (and motion history)
+  // when two passers-by swap their place in the distance ordering.
+  const pool = new Map<number, ReturnType<typeof createResident>>()
   function acquire(look: number) {
-    let actors = pool.get(look)
-    if (!actors) {
-      actors = []
-      pool.set(look, actors)
-    }
-    const idle = actors.find((a) => !a.root.visible)
+    const idle = pool.get(look)
     if (idle) return idle
     const actor = createResident(look)
-    const shadow = new Mesh(disk, shade)
-    shadow.position.y = 0.047
-    shadow.scale.z = 0.69
-    actor.root.add(shadow)
+    actor.root.add(shadow.clone())
     group.add(actor.root)
-    actors.push(actor)
+    pool.set(look, actor)
     return actor
   }
 
-  const live = new Map<Shift, { pos: Point; yaw: number; steps: number }>()
+  const live = new Map<Shift, { pos: Point; yaw: number; look: number }>()
   let last = -1
   function update(game: Tide) {
     const { p } = game
@@ -273,6 +267,8 @@ export function crowd(scene: Scene) {
     for (const actor of group.children) actor.visible = false
     const avoid: Space[] = [...landmarks, { ...pt(p.x, p.z), radius: p.ride ? 1.76 : 1.06 }]
     for (const member of game.crowd) avoid.push({ ...member, radius: 0.97 })
+    if (scene.userData.stoppedTraffic) avoid.push(...scene.userData.stoppedTraffic)
+    const reserved = new Set(Array.from(live.values(), (a) => a.look))
     const candidates: { shift: Shift; target: Moment; d: number; index: number }[] = []
     for (const [index, shift] of shifts.entries()) {
       const target = shift.sample(game)
@@ -284,8 +280,10 @@ export function crowd(scene: Scene) {
     const seen = new Set<Shift>()
     for (const { shift, target, index } of candidates) {
       if (seen.size >= 8) break
-      if (!lineOfSight(p, target)) continue
       const old = live.get(shift)
+      // Let the actual building occlude close pedestrians. The chase camera
+      // often sees round a corner before the player reaches it.
+      if (dist(p, target) > (old ? 15 : 13) && !lineOfSight(p, target)) continue
       const wanted = detour(old?.pos ?? target, target, avoid, game.bridge)
       if (!wanted) continue
       let q = wanted,
@@ -304,16 +302,29 @@ export function crowd(scene: Scene) {
         yaw = bearing(q, p)
         pose = game.scan ? 'listen' : 'guard'
       }
-      const person = acquire(shift.look)
+      // Nearest eight live and eight returning actors always fit the pool.
+      let look = old?.look ?? (shift.look + index * 7) % residentCount
+      if (!old) {
+        if (reserved.size >= residentCount) continue
+        while (reserved.has(look)) look = (look + 1) % residentCount
+      }
+      reserved.add(look)
+      const person = acquire(look)
       const scale = 0.91 + ((index * 17) % 13) / 100
       person.root.visible = true
       person.root.scale.setScalar(scale)
       person.root.position.set(q.x, 0.047, q.z)
       person.root.rotation.y = yaw
-      const steps = old ? old.steps + dist(old.pos, q) / scale : index * 0.57
-      person.animate(pose, pose === 'walk' ? steps * 43 : pose === 'run' ? steps * 17 : p.clock * 60 + index * 17)
+      const speed = old && dt > 0 ? dist(old.pos, q) / dt : target.pace
+      if (old && (pose === 'run' || pose === 'walk') && speed < 0.1) pose = 'idle'
+      else if (old && pose === 'idle' && speed > 0.4) pose = 'walk'
+      person.animate(pose, p.clock * 60 + index * 17, {
+        dt,
+        speed,
+        look: close < 3.75 ? p : undefined,
+      })
       avoid.push({ ...pt(q.x, q.z), radius: 0.88 })
-      live.set(shift, { pos: q, yaw, steps })
+      live.set(shift, { pos: q, yaw, look })
       seen.add(shift)
     }
     for (const shift of live.keys()) if (!seen.has(shift)) live.delete(shift)
@@ -323,9 +334,9 @@ export function crowd(scene: Scene) {
     update,
     dispose() {
       scene.remove(group)
-      for (const actors of pool.values()) for (const actor of actors) actor.dispose()
-      disk.dispose()
-      shade.dispose()
+      for (const actor of pool.values()) actor.dispose()
+      shadow.geometry.dispose()
+      shadow.material.dispose()
       live.clear()
       pool.clear()
     },

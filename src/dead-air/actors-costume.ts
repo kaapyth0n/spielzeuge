@@ -1,3 +1,5 @@
+import type { Bone } from 'three'
+import { insigniaBack, tailoredSleeve } from './actors-studio'
 import { cast, isGuard } from './actors-head'
 import { Pattern, black, ink, pearl, sides, silver, steel, type V } from './actors-mesh'
 
@@ -174,6 +176,7 @@ export function costume(g: Pattern, id: number) {
         g.line(steel, [p(s * 9, 11 + i * 2.8, 15), p(s * 14, 11 + i * 2.8, 15)], 0.74)
       }
     }
+    if (id < 3) continue
     // Shoulder piping and the back emblem are readable from the chase camera.
     g.line(stripe, [p(s * 18, 30, -10), p(s * 10, 31.7, -13.1), p(0, 31, -13.87)], 0.64)
     g.line(ink, [p(s * 14, hem + 2.3, -9.5), p(s * 8, hem + 2, -11.9), p(0, hem + 1, -12.64)], 0.76)
@@ -197,10 +200,13 @@ export function costume(g: Pattern, id: number) {
     )
     g.line(glow, [p(s * 11, 25.3, -12.63), p(s * 6, 22.7, -14.12)], [0.15, 0.86])
   }
-  g.gem(ink, p(0, 27, -13.41), 3.9, 3.9, 0.75)
-  g.gem(glow, p(0, 27, -14), 2.8, 2.8, 0.51)
-  for (let i = 0; i < 3; i++) {
-    g.line(ink, [p(-3, 25 + i * 1.12, -14.64), p(3, 25 + i * 1.12, -14.64)], 0.24)
+  if (id < 3) insigniaBack(g, id)
+  else {
+    g.gem(ink, p(0, 27, -13.41), 3.9, 3.9, 0.75)
+    g.gem(glow, p(0, 27, -14), 2.8, 2.8, 0.51)
+    for (let i = 0; i < 3; i++) {
+      g.line(ink, [p(-3, 25 + i * 1.12, -14.64), p(3, 25 + i * 1.12, -14.64)], 0.24)
+    }
   }
   if (id === 7) {
     g.line(black, [p(-12, 36, 10.5), p(-6, 27.1, 14.8), p(8, 11.7, 15.8), p(11.9, 0.5, 13)], 3.8, [0, 0, 1], 0.47)
@@ -368,16 +374,19 @@ export function sleeve(g: Pattern, id: number, s: number) {
       [0.21, 0.67, 0.05]
     )
   }
-  g.gem(ink, [s * 8.1 * w, -8, -0.72], 1.5, 4.6, 4.2)
-  g.line(
-    glow,
-    [
-      [s * (8.1 * w + 1.42), -6.2, -3.1],
-      [s * (8.1 * w + 1.75), -10.3, 0],
-      [s * (8.1 * w + 1.42), -6.2, 2],
-    ],
-    0.64
-  )
+  if (id < 3) tailoredSleeve(g, id, s)
+  else {
+    g.gem(ink, [s * 8.1 * w, -8, -0.72], 1.5, 4.6, 4.2)
+    g.line(
+      glow,
+      [
+        [s * (8.1 * w + 1.42), -6.2, -3.1],
+        [s * (8.1 * w + 1.75), -10.3, 0],
+        [s * (8.1 * w + 1.42), -6.2, 2],
+      ],
+      0.64
+    )
+  }
   if (id === 5) {
     g.loft(
       black,
@@ -431,7 +440,7 @@ export function sleeve(g: Pattern, id: number, s: number) {
 }
 
 export function forearm(g: Pattern, id: number, s: number) {
-  const [skin, , , , coat, stripe, glow, big] = cast[id]
+  const [skin, , , , coat, , glow, big] = cast[id]
   const w = big ? 1.19 : 1
   g.loft(
     id === 1 ? skin : coat,
@@ -472,39 +481,6 @@ export function forearm(g: Pattern, id: number, s: number) {
     ],
     0.68
   )
-  g.loft(
-    black,
-    [
-      [-34, 3.3 * w, 3.9 * w, 1.1],
-      [-32, 4.5 * w, 5.1 * w, 1.1],
-      [-28, 4.3 * w, 5.4 * w, 0.3],
-      [-23, 3.7 * w, 3.7 * w],
-    ],
-    8,
-    0.73
-  )
-  for (let j = 0; j < 4; j++) {
-    const z = (j - 1.5) * 2.3 + 0.64
-    g.line(
-      j === 3 ? stripe : steel,
-      [
-        [s * 3.24, -28, z],
-        [s * 3.04, -32.9, z],
-        [s * 0.67, -34, z],
-      ],
-      [0.92, 1.4 * w, 0.87]
-    )
-  }
-  for (let i = 0; i < 3; i++) {
-    g.line(
-      steel,
-      [
-        [s * 3.9, -27.8, -2.91 + i * 2.4],
-        [s * 4.48, -30.2, -2.6 + i * 2.4],
-      ],
-      0.64
-    )
-  }
   if (id === 4 || id === 5) {
     const radius = id === 5 ? 10 : 8
     g.loft(
@@ -525,15 +501,71 @@ export function forearm(g: Pattern, id: number, s: number) {
       0.64
     )
   }
-  g.line(
-    ink,
+}
+
+export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: Bone) {
+  const [, , , , coat, stripe, glow, big] = cast[id]
+  const w = big ? 1.14 : 1
+  g.at(wrist)
+  g.loft(
+    0x272239,
     [
-      [-s * 1.4, -25.5, 3.3],
-      [-s * 3.9, -28.2, 4.5],
-      [-s * 3.2, -31, 2.1],
+      [-7.5, 2.64 * w, 4.5 * w, 0.18],
+      [-5.4, 2.98 * w, 4.7 * w, 0.29],
+      [-2.4, 2.62 * w, 4.3 * w],
+      [0.86, 2.68 * w, 3.63 * w],
     ],
-    1.96
+    12,
+    0.72
   )
+  g.gem(ink, [s * 2.24 * w, -4.1, 0.21], 1.37, 2.23, 3.72)
+  g.line(
+    glow,
+    [
+      [s * 3.23 * w, -4.47, -1.6],
+      [s * 3.36 * w, -4.47, 1.85],
+    ],
+    0.32
+  )
+  g.lock(
+    black,
+    [
+      [-s * 0.36, -2.13, 3],
+      [-s * 1.65, -4.6, 4.5],
+      [-s * 2.34, -6.28, 4.47],
+      [-s * 3.22, -7.86, 3.42],
+    ],
+    [1.71, 1.53, 1.37, 0.58]
+  )
+  g.at(fingers)
+  for (let j = 0; j < 4; j++) {
+    const z = ((j - 1.5) * 2.18 + 0.15) * w
+    const l = [4.1, 5.41, 5.95, 5.38][j] * w
+    const radius = (j ? 1.1 : 0.91) * w
+    g.line(
+      ink,
+      [
+        [0, 1.66, z],
+        [0, -1.5, z],
+        [-s * 0.43, -l * 0.62, z],
+        [-s * 1.61, -l, z],
+        [-s * 2.51, -l - 0.26, z],
+      ],
+      [1.25, 1.18, 1.04, 0.99, 0.51].map((v) => v * radius)
+    )
+    g.line(
+      j === 3 ? coat : steel,
+      [
+        [s * 1.16, -0.07, z],
+        [s * 1.31, -1.7, z],
+        [s * 0.74, -2.64, z],
+      ],
+      [0.56, 1.02, 0.09],
+      [s, 0, 0],
+      0.53
+    )
+    if (j === 3) g.gem(stripe, [s * 1.71, -1.23, z], 0.34)
+  }
 }
 
 export function thigh(g: Pattern, id: number, s: number) {

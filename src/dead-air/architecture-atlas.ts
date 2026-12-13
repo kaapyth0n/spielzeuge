@@ -159,7 +159,8 @@ export function cityAtlas() {
           const rise = i === 1 ? 53 : 20
           const height = 108 - rise
           rect(x + offset - 3, y + rise - 4, 134 - offset * 2, height + 14, '#110e23')
-          const color = rand() < 0.58 ? ['#f5a061', '#fb477f', '#35d9ed', '#ffa05b'][Math.floor(rand() * 4)] : '#363252'
+          const color =
+            rand() < 0.58 ? ['#f5a061', '#fb477f', '#35d9ed', '#ffa05b'][Math.floor(rand() * 4)] : '#363252'
           const glass = grad(y + rise, height, '#16132b', color, '#241532')
           rect(x + offset, y + rise, 128 - offset * 2, height, glass)
           // Silhouettes against half-lowered blinds and lit service passages.
@@ -381,7 +382,29 @@ export function cityAtlas() {
       153,
       243
     )
-    path('#ffc39c', 171, 182, 307, 164, 293, 245, 282, 296, 220, 350, 181, 354, 160, 328, 157, 284, 138, 272, 153, 243)
+    path(
+      '#ffc39c',
+      171,
+      182,
+      307,
+      164,
+      293,
+      245,
+      282,
+      296,
+      220,
+      350,
+      181,
+      354,
+      160,
+      328,
+      157,
+      284,
+      138,
+      272,
+      153,
+      243
+    )
     path(ink, 170, 215, 221, 225, 249, 210, 226, 228, 175, 221)
     path(ink, 171, 244, 191, 229, 249, 225, 222, 239, 196, 236)
     path('#ffe5a7', 175, 246, 198, 236, 215, 239, 199, 254)
@@ -434,23 +457,211 @@ export function cityAtlas() {
     for (let y = 0; y < 512; y += 5) rect(0, y, w, 2, '#170c3335')
     for (let i = 0; i < 20; i++) rect(rand() * 470, rand() * 512, 30 + rand() * 92, 3, i % 2 ? rim : '#e52d69')
   })
-  Object.keys(signs).forEach((key, i) => {
-    const [label, neon] = signs[key as keyof typeof signs]
-    tile(logo(key as keyof typeof signs), (w, h) => {
-      rect(0, 0, w, h, grad(0, h, '#10102a', '#281239', '#100b24'))
-      for (let y = 0; y < 128; y += 6) rect(0, y, w, 2, '#0c0921')
-      rect(8, 10, 496, 3, neon)
-      rect(8, 114, 496, 3, neon)
-      for (let k = 0; k < 4; k++) {
-        rect(10, 32 + k * 18, 53 - k * 9, 8, neon)
-        rect(451 + k * 9, 32 + k * 18, 52 - k * 9, 8, neon)
+  // Custom lettering and marquees. An optical glyph, a speed stripe and a
+  // pharmacy pulse are easier to distinguish at street level than a row of IDs.
+  Object.keys(signs).forEach((key) => {
+    const kind = key as keyof typeof signs
+    const [label, neon] = signs[kind]
+    tile(logo(kind), (w, h) => {
+      const black = '#110d22',
+        cream = '#fff0c4'
+      function wire(color: string, width: number, ...pts: number[]) {
+        c.strokeStyle = color
+        c.lineWidth = width
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        c.beginPath()
+        for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1])
+        c.stroke()
       }
-      glow(256, 67, 223, neon + '4d')
-      c.shadowColor = neon
-      c.shadowBlur = 15
-      text(label, 256, 69, 100, neon, 362, i % 3 !== 1)
-      c.shadowBlur = 0
-      text(label, 256, 65, 100, '#fcfff0', 362, i % 3 !== 1)
+      function luminous(x: number, y: number, px: number, span: number, tilt = true) {
+        c.shadowBlur = 14
+        c.shadowColor = neon
+        text(label, x + 3, y + 3, px, neon, span, tilt)
+        c.shadowBlur = 0
+        text(label, x, y, px, cream, span, tilt)
+      }
+      rect(0, 0, w, h, grad(0, h, black, '#391737', black))
+      switch (kind) {
+        case 'depot':
+        case 'warehouse':
+        case 'pump': {
+          const fill = kind === 'warehouse' ? '#ff8141' : kind === 'pump' ? '#d84654' : '#f8b952'
+          rect(0, 0, w, h, '#332335')
+          rect(8, 9, 496, 110, fill)
+          for (const d of [-1, 1])
+            for (let i = 0; i < 5; i++) {
+              const x = 256 + d * (133 + i * 27)
+              path(black, x, 9, x + d * 16, 9, x - d * 9, 119, x - d * 25, 119)
+            }
+          rect(122, 8, 268, 112, black)
+          text(label, 254, 64, 108, cream, 226)
+          for (const x of [138, 375]) for (const y of [20, 108]) circle(x, y, 5, fill)
+          for (let x = 149; x < 374; x += 12) rect(x, 105, 6, 6, '#a86657')
+          weather(w, h, 890)
+          break
+        }
+        case 'radio': {
+          rect(0, 0, w, h, grad(0, 128, '#181029', '#601332', '#21102b'))
+          for (let i = 0; i < 58; i++) {
+            const height = Math.sin(i * 0.72) ** 2 * 47 + rand() * 35
+            rect(9 + i * 8.6, 64 - height / 2, 4.6, height, i % 4 ? '#ca357a' : '#28c5ed')
+          }
+          path('#130e27', 81, 119, 107, 9, 425, 9, 393, 119)
+          luminous(256, 65, 112, 278)
+          for (let i = 0; i < 2; i++) {
+            const y = i ? 117 : 8
+            wire(i ? '#ff4572' : '#4ddddd', 4, 8, y, 78, y, 96, y + (i ? -17 : 17))
+            wire(i ? '#ff4572' : '#4ddddd', 4, 504, y, 434, y, 416, y + (i ? -17 : 17))
+          }
+          break
+        }
+        case 'cafe': {
+          rect(0, 0, w, h, grad(0, 128, '#65242b', '#a5312d', '#552333'))
+          for (let i = 0; i < 9; i++) rect(0, 10 + i * 13, 512, 1, '#fec15074')
+          circle(87, 64, 55, '#1c1125')
+          circle(87, 64, 48, '#ec8048')
+          circle(87, 64, 45, '#34172d')
+          for (let i = 0; i < 3; i++)
+            wire(cream, 3, 69 + i * 16, 52, 75 + i * 16, 43, 69 + i * 16, 34, 72 + i * 16, 27)
+          path(cream, 49, 59, 126, 59, 109, 91, 67, 91)
+          rect(68, 95, 40, 5, cream)
+          rect(53, 67, 69, 4, '#bc3a23')
+          c.save()
+          c.translate(284, 63)
+          c.rotate(-0.07)
+          text(label, 4, 5, 104, '#341128', 233, true)
+          text(label, 0, 0, 104, '#ffdc8a', 233, true)
+          path('#ffb655', -96, 42, 128, 34, 82, 45)
+          c.restore()
+          for (let i = 0; i < 3; i++)
+            path('#ffad62', 419, 45 + i * 22, 486 - i * 12, 39 + i * 22, 486 - i * 12, 48 + i * 22, 419, 51 + i * 22)
+          break
+        }
+        case 'garage': {
+          rect(0, 0, w, h, grad(0, 128, '#1d2241', '#28456a', '#120a26'))
+          for (let i = 0; i < 3; i++) {
+            path(
+              ['#ff4139', '#ff6d33', '#ffc971'][i],
+              0,
+              18 + i * 24,
+              184,
+              18 + i * 24,
+              135,
+              39 + i * 24,
+              0,
+              39 + i * 24
+            )
+            path(
+              ['#ff4139', '#ff6d33', '#ffc971'][i],
+              512,
+              18 + i * 24,
+              328,
+              18 + i * 24,
+              377,
+              39 + i * 24,
+              512,
+              39 + i * 24
+            )
+          }
+          path('#111830', 30, 8, 483, 8, 443, 119, 106, 119)
+          luminous(246, 62, 103, 339)
+          path(neon, 109, 109, 443, 96, 427, 112)
+          break
+        }
+        case 'clinic': {
+          rect(0, 0, w, h, '#0e544f')
+          rect(0, 8, w, 112, '#102733')
+          wire(neon, 6, 7, 67, 48, 67, 60, 54, 76, 87, 91, 23, 113, 102, 128, 65, 154, 65)
+          rect(174, 49, 94, 27, neon)
+          rect(208, 15, 27, 94, neon)
+          text('24', 342, 61, 97, '#c9ffea', 142)
+          for (let i = 0; i < 4; i++) rect(429 + i * 17, 23, 10, 81, i === 3 ? '#1e775d' : neon)
+          break
+        }
+        case 'club':
+        case 'arcade': {
+          rect(0, 0, w, h, grad(0, 128, '#191135', '#321449', '#0c1130'))
+          const extra = kind === 'club' ? '#ee2ea4' : '#8465ff'
+          for (let j = 0; j < 2; j++) {
+            const x = j * 388 + 62
+            glow(x, 64, 111, extra + '92')
+            for (let i = 0; i < 4; i++) {
+              c.save()
+              c.translate(x, 64)
+              c.rotate((i * Math.PI) / 2)
+              path('#f5caee', 0, -51, 9, -8, 32, -28, 9, -2, 0, 1, -9, -8)
+              c.restore()
+            }
+          }
+          c.save()
+          c.translate(250, 61)
+          c.rotate(-0.041)
+          c.font = 'italic 900 ' + (kind === 'club' ? 102 : 90) + 'px Arial, sans-serif'
+          c.textAlign = 'center'
+          c.textBaseline = 'middle'
+          c.shadowBlur = 13
+          c.shadowColor = extra
+          c.lineWidth = 8
+          c.strokeStyle = extra
+          c.strokeText(label, 2, 5, 307)
+          c.shadowBlur = 0
+          c.lineWidth = 4
+          c.strokeStyle = '#ffcbf0'
+          c.strokeText(label, 0, 0, 307)
+          path('#31f6fe', -90, 44, 174, 41, 108, 49)
+          c.restore()
+          break
+        }
+        case 'ruin': {
+          rect(0, 0, w, h, grad(0, 128, '#c15e4e', '#ffda7c', '#db7f43'))
+          for (let i = 0; i < 5; i++) rect(0, i * 27, 512, 3, '#9b453f')
+          text('✦    8  9    ✦', 255, 68, 82, '#4d1730', 426)
+          weather(512, 128, 450)
+          break
+        }
+        case 'market':
+        case 'shrine': {
+          rect(0, 0, w, h, kind === 'market' ? '#1f2845' : '#692332')
+          for (let j = 0; j < 2; j++) {
+            const x = j * 352 + 80
+            for (let i = 0; i < 3; i++)
+              wire('#e6ac69', 7, x - 58, 48 + i * 17, x - 8, 43 + i * 17, x + 52, 47 + i * 17)
+          }
+          if (kind === 'market') luminous(248, 66, 100, 178)
+          else {
+            circle(256, 64, 53, cream)
+            circle(272, 50, 45, '#692332')
+            for (let i = 0; i < 4; i++) circle(262 + rand() * 26, 40 + rand() * 42, 3, cream)
+          }
+          for (const y of [9, 114]) rect(6, y, 500, 4, '#e88654')
+          break
+        }
+        case 'apartments': {
+          rect(0, 0, 512, 128, '#1b2b4a')
+          for (let i = 0; i < 3; i++) {
+            rect(26 + i * 32, 76 - i * 29, 23, 32 + i * 29, '#7cbbe4')
+            rect(415 + i * 27, 18, 19, 88, '#a6b0bd')
+          }
+          text(label, 254, 65, 115, '#d7e3ed', 191)
+          weather(512, 128, 138)
+          break
+        }
+        default: {
+          rect(0, 0, w, h, grad(0, 128, '#1c2854', '#06152e', '#283567'))
+          for (const y of [12, 104]) {
+            rect(17, y, 478, 3, neon)
+            rect(39, y + 6, 434, 2, neon)
+          }
+          glow(240, 60, 187, '#3370c877')
+          c.fillStyle = '#beffff'
+          c.font = 'bold 83px Georgia, serif'
+          c.textAlign = 'center'
+          c.textBaseline = 'middle'
+          c.fillText(label.split('').join(' '), 256, 66, 414)
+        }
+      }
+      if (kind !== 'shrine') for (let y = 0; y < 128; y += 5) rect(0, y, 512, 1, '#0e0b2132')
     })
   })
   tile(vending, (w, h) => {

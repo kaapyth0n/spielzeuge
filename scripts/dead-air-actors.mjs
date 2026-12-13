@@ -43,7 +43,48 @@ try {
   })
   await page.evaluate(async (proof) => {
     const { createActor } = await import('/src/dead-air/actors.ts')
-    const { WebGLRenderer, Scene, OrthographicCamera } = await import('/node_modules/three/build/three.module.js')
+    const { WebGLRenderer, Scene, OrthographicCamera, Vector3 } = await import(
+      '/node_modules/three/build/three.module.js'
+    )
+    // The arcade frames below are sampled in isolation. Also run the live
+    // gait on a flat street at 60 Hz and check the measured boot transforms.
+    for (let id = 0; id < 3; id++) {
+      const probe = createActor(id)
+      const boots = ['Left boot', 'Right boot'].map((name) => probe.root.getObjectByName(name))
+      let peak = 0
+      for (const speed of [1.32, 2.1, 3.8, 4.65, 7.2]) {
+        const previous = [null, null]
+        let step = null,
+          count = 0,
+          contacts = 0
+        for (let i = 0; i < 300; i++) {
+          probe.root.position.z += speed / 60
+          probe.animate(speed < 3 ? 'walk' : 'run', i, { dt: 1 / 60, speed })
+          if (i < 60) continue
+          const next = probe.root.userData.step
+          if (next && step !== next) {
+            if (step && step.side === next.side) throw Error('Repeated footfall: ' + id)
+            step = next
+            contacts++
+          }
+          for (const [j, boot] of boots.entries()) {
+            const heel = boot.localToWorld(new Vector3(0, -8, -7.3))
+            const toe = boot.localToWorld(new Vector3(0, -8, id === 1 ? 20 : 18.3))
+            if (Math.min(heel.y, toe.y) < -0.003) throw Error('Boot through ground: ' + id)
+            const planted = Math.max(heel.y, toe.y) < 0.003
+            if (planted && previous[j]) {
+              peak = Math.max(peak, toe.distanceTo(previous[j]))
+              count++
+            }
+            previous[j] = planted ? toe : null
+          }
+        }
+        if (peak > 0.004 || count < 10 || contacts < 6)
+          throw Error('Gait regression: ' + [id, speed, peak, count, contacts])
+      }
+      console.log(id, 'maximum sole slip per planted frame', (peak * 1000).toFixed(2), 'mm')
+      probe.dispose()
+    }
     const renderer = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
     const scene = new Scene()
     const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 50)

@@ -1,7 +1,8 @@
+import { passBy, type Landing, type Passing } from './port-passby'
 import { rng } from './engine'
 import { clamp } from './port'
 import { bus, tone } from './synth'
-import type { Tide } from './tide'
+import { night, type Tide } from './tide'
 import { sound } from './ui'
 
 // One short stereo texture per unlocked context. The same recording supplies
@@ -48,7 +49,9 @@ function layer(output: AudioNode) {
   rasp.frequency.value = 109
   bass.connect(motor)
   rasp.connect(bus(motor, 0.34))
-  const sources = [noise, bass, rasp]
+  const traffic = passBy(mix, noise, false)
+  const rail = passBy(mix, noise, true)
+  const sources = [noise, bass, rasp, traffic.motor, rail.motor]
   const start = ctx.currentTime
   try {
     mix.gain.setValueAtTime(0, start)
@@ -84,7 +87,8 @@ function layer(output: AudioNode) {
     foot.start(t, t % 2.8, 0.1)
   }
 
-  function update(game: Tide) {
+  let landed: Landing | undefined
+  function update(game: Tide, cars: Passing[], foot?: Landing) {
     const t = ctx.currentTime
     const { p, speed, sprint, scan } = game
     if (t >= updateAt) {
@@ -97,7 +101,11 @@ function layer(output: AudioNode) {
       // tunnel. Follow the actual 24-second flood cycle, including drainage.
       const tide = p.below ? game.swell : 0
       const rev = p.below ? 49 + 24 * tide : 54 + rpm * 98 + Math.sin(p.clock * 11) * 0.9
-      const rain = p.below ? (p.drained ? 0.035 : 0.087 + 0.15 * tide) : 0.031 + 0.081 * canal + rpm * 0.019
+      const rain = p.below
+        ? p.drained
+          ? 0.035
+          : 0.087 + 0.15 * tide
+        : 0.022 + night(p) * 0.063 + 0.081 * canal + rpm * 0.019
       const level = p.below ? (p.drained ? 0 : 0.018 + tide * 0.047) : p.ride ? 0.044 + rpm * 0.046 : 0
       wash.gain.setTargetAtTime(rain * drift, t, 0.24)
       water.frequency.setTargetAtTime(p.below ? 238 + 180 * tide : 1450 - canal * 835 + rpm * 360, t, 0.2)
@@ -105,15 +113,21 @@ function layer(output: AudioNode) {
       motor.frequency.setTargetAtTime(p.below ? 120 + 102 * tide : 214 + rpm * 480 + (sprint ? 220 : 0), t, 0.1)
       bass.frequency.setTargetAtTime(rev, t, 0.087)
       rasp.frequency.setTargetAtTime(rev * 2.013, t, 0.06)
+      traffic.update(game, cars, t)
+      rail.update(game, cars, t)
       updateAt = t + 0.04
     }
-    // Same half-cycle as the planted foot in the walk and run rig.
-    const step = Math.floor((game.walk * 12) / (speed > 3 ? 16 : 27))
-    if (!p.ride && speed > 0.6 && !game.flash && !scan && step !== lastStep && t >= nextStep) {
-      footstep(t, step % 2 ? 1 : -1, sprint)
-      nextStep = t + 0.14
+    // Use the physical heel strike when a rig is present. In map mode
+    // estimate cadence from distance, even if a device drops animation frames.
+    const step = Math.floor(game.walk / (speed > 3 ? 1.44 : 0.82))
+    const landedNow = foot ? foot !== landed : step !== lastStep
+    if (!p.ride && speed > 0.6 && !game.flash && !scan && landedNow && t >= nextStep) {
+      footstep(t, foot?.side ?? (step % 2 ? 1 : -1), sprint)
+      if (p.below) tone(mix, t + 0.093, 116, 0.19, 0.023, { to: 59, pan: step % 2 ? -0.46 : 0.46 })
+      nextStep = t + 0.118
     }
     lastStep = step
+    landed = foot
     if (scan > lastScan) {
       tone(mix, t, 392, 0.5, 0.073, { to: 784, glide: 0.085, hold: 0.11 })
       for (const side of [-1, 1]) {
@@ -162,7 +176,7 @@ function layer(output: AudioNode) {
 let active: ReturnType<typeof layer> | undefined
 const unsupported = new WeakSet<AudioNode>()
 
-export function streetAudio(game: Tide | undefined) {
+export function streetAudio(game: Tide | undefined, cars: Passing[] = [], foot?: Landing) {
   const output = game && !document.hidden ? sound.output : undefined
   if (active && active.output !== output) {
     try {
@@ -175,7 +189,7 @@ export function streetAudio(game: Tide | undefined) {
   if (!output || !game || unsupported.has(output)) return
   try {
     active ??= layer(output)
-    active.update(game)
+    active.update(game, cars, foot)
   } catch {
     unsupported.add(output)
     try {

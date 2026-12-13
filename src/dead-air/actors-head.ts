@@ -1,3 +1,4 @@
+import { crewCut, mane } from './actors-hair'
 import type { Bone } from 'three'
 import { Pattern, black, ink, pearl, sides, silver, steel, tau, type V } from './actors-mesh'
 
@@ -15,16 +16,18 @@ export const cast = [
 ]
 export const isGuard = (id: number) => id >= 3 && id <= 5
 
-function face(g: Pattern, id: number, head: Bone, lids: Bone) {
+function face(g: Pattern, id: number, head: Bone, lids: Bone, pupils: Bone) {
   const [skin, shade, , , , , glow, large] = cast[id]
   const w = large ? 1.05 : 1
   g.rim = 0.05
-  const jaw = large ? 2 : 0
+  const jaw = large ? 2.45 : id === 2 ? 0.24 : 0
   g.loft(
     skin,
     [
-      [2, 2.2 + jaw, 3.2, 7.3],
-      [4, 5.3 + jaw, 7, 4.5],
+      [1.9, 1.25 + jaw, 2.08, 8.53],
+      [2.4, 2.68 + jaw, 4.09, 6.93],
+      [4, 5.13 + jaw, 7, 4.5],
+      [6, 7.43 + jaw, 8.11, 3.63],
       [8, 9.2 + jaw, 10.1, 1.8],
       [12, 11.4 * w, 11.4, 0.9],
       [17, 11.65 * w, 11.6, 0.6],
@@ -46,10 +49,76 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone) {
       g.line(pearl, loop, 0.24, [0, 0, 1], 1, 4)
       g.gem(glow, [s * 12.6, 9.5, 0.9], 0.62)
     }
-    const a: V = [0, 10.1, large ? 15.9 : 15]
-    const b: V = [s * (large ? 2.05 : 1.35), 9.6, 12.35]
-    g.panel(s > 0 ? shade : skin, [0, 16, 12.2], a, b)
-    g.panel(shade, [0, 9.2, 12.3], b, a)
+    const bridge = large ? 15.51 : 14.42
+    const a: V = [0, 10.16, bridge]
+    const b: V = [s * (large ? 1.65 : 0.69), 9.79, 12.64]
+    const c: V = [s * (large ? 1.28 : 0.61), 10.33, bridge - 0.84]
+    const e: V = [0, 12.5, large ? 14.1 : 13.33]
+    g.panel(s > 0 ? shade : skin, [0, 15.46, 12.24], e, b)
+    g.panel(s > 0 ? shade : skin, e, c, b)
+    g.panel(s > 0 ? shade : skin, e, a, c)
+    g.panel(shade, [0, 9.54, 12.74], b, c, a)
+    if (!g.civilian) {
+      const high = large ? 0xe9a471 : 0xffdfb8
+      g.line(
+        high,
+        [
+          [0, 10.36, bridge + 0.04],
+          [-0.18, 10.7, bridge - 0.09],
+        ],
+        [0.17, 0.09]
+      )
+      if (!large) {
+        const blush = id === 2 ? 0xf8817d : 0xe58974
+        g.line(
+          blush,
+          [
+            [s * 6, 12.36, 10.89],
+            [s * 7.61, 12.42, 9.67],
+            [s * 9.51, 12.97, 7.58],
+          ],
+          [0.08, 0.44, 0.03]
+        )
+        g.line(
+          high,
+          [
+            [s * 6.53, 12.68, 10.57],
+            [s * 7.8, 12.86, 9.65],
+          ],
+          [0.12, 0.03]
+        )
+        for (let i = 0; i < 3; i++)
+          g.line(
+            blush,
+            [
+              [s * (7 + i * 0.43), 11.31, 10.32 - i * 0.39],
+              [s * (7.41 + i * 0.43), 11.86, 9.99 - i * 0.39],
+            ],
+            [0.04, 0.1]
+          )
+      }
+      if (id === 0 && s < 0) g.gem(0x482038, [-6.3, 11.1, 10.48], 0.158)
+      if (id === 1) {
+        g.line(
+          shade,
+          [
+            [s * 6.8, 8.2, 10.13],
+            [s * 8.01, 6.42, 8.96],
+            [s * 9, 5.86, 7.81],
+          ],
+          [0.03, 0.22, 0.02]
+        )
+        g.line(
+          0x643032,
+          [
+            [s * 1.1, 4.7, 11.81],
+            [s * 1.84, 4.6, 11.64],
+            [s * 2.8, 4.1, 11.22],
+          ],
+          [0.4, 0.34, 0.02]
+        )
+      }
+    }
     if (large) {
       g.line(
         shade,
@@ -70,11 +139,11 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone) {
         [0.12, 0.18, 0.01]
       )
     }
-    if (id === 1) {
-      for (let j = 0; j < 42; j++) {
-        const x = (1 + ((j * 17) % 46)) * 0.22,
-          y = 2.4 + ((j * 31) % 7) * 0.41 + 0.048 * x * x
-        const z = 10.3 + Math.min(1.7, (y - 2) * 0.42) - x * x * 0.062
+    if (id === 1 && !g.civilian) {
+      for (let j = 0; j < 96; j++) {
+        const x = (1 + ((j * 23) % 89)) * 0.103,
+          y = 2.3 + ((j * 37) % 13) * 0.225 + 0.045 * x * x
+        const z = 11.14 + Math.min(1.1, (y - 2) * 0.31) - x * x * 0.052
         g.line(
           0x573035,
           [
@@ -114,16 +183,16 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone) {
       [0.32, 0.48, 0.02]
     )
   }
-  const lip = large ? shade : id === 6 ? 0x8c3c4e : 0xc02647
+  const lip = large ? shade : id === 6 ? 0x8c3c4e : id === 2 ? 0xd23559 : 0xb51d33
   g.panel(lip, [-3.35, 7, 11.6], [-1, 7.65, 12.35], [0, 7.42, 12.4], [1, 7.65, 12.35], [3.35, 7, 11.6])
-  g.gem(lip, [0, 6.53, 11.98], 2.3, 0.61, 0.56)
+  g.gem(lip, [0, 6.53, 11.98], 2.46, large ? 0.47 : 0.79, 0.56)
   g.line(
     ink,
     [
-      [-3.5, 6.95, 11.8],
+      [-3.5, large ? 6.41 : 6.95, 11.8],
       [-1, 7, 12.52],
       [1, 7, 12.53],
-      [3.5, id === 2 ? 7.6 : 6.95, 11.8],
+      [id === 2 ? 4.12 : 3.5, id === 2 ? 7.77 : large ? 6.34 : 6.97, 11.8],
     ],
     [0.04, 0.19, 0.17, 0.05]
   )
@@ -222,24 +291,29 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone) {
     // scaling only the eye joint about the lash line, keeping the brows still.
     const point = (x: number, y: number, bias = 0): V => [
       s * x * w,
-      y * (large ? 0.68 : 1),
+      y * (large ? 0.71 : id === 2 ? 0.99 : 1.13) + (id === 2 ? (x - 5) * 0.11 : 0),
       0.64 + Math.sqrt(136 - x * x) + bias,
     ]
     for (const [a, u, v, b, j, k] of [
-      [1.94, -0.6, -0.68, 3.9, 1.09, -0.93],
-      [3.9, 1.09, -0.93, 5.69, 1.41, -1.12],
-      [5.69, 1.41, -1.12, 7.3, 1.5, -0.79],
-      [7.3, 1.5, -0.79, 9.1, 1.55, 1.42],
+      [1.94, -0.6, -0.68, 2.77, 0.35, -0.84],
+      [2.77, 0.35, -0.84, 3.8, 1.08, -1.13],
+      [3.8, 1.08, -1.13, 5.76, 1.48, -1.23],
+      [5.76, 1.48, -1.23, 7.34, 1.61, -0.94],
+      [7.34, 1.61, -0.94, 8.36, 1.6, -0.04],
+      [8.36, 1.6, -0.04, 9.21, 1.55, 1.46],
     ]) {
       g.panel(pearl, point(a, v, 0.24), point(b, k, 0.24), point(b, j, 0.24), point(a, u, 0.24))
     }
+    g.at(pupils)
     const [x, , z] = point(5.12, 0, 0.24)
-    const h = large ? 0.85 : 1.21
+    const h = large ? 0.94 : id === 2 ? 1.21 : 1.34
     g.gem(ink, [x, 0.17, z + 0.03], h * 1.17, h * 1.14, 0.65)
     g.gem(id === 0 ? 0x027b91 : id === 2 ? 0x943858 : 0x684343, [x, 0.06, z + 0.23], h, h, 0.51)
     g.gem(ink, [x, 0.29, z + 0.53], 0.61, h * 0.84, 0.3)
     g.gem(id === 0 ? 0x66e4eb : 0xff956b, [x + 0.03, -0.66 * h, z + 0.67], 0.48, 0.16, 0.21)
-    g.gem(pearl, [x - 0.38, 0.52, z + 0.88], 0.26)
+    g.gem(pearl, [x - 0.38, 0.52, z + 0.88], large ? 0.24 : 0.36)
+    if (!large && !g.civilian) g.gem(pearl, [x + 0.54, -0.33, z + 0.87], 0.14)
+    g.at(lids)
     g.line(
       ink,
       [
@@ -251,6 +325,17 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone) {
       ],
       [0.07, 0.29, 0.47, 0.52, 0.02]
     )
+    if (!large && !g.civilian) {
+      g.lock(
+        id === 2 ? 0x783044 : 0x94454c,
+        [point(1.6, 0.01, 0.28), point(4.43, 1.98, 0.31), point(8.67, 2.17, 0.41), point(10.43, 2.86, 0.22)],
+        [0.05, 0.34, 0.51, 0.04]
+      )
+      g.line(ink, [point(7.21, 1.41, 0.63), point(9.55, 1.47, 0.73), point(10.27, 1.69, 0.67)], [0.31, 0.26, 0.02])
+      g.line(ink, [point(7.36, 1.51, 0.64), point(9.18, 2.12, 0.57), point(9.78, 2.94, 0.27)], [0.21, 0.17, 0.03])
+      g.line(ink, [point(7.34, -0.88, 0.27), point(8.36, -0.71, 0.42)], [0.19, 0.01])
+      g.line(shade, [point(2.42, -0.8, 0.26), point(4.1, -1.19, 0.33)], [0.04, 0.14])
+    }
     g.line(ink, [point(4.5, -1.16, 0.13), point(7.2, -0.84, 0.24), point(9.6, 1.65, 0.54)], [0.02, 0.12, 0.36])
     g.at(head)
     const brow = (x: number, y: number, bias = 0): V => {
@@ -260,7 +345,12 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone) {
     }
     g.line(
       ink,
-      [brow(0.6, large ? 1.0 : 1.86, 0.26), brow(4, 3.1, 0.21), brow(7.7, 4.4, 0.15), brow(10.1, 4.2)],
+      [
+        brow(0.6, large ? 1.0 : id === 2 ? 2.16 : 1.83, 0.26),
+        brow(4, 3.1, 0.21),
+        brow(7.7, 4.4, 0.15),
+        brow(10.1, 4.2),
+      ],
       [0.07, large ? 0.88 : 0.41, large ? 0.63 : 0.35, 0.04]
     )
   }
@@ -449,7 +539,7 @@ function helmet(g: Pattern, id: number) {
   }
 }
 
-export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes: Bone) {
+export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes: Bone, pupils: Bone) {
   g.at(head)
   if (isGuard(id)) {
     helmet(g, id)
@@ -471,11 +561,13 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
     }
     return
   }
-  face(g, id, head, eyes)
+  face(g, id, head, eyes, pupils)
   g.rim = 1
   g.at(head)
-  const [, , base, light, , , glow, big] = cast[id]
-  const buzz = id === 1
+  const [, , base, light, , , , big] = cast[id]
+  if (g.civilian) return
+  if (id === 0 || id === 2) return mane(g, id, hair)
+  if (id === 1) return crewCut(g)
   const width = big ? 1.05 : 1
   g.loft(
     base,
@@ -491,67 +583,6 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
     16
   )
 
-  if (buzz) {
-    for (let j = -7; j <= 7; j++) {
-      const x = j * 1.48,
-        z = 13 - x * x * 0.049
-      g.line(
-        base,
-        [
-          [x, 25.3, z - 3.23],
-          [x, 23.8, z - 0.8],
-          [x * 0.89, 20.3 + Math.abs(x) * 0.28 + Math.sin(j * 2), z],
-        ],
-        [1.5, 1.05, 0.05]
-      )
-      g.line(
-        j % 3 ? base : light,
-        [
-          [x, 26.7, 5],
-          [x + 0.7, 29 - Math.abs(x * 0.3), 5],
-          [x + 2.36, 32 - Math.abs(x * 0.4), 2],
-        ],
-        [2, 1.7, 0.11]
-      )
-    }
-    for (let j = 0; j < 19; j++) {
-      const t = (j * tau) / 19
-      const x = Math.sin(t) * 11,
-        z = Math.cos(t) * 11
-      g.line(
-        base,
-        [
-          [x * 0.92, 23, z * 0.98],
-          [x, 27, z * 1.06],
-          [x * 0.94 + 0.8, 29.6 + Math.sin(j * 8.2), z * 0.7 - 2.4],
-        ],
-        [1.73, 1.94, 0.04],
-        [x, 1, z],
-        0.8
-      )
-    }
-    for (const s of sides) {
-      g.line(
-        base,
-        [
-          [s * 11, 22, 6.5],
-          [s * 11.55, 18, 5.7],
-          [s * 11.5, 12, 3],
-        ],
-        [2, 1.65, 0.13]
-      )
-      g.line(
-        silver,
-        [
-          [s * 13.26, 19, 0],
-          [s * 12.88, 17.1, -6.24],
-        ],
-        0.32
-      )
-    }
-    return
-  }
-
   const long = id === 8,
     swept = id === 6
   // Crown, asymmetrical fringe and flyaway highlights.
@@ -559,7 +590,7 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
     const a = (i * tau) / 13,
       x = Math.sin(a),
       z = Math.cos(a)
-    const high = 29 + Math.cos(i * 9) * 1.12 + (id === 0 ? 1.41 : 0)
+    const high = 29 + Math.cos(i * 9) * 1.12
     const path: V[] = [
       [1.9, 29.5, 1],
       [x * 7, high, z * 7],
@@ -587,15 +618,15 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
   if (!swept) {
     for (let j = -4; j <= 4; j++) {
       const x = j * 2.87
-      const end = (id === 0 ? 16.45 : 18) + Math.sin(2.4 * j) * 1.51 + (id === 7 ? 2.5 : 0)
+      const end = 18 + Math.sin(2.4 * j) * 1.51 + (id === 7 ? 2.5 : 0)
       const z = 15.5 - x * x * 0.046
-      const drift = Math.sin(j * 2.3) * 1.37 + (id === 2 ? -1.8 : 0)
+      const drift = Math.sin(j * 2.3) * 1.37
       const p: V[] = [
         [x * 0.53 + 2.1, 29.7, 4.92],
         [x - 1.33, 27.1, z - 2.7],
         [x - 0.7, 23.3, z - 0.1],
         [x + 0.47 + drift, end + 2.74, z - 0.64],
-        [x - 0.17 + drift, j === 0 && id === 0 ? 10.1 : end, z - 1.33],
+        [x - 0.17 + drift, end, z - 1.33],
       ]
       g.lock(base, p, [1.84, 3.3, 2.71, 0.92, 0.02], [0, 0, 1], 0.57)
       g.lock(
@@ -657,55 +688,21 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
         [0.09, 0.67, 0.05]
       )
     }
-    if (id === 0 || id === 2 || id === 7) {
+    if (id === 7) {
       for (let i = 0; i < 4; i++) {
         const k = i * 0.25
-        const part = id === 0 ? 1.64 : 0
         g.lock(
           base,
           [
             [s * 4, 28.7, 3 - k * 8],
             [s * 12, 28.8 - k, 5 - k * 13],
             [s * 16.4, 23 - k, 6 - k * 14],
-            [s * (16 + part), 18 + k * 8, 6 - k * 14],
-            [s * (17.7 + part), 14 + k * 10, 4 - k * 15],
+            [s * 16, 18 + k * 8, 6 - k * 14],
+            [s * 17.7, 14 + k * 10, 4 - k * 15],
           ],
           [1.72, 2.2, 1.39, 0.65, 0.07],
           [s, 0, 0.23],
           0.63
-        )
-      }
-    }
-    if (id === 0) {
-      g.line(
-        ink,
-        [
-          [s * 1, 32.2, -3.1],
-          [s * 10, 30, -3.1],
-          [s * 15, 23, -2.37],
-          [s * 15.3, 14, -2],
-        ],
-        1.15,
-        [1, 1, 0],
-        0.8
-      )
-      for (const [radius, x, color] of [
-        [6.5, 13.4, ink],
-        [5.5, 15.6, steel],
-        [4.5, 16, black],
-        [3.3, 16.6, glow],
-        [2.4, 17.16, ink],
-      ]) {
-        g.line(
-          color,
-          [
-            [s * x, 14, -1],
-            [s * (x + 0.85), 14, -1],
-          ],
-          radius,
-          [0, 0, 1],
-          1,
-          12
         )
       }
     }
@@ -733,10 +730,7 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
         x = Math.sin(angle),
         z = -Math.cos(angle)
       const shift = Math.cos(i * 2.17 + id) * 2.92
-      const tail =
-        (long ? -46 : id === 2 ? -13 : id === 7 ? -21 : -24) +
-        Math.sin(i * 5.3) * 4.8 +
-        (id === 0 ? Math.abs(x) * 7.5 : 0)
+      const tail = (long ? -46 : -21) + Math.sin(i * 5.3) * 4.8
       const p: V[] = [
         [x * 10, 5, z * 10 + 3],
         [x * 13, 2, z * 13 + 3],
