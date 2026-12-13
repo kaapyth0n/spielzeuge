@@ -1,3 +1,6 @@
+import { controls } from './port-machine'
+import { admission } from './port-indoors'
+import type { Cue } from './port-relics'
 import { rendezvous } from './port-walks'
 import { stationInfo, undergroundPanel } from './port-underground'
 import { t, lang, btn, portrait, icon } from './ui'
@@ -161,6 +164,14 @@ export function atSite(g: Tide, id: number) {
   const option = (act: string, label: string, hot = false, ok = true) => {
     choices += btn(act, label, hot ? 'hot' : '', ok ? '' : 'disabled')
   }
+  if (admission(g, id))
+    option(
+      'inside',
+      id === 7
+        ? t('Войти в студию', 'Ins Studio gehen', 'Enter the studio')
+        : t('Зайти в «Соль»', 'In den Imbiss gehen', 'Enter Salt'),
+      true
+    )
   const rescuedAlready = id < 3 && bit(p.saved, id)
   let words = voices()[here]
   if (id < 3) {
@@ -304,11 +315,32 @@ export function atSite(g: Tide, id: number) {
     option('contest', icon('pad') + tracks[s.mode][1][lang] + ' · ' + reward)
     choices += desc(tracks[s.mode][2][lang])
   }
+  if (s.actor !== undefined && s.actor !== g.crew.hero && s.actor !== p.out) {
+    return spoken(g, s.actor, s.name[lang], words, stats(g) + choices)
+  }
   return `<article class="port-talk"><div class="pr-speaker">${
     s.actor !== undefined ? portrait(s.actor) : `<i>${s.glyph}</i>`
   }<div><small>${info(g, id)}</small><h2>${s.name[lang]}</h2></div></div>${stats(
     g
   )}<div data-voice>${words}</div>${choices}${btn('closeport', closeLabel())}</article>`
+}
+function spoken(g: Tide, id: number, title: string, words: string, choices: string) {
+  const named = id >= 0 && id < contacts.length
+  const who = named ? contacts[id][0][lang] : title
+  const where = named && title !== who ? title : g.p.room ? sites[g.p.room].name[lang] : '89.9 FM'
+  return `<article class="port-talk" data-script="${id}">
+  <div class="pr-script">
+   <header>${named ? portrait(id) : ''}<div><small>${where}</small><h2>${who}</h2></div></header>
+   <div data-voice>${words}</div>
+  </div>
+  <div class="pr-lines">${choices}${btn(
+    'closeport',
+    g.p.room ? t('Отойти', 'Zurücktreten', 'Step back') : closeLabel()
+  )}</div>
+ </article>`
+}
+export function lineCard(g: Tide, cue: Cue) {
+  return spoken(g, cue.person, cue.title[lang], cue.line[lang], controls(g, cue))
 }
 export function finalMix(g: Tide) {
   const [title, msg] = endings()[g.p.ending]
@@ -334,6 +366,14 @@ export function briefing(g: Tide) {
   return `<article class="port-talk"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(
     g
   )}<div data-voice>${voices()[7]}</div>
+ ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}
+ ${desc(
+   t(
+     'Загляни в студию или в «Соль» без спутников. Подойди к предмету и нажми E. На улице включай приёмник клавишей T.',
+     'Besuche das Studio oder den Imbiss Salz alleine. Geh zu einem Gegenstand und drücke E. Draußen schaltet T den Empfänger ein.',
+     'Visit the studio or Salt on your own. Approach something and press E. Outdoors, press T for the receiver.'
+   )
+ )}
  ${desc(
    t(
      'Иди к I, II или III. Приведи людей к автобусу или запитай клинику. Порядок выбираешь ты. За победы в аркадах дают батарею или снимают патруль.',

@@ -1,3 +1,6 @@
+import { probeArt } from './port-probe-art'
+import { fieldObjects } from './port-probe-state'
+import { interiors, performances, type Take } from './port-stage'
 import type { Landing } from './port-passby'
 import { motors } from './port-motors'
 import { squall } from './port-weather'
@@ -13,10 +16,18 @@ import { buildArchitecture } from './architecture'
 import { createActor, type Gesture } from './actors'
 import { horizon } from './horizon'
 import { canal, flyer, motor, van } from './traffic'
-import { blocks, clamp, dist, props, sites, turn, type Point } from './port'
+import { blocks, clamp, open, dist, props, sites, turn, type Point } from './port'
 import { bit, night, reach, type Tide } from './tide'
 import type { Pose } from './street-sprites'
 
+// A dolly may end against a pillar even when the characters see one another.
+// Test the whole ray, including the final step to the lens.
+function dialogueSight(a: Point, b: Point) {
+  const n = Math.ceil(dist(a, b) / 0.135)
+  for (let i = 1; i <= n; i++)
+    if (!open(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, true, 0.08)) return false
+  return true
+}
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 function circle(r: number, color: string, opacity: number, width = 0) {
   const mat = new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide })
@@ -56,6 +67,8 @@ export function createView(canvas: HTMLCanvasElement) {
   let landing: Landing | undefined
   const follow = cameraRig(camera, reduced)
   const film = lens(renderer)
+  const stage = performances(camera, reduced)
+  const rooms = interiors(camera, stage, reduced)
   const sky = horizon(scene, renderer, camera)
   const lower = new T.Scene()
   lower.background = new T.Color(0x10213e)
@@ -63,6 +76,7 @@ export function createView(canvas: HTMLCanvasElement) {
   let sub: ReturnType<typeof metro> | undefined
   const people = crowd(scene)
   const traffic = motors(scene)
+  const equipment = probeArt(scene)
   const rail = skyline(scene)
   const city = buildArchitecture(scene, blocks, props)
   const port = canal(),
@@ -102,7 +116,7 @@ export function createView(canvas: HTMLCanvasElement) {
   let last = 0,
     slows = 0,
     low = false
-  function draw(game: Tide, pitch: number, width: number, height: number) {
+  function draw(game: Tide, pitch: number, width: number, height: number, take?: Take) {
     const { p, crew } = game,
       t = p.clock
     const dt = clamp(t - last, 0.001, 0.12)
@@ -111,29 +125,47 @@ export function createView(canvas: HTMLCanvasElement) {
     else slows = Math.max(0, slows - 1)
     if (slows > 13) low = true
     const dark = night(p)
+    const ratio = Math.min(devicePixelRatio, Math.sqrt((low ? 420000 : 1650000) / (width * height)), 2)
+    const w = Math.round(width * ratio),
+      h = Math.round(height * ratio)
+    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
+    camera.aspect = width / height
+    const hero = heroes[crew.hero]
+    for (const h of heroes) h.root.visible = h === hero
+    if (p.room) {
+      light[crew.hero](t, dark, true)
+      const inside = rooms.draw(game, p.room, hero, take?.dt ?? dt, dark, pitch, take)
+      landing = hero.root.userData.step
+      film.expose(inside, camera, 0.72, 0, low)
+      return
+    }
     const set = p.below ? lower : scene
+    if (hero.root.parent !== set) set.add(hero.root)
     if (p.below) {
       sub ??= metro(lower)
       sub.update(t, game.swell, p.power)
     } else {
       people.update(game)
       traffic.update(game)
+      equipment.update(game)
       rail.update(t, dark)
       city.update(t, dark, p)
     }
     if (pulse.parent !== set) {
       set.add(pulse, ...heroes.map((h) => h.root), ...followers.map((h) => h.root), ...markers.map((m) => m.group))
     }
-    const ratio = Math.min(devicePixelRatio, Math.sqrt((low ? 420000 : 1650000) / (width * height)), 2)
-    const w = Math.round(width * ratio),
-      h = Math.round(height * ratio)
-    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
-    camera.aspect = width / height
-    follow(game, pitch, dt)
-    arrowPath(game, set, reduced)
-    light[crew.hero](t, dark, p.below)
-    const hero = heroes[crew.hero]
-    for (const h of heroes) h.root.visible = h === hero
+    const speaking =
+      take &&
+      markers[take.site]?.npc &&
+      !p.below &&
+      sites[take.site].actor !== crew.hero &&
+      sites[take.site].actor !== p.out
+    if (!speaking) {
+      stage.resume()
+      follow(game, pitch, dt)
+    }
+    arrowPath(game, set, reduced, !!take || (!p.below && p.radio.on))
+    light[crew.hero](t, dark, p.below || !!take)
     const pose: Pose = p.ride
       ? 'ride'
       : game.flash > 0.22
@@ -149,11 +181,11 @@ export function createView(canvas: HTMLCanvasElement) {
       ({ npc }, i) => npc && sites[i].actor !== crew.hero && sites[i].actor !== p.out && dist(sites[i], p) < 4.8
     )
     const look = near && !p.ride && !p.below ? { x: near.group.position.x, z: near.group.position.z } : undefined
-    stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed)
-    bike.visible = p.ride
+    if (!speaking) stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed)
+    bike.visible = p.ride && !take
     bike.position.set(p.x, 0.02, p.z)
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
-    hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')
+    if (!speaking) hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')
 
     pulse.visible = game.scan > 0
     pulse.position.set(p.x, 0.13, p.z)
@@ -187,14 +219,17 @@ export function createView(canvas: HTMLCanvasElement) {
     markers.forEach(({ group, update, npc }, i) => {
       const q = sites[i],
         d = dist(q, p)
-      group.visible = d < 54 && game.visible(i) && !(q.secret && bit(p.found, i))
+      group.visible = !take && d < 54 && game.visible(i) && !(q.secret && bit(p.found, i))
       if (group.visible) {
         const safe = (i < 3 && bit(p.saved, i)) || game.active(i)
         update(t, d, safe, i === game.destination, reduced)
       }
       if (npc) {
         npc.root.visible = d < 34 && q.actor !== crew.hero && q.actor !== p.out
-        if (npc.root.visible)
+        if (npc.root.visible && speaking && take && i === take.site) {
+          npc.root.position.set(q.x, 0.045, q.z)
+          stage.exchange(npc, q, hero, p, take, t, dialogueSight)
+        } else if (npc.root.visible)
           stand(
             npc,
             q,
@@ -224,8 +259,20 @@ export function createView(canvas: HTMLCanvasElement) {
       mark.position.set(g.x, 0.1, g.z)
       mark.scale.setScalar(1 + g.alert * 1.7)
     })
+    const device = take?.object ? fieldObjects.find((q) => q.id === take.object) : undefined
+    if (device && take) {
+      const large = device.id === 'relay'
+      const d =
+        (large ? 2.74 : 2.24) * (camera.aspect < 1 ? 1.24 : 1) - (reduced ? 0 : Math.min(take.elapsed * 0.049, 0.14))
+      const yaw = device.yaw + (large ? 0.063 : 0.21)
+      camera.position.set(device.x + Math.sin(yaw) * d, large ? 1.49 : 1.55, device.z + Math.cos(yaw) * d)
+      camera.lookAt(device.x, (large ? 0.75 : device.id === 'buoy' ? 0.44 : 0.97) - take.bottom * 0.26, device.z)
+      camera.fov = camera.aspect < 1 ? 64 : 57
+      camera.updateProjectionMatrix()
+      hero.root.visible = false
+    }
     landing = hero.root.userData.step
-    weather(game, dark, low, reduced || p.below, landing)
+    weather(game, dark, low, reduced || p.below, landing, take?.elapsed)
     if (!p.below) sky.reflect(game, dark, low)
     film.expose(set, camera, p.below ? 1 : dark, reduced ? 0 : game.scan, low)
   }
@@ -241,8 +288,10 @@ export function createView(canvas: HTMLCanvasElement) {
       return { x: (vec.x + 1) * 0.5, y: (1 - vec.y) * 0.5 }
     },
     dispose() {
+      rooms.dispose()
       sub?.dispose()
       traffic.dispose()
+      equipment.dispose()
       people.dispose()
       for (const m of markers) m.dispose()
       city.dispose()

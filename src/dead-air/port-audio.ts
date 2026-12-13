@@ -1,3 +1,4 @@
+import { clearAction, receiverAudio } from './port-probe-audio'
 import { passBy, type Landing, type Passing } from './port-passby'
 import { rng } from './engine'
 import { clamp } from './port'
@@ -49,8 +50,10 @@ function layer(output: AudioNode) {
   rasp.frequency.value = 109
   bass.connect(motor)
   rasp.connect(bus(motor, 0.34))
-  const traffic = passBy(mix, noise, false)
-  const rail = passBy(mix, noise, true)
+  const receiver = receiverAudio(mix, noise)
+  const outside = bus(mix, 0)
+  const traffic = passBy(outside, noise, false)
+  const rail = passBy(outside, noise, true)
   const sources = [noise, bass, rasp, traffic.motor, rail.motor]
   const start = ctx.currentTime
   try {
@@ -91,6 +94,7 @@ function layer(output: AudioNode) {
   function update(game: Tide, cars: Passing[], foot?: Landing) {
     const t = ctx.currentTime
     const { p, speed, sprint, scan } = game
+    const room = p.room
     if (t >= updateAt) {
       // Low-pass the higher layer until the engine is under load. Limit
       // parameter events to 25 Hz even on 120 Hz displays.
@@ -107,15 +111,37 @@ function layer(output: AudioNode) {
           : 0.087 + 0.15 * tide
         : 0.022 + night(p) * 0.063 + 0.081 * canal + rpm * 0.019
       const level = p.below ? (p.drained ? 0 : 0.018 + tide * 0.047) : p.ride ? 0.044 + rpm * 0.046 : 0
-      wash.gain.setTargetAtTime(rain * drift, t, 0.24)
-      water.frequency.setTargetAtTime(p.below ? 238 + 180 * tide : 1450 - canal * 835 + rpm * 360, t, 0.2)
-      engine.gain.setTargetAtTime(level, t, 0.072)
-      motor.frequency.setTargetAtTime(p.below ? 120 + 102 * tide : 214 + rpm * 480 + (sprint ? 220 : 0), t, 0.1)
-      bass.frequency.setTargetAtTime(rev, t, 0.087)
-      rasp.frequency.setTargetAtTime(rev * 2.013, t, 0.06)
-      traffic.update(game, cars, t)
-      rail.update(game, cars, t)
+      if (room) {
+        // Keep a little kettle noise in Salt and the desk hum in the studio.
+        const studio = room === 7
+        wash.gain.setTargetAtTime(studio ? 0.027 : 0.069, t, 0.067)
+        water.frequency.setTargetAtTime(studio ? 469 : 1664, t, 0.1)
+        engine.gain.setTargetAtTime(studio ? 0.019 : 0.013, t, 0.09)
+        motor.frequency.setTargetAtTime(176, t, 0.13)
+        bass.frequency.setTargetAtTime(studio ? 61 : 84, t, 0.1)
+        rasp.frequency.setTargetAtTime(studio ? 123 : 251, t, 0.08)
+      } else {
+        wash.gain.setTargetAtTime(rain * drift, t, 0.24)
+        water.frequency.setTargetAtTime(p.below ? 238 + 180 * tide : 1450 - canal * 835 + rpm * 360, t, 0.2)
+        engine.gain.setTargetAtTime(level, t, 0.072)
+        motor.frequency.setTargetAtTime(p.below ? 120 + 102 * tide : 214 + rpm * 480 + (sprint ? 220 : 0), t, 0.1)
+        bass.frequency.setTargetAtTime(rev, t, 0.087)
+        rasp.frequency.setTargetAtTime(rev * 2.013, t, 0.06)
+      }
+      outside.gain.setTargetAtTime(room || p.below ? 0 : 1, t, 0.029)
+      if (!room && !p.below) {
+        traffic.update(game, cars, t)
+        rail.update(game, cars, t)
+      }
+      receiver(game, t)
       updateAt = t + 0.04
+    }
+    if (room) {
+      pursuit = false
+      lastScan = 0
+      lastStep = -1
+      landed = undefined
+      return
     }
     // Use the physical heel strike when a rig is present. In map mode
     // estimate cadence from distance, even if a device drops animation frames.
@@ -136,7 +162,7 @@ function layer(output: AudioNode) {
     }
     lastScan = scan
 
-    if (p.below) {
+    if (p.below || !game.guards.length) {
       pursuit = false
       alertAt = 0
       return
@@ -188,6 +214,7 @@ export function streetAudio(game: Tide | undefined, cars: Passing[] = [], foot?:
   }
   if (!output || !game || unsupported.has(output)) return
   try {
+    clearAction(output)
     active ??= layer(output)
     active.update(game, cars, foot)
   } catch {

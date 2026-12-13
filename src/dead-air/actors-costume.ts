@@ -1,3 +1,4 @@
+import type { HandJoints } from './actors-expression'
 import type { Bone } from 'three'
 import { insigniaBack, tailoredSleeve } from './actors-studio'
 import { cast, isGuard } from './actors-head'
@@ -10,41 +11,94 @@ export function costume(g: Pattern, id: number) {
     d = big ? 1.12 : 1
   const p = (x: number, y: number, z: number): V => [x * w, y, z * d]
 
-  // Fitted undersuit, ribbed waist and a reinforced neck seal.
+  // The collarbone flares out beneath the jacket. The head overlap and
+  // under-chin colour are continuous even in a low-angle profile shot.
+  const n = big ? 1.49 : 1
+  const flesh = guard ? steel : skin
+  g.rim = guard ? 0.19 : big ? -4 : -3
   g.loft(
-    guard ? steel : skin,
+    flesh,
     [
-      [31, 8, 8],
-      [41, 5.4 + big, 6],
-      [50, 5.7 + big, 6.3, 1.2],
+      [31, 15.2 * w, 9.86, 1.4],
+      [36, 10.43 * n, 7.55 * n, 1.08],
+      [40, 6.41 * n, 6.14 * n, 0.64],
+      [44, 5.75 * n, 6.31 * n, 0.53],
+      [49, 6.07 * n, 6.56 * n, 0.71],
+      [53, 6.32 * n, 5.53 * n, 0.2],
     ],
-    12
+    20
   )
-  g.loft(
-    guard ? ink : shade,
-    [
-      [44, 5.73 + big, 6.17, 0.9],
-      [48, 5.91 + big, 6.34, 1.36],
-    ],
-    12
-  )
-  g.loft(
-    ink,
-    [
-      [40.1, 6.2 + big, 6.5],
-      [43.2, 6.1 + big, 6.6],
-    ],
-    12
-  )
-  g.line(
-    silver,
-    [
-      [-3.1, 41.5, 6],
-      [0, 41.5, 6.6],
-      [3.1, 41.5, 6],
-    ],
-    0.56
-  )
+  g.rim = 0.17
+  if (!big && id !== 2 && id !== 6) {
+    const chrome = id === 8
+    g.loft(
+      chrome ? steel : ink,
+      [
+        [40.13, 6.81, 6.72, 0.8],
+        [43.22, 6.38, 6.66, 0.52],
+      ],
+      18
+    )
+    for (const y of [40.35, 42.96])
+      g.loft(
+        chrome ? silver : 0x54445f,
+        [
+          [y, 6.89, 6.69, 0.75],
+          [y + 0.21, 6.78, 6.76, 0.71],
+        ],
+        16
+      )
+    g.line(
+      chrome ? pearl : silver,
+      [
+        [-3.61, 41.47, 6.3],
+        [0, 41.47, 7.56],
+        [3.62, 41.47, 6.3],
+      ],
+      0.38
+    )
+    g.gem(ink, [0, 41.48, 7.77], 1.28, 1.18, 0.54)
+    g.gem(glow, [0, 41.48, 8.1], 0.71, 0.59, 0.37)
+  }
+  for (const s of sides) {
+    if (!guard && (big || id === 2 || id === 6)) {
+      g.lock(
+        shade,
+        [
+          [s * 8.17 * n, 37.83, 6.14 * n],
+          [s * 6.1 * n, 37.18, 7.33 * n],
+          [s * 0.75 * n, 35.42, 8.89 * n],
+        ],
+        [0.09, 0.24, 0.02]
+      )
+    }
+  }
+  if (id === 1)
+    g.line(
+      0xb46749,
+      [
+        [-1.42, 42.21, 9.73],
+        [0, 40.92, 9.9],
+        [1.84, 42.44, 9.27],
+      ],
+      [0.04, 0.43, 0.01]
+    )
+  if (id === 2 || id === 6) {
+    for (const s of sides)
+      g.line(
+        silver,
+        [
+          [s * 6, 39.61, 4.84],
+          [s * 5.36, 37.14, 8.52],
+          [s * 2.7, 34.2, 10.93],
+          [0, 33.11, 11.44],
+        ],
+        0.18
+      )
+    g.gem(ink, [0, 32.36, 11.82], 0.95, 1.31, 0.45)
+    g.gem(glow, [0, 32.36, 12.24], 0.63, 0.88, 0.25)
+  }
+  g.rim = 1
   g.loft(
     black,
     [
@@ -148,6 +202,24 @@ export function costume(g: Pattern, id: number) {
     )
     g.line(stripe, [p(s * 12.8, 44.6, 7), p(s * 13.1, 47.8, -5.3), p(0, 48, -11.2)], 0.46)
     if (id === 1) {
+      g.lock(
+        0x303426,
+        [p(s * 10, 34, 11.7), p(s * 14.1, 41.1, 7.51), p(s * 13.72, 44.91, -2.61), p(0, 44.4, -9.6)],
+        [2.42, 3.74, 4.51, 5.13],
+        [s, 0, -0.5],
+        0.43
+      )
+      for (let j = 0; j < 3; j++) {
+        g.line(
+          0x34362b,
+          [
+            p(s * (14.7 - j * 0.83), 45.3 - j * 3.2, 7.25),
+            p(s * (12.67 - j * 0.84), 43.17 - j * 3.2, 9.52),
+            p(s * (11.2 - j * 0.76), 42.44 - j * 3.2, 10.01),
+          ],
+          [0.09, 0.57, 0.07]
+        )
+      }
       g.line(steel, [p(s * 7.4, 34, 10.7), p(s * 4.7, 24.7, 14.5), p(0, 19.8, 14.6)], 0.35)
       g.gem(silver, p(0.61 * s, 18.6, 14.6), 1.26, 2.03, 0.46)
     }
@@ -503,7 +575,7 @@ export function forearm(g: Pattern, id: number, s: number) {
   }
 }
 
-export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: Bone) {
+export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: Bone, hand?: HandJoints) {
   const [, , , , coat, stripe, glow, big] = cast[id]
   const w = big ? 1.14 : 1
   g.at(wrist)
@@ -527,6 +599,30 @@ export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: B
     ],
     0.32
   )
+  if (hand) {
+    g.line(
+      steel,
+      [
+        [-s * 2.72 * w, -2.14, -2.84],
+        [-s * 3.07 * w, -4.33, 0.84],
+        [-s * 2.42 * w, -4.66, 3.54],
+      ],
+      [0.04, 0.28, 0.05]
+    )
+    g.line(
+      ink,
+      [
+        [-s * 2.82 * w, -5.47, -3.72],
+        [-s * 3.06 * w, -6.14, 0],
+        [-s * 2.83 * w, -6.31, 3.59],
+      ],
+      [0.04, 0.34, 0.11]
+    )
+    g.at(hand.thumb, wrist)
+  }
+  const bare = !!hand && !big
+  const skin = cast[id][0]
+  const polish = id === 0 ? 0x40b7ca : id === 2 ? 0xa21541 : id === 6 ? 0xffdda2 : 0xb11f38
   g.lock(
     black,
     [
@@ -537,22 +633,83 @@ export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: B
     ],
     [1.71, 1.53, 1.37, 0.58]
   )
+  if (bare) {
+    g.rim = 0.13
+    g.lock(
+      skin,
+      [
+        [-s * 2.11, -5.58, 4.58],
+        [-s * 2.67, -6.97, 4.54],
+        [-s * 3.53, -8.7, 3.95],
+      ],
+      [1.16, 1.17, 0.73]
+    )
+    g.gem(polish, [-s * 3.11, -7.74, 4.99], 0.63, 0.91, 0.36)
+    g.rim = 1
+  }
   g.at(fingers)
   for (let j = 0; j < 4; j++) {
+    if (hand) g.at(hand.digits[j].base, fingers)
     const z = ((j - 1.5) * 2.18 + 0.15) * w
-    const l = [4.1, 5.41, 5.95, 5.38][j] * w
+    const l = [4.5, 5.85, 6.42, 5.87][j] * w
     const radius = (j ? 1.1 : 0.91) * w
-    g.line(
-      ink,
-      [
-        [0, 1.66, z],
-        [0, -1.5, z],
-        [-s * 0.43, -l * 0.62, z],
-        [-s * 1.61, -l, z],
-        [-s * 2.51, -l - 0.26, z],
-      ],
-      [1.25, 1.18, 1.04, 0.99, 0.51].map((v) => v * radius)
-    )
+    if (bare) {
+      g.line(
+        ink,
+        [
+          [0, 1.66, z],
+          [0, -1.5, z],
+          [-s * 0.21, -l * 0.46, z],
+        ],
+        [1.23 * radius, 1.14 * radius, 1.03 * radius]
+      )
+      g.rim = 0.09
+      g.line(
+        skin,
+        [
+          [-s * 0.06, -1.91, z],
+          [-s * 0.23, -l * 0.52, z],
+          [-s * 0.57, -l * 0.75, z],
+          [-s * 1.13, -l, z],
+          [-s * 1.41, -l - 0.55, z],
+        ],
+        [0.95, 0.94, 0.87, 0.79, 0.51].map((v) => v * radius),
+        [0, 0, 1],
+        0.91,
+        8
+      )
+      g.line(
+        polish,
+        [
+          [s * 0.21, -l * 0.73, z],
+          [-s * 0.01, -l * 0.87, z],
+          [-s * 0.51, -l - 0.12, z],
+        ],
+        [0.23, 0.56, 0.47],
+        [s, 0, 0],
+        0.52
+      )
+      g.line(
+        pearl,
+        [
+          [s * 0.19, -l * 0.82, z + 0.21],
+          [-s * 0.14, -l * 0.92, z + 0.21],
+        ],
+        [0.12, 0.02]
+      )
+      g.rim = 1
+    } else
+      g.line(
+        ink,
+        [
+          [0, 1.66, z],
+          [0, -1.5, z],
+          [-s * 0.43, -l * 0.62, z],
+          [-s * 1.61, -l, z],
+          [-s * 2.51, -l - 0.26, z],
+        ],
+        [1.25, 1.18, 1.04, 0.99, 0.51].map((v) => v * radius)
+      )
     g.line(
       j === 3 ? coat : steel,
       [
@@ -565,6 +722,10 @@ export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: B
       0.53
     )
     if (j === 3) g.gem(stripe, [s * 1.71, -1.23, z], 0.34)
+    if (hand) {
+      const digit = hand.digits[j]
+      g.bindSeam(digit.base, digit.tip, (y) => (-y - 1.85 * w) * 0.72)
+    }
   }
 }
 

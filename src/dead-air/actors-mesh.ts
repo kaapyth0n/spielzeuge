@@ -45,9 +45,9 @@ export class Pattern {
     this.bones = bones
   }
 
-  at(bone: Bone) {
+  at(bone: Bone, origin = bone) {
     this.index = this.bones.indexOf(bone)
-    bone.getWorldPosition(this.bind)
+    origin.getWorldPosition(this.bind)
   }
 
   private vertex(c: Tone, x: number, y: number, z: number) {
@@ -98,6 +98,37 @@ export class Pattern {
     const first = this.positions.length / 3
     for (const p of corners) this.vertex(c, ...p)
     for (let i = 1; i < corners.length - 1; i++) this.faces.push(first, first + i, first + i + 1)
+  }
+
+  // Parametric patch with optional four-way skinning, used where one strip
+  // spans several joints (the open mouth and the corners of the lips).
+  patch(
+    c: Tone,
+    across: number,
+    down: number,
+    point: (u: number, v: number) => V,
+    weights?: (u: number, v: number) => [Bone, number][]
+  ) {
+    const first = this.positions.length / 3
+    for (let i = 0; i <= down; i++)
+      for (let j = 0; j <= across; j++) {
+        const u = j / across,
+          v = i / down
+        const k = 4 * this.vertex(c, ...point(u, v))
+        if (weights) {
+          const source = weights(u, v)
+          for (let l = 0; l < source.length; l++) {
+            this.joints[k + l] = this.bones.indexOf(source[l][0])
+            this.weights[k + l] = source[l][1]
+          }
+        }
+      }
+    for (let i = 0; i < down; i++)
+      for (let j = 0; j < across; j++) {
+        const a = first + i * (across + 1) + j,
+          b = a + across + 1
+        this.faces.push(a, b, a + 1, b, b + 1, a + 1)
+      }
   }
 
   stamp(tile: number, surface: (u: number, v: number) => V, cols = 8, rows = 5) {
@@ -215,6 +246,7 @@ export function celMaterial() {
       varying vec4 vPaint;
       varying vec3 vN;
       varying vec2 vPatch;
+      varying vec3 vBind;
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
@@ -224,6 +256,7 @@ export function celMaterial() {
         #include <skinning_vertex>
         #include <project_vertex>
         #include <fog_vertex>
+        vBind = position;
         vPatch = uv;
         vN = transformedNormal;
         vPaint = pigment;
@@ -236,6 +269,7 @@ export function celMaterial() {
       varying vec4 vPaint;
       varying vec3 vN;
       varying vec2 vPatch;
+      varying vec3 vBind;
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         vec3 pigment=vPaint.rgb;
@@ -244,17 +278,48 @@ export function celMaterial() {
           if(transfer.a<0.44) discard;
           pigment=transfer.rgb;
         }
+        // The skin's painted shadow under the fringe, cheeks and chin
+        // follows the bind surface through the jaw and brow deformations.
+        float rimPower=vPaint.a;
+        if(vPaint.a< -2.5){
+          rimPower=.08;
+          // Shadow of the chin over the throat and the two tendons.
+          float throat=vBind.y-103.-.23*abs(vBind.x);
+          float occlusion=smoothstep(39.2,46.,throat);
+          pigment*=mix(vec3(1.),vec3(.55,.35,.46),occlusion);
+          vec2 neck=vec2(abs(vBind.x)*(vPaint.a< -3.5?.67:1.),vBind.y-103.);
+          float trace=neck.x-(neck.y-31.)*.37;
+          float taper=smoothstep(36.1,40.5,neck.y)*(1.-smoothstep(42.,47.,neck.y))*smoothstep(1.7,4.6,vBind.z);
+          float tendon=(1.-smoothstep(.0,.93,abs(trace)))*taper;
+          pigment*=mix(vec3(1.),vec3(.62,.42,.49),tendon);
+          pigment+=vec3(.079,.045,.02)*(1.-smoothstep(.0,.53,abs(trace+.96)))*taper;
+        }else if(vPaint.a<0.){
+          rimPower=.08;
+          vec2 p=vec2(abs(vBind.x),vBind.y-148.);
+          float cheeks=length((p-vec2(7.5,11.3))*vec2(.24,.43));
+          float fringe=smoothstep(12.9,22.6,p.y+.26*p.x);
+          float malar=(1.-smoothstep(.0,1.3,cheeks))*smoothstep(2.,6.,vBind.z);
+          float shave=1.-smoothstep(3.2,6.65,p.y-.036*p.x*p.x);
+          pigment*=mix(vec3(1.),vec3(.67,.54,.73),fringe);
+          if(vPaint.a< -1.5){
+            pigment*=mix(vec3(1.),vec3(.46,.51,.73),shave*.74);
+            pigment*=mix(vec3(1.),vec3(.88,.77,.91),malar);
+          }else{
+            pigment*=mix(vec3(1.),vec3(1.03,.69,.88),malar);
+            pigment*=mix(vec3(1.),vec3(.94,.88,.92),shave*.5);
+          }
+        }
         float key = dot(n, vec3(-0.49, 0.64, 0.59));
         float lit = smoothstep(-0.15, 0.19, key);
         float shine = smoothstep(0.771, 0.91, key);
         float fill = clamp(dot(n, vec3(0.5, 0.1, 0.86)), 0.0, 1.0);
         vec3 shadow = vec3(0.32,0.24,0.46) + 0.16 * fill;
         vec3 paint = pigment * mix(shadow, vec3(0.94,0.89,0.98) + 0.1 * key, lit);
-        paint += shine * (vec3(0.026,0.026,0.037) + pigment * 0.23);
+        paint += shine * (vec3(0.026,0.026,0.037) + pigment * 0.23) * (vPaint.a<0.?.46:1.);
         float edge = 1.0 - smoothstep(0.125, 0.32, abs(n.z));
         vec3 rim = mix(vec3(1.0,0.045,0.35), vec3(0.03,0.86,1.0), smoothstep(-0.2,0.2,n.x));
-        paint += rim * edge * smoothstep(-0.92, 0.22, n.y) * (vPaint.a * 0.46);
-        paint += rim * smoothstep(0.75, 0.95, abs(n.x)) * vPaint.a * 0.055;
+        paint += rim * edge * smoothstep(-0.92, 0.22, n.y) * (rimPower * 0.46);
+        paint += rim * smoothstep(0.75, 0.95, abs(n.x)) * rimPower * 0.055;
         gl_FragColor = vec4(paint, 1.0);
         #include <colorspace_fragment>
         #include <fog_fragment>

@@ -74,15 +74,15 @@ export function squall(scene: T.Scene) {
   let last: Landing | undefined
   let covered = 0,
     step = 0
-  return (g: Tide, night: number, low: boolean, off: boolean, foot?: Landing) => {
+  return (g: Tide, night: number, low: boolean, off: boolean, foot?: Landing, dialogueTime = 0) => {
     const { p } = g,
       t = p.clock
-    uniforms.time.value = t
+    uniforms.time.value = t + dialogueTime
     uniforms.night.value = night
     mesh.visible = !off
-    geo.instanceCount = low ? 630 : 1550
+    geo.instanceCount = dialogueTime ? 530 : low ? 630 : 1550
     const dist = p.ride ? 0.86 : g.speed > 3 ? 1.08 : 0.62
-    if (!off && g.speed > 0.5 && (!p.ride && foot ? last !== foot : g.walk - covered >= dist)) {
+    if (!dialogueTime && !off && g.speed > 0.5 && (!p.ride && foot ? last !== foot : g.walk - covered >= dist)) {
       const r = ripples[step % ripples.length]
       const dx = p.ride ? 0 : step % 2 ? 0.13 : -0.13,
         dz = p.ride ? -1.08 : -0.175

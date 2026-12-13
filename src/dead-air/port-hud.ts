@@ -1,3 +1,5 @@
+import { layout, localOverlay } from './port-room-map'
+import { aerials } from './port-receiver'
 import { directions } from './port-path'
 import { parking } from './port-parking'
 import { blocks, roadsX, roadsZ, axes, spans, clearView, dist, sites, tone, pt, type Point } from './port'
@@ -28,6 +30,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   const p = g.p,
     w = c.canvas.width,
     h = c.canvas.height
+  if (p.room) return layout(c, g, style)
   const hud = style === 'hud',
     city = style === 'city'
   const scale = city ? w / (p.below ? 128 : 202) : hud ? w / 76 : Math.min(w, h) / 49
@@ -83,7 +86,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.lineJoin = 'round'
   c.beginPath()
   c.moveTo(p.x, p.z)
-  for (const q of directions(g)) c.lineTo(q.x, q.z)
+  if (!p.radio.on || p.below) for (const q of directions(g)) c.lineTo(q.x, q.z)
   c.stroke()
   c.strokeStyle = '#ffcb54'
   c.lineWidth = hud ? 0.81 : 0.61
@@ -122,6 +125,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.arc(p.x, p.z, g.radius * (1 - g.scan / 0.75), 0, Math.PI * 2)
     c.stroke()
   }
+  aerials(c, g, city)
   sites.forEach((s, i) => {
     if (!g.visible(i) || (s.secret && bit(p.found, i))) return
     const target = g.destination === i,
@@ -166,11 +170,12 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
     return
   }
   c.clearRect(0, 0, w, h)
+  if (p.room) return localOverlay(c, game, view, w, h)
   const target = game.destination
   const q = sites[target],
     d = dist(q, p)
   const pos = view.project(q, 3.3)
-  if (pos && d > 3.5 && pos.y > 0.16 && pos.y < 0.85 && clearView(q, p, p.below)) {
+  if ((!p.radio.on || p.below) && pos && d > 3.5 && pos.y > 0.16 && pos.y < 0.85 && clearView(q, p, p.below)) {
     c.fillStyle = '#100722da'
     c.font = 'bold 13px monospace'
     c.textAlign = 'center'

@@ -6,6 +6,10 @@ Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on
 
 ## Port Aurora
 
+On a controller, move and look with the two sticks, interact with A and back out with B. Hold the right bumper to sprint. X calls the bike or leaves a room. Y switches on FM. The D-pad tunes left and right, up records a bearing and down requests the range. Use the D-pad and A in conversations. The right stick scrolls the log.
+
+- Follow Nika’s first radio call or mark Studio 89.9 on the map. Visit the studio and Salt diner on foot, talk to their residents, use the equipment and look for the three old photographs. Finish or cancel the current walk, escort or delivery before entering. The receiver notebook keeps evidence and decisions. The case and the evacuation can be played in either order. The studio wall controls relays previously switched on site.
+- Tune FM by dragging the scale or moving one tenth at a time. Stop and turn until the cyan trace holds steady. The pink trace is a delayed echo. Take two bearings at least 12 m apart, or record a clean reading near the source. A ranging ping borrows a cell for 14 seconds and may draw patrols. The hydrophone accepts the same rhythm through the keyboard, buttons or controller. All clues have a text equivalent.
 - Rescue three groups of 11, 14 and 17 residents in any order. Escort them to bus 7 or restore power to the northern clinic. Bring at least 25 people to safety to broadcast from the studio. The third broadcast requires all 42 and three voice recordings. The shrine gives clues. You can stay in the city after a broadcast.
 - You begin with two cells. A group borrows one until arrival. Spend the other on a bridge, the clinic or a jammer. Recover cells from relays or find more through exploration, courier jobs, companion walks and optional arcade challenges. A street win at a shelter removes a patrol.
 - Four M markers connect the surface to nine underground halls. On the lower line, high water comes every 24 seconds. Wait on dry platforms, accounting for the back of your group. A pump drains its own branch. Two powered pumps let you decide between draining the railway permanently and sending one train for a group. If you send the train, meet it at the designated station within 29 seconds. If you miss it, call again from the hub.
@@ -18,6 +22,11 @@ Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on
 | Move on foot | WASD or arrows |
 | Look around | Drag the view or hold Q or R |
 | Interact | E or the action prompt |
+| FM receiver, tune down or up | T, Z or X |
+| Save bearing, range ping | F, V |
+| Receiver notebook | ? on the dial or FM in the map |
+| Answer or use an instrument | Number keys 1–9 or choice buttons |
+| Leave a room | B or go to its door |
 | Sprint or boost | Shift |
 | Summon or park bike | B |
 | Steer bike, accelerate, brake or reverse | A/D, W, S |
@@ -59,6 +68,7 @@ Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run
 
 - `npm test` and `npm run build` cover project checks and bundling.
 - `npm run test:dead-air-depth` compares responsive pilots with repetitive inputs. `npm run test:dead-air-port` checks the field and the browser UI. See the [iteration log](field-notes.md) for risks, results and the playtest cycle.
+- `npm run test:dead-air-investigation` runs radio logic, field navigation and responsive browser tests across the two interiors and three outdoor instruments.
 - `node scripts/dead-air-actors.mjs --proof` renders the skinned 3D models and checks poses. Omit the flag to bake the six WebP animation sheets used by the street games and the horizontal shooter.
 - `npm run test:dead-air` starts temporary Vite instances for deterministic simulations and a full campaign using a virtual frame clock. Use `MOBILE=1 ENGINE=webkit node scripts/dead-air-campaign.mjs` to check touch controls on WebKit.
 - With both servers running, `npm run test:dead-air-ui` tests layout, speech calls, preference storage, missing APIs, the quest and the local arcade. `npm run test:dead-air-room` tests the relay and a real-time three-browser match. Set `BASE_URL` to run these two against production.

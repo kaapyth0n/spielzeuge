@@ -1,4 +1,6 @@
 import { Euler, Quaternion, Vector3, type Group, type Bone } from 'three'
+import type { Features, HandJoints } from './actors-expression'
+import { performer, type ActorPerformance } from './actors-performance'
 import type { Gesture } from './actors'
 
 export type ActorMotion = {
@@ -8,9 +10,11 @@ export type ActorMotion = {
   speed?: number
   /** World-space point of interest, eye level if height is omitted. */
   look?: { x: number; z: number; y?: number }
+  performance?: ActorPerformance
 }
 
-type Limb = {
+export type Limb = {
+  hand?: HandJoints
   s: number
   shoulder: Bone
   elbow: Bone
@@ -20,7 +24,8 @@ type Limb = {
   knee: Bone
   ankle: Bone
 }
-type Body = {
+export type Body = {
+  face?: Features
   root: Group
   pelvis: Bone
   chest: Bone
@@ -114,21 +119,39 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
   const neutral = id === 0 ? 1 : id === 2 ? -1 : Math.sin(id * 1.78)
   const soles = wide ? 20 : 18.3
 
+  let stage: ReturnType<typeof performer> | undefined
+  let performing = false,
+    stageTime = 0,
+    previousElapsed = -1
   function animate(pose: Gesture, t: number, input: ActorMotion) {
     const pos = root.position
+    const action = r.face ? input.performance : undefined
+    const switchStage = performing !== !!action
+    if (action) {
+      stage ??= performer(id, r, r.face!)
+      if (input.look) {
+        const dx = input.look.x - pos.x,
+          dz = input.look.z - pos.z
+        if (Math.hypot(dx, dz) > 0.01) root.rotation.y = Math.atan2(dx, dz)
+      }
+      if (!switchStage && input.dt <= 0 && previousElapsed === action.elapsed) return
+      stageTime = switchStage ? t / 60 : stageTime + clip(input.dt, 0, 0.16)
+      previousElapsed = action.elapsed
+    } else if (performing) stage?.clear()
+    performing = !!action
     const heading = root.rotation.y
     const dt = clip(input.dt, 0.0001, 0.16)
     const size = root.scale.x
     const travelX = pos.x - lastX,
       travelZ = pos.z - lastZ
     const ds = Math.hypot(travelX, travelZ)
-    const reset = ds > 1.8 || t < previous || t - previous > 22
+    const reset = switchStage || ds > 1.8 || (!performing && (t < previous || t - previous > 22))
     const pace = (input.speed ?? (reset ? 0 : ds / dt)) / size
     const active = pose === 'walk' || pose === 'run'
     const ride = pose === 'ride'
     const blend = reset ? 1 : 1 - Math.exp(-dt * 14)
     const walk = pose === 'idle' || active || pose === 'talk' || pose === 'listen' || pose === 'hail'
-    const now = t / 60
+    const now = action ? stageTime : t / 60
     const bigTurn = angle(heading - lastHeading)
     rotation = reset ? 0 : mix(rotation, clip(bigTurn / dt, -6.4, 6.4), blend)
     travel = mix(travel, active ? 1 : 0, reset ? 1 : 1 - Math.exp(-dt * 19))
@@ -164,7 +187,8 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
       const diff = angle(Math.atan2(dx, dz) - heading)
       const focus = 1 - smooth(1.84, 2.59, Math.abs(diff))
       interest = clip(diff, -1.02, 1.02) * focus
-      height = clip(Math.atan2(pos.y + size * (ride ? 1.51 : 1.62) - (input.look.y ?? 1.62), range), -0.5, 0.55) * focus
+      const eyeLevel = pos.y + size * (ride ? 1.51 : 1.62)
+      height = clip(Math.atan2(eyeLevel - (action ? 1.662 : input.look.y ?? 1.62), range), -0.5, 0.55) * focus
     } else {
       interest = (1 - travel) * (0.044 * sway + 0.17 * Math.sin(now * 0.53 + id) ** 9)
       height = 0.035 * Math.sin(now * 0.7)
@@ -312,6 +336,15 @@ export function performanceRig(r: Body, id: number, wide: boolean) {
       d * flick * 1.31,
       (-9 + flick * 0.53) * d
     )
+    if (action) stage!.play(action, dt, reset)
   }
-  return animate
+  // Arcade poses can be sampled directly, without a live motion object.
+  // A cut back to one must also release the previous speaking expression.
+  function exit() {
+    if (!performing) return
+    stage?.clear()
+    performing = false
+    previous = -Infinity
+  }
+  return Object.assign(animate, { exit })
 }

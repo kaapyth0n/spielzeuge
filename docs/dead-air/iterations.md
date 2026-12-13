@@ -12,6 +12,17 @@ At the original spawn a runner could see identical shutter doors, an empty road,
 - Checked ten views including the flooded station, changed headings and ran a rider through the first intersection. The early test rider stopped six metres from home. Correcting the bike clearance fixed that. Full-size and narrow Chrome windows were checked on a Mac. A narrow window does not measure phone GPU performance.
 - Added regression coverage for old checkpoints inside all 19 new parking spots and the first pedestrian crossing. The deterministic route test rescued all 42 residents and found all three recordings in one trip. That route uses the stationary street layout. Moving cars are tested separately.
 
+## 02 · A voice on a dead line
+
+Studio 89.9 used to end at the door. A call from a missing woman introduced the city without giving the player a way to investigate it. Pausing for a conversation also hid the person who was speaking.
+
+- The studio and Salt now have contiguous walking space, a resident, objects to inspect and alternate decisions. An optional early call offers directions. The three photos can lead to help on deliveries or protection in the flooded stations. The art responds to where the sprig ended up. Switch a relay on the street once to link it to the wall in the studio.
+- Follow Vera by listening, tuning, getting a baseline between bearings, interpreting a receipt, switching an interlocked circuit and playing a rhythm back in reverse. The echo comes from a different physical location. An active ping costs power and can attract attention. The three decisions give eight combinations of field effects. Written clues are available without sound.
+- The first hydrophone interaction ended after the player pressed two arbitrary keys. Two rounds now ask for three and five sounds, with a replay control, visible symbols and recovery after mistakes. The receiver covered the player on a narrow phone. On those screens, the grille and dial share a row at the top.
+- Dialogue framing now checks the entire line to the camera. The last 1.2 metres used to go unchecked. The previous callback intersected objects on 2,777 samples. The new one passed the same 165,000 sampled projections, including interior angles. The gestures and mouth use the words and punctuation of the translated line. System speech timing can diverge.
+- Simulation covered 176 save round trips, eight branches, 822 direction fixes and 84 masked readings. A 558 m walk via both rooms and three devices finished in 35 of 36 runs. A patrol intercepted one run. Chromium and WebKit audio buffers put successive taps 320 ms apart and the echo 380 ms later.
+- Browser tests walk inside the studio, change checkpoints between locations, and operate the actual controls for the keepsake, four bearings and the three devices. Both engines covered Russian desktop 3D, German touch 3D and English touch with a 2D map. A separate simulation walks the whole route continuously.
+
 ## What to challenge next
 
 | Area | Failure to look for |

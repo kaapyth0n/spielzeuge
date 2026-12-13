@@ -1,3 +1,7 @@
+import { radioTick } from './port-probe-scan'
+import { roomStep, type InteriorId } from './port-indoors'
+import { roomOpen } from './room-plan'
+import { readRadioSave } from './port-probe-state'
 import {
   unpark,
   onPlatform,
@@ -56,6 +60,15 @@ export const fresh = () => ({
   known: 0,
   best: 0,
   moves: 0,
+  room: 0 as InteriorId,
+  rx: 0,
+  rz: 3.12,
+  ra: 0,
+  ry: Math.PI,
+  entered: 0,
+  wired: 0,
+  keepsakes: 0,
+  radio: readRadioSave(undefined),
 })
 export type Port = ReturnType<typeof fresh>
 export type Crew = { hero: number; gear: number[]; relations: number[]; cash: number; xp: number }
@@ -63,9 +76,12 @@ export function readPort(): Port {
   const p = fresh()
   try {
     const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
+    obj.radio = readRadioSave(obj.radio)
     if (
       !Object.entries(p).every(([key, v]) =>
-        Array.isArray(v)
+        key === 'radio'
+          ? true
+          : Array.isArray(v)
           ? Array.isArray(obj[key]) &&
             obj[key].length <= 256 &&
             obj[key].every((q: Point) => q && Number.isFinite(q.x) && Number.isFinite(q.z))
@@ -75,6 +91,20 @@ export function readPort(): Port {
       )
     )
       return p
+    if (obj.room) {
+      if (
+        (obj.room !== 7 && obj.room !== 9) ||
+        obj.below ||
+        obj.out >= 0 ||
+        obj.train >= 0 ||
+        obj.job >= 0 ||
+        obj.escort >= 0 ||
+        obj.ride ||
+        dist(obj, sites[obj.room]) > 3.5
+      )
+        obj.room = 0
+      else if (!roomOpen(obj.room, obj.rx, obj.rz, 0.319)) Object.assign(obj, { rx: 0, rz: 3.12, ra: 0, ry: Math.PI })
+    }
     if (!obj.below) {
       unpark(obj, !!(obj.power & 32))
       for (const q of obj.van) unpark(q, !!(obj.power & 32))
@@ -114,7 +144,8 @@ export const countBits = (n: number) => {
 export const night = (p: Port) => Math.max(0, Math.sin((p.clock * Math.PI) / 230)) ** 2
 export const hour = (p: Port) => (18 + (p.clock * 12) / 230) % 24
 export const relays = [4, 5, 6, ...pumps]
-export const cells = (p: Port) => 2 + p.reserve - countBits(p.power) - (p.escort >= 0 ? 1 : 0)
+export const cells = (p: Port) =>
+  2 + p.reserve - countBits(p.power) - (p.escort >= 0 ? 1 : 0) - Number(p.radio.loadUntil > p.clock)
 export const jobs = [
   [8, 4, 11],
   [10, 2, 13],
@@ -308,7 +339,7 @@ export class Tide {
       }
     }
     if (this.inWater && this.swell > 0.58) {
-      p.integrity -= dt * 16
+      p.integrity -= dt * (p.keepsakes & 8 ? 8 : 16)
       this.flash = 0.22
       this.damage = 5
       if (p.integrity <= 0) {
@@ -358,6 +389,7 @@ export class Tide {
     return !sites[id].secret || bit(this.p.known, id) || dist(this.p, sites[id]) < 8
   }
   nearest() {
+    if (this.p.room) return -1
     let best = 3.45,
       index = -1
     sites.forEach((s, i) => {
@@ -383,6 +415,7 @@ export class Tide {
     this.crew.xp += xp
   }
   ride() {
+    if (this.p.room) return
     if (this.p.escort >= 0 || this.p.out >= 0) {
       this.waiting = !this.waiting
       this.inform(
@@ -414,6 +447,7 @@ export class Tide {
       (id === 4 && this.crew.relations[3] === 3)
     )
       return
+    p.wired |= 1 << id
     p.power ^= 1 << id
     this.inform(
       this.active(id)
@@ -472,7 +506,7 @@ export class Tide {
     if (id > 2) p.reserve++
   }
   deliveryTime(job: number) {
-    return [51, 48, 38][job] + (this.crew.relations[2] === 3 ? 8 : 0)
+    return [51, 48, 38][job] + (this.crew.relations[2] === 3 ? 8 : 0) + (this.p.keepsakes & 4 ? 5 : 0)
   }
   delivery(job: number) {
     const p = this.p
@@ -491,7 +525,8 @@ export class Tide {
   }
   stroll(id: number) {
     const p = this.p
-    if (p.out >= 0 || p.below || p.escort >= 0 || p.job >= 0 || this.crew.hero === id || bit(p.memories, id)) return
+    if (p.room || p.out >= 0 || p.below || p.escort >= 0 || p.job >= 0 || this.crew.hero === id || bit(p.memories, id))
+      return
     p.out = id
     p.ride = false
     p.van = [pt(p.x, p.z)]
@@ -527,6 +562,7 @@ export class Tide {
     return 8 - this.crew.gear[1] * 0.6 - Number(this.crew.relations[5] === 3) * 1.5
   }
   pulse() {
+    if (this.p.room) return
     if (this.cooldown > 0) return
     this.cooldown = this.pulsePeriod
     this.scan = 0.75
@@ -554,6 +590,10 @@ export class Tide {
     this.scan = Math.max(0, this.scan - dt)
     this.flash = Math.max(0, this.flash - dt)
     this.grace = Math.max(0, this.grace - dt)
+    if (p.room) {
+      roomStep(this, dt, input)
+      return
+    }
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
     if (this.sprint) {
@@ -647,6 +687,7 @@ export class Tide {
     if (!p.below) for (let i = 14; i < 19; i++) if (dist(sites[i], p) < (this.scan > 0 ? 24 : 7)) p.known |= 1 << i
     this.damage = Math.max(0, this.damage - dt)
     if (!this.damage) p.integrity = Math.min(100, p.integrity + dt * (p.escort >= 0 ? 1 : 3))
+    radioTick(this, dt)
     if (p.below) this.underground(dt)
     else for (const g of this.guards) this.watch(g, dt)
   }

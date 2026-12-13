@@ -1,9 +1,17 @@
+import { memoryPhoto } from './port-machine'
+import { changeRoom, labels } from './port-indoors'
+import { propsFor } from './port-theatre'
+import { floorGuide } from './port-room-map'
+import { readout, dial, handBook, recPanel } from './port-receiver'
+import { listen, radioToggle, tune, radioObjective } from './port-probe'
+import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
 import { contacts } from './story'
 import { eventFor } from './port-stories'
 import { streetAudio } from './port-audio'
 import { waterTip, subwayLabel } from './port-underground'
 import './world.css'
+import './port-story.css'
 import { $, activate, btn, fx, lang, say, t, portrait } from './ui'
 import { tape, save } from './profile'
 import { dist, district, names, sites, clamp, tone, pt } from './port'
@@ -27,11 +35,12 @@ import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
 export type Exit = 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
-type Page = 'map' | 'guide' | 'talk' | 'broadcast' | ''
+type Page = 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
 let enabled = false,
   ready = false,
   loading = false
 let view: View, canvas: HTMLCanvasElement
+let take: Take | undefined
 let scene: Page = '',
   near = -1,
   site = -1,
@@ -48,6 +57,9 @@ function air() {
   const box = $('#pr-air')
   const now = p.clock
   if (
+    p.room ||
+    (!p.below && p.radio.on) ||
+    things.nearby() ||
     expires > now ||
     near >= 0 ||
     game.flash > 0 ||
@@ -69,7 +81,10 @@ function air() {
     }
   }
   const cue = transmission
-  box.hidden = !cue || now > cueUntil
+  box.hidden =
+    !cue ||
+    now > cueUntil ||
+    (cue.id === 30 && (p.room !== 0 || p.ride || p.out >= 0 || p.escort >= 0 || p.job >= 0 || !!(p.entered & 1)))
   if (cue && !box.hidden && box.dataset.cue !== cue.id + lang) {
     box.dataset.cue = cue.id + lang
     box.innerHTML =
@@ -78,7 +93,9 @@ function air() {
       contacts[cue.person][0][lang] +
       '　/　89.9</small><span>' +
       cue.line[lang] +
-      '</span></div>'
+      '</span>' +
+      (cue.id === 30 ? btn('trace', t('Путь в студию', 'Weg zum Studio', 'Route to studio'), 'pr-trace') : '') +
+      '</div>'
   }
 }
 const pressed = new Set<string>()
@@ -91,6 +108,7 @@ const game = new Tide(readPort(), tape, (n) => {
   say(n.message[lang])
 })
 const p = game.p
+const things = propsFor(game)
 let leave: (exit: Exit, i?: number) => void
 export function checkpoint() {
   if (!enabled) return
@@ -105,6 +123,7 @@ export function checkpoint() {
 export function quitPort() {
   checkpoint()
   enabled = false
+  take = undefined
   resetInput()
   streetAudio(undefined)
 }
@@ -167,6 +186,7 @@ export function portMarkup() {
  <div class="pr-goal"><span id="pr-next" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 23 22 12 16 1 22Z"/></svg></span><div id="pr-hint"></div><div id="pr-tip"></div></div>
  <button data-port="map" class="pr-radar" aria-label="${mapLabel()}"><canvas id="pr-mini" width="300" height="300"></canvas><span>M　 /　 ${mapLabel()}</span></button>
  <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
+ ${recPanel()}
  <div class="pr-use" hidden>${button('interact', 'E', '')}</div>
  <div id="pr-speed" hidden><i id="pr-velocity"></i> <small>${t('км/ч', 'km/h', 'km/h')}</small></div>
  <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
@@ -179,8 +199,9 @@ export function portMarkup() {
  <div id="pr-dialog" hidden></div></section>`
 }
 function message() {
-  if (scene === 'map') return mapTitle(game)
+  if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
   if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
+  if (p.room) return sites[p.room].name[lang]
   return p.clock < 8
     ? t(
         'Три укрытия. Сорок два человека. Веди их к автобусу.',
@@ -195,6 +216,17 @@ export function mountPort(onExit: typeof leave) {
   resetInput()
   const root = $('#port')
   root.addEventListener('pointerdown', drag)
+  const frequency = $<HTMLInputElement>('#pr-frequency')
+  frequency.oninput = () => {
+    if (scene || p.room || p.below) return
+    activate()
+    tune(game, Number(frequency.value) - p.radio.freq)
+    dial(game)
+  }
+  frequency.onchange = () => {
+    say(readout(p.radio))
+    checkpoint()
+  }
   root.addEventListener('click', (e) => {
     const el = (e.target as Element).closest<HTMLElement>('[data-port]')
     if (el) {
@@ -282,7 +314,8 @@ function drag(e: PointerEvent) {
       $('#pr-stick i').style.transform = 'translate(' + stick.x * r * 0.57 + 'px,' + stick.z * r * 0.57 + 'px)'
     } else if (!action) {
       game.cameraFree = 0.9
-      p.bearing -= (ev.clientX - x) * 0.006
+      if (p.room) p.ra -= (ev.clientX - x) * 0.006
+      else p.bearing -= (ev.clientX - x) * 0.006
       pitch = clamp(pitch - (ev.clientY - y) * 0.003, -0.2, 0.69)
       x = ev.clientX
       y = ev.clientY
@@ -303,6 +336,7 @@ function drag(e: PointerEvent) {
   move(e)
 }
 function mapHtml() {
+  if (p.room) return floorGuide(game)
   return `<div class="pr-atlas"><div class="pr-map">
  <h2>${mapLabel()}　/　89.9</h2>${stats(game)}
  <canvas id="pr-big" width="804" height="700"></canvas>
@@ -316,12 +350,17 @@ function mapHtml() {
      ? btn('pcancel', t('Прервать задание', 'Auftrag abbrechen', 'Abort job'))
      : ''
  }
+ <button type="button" class="pr-wave-log" data-action="manual"><span>FM　89.9 <b>${
+   radioObjective(p.radio)[lang]
+ }</b></span></button>
  ${directory(game)}
  </div></div>`
 }
 function modal(next: Page, speak = true) {
   scene = next
   resetInput()
+  take = undefined
+  $('#port').classList.remove('pr-take')
   if (scene) streetAudio(undefined)
   const el = $('#pr-dialog')
   el.hidden = !scene
@@ -337,6 +376,10 @@ function modal(next: Page, speak = true) {
       )}${
         scene === 'map'
           ? mapHtml()
+          : scene === 'manual'
+          ? handBook(game)
+          : scene === 'inspect'
+          ? things.card()
           : scene === 'talk'
           ? atSite(game, site)
           : scene === 'broadcast'
@@ -348,6 +391,7 @@ function modal(next: Page, speak = true) {
     const map = $<HTMLCanvasElement>('#pr-big')
     chart(map.getContext('2d')!, game, 'city')
     map.onclick = (e) => {
+      if (p.room) return
       if (p.out >= 0 || p.job >= 0 || p.train >= 0) return
       const r = map.getBoundingClientRect(),
         size = p.below ? 128 : 202,
@@ -363,10 +407,27 @@ function modal(next: Page, speak = true) {
     el.scrollTop = 0
     $('.pr-sheet').scrollTop = 0
   }
+  if ($('#pr-dialog [data-script]')) {
+    $('#port').classList.add('pr-take')
+    take = things.script(site, scene === 'inspect')
+    if (take?.object === 'picture' && !(p.keepsakes & 1)) el.prepend(memoryPhoto())
+    if (view && take) repaint()
+  }
   if (speak) say(message())
   checkpoint()
 }
 function interact() {
+  const prop = things.interact()
+  if (prop === 'outside') {
+    pitch = 0
+    modal('', false)
+    refresh()
+    return
+  }
+  if (prop === 'inspect') {
+    modal('inspect')
+    return
+  }
   const i = game.nearest()
   if (i < 0) {
     modal('map')
@@ -377,6 +438,7 @@ function interact() {
 }
 export function portBack() {
   if (scene) modal('')
+  else if (p.room) command('outside')
   else leave('home')
 }
 export function portAction(raw: string, label: string) {
@@ -384,6 +446,10 @@ export function portAction(raw: string, label: string) {
   if (
     [
       'closeport',
+      'manual',
+      'outside',
+      'inside',
+      'trace',
       'rally',
       'stairs',
       'pcancel',
@@ -398,7 +464,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(date|way|job|cast|train|memory)\d+$/.test(raw)
+    /^(pick|date|way|job|cast|train|memory)\d+$/.test(raw)
   ) {
     command(raw, label)
     return true
@@ -410,9 +476,53 @@ function command(raw: string, label = '') {
     i = Number(raw.slice(act.length))
   if (act !== 'sprint') fx('select')
   switch (act) {
+    case 'trace':
+      if (p.room || p.out >= 0 || p.job >= 0 || p.escort >= 0 || p.train >= 0) return
+      cueUntil = 0
+      p.target = p.radio.bus && !p.radio.relay ? 9 : 7
+      modal('', false)
+      refresh()
+      say(sites[p.target].name[lang])
+      return
+    case 'manual':
+      modal('manual')
+      return
+    case 'receiver':
+      if (p.below || p.room) return
+      radioToggle(game)
+      break
+    case 'dialdown':
+    case 'dialup':
+      if (p.below || p.room) return
+      tune(game, act === 'dialup' ? 1 : -1)
+      say(readout(p.radio))
+      break
+    case 'measure':
+    case 'ping':
+      if (p.below || p.room) return
+      if (!p.radio.on) radioToggle(game)
+      else listen(game, act === 'ping')
+      break
+    case 'inside':
+      if ((site === 7 || site === 9) && changeRoom(game, site)) {
+        pitch = 0
+        modal('', false)
+        refresh()
+      }
+      return
+    case 'outside':
+      if (p.room && changeRoom(game, 0)) {
+        pitch = 0
+        modal('', false)
+        refresh()
+      }
+      return
+    case 'pick':
+      if (scene === 'inspect' && things.choose(i)) modal('inspect')
+      return
     case 'closeport':
       modal('', false)
-      say(closeLabel())
+      say(p.room ? t('Отойти', 'Zurücktreten', 'Step back') : closeLabel())
       return
     case 'map':
       modal(scene === 'map' ? '' : 'map')
@@ -422,11 +532,19 @@ function command(raw: string, label = '') {
       modal(scene === 'guide' ? '' : 'guide')
       return
     case 'mount':
+      if (p.room) {
+        command('outside')
+        return
+      }
       game.ride()
       break
     case 'sprint':
       return
     case 'pulse':
+      if (p.room) {
+        modal('manual')
+        return
+      }
       game.pulse()
       break
     case 'interact':
@@ -508,15 +626,40 @@ function command(raw: string, label = '') {
   refresh()
   checkpoint()
 }
-const bindings: Record<string, string> = { KeyE: 'interact', KeyM: 'map', KeyB: 'mount', KeyH: 'guide', Space: 'pulse' }
+const bindings: Record<string, string> = {
+  KeyT: 'receiver',
+  KeyF: 'measure',
+  KeyV: 'ping',
+  KeyZ: 'dialdown',
+  KeyX: 'dialup',
+  KeyE: 'interact',
+  KeyM: 'map',
+  KeyB: 'mount',
+  KeyH: 'guide',
+  Space: 'pulse',
+}
 function key(e: KeyboardEvent) {
   if (!enabled || e.altKey || e.metaKey || e.ctrlKey) return
   const code = e.code
+  if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
+  if (scene === 'inspect' && /^(Digit|Numpad)[1-9]$/.test(code)) {
+    e.preventDefault()
+    if (!e.repeat && e.type === 'keydown') {
+      const selection = document.querySelector<HTMLButtonElement>(
+        '[data-action=pick' + (Number(code.slice(-1)) - 1) + ']'
+      )
+      if (selection) {
+        activate()
+        selection.click()
+      }
+    }
+    return
+  }
   if (scene && code !== 'KeyM' && code !== 'KeyH' && code !== 'KeyE') return
   if (!bindings[code] && !/^(Key[WASDQR]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(code)) return
   e.preventDefault()
   if (e.type === 'keyup') pressed.delete(code)
-  else if (!e.repeat) {
+  else if (!e.repeat || code === 'KeyZ' || code === 'KeyX') {
     activate()
     if (bindings[code]) {
       if (scene && code === 'KeyE') modal('')
@@ -549,13 +692,42 @@ function pad() {
       padButtons = keys
       const axis = (i: number) => (Math.abs(pad.axes[i]) > 0.17 ? pad.axes[i] : 0)
       if (scene) {
-        const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.pr-sheet button:enabled'))
+        // The small × is for a pointer. On a controller B closes the sheet,
+        // A selects the primary action and the D-pad moves between options.
+        const buttons = Array.from(
+          document.querySelectorAll<HTMLButtonElement>('.pr-sheet button:enabled:not(.pr-close)')
+        )
         const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
         if (now & 2) modal('')
         else if (now & 1) buttons[Math.max(idx, 0)]?.click()
-        else if (now & 12288) buttons[(idx + (now & 8192 ? 1 : buttons.length - 1)) % buttons.length]?.focus()
+        else if (now & 61440 && buttons.length) {
+          const down = now & (8192 | 32768)
+          const next = down ? idx + 1 : idx < 0 ? buttons.length - 1 : idx + buttons.length - 1
+          buttons[next % buttons.length].focus()
+        } else if (Math.abs(axis(3)) > 0.2) {
+          $('.pr-sheet').scrollTop += axis(3) * 10
+        }
       } else {
-        const act = now & 1 ? 'interact' : now & 2 ? 'pulse' : now & 4 ? 'mount' : now & 512 ? 'map' : ''
+        const act =
+          now & 8
+            ? 'receiver'
+            : p.radio.on && !p.below && !p.room && now & 61440
+            ? now & 4096
+              ? 'measure'
+              : now & 8192
+              ? 'ping'
+              : now & 16384
+              ? 'dialdown'
+              : 'dialup'
+            : now & 1
+            ? 'interact'
+            : now & 2
+            ? 'pulse'
+            : now & 4
+            ? 'mount'
+            : now & 512
+            ? 'map'
+            : ''
         if (act) command(act)
       }
       return { x: axis(0), z: axis(1), turn: axis(2), look: axis(3), sprint: !!(keys & 32) }
@@ -566,7 +738,15 @@ function pad() {
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
   const controller = pad()
-  if (!enabled || scene) return
+  if (!enabled) return
+  if (scene) {
+    if (take && view) {
+      take.dt = clamp(elapsed / 1000, 0.001, 0.12)
+      take.elapsed += take.dt
+      repaint()
+    }
+    return
+  }
   const held = (...keys: string[]) => keys.some((k) => pressed.has(k))
   const input = {
     x: Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')) + stick.x + controller.x,
@@ -575,7 +755,9 @@ export function runPort(elapsed: number) {
   }
   if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
   pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
-  p.bearing += (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
+  const angle = (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
+  if (p.room) p.ra += angle
+  else p.bearing += angle
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
   if (regroup !== -1) {
     if ((p.escort < 0 && p.out < 0) || game.waiting || dist(p, sites[regroup]) > 3.4) regroup = -1
@@ -598,7 +780,11 @@ function repaint() {
     glassCanvas.width = w
     glassCanvas.height = h
   }
-  view?.draw(game, pitch, w, h)
+  view?.draw(game, pitch, w, h, take)
+  if (take && view) {
+    glassCanvas.getContext('2d')!.clearRect(0, 0, w, h)
+    return
+  }
   glass(glassCanvas.getContext('2d')!, game, view, w, h)
   if (p.clock - display > 0.075 || display === 0 || p.clock < display || game.nearest() !== near) refresh()
 }
@@ -614,7 +800,9 @@ function refresh() {
     '#pr-clock',
     String(Math.floor(time)).padStart(2, '0') + ':' + String(Math.floor((time % 1) * 60)).padStart(2, '0')
   )
-  set('#pr-district', p.below ? subwayLabel() : names[district(p)][lang])
+  dial(game)
+  $('#port').classList.toggle('pr-interior', !!p.room)
+  set('#pr-district', p.room ? sites[p.room].name[lang] : p.below ? subwayLabel() : names[district(p)][lang])
   set('#pr-relief', rescued(p) + '/42')
   set('#pr-stock', String(cells(p)))
   set('#pr-sound', echoCount(game) + '/3')
@@ -668,18 +856,37 @@ function refresh() {
         : p.escort >= 0
         ? ' · ✚ ' + Math.ceil(game.range) + ' m'
         : '')
+  if (p.room) {
+    set(
+      '#pr-hint',
+      matchMedia('(pointer:coarse)').matches
+        ? t('План на радаре', 'Plan im Radar', 'Tap radar for plan')
+        : t('Осмотр · E', 'Untersuchen · E', 'Examine · E')
+    )
+    tip =
+      p.room === 7 && !p.radio.bus && !(p.radio.clues & 4)
+        ? labels.tape[lang]
+        : p.room === 9 && !p.radio.relay && !(p.radio.clues & 32)
+        ? labels.ticket[lang]
+        : radioObjective(p.radio)[lang]
+  }
   set('#pr-tip', tip)
   $('[data-port=mount]').hidden = p.below && p.escort < 0
   near = game.nearest()
-  $('.pr-use').hidden = near < 0
-  if (near >= 0) set('.pr-use span', sites[near].name[lang])
-  set('[data-port=mount] span', mount())
-  const cooling = game.cooldown > 0.01
-  set('[data-port=pulse] span', cooling ? game.cooldown.toFixed(1) + ' s' : pulse())
+  const prop = things.nearby()
+  $('.pr-use').hidden = !prop && near < 0
+  if (prop) set('.pr-use span', prop.label)
+  else if (near >= 0) set('.pr-use span', sites[near].name[lang])
+  set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
+  const cooling = !p.room && game.cooldown > 0.01
+  set(
+    '[data-port=pulse] span',
+    p.room ? t('Эфир', 'Funk', 'Radio') : cooling ? game.cooldown.toFixed(1) + ' s' : pulse()
+  )
   const pulseButton = $('[data-port=pulse]')
   pulseButton.classList.toggle('cooling', cooling)
   pulseButton.style.setProperty('--charge', Math.max(0, 100 - (game.cooldown * 100) / game.pulsePeriod) + '%')
-  const threat = !p.below && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
+  const threat = !p.below && !p.room && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
   const msg =
     expires > p.clock && notice
       ? notice.message[lang]

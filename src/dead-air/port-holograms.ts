@@ -181,7 +181,9 @@ export function guideLights() {
   mesh.layers.set(2)
   const local = new T.Matrix4(),
     tint = new T.Color()
-  return (g: Tide, scene: T.Scene, reduced: boolean) => {
+  return (g: Tide, scene: T.Scene, reduced: boolean,hidden=false) => {
+    mesh.visible=!hidden
+    if(hidden)return
     if (mesh.parent !== scene) scene.add(mesh)
     mesh.count = 0
     const path = directions(g)

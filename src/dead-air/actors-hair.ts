@@ -412,3 +412,264 @@ export function crewCut(g: Pattern) {
   )
   g.gem(0xffbf4b, [0, 9.31, -14.82], 0.66)
 }
+
+// A long fringe for the radio host, a tied high ponytail for Sol, and a
+// swept silver mane framing Grom's steel jaw. Break the light into uneven
+// ribbons across the crown, then leave unbroken dark areas around the eyes.
+export function studioCut(g: Pattern, id: number, hair: Bone) {
+  const host = id === 8,
+    sol = id === 6,
+    grey = id === 7
+  const root = host ? 0x15122c : sol ? 0x88789f : 0x54475a
+  const base = host ? 0x241933 : sol ? 0xd4cbee : 0x8c7c88
+  const shine = host ? 0x564071 : sol ? 0xf9eafd : 0xc2abb0
+  const flash = host ? 0xb47cba : sol ? 0xfffef3 : 0xf6d8c6
+  const width = grey ? 1.06 : 1
+  g.rim = 0.86
+  g.loft(
+    root,
+    [
+      [4.8, 9 * width, 6, -6.8],
+      [12, 12.4 * width, 8.48, -5.7],
+      [18.5, 12.9 * width, 10.8, -3.4],
+      [23, 13.2 * width, 13.4, -0.74],
+      [27.2, 11.44, 12.11],
+      [30, 7.3, 7.66],
+      [30.76, 3, 3],
+    ],
+    20
+  )
+  if (sol) {
+    for (let i = -6; i <= 6; i++) {
+      const a = i * 0.243,
+        x = Math.sin(a),
+        z = Math.cos(a)
+      const points: V[] = [
+        [x * 9.5, 15 + z * 4.92, z * 9.43],
+        [x * 13.97, 22.26 + z * 0.51, z * 13.2],
+        [x * 12.7, 30.2, z * 8.6],
+        [x * 8, 32.4, -3],
+        [x * 5, 28, -13],
+      ]
+      g.lock(i % 4 ? base : shine, points, [1.34, 2.52, 3.47, 2.76, 0.59], [x, 0.44, z], 0.71)
+      g.lock(
+        i % 3 === 0 ? root : flash,
+        [
+          [x * 15.3, 20.56, z * 14.43],
+          [x * 15.2, 27.7, z * 13.91],
+          [x * 13.1, 32.49, z * 6.9],
+          [x * 7.6, 33.77, -4.6],
+        ],
+        [0.05, 0.51, 0.36, 0.04],
+        [x, 0.44, z],
+        0.55
+      )
+    }
+    for (const s of sides) {
+      g.lock(
+        shine,
+        [
+          [s * 6, 33, -7],
+          [s * 7, 31, 9.3],
+          [s * 7, 26.8, 14.4],
+          [s * 5.3, 19.5, 13.41],
+        ],
+        [2.67, 2.56, 1.76, 0.04],
+        [s * 0.41, 0.4, 1],
+        0.73
+      )
+      g.lock(
+        base,
+        [
+          [s * 11, 24.3, 7.3],
+          [s * 13, 19.8, 6.1],
+          [s * 13.1, 12.6, 3.53],
+          [s * 10.4, 8.38, 4.59],
+        ],
+        [1.68, 1.91, 1.67, 0.04],
+        [s, 0.1, 0.4]
+      )
+    }
+    g.lock(
+      base,
+      [
+        [-8.2, 30, -5],
+        [-5, 32, 8.7],
+        [-2, 27, 15],
+        [0.3, 22.83, 15.46],
+        [1.1, 17.4, 16.3],
+      ],
+      [1.7, 2.64, 1.83, 0.81, 0.04],
+      [0.06, 0.2, 1],
+      0.69
+    )
+    g.gem(ink, [0, 27, -13], 7.3, 6.31, 6.78)
+    g.line(
+      silver,
+      [
+        [-6.3, 27, -9],
+        [0, 32.85, -13],
+        [6.3, 27, -9],
+      ],
+      1.37
+    )
+    g.at(hair)
+    for (let j = -4; j <= 4; j++) {
+      const bend = Math.sin(j * 13.82)
+      const curve: V[] = [
+        [0, 0, 0],
+        [j * 1.04, 3, -8],
+        [j * 1.89, -5.8, -15.73],
+        [j * 2.6, -24 + 2 * bend, -20.4],
+        [j * 2.63 + 5.33, -39, -23.4],
+        [j * 2 - 4, -58 + bend * 6, -27.1],
+      ]
+      g.lock(j % 4 === 0 ? shine : base, curve, [3, 3.4, 4.71, 4.6, 3.37, 0.11])
+      g.lock(
+        j % 2 ? root : shine,
+        curve.map(([x, y, z]) => [x - 0.64, y + 0.69, z - 3.54]),
+        [0.06, 0.54, 1.02, 0.52, 0.33, 0.06],
+        [0, 0, 1],
+        0.65
+      )
+    }
+    return
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i * tau) / 16,
+      x = Math.sin(a),
+      z = Math.cos(a)
+    const toss = Math.sin(i * 12.25)
+    const high = 30.5 + toss * (grey ? 2.16 : 0.79)
+    const normal: V = [x, 0.51, z]
+    const path: V[] = [
+      [2.3, 30.2, -1],
+      [x * 7 + 1, high, z * 7],
+      [x * 12.6, 26 + toss, z * 12.51],
+      [x * 14.83, 20 + toss, z * 14.84],
+      [x * 13.73 + 1.11, 14 + Math.max(0, z) * 6, z * 13.32],
+    ]
+    g.lock(i % 3 === 0 ? root : base, path, [2.1, 4.1, 4.16, 3.53, 0.08], normal, 0.63)
+    g.lock(
+      shine,
+      [
+        [x * 6.3, high + 2.42, z * 6.8],
+        [x * 12.6, high + 0.11, z * 12.6],
+        [x * 15.36, 26.7, z * 15.36],
+        [x * 16.31, 21.8 + toss, z * 16.3],
+      ],
+      [0.03, 0.82, 0.59, 0.03],
+      normal,
+      0.37
+    )
+    g.line(
+      flash,
+      [
+        [x * 11.8 + 0.55, high + 0.68, z * 11.8],
+        [x * 14.2 + 0.63, 28.76 + toss, z * 14.2],
+        [x * 14.7 + 0.61, 27.7 + toss, z * 14.7],
+      ],
+      [0.06, 0.31, 0.06],
+      normal,
+      0.52
+    )
+  }
+  // Individually tapered bangs curve under Nika's red aviators.
+  for (let i = -6; i <= 6; i++) {
+    const x = i * 1.98
+    const toss = Math.sin(i * 8.29 + 0.26)
+    const y = grey ? 18.83 + 1.2 * toss : 16.61 + 1.78 * toss
+    const z = 15.12 - x * x * 0.038
+    const offset = grey ? toss * 2.9 : -1.22 + toss * 1.76
+    const shape: V[] = [
+      [x * 0.57, 31, 5.1],
+      [x - 1.6, 28.5 + toss, z - 3.21],
+      [x, 23.2 + toss, z],
+      [x + 0.61 * offset, y + 2.74, z + 0.37],
+      [x + offset, y, z - 0.43],
+    ]
+    g.lock(i % 5 ? base : root, shape, [2.37, 2.61, 2.16, 1.3, 0.04], [x * 0.051, 0.06, 1], 0.61)
+    g.lock(
+      i % 3 ? shine : root,
+      [
+        [x - 0.78, 29.3, z - 1.3],
+        [x - 0.29, 24.4, z + 1.12],
+        [x + 0.54 * offset - 0.19, y + 1.86, z + 1.09],
+        [x + offset + 0.22, y - 0.71, z - 0.12],
+      ],
+      [0.16, 0.47, 0.23, 0.03]
+    )
+  }
+  for (const s of sides) {
+    for (let k = 0; k < 4; k++) {
+      const f = k * 0.33
+      const end = grey ? 8.21 + f * 6.3 : 5.82 - f * 11.6
+      const path: V[] = [
+        [s * 9, 28.17, 7.16],
+        [s * (13.43 + f * 1.8), 22.46, 10.2 - f * 7.68],
+        [s * (14.84 + f), 15.73, 9.27 - f * 8.42],
+        [s * (12.6 + f * 1.76), 10.85 - f * 3.1, 8.94 - f * 8.61],
+        [s * (9.99 + f * 4.91), end, 9.08 - f * 9.41],
+      ]
+      g.lock(k % 3 ? base : root, path, [1.45, 3.41, 2.65, 1.25, 0.04], [s, 0.1, 0.7], 0.71)
+      g.lock(
+        shine,
+        path.map(([x, y, z]) => [x + 1.2 * s, y + 0.26, z + 0.93]),
+        [0.07, 0.59, 0.42, 0.26, 0.02],
+        [s, 0.09, 0.69],
+        0.61
+      )
+    }
+    if (host) {
+      g.gem(silver, [s * 12.9, 10.67, 4.8], 1.13, 1.33, 0.81)
+      g.line(
+        pearl,
+        [
+          [s * 12.9, 10.67, 4.8],
+          [s * 13.23, 7.31, 5.22],
+          [s * 12.34, 3.73, 5.61],
+        ],
+        0.23
+      )
+      g.gem(0xd82442, [s * 12.34, 3.73, 5.61], 0.71, 1.78, 0.76)
+    }
+  }
+  g.at(hair)
+  for (let i = -7; i <= 7; i++) {
+    const angle = i * 0.248,
+      x = Math.sin(angle),
+      z = -Math.cos(angle)
+    const wave = Math.sin(i * 2.37)
+    const length = (host ? -50 : -17.13) + wave * (host ? 7.2 : 3.52)
+    const shift = host ? wave * 3.4 : wave * 2.61
+    const normal: V = [x, 0, z]
+    const path: V[] = [
+      [x * 10, 8, z * 10 + 3],
+      [x * 14, 2, z * 14 + 2.8],
+      [x * 15.6 + shift * 0.16, -6, z * 15 + 2.3],
+      [x * 14 + shift, length * 0.54, z * 16.51 - 2],
+      [x * 18 + shift, length * 0.82, z * 17 - 6],
+      [x * 21 + shift * 0.6, length, z * 19.1 - (host ? 9 : 2)],
+    ]
+    g.lock(i % 3 ? base : root, path, [2.3, 4.21, 4.61, 4.03, 3.1, 0.07], normal, 0.79)
+    g.lock(
+      i % 3 === 0 ? shine : root,
+      path.map(([px, py, pz]) => [px + 3.45 * x, py, pz + 3.45 * z]),
+      [0.03, 0.64, 0.97, 0.48, 0.31, 0.02],
+      normal,
+      0.5
+    )
+    g.lock(
+      base,
+      [
+        [x * 11.91, 4, z * 13.57 + 3],
+        [x * 16.4 + shift * 0.32, -3, z * 17.62 + 2.6],
+        [x * 17.1 + shift, length * 0.49, z * 18.31 - 2],
+        [x * 23.8 + shift, length * 0.76, z * 21.22 - (host ? 6 : 1)],
+      ],
+      [1.27, 2.23, 1.41, 0.03],
+      normal,
+      0.74
+    )
+  }
+}

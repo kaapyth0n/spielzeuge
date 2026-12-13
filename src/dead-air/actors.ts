@@ -1,11 +1,13 @@
+import { features, handJoints } from './actors-expression'
 import { Bone, BufferGeometry, Group, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three'
 import { belt, boot, calf, costume, forearm, glove, sleeve, thigh } from './actors-costume'
 import { fabrics, streetCoat, streetHair, streetLimbs } from './actors-residents'
-import { cast, sculptHead } from './actors-head'
+import { cast, sculptHead, isGuard } from './actors-head'
 import { Pattern, celMaterial, sides, tau } from './actors-mesh'
 import type { Pose } from './street-sprites'
 import { performanceRig, type ActorMotion } from './actors-motion'
 export type { ActorMotion } from './actors-motion'
+export type { ActorMood, ActorPerformance } from './actors-performance'
 
 // Geometry and shader are shared across clones. Skeletons and clocks belong
 // to the individual actor. A full rig occupies one draw call.
@@ -94,16 +96,18 @@ function humanoid(id: number, look?: number) {
   const pupils = joint(eyes, 0, 0, 0)
   const ends = joint(locks, 0, -8, -9)
   const ribbon = joint(pelvis, -15.4, 0, -11.5)
+  const face = look === undefined && !isGuard(id) ? features(head, joint) : undefined
   const limbs = sides.map((s) => {
     const shoulder = joint(chest, s * (19.8 + big * 5), 30, 0)
     const elbow = joint(shoulder, 0, -28, 0)
     const wrist = joint(elbow, 0, -23.2, 0)
     const fingers = joint(wrist, 0, -6.68, 0)
+    const hand = face ? handJoints(s, wrist, fingers, big ? 1.14 : 1, joint) : undefined
     const hip = joint(pelvis, s * (9 + big * 1.2), -2, 0)
     const knee = joint(hip, 0, -41, 0)
     const ankle = joint(knee, 0, -42, 0)
     ankle.name = s < 0 ? 'Left boot' : 'Right boot'
-    return { s, shoulder, elbow, wrist, fingers, hip, knee, ankle }
+    return { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle }
   })
 
   head.name = 'Gaze'
@@ -134,15 +138,15 @@ function humanoid(id: number, look?: number) {
       g.at(chest)
       streetCoat(g, id, look)
     }
-    sculptHead(g, id, head, locks, eyes, pupils)
+    sculptHead(g, id, head, locks, eyes, pupils, face)
     if (look !== undefined) streetHair(g, id, look, locks)
-    for (const { s, shoulder, elbow, wrist, fingers, hip, knee, ankle } of limbs) {
+    for (const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } of limbs) {
       if (look === undefined) {
         g.at(shoulder)
         sleeve(g, id, s)
         g.at(elbow)
         forearm(g, id, s)
-        glove(g, id, s, wrist, fingers)
+        glove(g, id, s, wrist, fingers, hand)
         g.at(hip)
         thigh(g, id, s)
         g.at(knee)
@@ -169,18 +173,24 @@ function humanoid(id: number, look?: number) {
   const mesh = new SkinnedMesh(geometry, material)
   mesh.add(pelvis)
   mesh.bind(new Skeleton(bones))
+  if (face) face.lashes.scale.y = 0.001
   mesh.boundingSphere = new Sphere(new Vector3(0, 93, 0), 158)
   mesh.scale.setScalar(0.01)
   root.add(mesh)
 
-  const live = performanceRig({ root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs }, id, !!big)
+  const live = performanceRig({ root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs, face }, id, !!big)
   function animate(pose: Gesture, time: number, motion?: ActorMotion) {
+    if (motion?.performance && face) {
+      live('idle', time, motion)
+      return
+    }
     // The live locomotion owns all of these joints. Avoid running the arcade
     // pose sampler as well on the most common frames in the city.
     if (motion && (pose === 'walk' || pose === 'run' || pose === 'idle')) {
       live(pose, time, motion)
       return
     }
+    if (!motion) live.exit()
     pelvis.rotation.set(0, 0, 0)
     ribbon.rotation.set(0, 0, 0)
     ends.rotation.set(0, 0, 0)

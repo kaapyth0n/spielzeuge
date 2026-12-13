@@ -93,6 +93,14 @@ export function eventFor(game: Tide): Call | undefined {
     return
   }
 
+  if (fresh(30) && !(p.entered & 1) && p.out < 0 && p.escort < 0 && p.job < 0 && !p.radio.bus && !p.ride)
+    return call(
+      30,
+      nika,
+      'Вера вышла в эфир. Но я похоронила сестру три года назад. Зайди в студию. Я сохранила плёнку.',
+      'Ich habe Vera im Funk gehört. Meine Schwester ist seit drei Jahren tot. Komm ins Studio. Ich habe das Band.',
+      'Vera was on the air. I buried my sister three years ago. Come to the studio. I kept the tape.'
+    )
   if (fresh(28) && rescued(p) >= 25 && p.ending < 0)
     return call(
       28,
