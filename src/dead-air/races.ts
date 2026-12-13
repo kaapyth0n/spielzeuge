@@ -1,10 +1,36 @@
+import { roadWorks, driverPlan, launchLane, paintTrade } from './race-switch'
 import { A, B, D, L, R, U, rng, type Game, type Mode, type Setup } from './engine'
 import { drawHud, panel } from './race-art'
 import { drawDrive } from './race-drive'
 import { drawCanal } from './race-canal'
 import { drawDocks } from './race-dock'
+import {
+  branches,
+  branchStart,
+  branchFinish,
+  branchOpponent,
+  bypass,
+  carve,
+  land,
+  onWire,
+  trick,
+  type Branch,
+  type Rider,
+} from './race-branches'
 
 export interface Driver {
+  branch?: Rider
+  flight: number
+  pitch: number
+  jumpLine: number
+  contact: number
+  scrape: number
+  swing: number
+  passes: number
+  rings: number
+  cooling: number
+  chassis: number
+  call?: { type: 'ring' | 'miss' | 'jump' | 'ice' | 'duel' | 'contact' | 'tow'; until: number }
   id: number
   human: boolean
   s: number
@@ -40,6 +66,7 @@ export interface Gate {
   phase?: number
 }
 export interface Race {
+  branches?: Branch[]
   gates: Gate[]
   cars: Driver[]
   t: number
@@ -120,11 +147,21 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   const rand = rng(seed)
   const track = circuit(mode, level, rand)
   const { finish, gates, course } = track
-  const pace = side ? [1.084, 1.034, 0.998] : drive ? [1.084, 1.044, 1.026] : [1.12, 1.061, 1.035]
+  const pace = side ? [1.064, 1.021, 0.993] : drive ? [1.096, 1.079, 1.071] : [1.065, 1.039, 1.017]
   const cars = Array.from(
     { length: count + 3 },
     (_, id): Driver => ({
       id,
+      flight: 0,
+      pitch: 0,
+      jumpLine: 0,
+      contact: 0,
+      scrape: 0,
+      swing: 0,
+      passes: 0,
+      rings: 0,
+      cooling: 0,
+      chassis: count === 1 && id < 3 && setup.hero >= 0 && setup.hero < 3 ? (id + setup.hero) % 3 : id,
       human: id < count,
       s: id < count ? 0 : [23, 12, -13][id - count],
       x: [0, -0.62, 0.62][id < count ? id : (id - count + 1) % 3],
@@ -153,6 +190,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     })
   )
   const race: Race = { ...track, mode, cars, t: 0 }
+  if (drive) roadWorks(race)
+  else branches(race)
 
   function incident(p: Driver) {
     if (p.hit > 0) return
@@ -192,28 +231,26 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       if (side) {
         if (next.type === 'drone' && gap < 21) mask = D
         if (next.type === 'block' && gap < 19 + rank * 3) mask = B
-      } else if (gap < 86 - rank * 9) {
+      } else if (gap < 86 - rank * (drive ? 5 : 9)) {
         const target = gates.find((g) => g.s === next.s && g.type === 'pad')!.x
         const dx = target - p.x - 3 * p.vx
         if (Math.abs(dx) > 0.038) mask = dx > 0 ? R : L
       }
     }
     const turn = (race.t + rank * 79) % (201 + rank * 42)
-    if (turn < 55 - rank * 11 && p.heat < 86) mask |= A
-    return mask
+    if (turn < 55 - rank * (drive ? 4 : 11) && p.heat < 86) mask |= A
+    return drive ? driverPlan(race, p, rank, mask) : branchOpponent(race, p, rank, mask, next)
   }
   function ride(p: Driver, input: number) {
+    if (onWire(race, p, input)) return
     const down = !!(input & D)
     if (p.jump) {
       p.jump = Math.max(0, p.jump - (down ? 3 : 1))
       if (p.flip) p.flip--
-      if (input & U && p.jump > 13 && !p.stunt && !p.hit) {
-        p.stunt = true
-        p.flip = 25
-      }
+      trick(race, p, input & (U | L | R))
       if (!p.jump && p.stunt) {
         if (p.flip) incident(p)
-        else bonus(p, 'stunt', 18, 21)
+        else land(p, bonus)
         p.stunt = false
       }
     }
@@ -232,18 +269,20 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     p.vx += (control * steering - p.vx) * (brake ? 0.44 : 0.235)
     p.x += p.vx + drift * (brake ? 0.24 : 1)
     if (drive) {
-      if (brake && steering && Math.abs(bend) > 0.00017 && steering * bend > 0 && p.v > 0.71) {
+      if (brake && !p.jumpLine && steering && Math.abs(bend) > 0.00017 && steering * bend > 0 && p.v > 0.71) {
         p.drift = Math.min(28, p.drift + 1)
       } else if (!brake) {
         if (p.drift >= 7 && !p.hit) bonus(p, 'skid', 11, 14 + Math.round(p.drift * 0.92))
         p.drift = 0
       } else p.drift = Math.max(0, p.drift - 1)
     }
+    if (!drive) carve(race, p, steering, brake, bonus)
     const shoulder = drive ? 0.81 : 0.84
     if (Math.abs(p.x) > shoulder) {
       p.x = Math.sign(p.x) * shoulder
       p.vx *= -0.5
       p.v *= 0.966
+      if (drive && !p.jumpLine) p.scrape = 8
       p.drift = 0
     }
   }
@@ -274,7 +313,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       ? drive
         ? 0.72
         : 0.62
-      : cruise + (p.boost ? 0.38 : 0) + (p.burst ? 0.26 : 0) - (p.lock ? 0.16 : 0)
+      : cruise + (p.boost ? 0.38 : 0) + (p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0) - (p.lock ? 0.16 : 0)
     p.v += (aim - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
     if (side) ride(p, input)
     else steer(p, input, brake)
@@ -283,6 +322,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
 
     for (const g of gates) {
       if (s >= g.s || p.s < g.s) continue
+      if (!drive && bypass(race, p, g)) continue
       const miss = Math.abs(gateX(g, race.t) - p.x)
       if (g.type === 'pad') {
         if (side ? jumpHeight(p) >= 0.54 : miss <= 0.26) advance(p)
@@ -295,6 +335,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       } else if (miss < 0.264) incident(p)
       else if (miss < 0.36 && !p.hit) bonus(p, 'close', 8)
     }
+    if (drive) launchLane(race, p, s, fx)
   }
   function rank() {
     for (const p of cars) p.place = 1 + cars.filter((o) => o.s > p.s).length
@@ -308,7 +349,12 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       race.t++
       for (const p of cars) {
         const wake = cars.some(
-          (o) => o.s - p.s > 4 && o.s - p.s < 26 && (side ? p.duck === o.duck && !p.jump : Math.abs(o.x - p.x) < 0.22)
+          (o) =>
+            o.s - p.s > 4 &&
+            o.s - p.s < 26 &&
+            (side
+              ? p.duck === o.duck && !p.jump && !o.jump && p.branch?.lane === o.branch?.lane
+              : Math.abs(o.x - p.x) < 0.22)
         )
         if (wake && !p.draft && !p.flash) {
           p.event = 'draft'
@@ -316,7 +362,10 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         }
         p.draft = wake
       }
+      if (!drive) branchStart(race)
       for (const p of cars) step(p, p.human ? keys[p.id] ?? 0 : opponent(p))
+      if (drive) paintTrade(race, fx)
+      else branchFinish(race, bonus, advance)
       rank()
       const team = cars.slice(0, count)
       if (team.some((p) => p.s >= finish) || race.t >= 90 * 60) {

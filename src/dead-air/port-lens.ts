@@ -33,10 +33,19 @@ uniform sampler2D nearGlow;
 uniform sampler2D farGlow;
 uniform float night;
 uniform float burst;
+uniform float velocity;
 void main() {
   vec2 uv=v-.5;
   float edge=smoothstep(.04,.57,dot(uv,uv));
   vec3 src=texture2D(frame,v).rgb;
+  if(velocity>0.){
+    vec2 ray=vec2(uv.x,uv.y-.1);
+    float arc=length(ray);
+    float f=velocity*smoothstep(.22,.62,arc);
+    vec3 speed=vec3(0.);
+    for(int i=1;i<=5;i++) speed+=texture2D(frame,v-ray*.014*f*float(i)).rgb;
+    src=mix(src,speed*.2,f*.68);
+  }
   vec3 halo=.17*texture2D(nearGlow,v).rgb+.31*texture2D(farGlow,v).rgb;
   vec3 c=src+(1.-src)*halo*vec3(1.,.79,.93)*(.70+night*.62);
   // A cyan toe and warm highlights tie together geometry and sky.
@@ -46,12 +55,12 @@ void main() {
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`
-export function lens(renderer: T.WebGLRenderer) {
+export function lens(renderer: T.WebGLRenderer, samples = 4) {
   const scene = new T.Scene(),
     flat = new T.Camera()
   const keep = new T.WebGLRenderTarget(1, 1, {
     colorSpace: T.SRGBColorSpace,
-    samples: Math.min(4, renderer.capabilities.maxSamples),
+    samples: Math.min(samples, renderer.capabilities.maxSamples),
   })
   const targets = Array.from({ length: 4 }, () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false }))
   const [detail, a, b, haze] = targets
@@ -63,6 +72,7 @@ export function lens(renderer: T.WebGLRenderer) {
     cutoff: { value: 0.67 },
     night: { value: 0 },
     burst: { value: 0 },
+    velocity: { value: 0 },
   }
   const [select, blur, grade] = [down, glow, finish].map(
     (fragmentShader) =>
@@ -84,17 +94,27 @@ export function lens(renderer: T.WebGLRenderer) {
     renderer.setRenderTarget(to)
     renderer.render(scene, flat)
   }
-  function expose(objects: T.Scene, camera: T.PerspectiveCamera, dark: number, burst: number, low: boolean) {
+  function expose(
+    objects: T.Scene,
+    camera: T.PerspectiveCamera,
+    dark: number,
+    burst: number,
+    low: boolean,
+    views = 1,
+    velocity = 0
+  ) {
     if (low) {
       renderer.render(objects, camera)
       return
     }
-    const { width: w, height: h } = renderer.domElement
+    const { width, height: h } = renderer.domElement
+    const w = Math.ceil(width / views)
     keep.setSize(w, h)
     detail.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     for (const rt of [a, b, haze]) rt.setSize(Math.ceil(w / 8), Math.ceil(h / 8))
     renderer.setRenderTarget(keep)
     renderer.render(objects, camera)
+    uniforms.velocity.value = velocity
     uniforms.night.value = dark
     uniforms.burst.value = burst
     uniforms.cutoff.value = 0.72

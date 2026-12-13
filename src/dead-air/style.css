@@ -1461,3 +1461,154 @@ iframe {
     padding: 12px;
   }
 }
+
+#game.chase,
+#preview[data-layer='webgl'] {
+  image-rendering: auto;
+}
+.card .club-switch {
+  padding: 6px 12px;
+  min-height: 28px;
+  color: var(--cyan);
+  font-size: 13px;
+}
+.stopwatch {
+  display: grid;
+  gap: 5px;
+  line-height: 1.35;
+  font-size: 14px;
+}
+.stopwatch strong {
+  color: var(--cyan);
+  font: 600 16px/1.3 'IBM Plex Mono', monospace;
+}
+.stopwatch span {
+  color: #ebdcff;
+}
+
+.has-vhs #stage {
+  display: block;
+  padding: 0;
+  background: #0a0716;
+}
+.has-vhs #footer {
+  display: none;
+}
+.vhs {
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-direction: column;
+  height: 100%;
+  width: min(155vh, 100%);
+}
+.vhs #vhs {
+  flex: 1 1 0;
+  object-fit: contain;
+  min-height: 180px;
+  image-rendering: auto;
+}
+.vhs-console {
+  background: #10091fee;
+  border-top: 2px solid #fe348f;
+  display: grid;
+  padding: 10px 12px;
+  gap: 8px;
+  width: min(940px, 100%);
+}
+.vhs-seek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vhs-seek > div {
+  position: relative;
+  flex: 1;
+  height: 32px;
+}
+.vhs-seek time {
+  font: 600 12px/1 'IBM Plex Mono', monospace;
+  color: var(--cyan);
+}
+.vhs-marks {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 3px;
+  pointer-events: none;
+}
+.vhs-marks i {
+  position: absolute;
+  width: 3px;
+  height: 7px;
+  background: #b9aadf;
+}
+.vhs-marks .pass,
+.vhs-marks .ring {
+  background: #fff28f;
+}
+.vhs-marks .lead {
+  background: var(--cyan);
+}
+.vhs-marks .hit {
+  background: #ff4064;
+}
+#vhs-seek {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  accent-color: var(--cyan);
+  background: transparent;
+}
+.vhs nav {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.vhs button {
+  width: auto;
+  min-height: 34px;
+  min-width: 46px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  flex: 1 0 auto;
+}
+.vhs button[data-action='shot'] {
+  min-width: 132px;
+}
+.vhs button[data-action='eject'] {
+  color: var(--cyan);
+}
+@media (max-width: 900px), (max-height: 550px) {
+  .vhs {
+    gap: 3px;
+  }
+  .vhs button {
+    min-width: 34px;
+    padding: 6px;
+    font-size: 12px;
+  }
+  .vhs-console {
+    gap: 2px;
+    padding: 4px 6px;
+  }
+  .vhs button[data-action='shot'] {
+    min-width: 94px;
+  }
+  .vhs-seek time {
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .vhs #vhs {
+    flex: 0 1 auto;
+  }
+}

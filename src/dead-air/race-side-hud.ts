@@ -1,0 +1,96 @@
+import { U, type Lang } from './engine'
+import type { Driver, Race } from './races'
+import { line, panel, poly, type Ctx, type Ink } from './race-art'
+
+const words = (ru: string, de: string, en: string) => ({ ru, de, en })
+const notices = {
+  wire: words('РЕЛЬС', 'SCHIENE', 'RAIL'),
+  wake: words('РУКАВ', 'NEBENARM', 'SIDE CHANNEL'),
+  gate: words('ИСКРА', 'FUNKE', 'SPARK'),
+  clear: words('ЦЕПЬ · ТУРБО', 'KETTE · TURBO', 'CHAIN · TURBO'),
+  cut: words('ВИРАЖ', 'KEHRE', 'CARVE'),
+  pass: words('ПЕРЕХВАТ +9', 'ABGEFANGEN +9', 'TAKEOVER +9'),
+  shield: words('ПРИКРЫТИЕ', 'GEBLOCKT', 'GUARDED'),
+  spray: words('СДУЛО −6', 'SOG −6', 'WAKE −6'),
+  reverse: words('ОХЛАЖДЕНИЕ', 'KÜHLUNG', 'COOLING'),
+  dive: words('КУВЫРОК', 'VORWÄRTS', 'FRONT FLIP'),
+  miss: words('РАЗРЫВ', 'ABRISS', 'BROKEN CHAIN'),
+}
+const hook = words('→ РЕЛЬС', '→ SCHIENE', '→ RAIL')
+const pass = words('A · ОБГОН', 'A · VORBEI', 'A · PASS')
+const carve = words('ОТПУСТИ B', 'B LOSLASSEN', 'RELEASE B')
+const lineUp = words('БОКОВОЙ ХОД', 'NEBENARM', 'SIDE CHANNEL')
+const defend = words('ЗАЩИТА', 'BLOCK', 'GUARD')
+const risk = words('ПОДХВАТ', 'WIND', 'DRAFT')
+const bar = '#0a0624ed',
+  gold = '#ffd77a',
+  teal = '#76fff3'
+export function branchHud(
+  c: Ctx,
+  lang: Lang,
+  race: Race,
+  p: Driver,
+  w: number,
+  h: number,
+  mx: number,
+  my: number,
+  span: number,
+  text: (word: string, x: number, y: number, n: number, tint: Ink) => void
+) {
+  const b = p.branch!
+  const q = b.lane >= 0 ? race.branches![b.lane] : undefined
+  const side = race.mode === 'side'
+  let cue = ''
+  if (q) {
+    const next = q.marks.find((m) => m.s > p.s)
+    const gap = next ? next.s - p.s : 0
+    panel(c, mx - 3, my, span + 7, 25, bar)
+    for (let j = 0; j < q.marks.length; j++) {
+      const m = q.marks[j],
+        x = mx + ((j + 0.5) * span) / q.marks.length
+      const color = m.s <= p.s ? (b.marks & (1 << j) ? teal : '#987195') : m === next ? '#fffbd9' : '#8979a0'
+      if (side) {
+        const arrow = !j ? '→' : m.key === U ? '↑' : '↓'
+        text(arrow, x - 5, my + 10, 15, color)
+      } else {
+        const px = mx + span * (0.5 + 0.45 * m.x)
+        const y = my + 15 - 5 * j
+        line(c, color, 2, px - 4, y, px, y - 3, px + 4, y)
+      }
+    }
+    if (!side) {
+      const x = mx + span * (0.5 + 0.45 * p.x)
+      poly(c, gold, x - 4, my + 18, x, my + 12, x + 4, my + 18)
+    }
+    panel(c, mx, my + 21, span, 2, '#443152')
+    panel(c, mx, my + 21, span * Math.max(0, 1 - gap / 54), 2, gold)
+  } else {
+    const next = race.branches!.find((q) => q.s > p.s && q.s - p.s < (side ? 95 : 108))
+    if (next) cue = side ? hook[lang] : lineUp[lang]
+  }
+  // Leave the playfield clear in three-player and portrait splits.
+  if (cue && h > 190 && w >= 315) {
+    const width = cue.length * 7 + 14
+    panel(c, w - width, my + 27, width, 16, bar)
+    text(cue, w - width + 7, my + 35, 11, gold)
+  }
+  if (h > 190) {
+    const target = b.draft >= 10 && b.target >= 0
+    const value =
+      b.warning && b.lane < 0
+        ? (side ? '↓ ' : 'B ') + defend[lang]
+        : b.turn >= 8
+        ? carve[lang]
+        : target
+        ? pass[lang]
+        : b.draft > 3
+        ? risk[lang]
+        : ''
+    if (value && !p.lock && !p.hit) {
+      const y = my + 24
+      panel(c, 0, y, value.length * 7 + 14, 16, bar)
+      text(value, 5, y + 8, 11, b.warning ? '#ffa989' : b.turn >= 8 || target ? gold : teal)
+    }
+  }
+  return b.note && !p.hit && !p.lock ? notices[b.sign][lang] : ''
+}

@@ -315,6 +315,20 @@ export function atSite(g: Tide, id: number) {
       : '+1 ϟ'
     option('contest', icon('pad') + tracks[s.mode][1][lang] + ' · ' + reward)
     choices += desc(tracks[s.mode][2][lang])
+    if (id === 8)
+      choices += desc(
+        bit(p.cleared, 8)
+          ? t(
+              'Приём Веги · На байке держи турбо в повороте. Выпрями руль на выходе, не сбрасывая газ.',
+              'Vegas Trick · Auf dem Bike im Bogen Turbo halten. Am Ausgang geradeaus lenken und weiter Gas geben.',
+              'Vega’s trick · Hold boost on the bike through a turn, then straighten up without lifting.'
+            )
+          : t(
+              'Подиум на шоссе откроет приём Веги для городского байка.',
+              'Ein Podestplatz schaltet Vegas Trick für das Motorrad frei.',
+              'Reach the podium to learn Vega’s corner exit on your street bike.'
+            )
+      )
   }
   if (s.actor !== undefined && s.actor !== g.crew.hero && s.actor !== p.out) {
     return spoken(g, s.actor, s.name[lang], words, stats(g) + choices)

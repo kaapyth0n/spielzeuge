@@ -22,7 +22,10 @@ import { LANG_LABEL } from '../languages'
 import { A, B, R, type Game, type Mode, type Result, type Setup } from './engine'
 import { bindControls, clearKeys, keys } from './controls'
 import { streets } from './streets'
-import { races } from './races'
+import { races, type Race } from './races'
+import { Feed } from './race-feed'
+import { Cassette } from './race-vhs'
+import { club, stamp } from './race-lap'
 import { shoot } from './shoot'
 import { quest, inspect, clue } from './quest'
 import { Wire } from './wire'
@@ -30,6 +33,7 @@ import { tape, rank, power, bonded, save } from './profile'
 import { chapters, tracks, modes, contacts, places, endings, line, type Text } from './story'
 import {
   $,
+  sound,
   icon,
   portrait,
   t,
@@ -71,6 +75,10 @@ let onlineError: Text | undefined,
   joining = false
 const wire = new Wire()
 const stage = $('#stage')
+const feed = new Feed()
+const film = new Cassette()
+let clubTrack = true
+let lastRace: Race | undefined
 const shell = $('#shell')
 let game: Game | undefined,
   preview: Game | undefined,
@@ -387,11 +395,20 @@ function arcade() {
     ${card(pla('launch', t('Играть', 'Start', 'Play')), players)}
   </section>`
 }
+function clubPick() {
+  const best = feed.lap.best
+  const label = clubTrack
+    ? t('Клубная трасса', 'Clubstrecke', 'Club circuit')
+    : t('Случайная трасса', 'Zufallsstrecke', 'Random circuit')
+  return btn('course', label + ' ' + (clubTrack && best ? ' ◇ ' + stamp(best.time) : '') + ' ↻', 'club-switch')
+}
 function card(button: string, n: number) {
   return `<article class="card">
     <div class="monitor"><canvas id="preview" width="640" height="360" aria-hidden="true"></canvas></div>
     ${kicker(track()[1][lang] + ' / ' + t('Рекорд', 'Rekord', 'Best') + ' ' + (tape.best[selected] || '—'))}
-    ${title(track()[0][lang])}${help()}${controls(n)}${button}
+    ${title(track()[0][lang])}${help()}${controls(n)}${
+    selected === 'drive' && screen === 'arcade' && n === 1 ? clubPick() : ''
+  }${button}
   </article>`
 }
 function join() {
@@ -465,7 +482,9 @@ function playing() {
   const button = (bit: number, label: string) =>
     `<button data-bit="${bit}" aria-label="${names[Math.log2(bit)]}">${label}</button>`
   return `<div class="cabinet">
-    <canvas id="game" width="640" height="360" aria-label="${track()[0][lang]}"></canvas>
+    <canvas id="game" ${
+      selected === 'drive' ? 'class="chase" width="1280" height="720"' : 'width="640" height="360"'
+    } aria-label="${track()[0][lang]}"></canvas>
     <div class="pad">
       <div class="dpad">${button(1, '◀')}${button(4, '▲')}${button(8, '▼')}${button(2, '▶')}</div>
       <div class="ab">${button(32, 'B')}${button(16, 'A')}</div>
@@ -483,12 +502,87 @@ function playing() {
     }
   </div>`
 }
+function report() {
+  const race = lastRace
+  if (!race) return ''
+  const driver = race.cars[online() ? wire.room!.slot : 0]
+  const grade =
+    driver.s < race.finish
+      ? t('До финиша', 'Bis zum Ziel', 'To finish') +
+        ' ' +
+        Math.ceil(race.finish - driver.s) +
+        (lang === 'ru' ? ' м' : ' m')
+      : '#' + driver.place + ' / ' + race.cars.length
+  const result =
+    driver.s < race.finish
+      ? ''
+      : driver.place === 1
+      ? t('Золото', 'Gold', 'Gold')
+      : driver.place === 2
+      ? t('Серебро', 'Silber', 'Silver')
+      : driver.place === 3
+      ? t('Бронза', 'Bronze', 'Bronze')
+      : ''
+  const personal = race.mode === 'drive' && feed.lap.active
+  return `<div class="stopwatch">
+    <strong>${grade}　${result}　${stamp(race.t)}</strong>
+    ${
+      race.mode === 'drive' && session === 'field' && score.won
+        ? `<span>${t(
+            'Приём Веги · на байке держи турбо в повороте и выпрями руль, не отпуская газ.',
+            'Vegas Trick · Im Bogen Turbo halten und geradeaus lenken, ohne vom Gas zu gehen.',
+            'Vega’s trick · Hold boost on the bike through a turn, then straighten up without lifting.'
+          )}</span>`
+        : ''
+    }
+    ${
+      race.mode === 'drive'
+        ? `<span>${t('Кольца', 'Ringe', 'Rings')} ${driver.rings}/2　${t('Прорывы', 'Durchbrüche', 'Breakaways')} ${
+            driver.passes
+          }　×${driver.best}</span>`
+        : ''
+    }
+    ${
+      driver.branch && race.mode !== 'drive'
+        ? `<span>${
+            race.mode === 'side' ? t('Рельсы', 'Schienen', 'Rails') : t('Цепочки буёв', 'Bojenketten', 'Buoy chains')
+          } ${driver.branch.clears}/${race.branches?.length ?? 0}　${t('Обгоны', 'Überholmanöver', 'Passes')} ${
+            driver.branch.passes
+          }　${
+            race.mode === 'side'
+              ? t('Трюки', 'Tricks', 'Tricks') + ' ' + driver.branch.flips
+              : t('Виражи', 'Kurven', 'Carves') + ' ' + driver.branch.carves
+          }</span>`
+        : ''
+    }
+    ${
+      personal && feed.lap.best
+        ? `<span>${
+            feed.lap.record
+              ? t('Новый личный рекорд', 'Neue persönliche Bestzeit', 'New personal best')
+              : t('Личный рекорд', 'Persönliche Bestzeit', 'Personal best')
+          }　${stamp(feed.lap.best.time)}</span>`
+        : ''
+    }
+    ${
+      personal && feed.lap.record
+        ? `<span>${t(
+            'В следующий раз увидишь свою тень на трассе.',
+            'Beim nächsten Mal fährt dein Geist mit.',
+            'Your ghost will join your next run.'
+          )}</span>`
+        : ''
+    }
+  </div>`
+}
 function results() {
+  if (film.active) return film.markup()
   const win = score.won
   const best = Math.max(...score.scores)
   return `<section class="panel middle result">
     ${kicker(track()[0][lang])}
     <h1 data-voice>${win ? t('Победа', 'Gewonnen', 'Victory') : t('Сбой сигнала', 'Signalverlust', 'Signal lost')}</h1>
+    ${report()}
     ${score.scores
       .map(
         (n, i) =>
@@ -510,6 +604,11 @@ function results() {
           : hint(t('Ждём ведущего', 'Warte auf Host', 'Waiting for host'))
         : pla('launch', t('Ещё раз', 'Noch mal', 'Replay')) +
           btn('arcade', t('Другая игра', 'Spiel wechseln', 'Change game'))
+    }
+    ${
+      film.available
+        ? btn('reel', icon('cassette') + t('Повтор и фотосъёмка', 'Wiederholung & Fotos', 'Replay and photo mode'))
+        : ''
     }
     ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
   </section>`
@@ -543,6 +642,7 @@ function render(reset = false) {
   const offset = reset ? 0 : stage.scrollTop
   if (screen === 'story' && runAt()) selected = runAt().mode
   shell.dataset.screen = screen
+  shell.classList.toggle('has-vhs', film.active)
   const onDate = screen === 'date' && tape.relations[contact] > 0
   shell.classList.toggle('on-date', onDate)
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
@@ -554,7 +654,9 @@ function render(reset = false) {
     preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
     for (let i = 0; i < 86; i++) preview.tick([A])
   } else preview = undefined
+  if (screen !== 'play' && (!preview || selected !== 'drive')) feed.close()
   if (screen === 'play') paint()
+  if (film.active) film.show(0)
 }
 let portWords = ''
 function depart(exit: Exit, i = 0) {
@@ -576,6 +678,7 @@ function depart(exit: Exit, i = 0) {
   }
 }
 function go(next: Screen, words = '') {
+  if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'world' && next !== 'world') quitPort()
   if (next !== 'play') game = undefined
   else if ($('#player iframe')) $('#player').hidden = true
@@ -587,6 +690,8 @@ function go(next: Screen, words = '') {
 }
 function launch(seed = Math.floor(Math.random() * 1e8)) {
   const story = session === 'story' || session === 'field'
+  const personal = session === 'local' && count() === 1 && selected === 'drive' && clubTrack
+  if (personal) seed = club
   game = make(selected, {
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
@@ -596,11 +701,17 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
     seed,
     fx,
   })
+  film.unload()
+  if (selected === 'drive') {
+    feed.enter(game, personal, wire.room?.slot)
+    film.load(game, wire.room?.slot ?? 0)
+  }
   countdown = 120
   time = 0
   go('play', track()[0][lang])
 }
 function finish(result: Result) {
+  lastRace = game && 'race' in game ? (game.race as Race) : undefined
   if (session === 'field' && result.won) fieldWin()
   score = result
   const localBest = online() ? result.scores[wire.room!.slot] : Math.max(...result.scores)
@@ -626,12 +737,32 @@ function advance(input: number[]) {
     return
   }
   game.tick(input)
+  if (selected === 'drive') {
+    feed.tick()
+    film.capture(game)
+  }
   if (game.result) finish(game.result)
 }
 function paint() {
   const ctx = $<HTMLCanvasElement>('#game')?.getContext('2d')
   if (!ctx || !game) return
   ctx.save()
+  if (selected === 'drive') {
+    ctx.restore()
+    const portrait = (online() || count() === 1) && window.innerWidth < 900 && window.innerHeight > window.innerWidth
+    const width = portrait
+      ? Math.max(688, Math.min(990, Math.round((720 * window.innerWidth) / Math.max(220, window.innerHeight - 336))))
+      : 1280
+    if (ctx.canvas.width !== width || !ctx.canvas.style.aspectRatio) {
+      ctx.canvas.width = width
+      ctx.canvas.style.aspectRatio = String(width / 720)
+    }
+    ctx.save()
+    ctx.scale(2, 2)
+    feed.draw(ctx, game, lang, countdown, inGame() ? sound.output : undefined)
+    ctx.restore()
+    return
+  }
   game.draw(ctx, lang)
   ctx.restore()
   if (countdown > 0) {
@@ -651,7 +782,8 @@ let lastFrame = 0,
 function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
-  if (screen === 'world') runPort(elapsed)
+  if (film.active) film.show(elapsed)
+  else if (screen === 'world') runPort(elapsed)
   else if (inGame()) {
     if (online()) publish()
     else {
@@ -670,7 +802,8 @@ function frame(now: number) {
       if (preview.result) preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
     }
     c.save()
-    preview.draw(c, lang)
+    if (selected === 'drive') feed.draw(c, preview, lang, 0, undefined, true)
+    else preview.draw(c, lang)
     c.restore()
   }
   requestAnimationFrame(frame)
@@ -728,6 +861,12 @@ function pause() {
   say(paused ? t('Пауза', 'Pause', 'Pause') : track()[0][lang])
 }
 function back() {
+  if (film.active) {
+    film.stop()
+    render()
+    say(t('Результат', 'Ergebnis', 'Results'))
+    return
+  }
   if (screen === 'world') {
     portBack()
     return
@@ -762,6 +901,7 @@ function action(el: HTMLElement) {
   const label = el.innerText
   if (act !== 'mute') activate()
   if (act !== 'mute' && act !== 'lang') fx('select')
+  if (film.active && film.action(act)) return
   if (screen === 'world' && portAction(raw, label)) return
   switch (act) {
     case 'back':
@@ -869,6 +1009,21 @@ function action(el: HTMLElement) {
           .catch(fallback)
       break
     }
+    case 'eject':
+      back()
+      break
+    case 'reel':
+      if (screen === 'result' && film.available) {
+        film.start()
+        render()
+        say(label)
+      }
+      break
+    case 'course':
+      clubTrack = !clubTrack
+      render()
+      say($('.club-switch').innerText)
+      break
     case 'count':
       players = i
       render()
@@ -1007,6 +1162,7 @@ shell.addEventListener('click', (event) => {
 })
 shell.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement
+  if (film.active && input.id === 'vhs-seek') film.scrub(input.valueAsNumber)
   if (input.id === 'code')
     input.value = code = input.value
       .toUpperCase()
@@ -1035,6 +1191,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    film.suspend()
     if (inGame() && !online()) pause()
     clearKeys()
     publish()
@@ -1045,6 +1202,8 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', () => {
+  feed.close()
+  film.stop()
   checkpoint()
   clearKeys()
   stop()

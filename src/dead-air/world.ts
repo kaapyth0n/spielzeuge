@@ -30,7 +30,7 @@ import './port-story.css'
 import { $, activate, btn, fx, lang, say, t, portrait } from './ui'
 import { tape, save } from './profile'
 import { dist, district, names, sites, clamp, tone, pt } from './port'
-import { cells, hour, PORT_SAVE, readPort, rescued, Tide, type Notice } from './tide'
+import { bit, cells, hour, PORT_SAVE, readPort, rescued, Tide, type Notice } from './tide'
 import {
   atSite,
   bikeLabel,
@@ -926,6 +926,12 @@ function refresh() {
           '← → lenken · ↓ Bremse · Shift Turbo',
           '← → steer · ↓ brake · Shift boost'
         )
+  if (p.ride && bit(p.cleared, 8)) {
+    if (game.overdrive) tip = t('ВЕГА  /  ФОРСАЖ', 'VEGA  /  SCHUB', 'VEGA  /  BOOST')
+    else if (game.bank >= 0.24) tip = t('Выпрями руль!', 'Geradeaus lenken!', 'Straighten up!')
+    else if (p.job < 0 && !game.sprint)
+      tip = t('Вега · поворот с турбо', 'Vega · mit Turbo abbiegen', 'Vega · boost through a turn')
+  }
   if (p.below)
     tip =
       waterTip(game) +

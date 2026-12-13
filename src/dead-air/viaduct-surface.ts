@@ -1,0 +1,202 @@
+import * as T from 'three'
+import { rng } from './engine'
+import type { Race } from './races'
+import { roadFrame } from './viaduct-course'
+import type { Day } from './viaduct-sky'
+
+// Packing the small-scale variation into one repeating map keeps the number
+// of dependent samples on the racing surface constant through the tunnels.
+function asphalt(low: boolean) {
+  const n = low ? 128 : 256
+  const rand = rng(7742),
+    data = new Uint8Array(n * n * 4)
+  const field = Array.from({ length: 64 * 64 }, () => rand())
+  function grain(x: number, z: number, size: number) {
+    x = (x * size) / n
+    z = (z * size) / n
+    const u = Math.floor(x),
+      v = Math.floor(z),
+      a = x - u,
+      b = z - v
+    const l = v * 64,
+      r = ((v + 1) % size) * 64,
+      k = (u + 1) % size
+    const q = field[l + u] * (1 - a) + field[l + k] * a
+    return q * (1 - b) + (field[r + u] * (1 - a) + field[r + k] * a) * b
+  }
+  for (let z = 0; z < n; z++)
+    for (let x = 0; x < n; x++) {
+      const i = 4 * (z * n + x)
+      data[i] = rand() * 255
+      data[i + 1] = (grain(x, z, 4) * 0.64 + grain(x, z, 16) * 0.23 + grain(x, z, 64) * 0.13) * 255
+      data[i + 2] = grain(x, z, 32) * 251
+      data[i + 3] = (rand() > 0.976 ? rand() * 0.63 : 0.013) * 255
+    }
+  const map = new T.DataTexture(data, n, n)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.anisotropy = low ? 1 : 2
+  map.needsUpdate = true
+  return map
+}
+const vertexShader = `
+varying vec2 road;
+varying vec3 world;
+varying vec3 normalW;
+void main(){
+ road=uv;world=position;normalW=normal;
+ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+}`
+const fragmentShader = `
+uniform float station;
+uniform float time;
+uniform float goal;
+uniform float far;
+uniform vec3 fog;
+uniform vec4 light;
+uniform vec3 sun;
+uniform sampler2D gravel;
+varying vec2 road;
+varying vec3 world;
+varying vec3 normalW;
+float mask(float v,float width,float blur){
+ return 1.-smoothstep(max(.0,width-blur),width+blur,abs(v));
+}
+float box(float a,float b,float value,float fade){
+ return smoothstep(a-fade,a+fade,value)*(1.-smoothstep(b-fade,b+fade,value));
+}
+void main(){
+ float s=road.y;
+ float depth=s-station;
+ float x=abs(road.x);
+ float dx=clamp(fwidth(road.x)*.594,.002,.22);
+ float dz=clamp(fwidth(s)*.538,.01,2.);
+ float night=light.x,morn=light.y;
+ float tubeA=box(875.,1210.,s,13.);
+ float tubeB=box(2395.,2675.,s,13.);
+ float tube=tubeA+tubeB;
+ vec3 N=normalize(normalW);
+ vec3 view=normalize(world-cameraPosition);
+ vec3 reflected=reflect(view,N);
+ vec2 p=road.xy;
+ vec4 seed=texture2D(gravel,p*vec2(.127,.109));
+ vec4 detail=texture2D(gravel,p*vec2(.441,.322));
+ float grit=seed.r*.56+detail.r*.44;
+ float a=seed.g*.72+.28*detail.b;
+ float wet=smoothstep(.35,.746,a);
+ float gritLine=(grit-.5)*.064;
+ float glass=.38+.61*wet;
+ float worn=mix(.62,1.,smoothstep(.064,.63,seed.r));
+ // Scuffed bitumen, worn tyre tracks and small transverse expansion joints.
+ vec3 tar=mix(vec3(.096,.065,.187),vec3(.069,.048,.137),night);
+ tar=mix(tar,vec3(.04,.04,.123),tube);
+ tar+=vec3(.073,.086,.117)*(grit*.89+a*.252);
+ tar+=vec3(.29,.26,.27)*detail.a;
+ float track=abs(fract((road.x+.603)*.245)-.5);
+ float wheel=mask(track-.243,.072,.076);
+ tar*=1.-wheel*.223;
+ float seam=abs(mod(s+5.,19.5)-9.75);
+ tar*=1.-.55*mask(seam,.034,dz)*max(.0,1.-dz*1.67);
+ tar+=vec3(.087,.077,.102)*mask(seam-.116,.026,dz)*max(.0,1.-dz*1.67);
+ // Broken reflection of the sun and a pair of rows of orange sodium lamps.
+ float dxSun=reflected.x-sun.x+.044*(seed.b-.5)+gritLine;
+ float crest=exp(-abs(dxSun)*(6.68+grit*6.44));
+ float glitter=crest*smoothstep(.013,.19,reflected.y)*(1.-smoothstep(.14,.42,reflected.y));
+ vec3 warm=mix(vec3(1.,.303,.079),vec3(.85,.13,.51),night);
+ warm=mix(warm,vec3(1.,.524,.13),morn);
+ float shimmer=smoothstep(.51,.91,seed.b)*smoothstep(.22,.31,grit);
+ tar+=warm*(crest*.194+glitter*(.62+shimmer*.61))*glass*(1.-tube*.86);
+ float stream=sin(s*.418+seed.b*.35+gritLine);
+ float drift=.5+.5*stream;
+ float w=x+(seed.b-.5)*.33+gritLine*1.53;
+ float lamp=mask(w-4.25,.126,.42)*(.1+pow(drift,4.)*.83);
+ float bars=pow(max(0.,cos(s*1.047+seed.b*.471)),11.)*tube;
+ float wall=exp(-abs(5.897-w)*1.148);
+ float rails=exp(-abs(w-5.06)*3.76);
+ vec3 accent=mix(vec3(1.,.103,.426),vec3(.07,.701,1.),tubeB);
+ tar+=accent*(wall*.82+rails*.39+tube*bars*.43+lamp*.42)*glass;
+ tar+=vec3(.1,.51,1.)*glass*(lamp*.69+.479*exp(-abs(w-5.56)*3.83));
+ tar+=mix(vec3(.412,.116,.75),vec3(.031,.672,.77),tubeB)*tube*mask(w-3.31,.062,.27)*glass*.76;
+ // Pool of light projected ahead of the follow camera.
+ float lightX=dot(cameraPosition-world,normalize(vec3(N.y,-N.x,0.)));
+ float ahead=max(.0,depth);
+ float headlights=exp(-abs(abs(lightX)-.863)*.386)*box(1.63,19.,ahead,6.42);
+ tar+=vec3(.069,.073,.092)*headlights;
+ // White lane dashes remain legible even when the circuit is banked.
+ float dash=box(2.4,6.58,mod(s+3.,10.),dz);
+ float fade=1.-smoothstep(.032,.16,dx);
+ float edge=mask(x-2.057,.069,dx)*dash*fade;
+ edge+=mask(x-5.782,.057,dx)*fade;
+ tar=mix(tar,vec3(.927,.857,.913),edge*worn);
+ tar=mix(tar,vec3(.142,.069,.214),smoothstep(5.98-dx,5.98+dx,x)*.64);
+ float curb=step(.51,fract((s+.4)/4.21));
+ vec3 curbLight=mix(vec3(.342,.077,.254),vec3(.916,.172,.371),curb);
+ tar=mix(tar,curbLight,mask(x-6.121,.175,dx)*(.74+grit*.21));
+ tar+=vec3(.196,.69,.91)*mask(x-5.632,.023,dx)*fade;
+ float stud=mask(x-2.062,.083,dx)*mask(mod(s+3.,10.)-1.6,.119,dz)*fade;
+ tar+=vec3(.557,.736,.961)*stud*max(0.,1.-dz*.89);
+ if(s>-24.&&s<6.){
+   float row=abs(mod(s+1.414,8.)-4.);
+   float grid=abs(mod(road.x+2.057,4.114)-2.057);
+   float paint=mask(grid-1.454,.059,dx)*box(0.,1.761,row,.054)+mask(row,.073,dz)*step(grid,1.51);
+   tar=mix(tar,vec3(.994,.65,.431),paint*worn);
+ }
+ if(abs(s-goal)<2.){
+   float checks=mod(floor(road.x/.79)+floor((s-goal)/.79),2.);
+   tar=mix(tar,mix(vec3(.074,.05,.101),vec3(.991,.914,.793),checks),mask(s-goal,1.578,dz)*worn);
+ }
+ float mist=smoothstep(42.,far,depth);
+ vec3 rgb=sRGBTransferEOTF(vec4(tar,1.)).rgb;
+ gl_FragColor=vec4(mix(rgb,fog,mist*.73),1.);
+ #include <colorspace_fragment>
+}`
+export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean) {
+  const floor = asphalt(low),
+    pos: number[] = [],
+    normals: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  const start = -452,
+    end = race.finish + 489
+  const step = low ? 4 : 2.5
+  for (let s = start; s < end; s += step) {
+    const m = roadFrame(race, s).elements
+    const i = pos.length / 3
+    for (const x of [-6.385, 6.385]) {
+      pos.push(m[12] + x * m[0], m[13] + x * m[1], m[14] + x * m[2])
+      normals.push(m[4], m[5], m[6])
+      uv.push(x, s)
+    }
+    if (i > 0) indices.push(i - 2, i - 1, i + 1, i - 2, i + 1, i)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  const surface = new T.Mesh(
+    geo,
+    new T.ShaderMaterial({
+      uniforms: { ...day.uniforms, gravel: { value: floor }, goal: { value: race.finish } },
+      vertexShader,
+      fragmentShader,
+    })
+  )
+  surface.name = 'Aurora • 3 lanes'
+  surface.frustumCulled = false
+  scene.add(surface)
+  return {
+    update(s: number, reverse = false) {
+      const first = Math.max(0, Math.floor((s - start - 48 - (reverse ? day.uniforms.far.value : 0)) / step))
+      geo.setDrawRange(first * 6, Math.ceil((day.uniforms.far.value + 102) / step) * 6)
+    },
+    dispose() {
+      surface.removeFromParent()
+      floor.dispose()
+      surface.material.dispose()
+      geo.dispose()
+    },
+  }
+}

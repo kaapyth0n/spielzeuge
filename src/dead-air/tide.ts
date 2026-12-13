@@ -223,6 +223,8 @@ export class Tide {
   damage = 0
   sprint = false
   lean = 0
+  bank = 0
+  overdrive = 0
   impact = 0
   cameraFree = 0
   vx = 0
@@ -533,7 +535,7 @@ export class Tide {
     }
     if (this.p.below) return
     this.p.ride = !this.p.ride
-    this.vx = this.vz = this.lean = this.cameraFree = 0
+    this.vx = this.vz = this.lean = this.cameraFree = this.bank = this.overdrive = 0
     if (this.p.ride) this.p.yaw = Math.PI - this.p.bearing
     this.inform(
       this.p.ride
@@ -735,7 +737,20 @@ export class Tide {
       const steer = clamp(input.x, -1, 1)
       const throttle = clamp(-input.z, -1, 1)
       const forward = this.vx * Math.sin(p.yaw) + this.vz * Math.cos(p.yaw)
-      const target = throttle >= 0 ? speed * throttle : 4.2 * throttle
+      this.overdrive = Math.max(0, this.overdrive - dt)
+      // Vega's corner exit. Hold boost through the corner and straighten up
+      // under power. A collision, braking or releasing boost cancels the line.
+      if (bit(p.cleared, 8) && this.sprint && forward > 8 && throttle > 0.45 && !this.impact) {
+        if (Math.abs(steer) > 0.54 && !this.overdrive) this.bank = Math.min(0.57, this.bank + dt)
+        else if (Math.abs(steer) < 0.29 && this.bank) {
+          if (this.bank >= 0.24) {
+            this.overdrive = 0.41 + this.bank * 0.77
+            this.stamina = Math.min(100, this.stamina + 14)
+          }
+          this.bank = 0
+        }
+      } else this.overdrive = this.bank = 0
+      const target = throttle >= 0 ? (speed + (this.overdrive ? 9 : 0)) * throttle : 4.2 * throttle
       const rate = throttle !== 0 && target * forward >= 0 ? 2.65 : 6.5
       const velocity = mix(forward, target, 1 - Math.exp(-dt * rate))
       const turnRate = 2.76 - clamp(Math.abs(velocity) / 16, 0, 1) * 0.86
@@ -749,7 +764,7 @@ export class Tide {
       if (!this.cameraFree && (Math.abs(velocity) > 0.3 || Math.abs(steer) > 0.01))
         p.bearing = turn(a, Math.PI - p.yaw, 1 - Math.exp(-dt * 10))
     } else {
-      this.lean = 0
+      this.lean = this.bank = this.overdrive = 0
 
       this.vx = mix(this.vx, (input.x * Math.cos(a) - input.z * Math.sin(a)) * scale, k)
       this.vz = mix(this.vz, (input.z * Math.cos(a) + input.x * Math.sin(a)) * scale, k)
@@ -771,6 +786,7 @@ export class Tide {
     this.speed = dist(p, prev) / dt
     this.impact = Math.max(0, this.impact - dt)
     if (p.ride && !yielded && before - this.speed > 6 && this.impact <= 0) {
+      this.overdrive = this.bank = 0
       this.impact = 0.38
       this.stamina = Math.max(0, this.stamina - 24)
       if (p.job >= 0) p.seconds -= 1.5

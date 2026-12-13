@@ -1,0 +1,109 @@
+import type { Driver, Race } from './races'
+
+export const club = 899031
+const personal = 'dead-air.sunset.2'
+const interval = 5
+type Frame = [number, number, number, number, number]
+type Tape = { time: number; frames: Frame[] }
+export type Mirage = Pick<Driver, 's' | 'x' | 'vx' | 'flight' | 'pitch'> & { delta: number }
+const frame = ({ s, x, vx, flight, pitch }: Driver): Frame => [
+  Math.round(s * 10),
+  Math.round(x * 1000),
+  Math.round(vx * 1e4),
+  Math.round(flight * 100),
+  Math.round(pitch * 1e3),
+]
+const at = (a: Frame, b: Frame, amount: number, k: number) => a[k] + (b[k] - a[k]) * amount
+export function stamp(t: number) {
+  const ms = Math.round((t * 1000) / 60)
+  return (
+    Math.floor(ms / 60000) +
+    ':' +
+    String(Math.floor(ms / 1000) % 60).padStart(2, '0') +
+    '.' +
+    String(ms % 1000).padStart(3, '0')
+  )
+}
+function restore(): Tape | undefined {
+  try {
+    const tape = JSON.parse(localStorage.getItem(personal) || 'null')
+    if (
+      !tape ||
+      !Number.isInteger(tape.time) ||
+      tape.time < 1200 ||
+      tape.time > 5400 ||
+      !Array.isArray(tape.frames) ||
+      tape.frames.length !== Math.ceil(tape.time / interval) + 1
+    )
+      return
+    let s = -1
+    for (const f of tape.frames) {
+      if (
+        !Array.isArray(f) ||
+        f.length !== 5 ||
+        !f.every(Number.isSafeInteger) ||
+        f[0] <= s ||
+        f[0] > 36000 ||
+        Math.abs(f[1]) > 930 ||
+        Math.abs(f[2]) > 2000 ||
+        Math.abs(f[3]) > 700 ||
+        Math.abs(f[4]) > 500
+      )
+        return
+      s = f[0]
+    }
+    return tape as Tape
+  } catch {
+    return
+  }
+}
+export class Timelapse {
+  best = restore()
+  private take: Frame[] = []
+  private line = 0
+  record = false
+  rival: Mirage | undefined
+  active = false
+  select(race: Race, clubMode: boolean) {
+    this.active = clubMode
+    this.record = false
+    this.rival = undefined
+    this.line = 0
+    this.take = clubMode ? [frame(race.cars[0])] : []
+  }
+  tick(race: Race) {
+    if (!this.active) return
+    const { t, cars, finish } = race
+    const p = cars[0]
+    const end = p.s >= finish
+    if (t % interval === 0 || end) this.take.push(frame(p))
+    if (this.best && t < this.best.time) {
+      const { time, frames } = this.best
+      const index = Math.floor(t / interval)
+      const f = frames[index],
+        g = frames[index + 1],
+        part = (t % interval) / Math.min(interval, time - index * interval)
+      while (this.line < frames.length - 2 && frames[this.line + 1][0] < p.s * 10) this.line++
+      const x = frames[this.line][0],
+        y = frames[this.line + 1][0]
+      const cross = this.line * interval + ((p.s * 10 - x) / (y - x)) * Math.min(interval, time - this.line * interval)
+      this.rival = {
+        s: at(f, g, part, 0) * 0.1,
+        x: at(f, g, part, 1) * 0.001,
+        vx: at(f, g, part, 2) * 0.0001,
+        flight: at(f, g, part, 3) * 0.01,
+        pitch: at(f, g, part, 4) * 0.001,
+        delta: (t - cross) / 60,
+      }
+    } else this.rival = undefined
+    if (end && (!this.best || t < this.best.time)) {
+      this.best = { time: t, frames: this.take }
+      this.record = true
+      try {
+        localStorage.setItem(personal, JSON.stringify(this.best))
+      } catch {
+        /* In-memory best remains available. */
+      }
+    }
+  }
+}

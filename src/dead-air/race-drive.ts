@@ -1,3 +1,5 @@
+import { centre, forks, lip, target, grade } from './race-switch'
+import type { Mirage } from './race-lap'
 import { bitmap, grad, halo, line, panel, playerColors, poly, sunset, type Ctx, type Ink } from './race-art'
 import { bendAt, type Driver, type Race } from './races'
 
@@ -160,7 +162,7 @@ function highrise(m: Model, face: Face, dir: number, j: number) {
   }
 }
 
-export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
+export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mirage) {
   const { course, t, finish } = race
   const roadX = (s: number) => halfWidth * course(s)
   const angle = (s: number) => Math.atan((roadX(s + 1) - roadX(s - 1)) / 2)
@@ -174,17 +176,17 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
     cy = 146
   const cameraX = roadX(p.s) + p.x * halfWidth * Math.cos(angle(p.s)) - back * sin
   const cameraZ = p.s - p.x * halfWidth * Math.sin(angle(p.s)) - back * cos
-  const cameraY = height(p.s) + 3.9 + Math.sin(t * 0.24) * 0.018
+  const cameraY = height(p.s) + 3.9 + p.flight * 0.8 + Math.sin(t * 0.24) * 0.018
   c.imageSmoothingEnabled = false
   c.translate(cx, cy)
   c.rotate(p.vx * 0.9)
   c.translate(-cx, -cy)
   c.drawImage(sunset(false), Math.floor(cx - 560 - yaw * 185), cy - 170)
   // Rotate each local mesh into the spline's frame, then into camera space.
-  function model(s: number, offset = 0, steer = 0): Model {
+  function model(s: number, offset = 0, steer = 0, rise = 0): Model {
     const turn = angle(s)
     const x = roadX(s) - cameraX + offset * Math.cos(turn)
-    const y = height(s) - cameraY
+    const y = height(s) - cameraY + rise
     const z = s - cameraZ - offset * Math.sin(turn)
     const dx = x * cos - z * sin,
       dz = x * sin + z * cos
@@ -326,7 +328,40 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
     }
     if (j % 81 === 19 && s < finish - 35 && s > p.s - 4) checkpoint(near, false)
     if (finish >= s && finish < s + 5) checkpoint(model(finish), true)
+    for (const fork of forks) {
+      const d = s - fork.entry
+      const sign = fork.sign
+      if (d >= 0 && d < 90) {
+        strip('#21baf8', -1.6 * sign, -6 * sign, 0.048)
+        strip('#c1fffb', -2 * sign, -2.36 * sign, 0.07)
+        strip('#c1fffb', -5.1 * sign, -5.43 * sign, 0.07)
+        if (d < lip) {
+          const y = d * grade
+          const ramp = (a: number, b: number, tone: string) => {
+            const x = a * sign,
+              z = b * sign
+            face(tone, near(x, y), near(z, y), far(z, y + 5 * grade), far(x, y + 5 * grade))
+          }
+          ramp(1.7, 6, '#562e52')
+          ramp(1.7, 2.1, '#ffb747')
+          ramp(5.5, 6, '#ffb747')
+          face('#fffce3', near(2 * sign, y + 0.02), far(3.84 * sign, y + 0.47), near(5.69 * sign, y + 0.02))
+        }
+      }
+      if (d <= target && d + 5 > target) {
+        const ring = model(fork.entry + target, -sign * centre * halfWidth)
+        const [u, v, k] = project(ring(0, 4.97))
+        if (k > 0) {
+          c.beginPath()
+          c.arc(u, v, k * 2.39, 0, Math.PI * 2)
+          c.strokeStyle = '#ffcb53'
+          c.lineWidth = k * 0.4
+          c.stroke()
+        }
+      }
+    }
     for (const gate of visible) {
+      if (gate.type === 'pad' && forks.some((f) => f.entry === gate.s)) continue
       const front = gate.s - (gate.type === 'pad' ? 2.8 : 0)
       if (front < s || front >= s + 5) continue
       const m = model(gate.s, gate.x * halfWidth)
@@ -355,10 +390,16 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
         }
       }
     }
+    if (ghost && ghost.s > p.s + 4 && ghost.s - 3 >= s && ghost.s - 3 < s + 5) {
+      const old = c.globalAlpha
+      c.globalAlpha = old * 0.27
+      coupe(model(ghost.s, ghost.x * halfWidth, ghost.vx * 6, ghost.flight), face, p, t)
+      c.globalAlpha = old
+    }
     for (const o of vehicles) {
       // Emit each model after the ground beneath its tail and exhaust.
       if (o.s - 3 < s || o.s - 3 >= s + 5 || (o !== p && o.s < p.s + 4 && Math.abs(o.x - p.x) < 0.36)) continue
-      const m = model(o.s, o.x * halfWidth, o.vx * (o.drift ? 11 : 6))
+      const m = model(o.s, o.x * halfWidth, o.vx * (o.drift ? 11 : 6), o.flight)
       coupe(m, face, o, t)
       if (o === p) {
         for (const d of [-1, 1]) {

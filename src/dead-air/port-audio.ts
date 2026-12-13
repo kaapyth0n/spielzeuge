@@ -107,7 +107,7 @@ function layer(output: AudioNode) {
       // Below street level the two engine oscillators become the resonant
       // tunnel. Follow the actual 24-second flood cycle, including drainage.
       const tide = p.below ? game.swell : 0
-      const rev = p.below ? 49 + 24 * tide : 54 + rpm * 98 + Math.sin(p.clock * 11) * 0.9
+      const rev = p.below ? 49 + 24 * tide : 54 + rpm * 98 + Math.sin(p.clock * 11) * 0.9 + (game.overdrive ? 37 : 0)
       const rain = p.below
         ? p.drained
           ? 0.035

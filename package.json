@@ -15,6 +15,7 @@
     "test:dead-air-port": "node scripts/dead-air-port.mjs && node scripts/dead-air-port-ui.mjs",
     "test:dead-air-investigation": "node scripts/dead-air-probe.mjs && node scripts/dead-air-probe-journey.mjs && node scripts/dead-air-investigation.mjs",
     "test:dead-air-yard": "node scripts/dead-air-crossings.mjs && node scripts/dead-air-quay.mjs && node scripts/dead-air-yard.mjs",
+    "test:dead-air-highway": "node scripts/dead-air-races.mjs && node scripts/dead-air-viaduct.mjs && node scripts/dead-air-branches.mjs && node scripts/dead-air-freeway.mjs",
     "test:dead-air-depth": "node scripts/dead-air-streets.mjs && node scripts/dead-air-races.mjs && node scripts/dead-air-shoot.mjs && node scripts/dead-air-port.mjs",
     "test:dead-air-ui": "node scripts/dead-air-ui.mjs",
     "test:dead-air-room": "BASE_URL=${BASE_URL:-http://localhost:5173} node server/dead-air/test.mjs && node scripts/dead-air-room.mjs",

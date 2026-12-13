@@ -1,3 +1,4 @@
+import { lightTrail } from './port-velocity'
 import { barge } from './dredger-barge'
 import { arrived, berth } from './port-reunion'
 import { dredger } from './dredger'
@@ -92,6 +93,7 @@ export function createView(canvas: HTMLCanvasElement) {
     bus = van(),
     bike = motor(),
     pulse = circle(1, '#52ffed', 0.9, 0.05)
+  const curve = lightTrail(scene)
   const bikeShadow = contact(1.33, 3.38, 0.95)
   bike.add(bikeShadow)
   scene.add(port.fixed, port.closed, port.moving, bus, bike, pulse)
@@ -208,6 +210,7 @@ export function createView(canvas: HTMLCanvasElement) {
     const contact = hero.root.userData.shadow as T.Mesh
     contact.visible = !game.leap.air
     bike.visible = p.ride && !take
+    curve(game, bike.visible)
     bike.position.set(p.x, 0.02, p.z)
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
     if (!speaking) hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')

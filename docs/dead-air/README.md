@@ -51,6 +51,13 @@ Touch uses a left stick, a right-side camera drag and on-screen controls. Standa
 - **Online** uses the same arcade rules for two or three separate devices. The host chooses the game and sends a five-character code or invite link. Guests press Join. After a match the host returns everyone to the room for a rematch. Closing the host ends the room. Losing a guest during play returns the others to the lobby.
 - Arcade and online use equal starting stats. A shared result shows all scores. Local races use split screen, online races have an individual camera on each device. In team games, individual scores reflect contributions.
 
+### Road club
+
+- **Sunset freeway** uses one WebGL renderer with up to three cameras. Press A to pass from the slipstream and release before the heat warning locks nitro. Hold B with steering on bends, then release for speed. The two forks at 1,520 m and 2,990 m trade the cooling gutter against a jump. Steer across to the floating ring after the ramp. The car lands automatically. The 2D software renderer preserves the same physics.
+- Enter from **Vega's garage** in the city and place on the podium to learn Vega's corner exit. On the street bike hold turbo while accelerating around a bend. Straighten the wheel while still holding turbo to spend the banked charge. Braking and impacts cancel it.
+- Select the solo club circuit for a consistent layout. Your best run returns as a translucent ghost. Switch to a random course on the arcade card. The club record stays on this device. The result screen has a local replay until you exit. Skip to race events, switch drivers, choose an angle, change speed or scrub the time bar. Photo saves a clean PNG without the dashboard. The four camera angles need WebGL.
+- **Dock bikes** can leap, duck, flip, vent heat or dash right to a grind rail. Follow the arrows after mounting it. **Harbour boats** can slalom for charge, follow gold buoys or bank current in a turn with B. Both courses support passing for charge, defending it and racing for contested pickups.
+
 | Seat | Directions | A | B |
 | --- | --- | --- | --- |
 | P1 or any online client | Arrow keys | Z | X |
@@ -74,6 +81,7 @@ Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run
 
 - `npm test` and `npm run build` cover project checks and bundling.
 - `npm run test:dead-air-depth` compares responsive pilots with repetitive inputs. `npm run test:dead-air-port` checks the field and the browser UI. See the [iteration log](field-notes.md) for risks, results and the playtest cycle.
+- `npm run test:dead-air-highway` checks the three racing modes, competitive routes, the garage unlock, personal ghosts, replay, photos and fallback in a browser.
 - `npm run test:dead-air-yard` covers the moving ferries, reaction-time and repetition tests for melee and the Warden, a mobile street fight and the linked ending at the west pier.
 - `npm run test:dead-air-investigation` runs radio logic, field navigation and responsive browser tests across the two interiors and three outdoor instruments.
 - `node scripts/dead-air-actors.mjs --proof` renders the skinned 3D models and checks poses. Omit the flag to bake the six WebP animation sheets used by the street games and the horizontal shooter.

@@ -1,3 +1,4 @@
+import { branchHud } from './race-side-hud'
 import { A, B, rng, type Lang } from './engine'
 import { gateX, nextGate, type Driver, type Race } from './races'
 
@@ -244,14 +245,15 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
   const side = race.mode === 'side'
   const span = compact ? 75 : 101
   const mx = w - span - 4
-  if (next && next.s - p.s < 118) {
+  if (next && next.s - p.s < 118 && (p.branch?.lane ?? -1) < 0) {
     const gap = next.s - p.s
     panel(c, mx - 3, my, span + 7, 25, backing)
     if (side) {
-      const item = next.type === 'drone' ? '↓' : 'B ↑'
+      const wire = race.branches?.some((q) => q.s === next.s + 5)
+      const item = next.type === 'drone' ? '↓' : wire ? 'B →' : 'B ↑'
       const second = race.gates.find((g) => g.s > next.s && g.s - next.s < 66 && g.type !== 'pad')
       const combo = second ? (second.type === 'drone' ? '  › ↓' : next.type === 'block' ? ' ×2' : '  › B') : ''
-      text(item + combo, mx + 8, my + 10, 14, gap < 34 ? '#ffbd68' : '#a2fff5')
+      text(item + combo, mx + 8, my + 10, 14, wire ? '#ffd77a' : gap < 34 ? '#ffbd68' : '#a2fff5')
     } else {
       const px = (x: number) => mx + span * (0.5 + 0.47 * x)
       for (let j = 0; j < 3; j++) panel(c, mx + (span * j) / 3 + 1, my + 3, span / 3 - 2, 9, '#32355d')
@@ -262,17 +264,25 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
           if (g.type === 'pad') line(c, '#5affea', 3, x - size, my + 10, x, my + 5, x + size, my + 10)
           else panel(c, x - size, my + 4, size * 2, 7, '#ff334b')
         }
+      const fork = race.branches?.find((q) => q.s === next.s)
+      if (fork) {
+        const x = px(fork.marks[0].x)
+        poly(c, '#ffd77a', x, my + 3, x + 5, my + 7, x, my + 12, x - 5, my + 7)
+      }
       const x = px(p.x)
       poly(c, '#fffcdd', x - 4, my + 19, x, my + 12, x + 4, my + 19)
     }
     panel(c, mx, my + 21, span, 2, '#3e2f59')
     panel(c, mx, my + 21, span * (1 - gap / 118), 2, gap < 34 ? '#ffae46' : '#78faf5')
   }
+  const special = p.branch ? branchHud(c, lang, race, p, w, h, mx, my, span, text) : ''
   const note =
     p.lock && p.key & A
       ? release[lang]
       : p.lock
       ? events.burn[lang]
+      : special
+      ? special
       : p.drift >= 7
       ? events.skid[lang] + ' +'
       : p.flash
@@ -286,6 +296,7 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
     const word = note + (p.chain >= 2 && !p.lock ? ' ×' + p.chain : '')
     const eventY = h < 190 ? h - 20 : h - 40
     panel(c, 3, eventY, word.length * 7 + 11, 16, backing)
-    text(word, 8, eventY + 8.5, 11, p.lock || p.hit ? '#ff7892' : p.drift ? '#ffcf6a' : '#abfff9')
+    const lost = special && (p.branch?.sign === 'spray' || p.branch?.sign === 'miss')
+    text(word, 8, eventY + 8.5, 11, p.lock || p.hit || lost ? '#ff7892' : p.drift || special ? '#ffcf6a' : '#abfff9')
   }
 }

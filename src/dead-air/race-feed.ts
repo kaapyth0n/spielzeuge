@@ -1,0 +1,109 @@
+import type { Game, Lang } from './engine'
+import type { Race, Driver } from './races'
+import { drawDrive } from './race-drive'
+import { dashboard } from './race-overlay'
+import { MotorMix } from './race-motor'
+import { Timelapse, type Mirage } from './race-lap'
+import type { createRaceView } from './race-view'
+
+type View = ReturnType<typeof createRaceView>
+function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], rival?: Mirage) {
+  const tot = (c.canvas.width * 360) / c.canvas.height
+  for (const [index, p] of views.entries()) {
+    const x = Math.floor((index * tot) / views.length)
+    const w = Math.floor(((index + 1) * tot) / views.length) - x
+    c.save()
+    c.translate(x, 0)
+    c.beginPath()
+    c.rect(0, 0, w, 360)
+    c.clip()
+    drawDrive(c, race, p, w, rival)
+    c.restore()
+  }
+}
+// A restored tab, a preview and an online view must all read the same race.
+// Loading WebGL, losing a context or discarding a preview never blocks a tick.
+export class Feed {
+  lap = new Timelapse()
+  private sound = new MotorMix()
+  private current?: Race
+  private slot?: number
+  private stage?: View
+  private failed = false
+  private static view?: typeof createRaceView
+  private importing = false
+  enter(g: Game, personal: boolean, slot?: number) {
+    this.close()
+    if (!('race' in g)) return
+    const race = g.race as Race
+    this.current = race
+    this.slot = slot
+    this.lap.select(race, personal)
+  }
+  tick() {
+    if (this.current) this.lap.tick(this.current)
+  }
+  draw(
+    c: CanvasRenderingContext2D,
+    g: Game | { race: Race },
+    lang: Lang,
+    cd: number,
+    out?: AudioNode,
+    preview = false,
+    reel?: { slot: number; shot: number }
+  ) {
+    if (!('race' in g)) return
+    const race = g.race as Race
+    const views = reel
+      ? [race.cars[reel.slot]]
+      : this.slot == null || preview
+      ? race.cars.filter((p) => p.human)
+      : [race.cars[this.slot]]
+    if (this.current !== race) {
+      this.close()
+      this.current = race
+    }
+    if (!preview) this.sound.play(out, views[0], race, cd)
+    const rival = preview || reel ? undefined : this.lap.rival
+    let ok = false
+    if (!this.failed) {
+      if (Feed.view) {
+        try {
+          if (!this.stage) {
+            this.stage = Feed.view(race, preview)
+            if (!this.stage) this.failed = true
+          }
+          ok = this.stage?.draw(c, views, cd, rival, reel?.shot) ?? false
+        } catch {
+          this.failed = true
+        }
+      } else if (!this.importing) {
+        this.importing = true
+        import('./race-view')
+          .then((module) => {
+            Feed.view = module.createRaceView
+          })
+          .catch(() => {
+            this.failed = true
+          })
+          .finally(() => {
+            this.importing = false
+          })
+      }
+    }
+    const layer = ok ? 'webgl' : reel && this.importing ? 'loading' : 'canvas'
+    if (c.canvas.dataset.layer !== layer) c.canvas.dataset.layer = layer
+    if (!ok) software(c, race, views, rival)
+    if (!preview && !reel) dashboard(c, race, views, lang, cd, rival)
+  }
+  close() {
+    this.sound.stop()
+    try {
+      this.stage?.dispose()
+    } catch {
+      /* A lost WebGL context is already released. */
+    }
+    this.current = this.slot = this.stage = undefined
+    this.failed = false
+  }
+}

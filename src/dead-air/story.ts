@@ -7,9 +7,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Шоссе на закат', 'Abendrot', 'Sunset freeway'),
     line('Гонка 3D', '3D-Rennen', '3D race'),
     line(
-      'Войди в тройку. ← → руль. A нитро, отпускай до перегрева. В повороте держи B и рули, отпусти для рывка. Голубые стрелки дают заряд.',
-      'Unter die ersten drei! ← → lenken. A Nitro, vor Überhitzung loslassen. Mit B in die Kurve driften, für Schub loslassen. Blaue Pfeile laden auf.',
-      'Finish top three. ← → to steer. A for nitro, release before overheating. Hold B while turning to drift, release for a burst. Blue arrows recharge.'
+      'Войди в тройку. ← → руль · A нитро и обгон, отпускай до перегрева · B занос в повороте. На развилке охлади мотор в воде или прыгни и доверни к кольцу.',
+      'Unter die ersten drei! ← → Lenken · A Nitro zum Überholen, rechtzeitig loslassen · B Driften. Kühl den Motor im Wasser oder springe und steuere zum Ring.',
+      'Finish top three. ← → steer · A nitro to pass, release before overheating · B drift on bends. Cool the engine in water or take the ramp and turn toward the ring.'
     ),
   ],
   brawl: [
@@ -25,9 +25,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Красный причал', 'Roter Kai', 'Red docks'),
     line('Мотогонка сбоку', 'Motorrad · Seitenansicht', 'Side view · bikes'),
     line(
-      'Войди в тройку. A нитро, отпускай до перегрева. B прыжок, ↓ пригнись или приземлись, ↑ в воздухе — сальто за заряд.',
-      'Unter die ersten drei! A Nitro, vor Überhitzung loslassen. B springen, ↓ ducken oder landen, ↑ in der Luft für einen Salto mit Nitrobonus.',
-      'Finish top three. A for nitro, release before overheating. B jumps, ↓ ducks or lands, ↑ midair flips for charge.'
+      'Войди в тройку. A нитро, отпусти до перегрева. B прыжок, ↓ пригнись. Над барьером ↑ сальто, ← охлаждение, → рывок или рельс. На рельсе повторяй стрелки.',
+      'In die Top 3. A Nitro, vor Überhitzung loslassen. B Sprung, ↓ ducken. Über der Hürde ↑ Salto, ← kühlen, → Schub oder Schiene. Dort den Pfeilen folgen.',
+      'Finish top three. A nitro, release before overheating. B jump, ↓ duck. Over a barrier ↑ flip, ← cool, → dash or grind. Match the arrows on the rail.'
     ),
   ],
   fly: [
@@ -52,9 +52,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Мёртвая вода', 'Totes Wasser', 'Dead water'),
     line('Гонка сверху', 'Rennen · Draufsicht', 'Top-down race'),
     line(
-      'Войди в тройку. ← → рули, B гаси течение. A нитро с перегревом. Лови голубые стрелки и следи за плавучими барьерами.',
-      'Unter die ersten drei! ← → steuern, B gegen die Strömung. A Nitro mit Überhitzung. Sammle blaue Pfeile und meide treibende Sperren.',
-      'Finish top three. ← → to steer, B to resist currents. A boosts but can overheat. Catch blue arrows and dodge drifting barriers.'
+      'Войди в тройку. ← → рули, A нитро, не перегрей. Бери голубой заряд или цепь золотых буёв. После заряда зажми B в повороте и отпусти для рывка.',
+      'In die Top 3. ← → steuern, A Nitro, nicht überhitzen. Blaue Pfeile oder goldene Bojen sammeln. Danach in der Kurve B halten und für Schub loslassen.',
+      'Finish top three. ← → steer, A nitro, avoid overheating. Catch blue arrows or chain gold buoys. After charging, hold B in a turn and release for a surge.'
     ),
   ],
   jump: [

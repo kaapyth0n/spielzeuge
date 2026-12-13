@@ -1,4 +1,6 @@
 import { bitmap, disk, grad, halo, line, mod, panel, playerColors, poly, sunset, type Ctx } from './race-art'
+import { cables, sideCity, sideDeck } from './race-side-port'
+import { railY } from './race-branches'
 import { jumpHeight, type Driver, type Race } from './races'
 
 let cranes: HTMLCanvasElement
@@ -48,7 +50,22 @@ function bike(c: Ctx, p: Driver, t: number) {
     dark = '#090725'
   const light = '#ffefc3',
     shade = '#423361'
-  const f = p.duck ? 10 : 0
+  const trim = p.chassis % 3
+  const b = p.branch!
+  const f = p.duck ? 10 : b.lane >= 0 ? -b.lean * 4 : 0
+  if (b.warning) {
+    for (let i = 0; i < 2; i++) {
+      const x = -52 - i * 6 + Math.sin(t * 0.2) * 1.7
+      line(c, dark, 3, x - 3, -31, x, -25, x - 3, -19)
+      line(c, b.guard ? '#64fff0' : '#ff7676', 1.8, x - 3, -31, x, -25, x - 3, -19)
+    }
+  }
+  if (p.draft) {
+    for (let i = 0; i < 5; i++) {
+      const n = mod(53 * i - t * 4, 68)
+      line(c, b.draft > 10 ? '#ffffaaba' : accent + '79', 0.8, n + 22, -8 - 5 * i, n + 35, -10 - 5 * i)
+    }
+  }
   if (p.boost || p.burst) {
     for (let i = 0; i < 6; i++) {
       const length = 20 + mod(i * 35 + t * 9, 76)
@@ -96,6 +113,46 @@ function bike(c: Ctx, p: Driver, t: number) {
       disk(c, -42 - n, -21 - n * 0.4, 2 + n * 0.095, '#d7cdd336')
     }
   }
+  // A forked front fairing, a rear power pack or a vented endurance shell.
+  if (trim === 0) {
+    poly(c, shade, -45, -34, -23, -30, -16, -26, -33, -28)
+    line(c, accent, 1.3, -45, -34, -26, -31, -20, -28)
+    line(c, light, 0.8, 17, -26, 24, -29, 33, -26)
+    poly(c, accent, 31, -24, 44, -20, 38, -18, 27, -20)
+    line(c, light, 1.2, 37, -21, 44, -20)
+  } else if (trim === 1) {
+    poly(c, dark, -48, -36, -21, -36, -14, -22, -48, -19)
+    poly(c, '#804069', -45, -34, -24, -34, -20, -26, -45, -25)
+    line(c, accent, 2, -44, -33, -26, -33, -22, -28)
+    for (let i = 0; i < 4; i++) panel(c, -41 + 4 * i, -31, 2, 4, light)
+    poly(c, accent, 19, -28, 36, -26, 43, -17, 40, -9, 36, -17, 23, -23)
+    panel(c, -48, -24, 5, 4, '#ff3153')
+  } else {
+    poly(c, accent, -45, -26, -25, -31, -15, -24, -43, -21)
+    poly(c, '#faead5', -42, -26, -28, -29, -23, -27, -38, -24)
+    poly(c, shade, 17, -33, 24, -41, 42, -25, 38, -20, 33, -26)
+    line(c, accent, 1.4, 22, -36, 25, -40, 40, -26)
+    line(c, '#fffdf9', 1, 27, -34, 33, -28)
+  }
+  for (const x of [-30, 30]) {
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI) / 6 + p.s * 0.21
+      line(
+        c,
+        '#60516c',
+        0.85,
+        x + Math.cos(a) * 11.5,
+        -12 + Math.sin(a) * 11.5,
+        x + Math.cos(a + 0.12) * 11.5,
+        -12 + Math.sin(a + 0.12) * 11.5
+      )
+    }
+    line(c, '#e5e6f4', 0.9, x - 7, -19, x - 2, -22, x + 5, -20)
+    disk(c, x, -12, 1, accent)
+  }
+  line(c, light, 1.1, -13, -7, 14, -7, 17, -11)
+  for (let i = 0; i < 6; i++) panel(c, 2 + i * 2, -10, 1, 2, i % 2 ? light : shade)
+  panel(c, -19, -22, 5, 2, '#efe8f4')
   // Rider
   poly(c, dark, -18, -25, -8, -39 + f / 2, 5 + f, -44 + f, 13 + f, -35 + f, -6, -22, 5, -18, -9, -10, -15, -11, -7, -17)
   line(c, '#db507f', 3, -15, -30, -4, -38 + f / 2, 5 + f, -41 + f)
@@ -132,6 +189,30 @@ function bike(c: Ctx, p: Driver, t: number) {
     -42,
     -44 + Math.cos(t * 0.33) * 3 + f
   )
+  const hx = 10 + f,
+    hy = -45 + f
+  // Different silhouettes are also readable at the two and three player zoom.
+  if (trim === 2) {
+    line(c, '#ff73bc', 2.4, hx - 6, hy - 2, hx - 13, hy - 6, hx - 23, hy + Math.sin(t * 0.38) * 3 - 4)
+    poly(c, dark, hx - 8, hy - 3, hx - 9, hy - 12, hx - 1, hy - 6, hx + 4, hy - 12, hx + 7, hy - 2)
+    line(c, accent, 1, hx - 8, hy - 5, hx - 8, hy - 10, hx - 3, hy - 6)
+  } else if (trim === 1) {
+    poly(c, '#8e556d', hx - 9, hy - 6, hx - 1, hy - 10, hx + 6, hy - 7, hx + 9, hy - 3, hx - 6, hy - 3)
+    panel(c, hx - 1, hy - 9, 7, 2, light)
+    panel(c, hx - 8, hy - 1, 5, 5, '#43395b')
+  } else {
+    line(c, light, 1, hx - 8, hy - 2, hx - 5, hy - 7, hx + 1, hy - 8, hx + 7, hy - 4)
+    line(c, accent, 1, hx - 6, hy - 6, hx - 10, hy - 9)
+  }
+  line(c, '#080826', 3, hx - 2, hy - 2, hx + 8, hy - 1)
+  line(c, accent, 1.8, hx, hy - 2, hx + 8, hy - 1)
+  line(c, '#ffffe4', 0.9, hx + 3, hy - 2, hx + 8, hy - 1)
+  disk(c, hx - 5, hy, 2.4, '#c7c1d9')
+  disk(c, hx - 5, hy, 1.4, shade)
+  line(c, '#2d224a', 2.8, -1 + f * 0.42, -37 + f, 7 + f * 0.38, -31 + f * 0.34, 18, -32)
+  line(c, '#d7c6de', 1.1, 4 + f * 0.45, -35 + f * 0.6, 10 + f * 0.32, -32 + f * 0.32, 18, -33)
+  poly(c, shade, -9, -18, -4, -14, -7, -11, -4, -10, -14, -10)
+  line(c, light, 1.1, -14, -10, -6, -10)
   if (p.hit > 22) {
     for (let i = 0; i < 8; i++) {
       const x = 33 - mod(i * 59 + t * 13, 118)
@@ -140,9 +221,29 @@ function bike(c: Ctx, p: Driver, t: number) {
   }
 }
 
-function bikePose(c: Ctx, p: Driver, t: number) {
-  c.translate(0, -jumpHeight(p) * 66 - 24)
-  const angle = p.flip ? -Math.PI * 2 * (1 - p.flip / 25) : 0
+function bikePose(c: Ctx, p: Driver, race: Race, wireScale: number) {
+  const b = p.branch!,
+    t = race.t
+  const q = b.lane >= 0 ? race.branches![b.lane] : undefined
+  const lift = q ? railY(q, p.s) * wireScale : jumpHeight(p) * 66
+  let slope = 0
+  if (q) {
+    slope = Math.atan2((railY(q, p.s - 1) - railY(q, p.s + 1)) * wireScale, 8.5) * 0.81
+    for (let i = 0; i < 14; i++) {
+      const x = mod(i * 43 + t * 3.1, 57)
+      line(
+        c,
+        i % 3 ? '#fff5b4' : '#ffb541',
+        1.2,
+        -28 - x,
+        -lift - x * 0.42 * Math.sin(i),
+        -36 - x,
+        -lift - x * 0.45 * Math.sin(i)
+      )
+    }
+  }
+  c.translate(0, -lift - 24)
+  const angle = p.flip ? (b.trick === 1 ? 1 : -1) * Math.PI * 2 * (1 - p.flip / b.duration) : 0
   if (p.flip) {
     for (let i = 0; i < 3; i++) {
       c.beginPath()
@@ -152,7 +253,8 @@ function bikePose(c: Ctx, p: Driver, t: number) {
       c.stroke()
     }
   }
-  c.rotate(angle + (p.jump ? (24 - p.jump) * 0.009 : 0))
+  c.rotate(angle + slope + (p.jump ? (24 - p.jump) * 0.009 : q ? -b.lean * 0.12 : Math.sin(p.s * 0.32) * 0.009))
+  if (p.flip && b.trick === -1) c.scale(0.73 + 0.27 * Math.cos(angle * 2), 1)
   c.translate(0, 24)
   bike(c, p, t)
 }
@@ -191,6 +293,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   const scale = h === 360 ? 1.42 : h === 180 ? 1 : 0.72
   const road = h - (h === 360 ? 66 : h === 180 ? 33 : 23)
   const speed = h === 360 ? 4.25 : 4.67
+  const wireScale = h === 360 ? 1 : h === 180 ? 0.87 : 0.71
   c.imageSmoothingEnabled = false
   c.drawImage(sunset(true), -315 + Math.floor(Math.sin(p.s / 993) * 85), 0, 1120, road * 1.92)
   const horizon = road * 0.816
@@ -212,6 +315,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   panel(c, bus + 50, bridge - 12, 5, 1, '#ffefab')
   line(c, '#ffefab', 1, bus + 55, bridge - 12, bus + 51, bridge - 6)
   halo(c, bus, bridge - 4, 9, '#ffe284')
+  sideCity(c, race, p, h, road, scale)
   panel(c, -5, road, 650, h - road + 5, grad(c, road, h, '#6d1748', '#1d0f36', '#0a0624'))
   for (let x = -mod(p.s * 1.52, 220); x < 651; x += 220) {
     panel(c, x, road - 16, 5, 19, '#1e0a2c')
@@ -226,6 +330,8 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
     for (let i = 0; i < 9; i++) panel(c, x + i * 13, road + 14, 7, 2, '#ff228c')
   }
 
+  sideDeck(c, race, p, h, road, speed)
+  cables(c, race, p, road, scale * wireScale, speed)
   const px = 127
   const end = px + (race.finish - p.s) * speed
   if (end < 683) {
@@ -237,10 +343,17 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   for (const o of race.cars) {
     if (o === p || Math.abs(o.s - p.s) > 160) continue
     c.save()
-    c.globalAlpha = 0.48
-    c.translate(px + (o.s - p.s) * speed, road - 7 * scale)
-    c.scale(scale * 0.72, scale * 0.72)
-    bikePose(c, o, race.t)
+    const close = Math.max(0, 1 - Math.abs(o.s - p.s) / 29)
+    const lane = (o.id + 1) % 3
+    c.globalAlpha = 0.92 - close * 0.34
+    const lift = o.branch!.lane >= 0 ? 0 : scale * (8 + lane * 5 + close * 17)
+    c.translate(px + (o.s - p.s) * speed, road - lift)
+    c.scale(scale * 0.79, scale * 0.79)
+    if (!o.jump && o.branch!.lane < 0) {
+      panel(c, -39, 1, 78, 2, '#1a0e37')
+      panel(c, -21, 2, 42, 1, playerColors[o.id])
+    }
+    bikePose(c, o, race, wireScale / 0.79)
     c.restore()
   }
   for (const g of race.gates) {
@@ -249,9 +362,10 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
     c.save()
     c.translate(x, road)
     c.scale(scale, scale)
+    if (p.branch!.lane >= 0 && g.s < race.branches![p.branch!.lane].end) c.globalAlpha = 0.28
     if (g.type === 'drone') drone(c, race.t)
     else if (g.type === 'block') block(c, race.t)
-    else if (p.s < g.s || !p.flash) {
+    else if ((p.s < g.s || !p.flash) && !race.branches!.some((q) => q.s === g.s)) {
       halo(c, 0, -82, 24, '#55ffeb')
       poly(c, '#14a9bf', -11, -82, 0, -94, 11, -82, 0, -70)
       for (const dx of [-5, 1]) line(c, '#cbffff', 2, dx, -87, dx + 5, -82, dx, -77)
@@ -262,6 +376,6 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   c.translate(px, road)
   c.scale(scale, scale)
   panel(c, -40, 0, 80, 3, '#0f0629')
-  bikePose(c, p, race.t)
+  bikePose(c, p, race, wireScale)
   c.restore()
 }
