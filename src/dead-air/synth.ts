@@ -172,7 +172,7 @@ function drumKit(ctx: BaseAudioContext) {
 }
 
 type Kit = ReturnType<typeof drumKit>
-function bus(out: AudioNode, volume: number, pan = 0) {
+export function bus(out: AudioNode, volume: number, pan = 0) {
   const gain = out.context.createGain()
   gain.gain.value = volume
   if (pan && out.context.createStereoPanner) {
@@ -202,7 +202,7 @@ type Tone = {
   endCut?: number
   vibrato?: boolean
 }
-function tone(out: AudioNode, t: number, freq: number, len: number, volume: number, opts: Tone = {}) {
+export function tone(out: AudioNode, t: number, freq: number, len: number, volume: number, opts: Tone = {}) {
   const ctx = out.context
   const osc = ctx.createOscillator()
   const amp = bus(out, 0, opts.pan)
@@ -471,6 +471,11 @@ export class Synth {
   private scene: Scene = 'off'
   private deck?: Deck
   private last: Partial<Record<Fx, number>> = {}
+
+  /** Scene effects may attach only to a context already unlocked by the UI. */
+  get output(): AudioNode | undefined {
+    return this.ctx?.state === 'running' ? this.master : undefined
+  }
 
   start() {
     try {

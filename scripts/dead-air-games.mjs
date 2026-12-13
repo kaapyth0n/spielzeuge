@@ -1,5 +1,6 @@
 // Run directly with Node, or set BASE_URL to an existing Vite dev server.
 // Pairs a drawing client with a headless client on the same input stream.
+import { pilot } from './dead-air-pilots.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -29,7 +30,9 @@ try {
   )
   await page.goto(new URL('/__game-test', base).href)
 
-  const report = await page.evaluate(async () => {
+  const records = {}
+  for (const mode of ['brawl', 'duel', 'jump', 'side', 'top', 'drive', 'run', 'fly']) records[mode] = await pilot(mode)
+  const report = await page.evaluate(async (records) => {
     const { A, B, D, L, R, U, rng } = await import('/src/dead-air/engine.ts')
     const { streets } = await import('/src/dead-air/streets.ts')
     const { races } = await import('/src/dead-air/races.ts')
@@ -58,28 +61,6 @@ try {
 
     function check(ok, error) {
       if (!ok) throw new Error(error)
-    }
-
-    // Recorded control patterns use only public inputs, without reading sim state.
-    function race(t) {
-      return A | (t % 51 < 10 ? L : t % 51 < 20 ? R : 0)
-    }
-    const pilots = {
-      brawl: (t) => A | B | (t % 498 < 249 ? D : U),
-      duel: () => A | B,
-      jump: (t) => R | (t % 41 === 0 ? A : 0),
-      side: (t) => A | D | (t % 51 === 0 ? B : 0),
-      drive: race,
-      top: race,
-      run: (t) => {
-        const jump = t < 1920 ? t % 230 === 17 : (t - 1920) % 53 === 0
-        return A | (jump ? B : 0)
-      },
-      fly: (t) => {
-        // Sweep across the channel, then lead the jammer by the flight time.
-        const heading = t < 1920 ? ((t + 32) % 128 < 64 ? 1 : -1) : Math.cos((t - 1920 + 23) * 0.024)
-        return A | B | (heading > 0.35 ? R : heading < -0.35 ? L : 0)
-      },
     }
 
     function randomInputs(count, seed) {
@@ -143,7 +124,7 @@ try {
     for (const mode of Object.keys(modes)) {
       const setup = { count: 1, hero: 0, seed: modes[mode] === races ? 42 : 899, level: 0, power: 0 }
       const loss = replay(mode, setup, () => [0], false)
-      const win = replay(mode, setup, (t) => [pilots[mode](t)], true)
+      const win = replay(mode, setup, (t) => [records[mode][t] || 0], true)
       const random = [1, 2, 3].map((count) => {
         const seed = 89127 * count
         return replay(
@@ -155,7 +136,7 @@ try {
       report.push({ mode, win, loss, solo: random[0], duo: random[1], trio: random[2] })
     }
     return report
-  })
+  }, records)
   assert.deepEqual(errors, [])
   assert.equal(report.length, 8)
   console.table(report)

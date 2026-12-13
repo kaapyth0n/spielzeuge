@@ -1,4 +1,4 @@
-import { A, B, D, L, R, rng, type Game, type Mode, type Setup } from './engine'
+import { A, B, D, L, R, U, rng, type Game, type Mode, type Setup } from './engine'
 import { drawHud, panel } from './race-art'
 import { drawDrive } from './race-drive'
 import { drawCanal } from './race-canal'
@@ -20,12 +20,24 @@ export interface Driver {
   key: number
   pace: number
   place: number
+  heat: number
+  lock: number
+  burst: number
+  drift: number
+  flip: number
+  stunt: boolean
+  draft: boolean
+  chain: number
+  best: number
+  clean: number
+  event: 'charge' | 'stunt' | 'skid' | 'close' | 'draft' | 'crash' | 'burn'
 }
 
 export interface Gate {
   s: number
   x: number
   type: 'pad' | 'block' | 'drone'
+  phase?: number
 }
 export interface Race {
   gates: Gate[]
@@ -33,47 +45,82 @@ export interface Race {
   t: number
   finish: number
   course: (s: number) => number
+  mode: Mode
+  current: (s: number) => number
 }
 
 export const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x))
 export const jumpHeight = (p: Driver) => 4 * (p.jump / 49) * (1 - p.jump / 49)
+export const gateX = (g: Gate, t: number) => (g.phase === undefined ? g.x : g.x + 0.19 * Math.sin(t * 0.035 + g.phase))
+export const bendAt = (race: Race, s: number) => (race.course(s + 6) + race.course(s - 6) - 2 * race.course(s)) / 36
+export const nextGate = (race: Race, s: number) => race.gates.find((g) => g.s > s && g.type !== 'pad')
 
-// Station s is travel time at cruising speed in ticks. x is cross-track displacement
-// in road half-widths. Both the signs and the collision tests use these coordinates.
-export function races(mode: Mode, setup: Setup): Game {
-  const { count, seed, power, level, fx } = setup
-  const side = mode === 'side'
-  const drive = mode === 'drive'
-  const rand = rng(seed)
+// Station is measured in ticks at cruising speed. All racers share the same
+// spatial course, including the fixed eddies and the moving pontoons.
+function circuit(mode: Mode, level: number, rand: () => number) {
+  const side = mode === 'side',
+    drive = mode === 'drive'
   const finish = (side ? 3130 : drive ? 3500 : 3290) + level * 24
   const phase = rand() * 6
   const course = drive
-    ? (s: number) => 4 * Math.sin(s / 102) + 1.6 * Math.sin(s / 54 + phase) + 6 * Math.sin(s / 224)
+    ? (s: number) => 4 * Math.sin(s / 102) + 1.85 * Math.sin(s / 54 + phase) + 6 * Math.sin(s / 224)
     : (s: number) => 0.6 * Math.sin(s / 69 + phase) + 0.34 * Math.sin(s / 40) + 0.11 * Math.sin(s / 14)
+  const current = (s: number) => {
+    if (mode !== 'top' || s < 360) return 0
+    const strength = Math.min(1, (s - 360) / 800)
+    return strength * Math.sin(phase + s / 63) * (0.0055 + 0.005 * Math.cos(s / 31))
+  }
   const gates: Gate[] = []
   const lanes = [-0.64, 0, 0.64]
-  for (let s = 126, n = 0; s < finish - 55; n++) {
+  let last = 1
+  let moves = 0
+  for (let s = 135, n = 0; s < finish - 81; n++) {
+    const stage = Math.floor((3 * s) / finish)
     if (side) {
-      // A low drone can be slipped under. The same jump that clears a roadblock
-      // also catches the floating charge cells just beyond it.
-      const drone = n > 0 && rand() < 0.39
-      gates.push({ s, x: 0, type: drone ? 'drone' : 'block' })
-      if (!drone) gates.push({ s: s + 6, x: 0, type: 'pad' })
-      s += 110 + rand() * 59 - level * 2
-    } else {
-      const bad = n === 0 ? 1 : Math.floor(rand() * 3)
-      const good = (bad + (rand() < 0.5 ? 1 : 2)) % 3
-      gates.push({ s, x: lanes[bad], type: 'block' })
-      if (n > 2 && rand() < 0.18 + level * 0.02) {
-        gates.push({ s, x: lanes[3 - good - bad], type: 'block' })
+      const drone = n > 0 && (moves > 1 || rand() < 0.38)
+      moves = drone ? 0 : moves + 1
+      const pair = n > 3 && rand() < 0.27 + stage * 0.08
+      const put = (pos: number, high: boolean) => {
+        gates.push({ s: pos, x: 0, type: high ? 'drone' : 'block' })
+        if (!high) gates.push({ s: pos + 5, x: 0, type: 'pad' })
       }
+      put(s, drone)
+      // A double barrier needs a single long jump. The two other patterns
+      // demand a rapid change of posture instead of a fixed jump rhythm.
+      if (pair) {
+        const double = !drone && rand() < 0.46
+        s += double ? 20 : 52 + rand() * 12
+        put(s, double ? false : !drone)
+      }
+      s += 111 + rand() * 55 - stage * 12 - level * 1.6
+    } else {
+      // No consecutive charge lanes repeat. Even the shortest chicane leaves
+      // enough room to cross both lanes with nitro engaged.
+      const good = (last + 1 + Math.floor(rand() * 2)) % 3
+      const bad = n === 0 || (good !== 1 && n % 3 !== 1) ? 1 : (good + 1 + Math.floor(rand() * 2)) % 3
+      const tight = n > 2 && rand() < 0.28 + stage * 0.17 + level * 0.01
+      const moving = !drive && n > 1 && rand() < 0.46 + stage * 0.15
+      const swing = moving ? rand() * Math.PI * 2 : undefined
+      gates.push({ s, x: lanes[bad], type: 'block', phase: swing })
+      if (tight) gates.push({ s, x: lanes[3 - good - bad], type: 'block', phase: swing })
       gates.push({ s, x: lanes[good], type: 'pad' })
-      s += 117 + rand() * 45 - level * 2
+      last = good
+      s += (drive ? 122 : 119) + rand() * 46 - stage * 16 - level * 1.1
     }
   }
+  return { finish, course, current, gates }
+}
 
-  const pace = side ? [1.095, 1.01, 0.93] : [1.097, 1.022, 0.983]
-  const recharge = (side ? 0.072 : 0.048) + 0.006 * power
+// A race keeps no per-view state. Local split-screen and a remote player's
+// camera consume exactly the same ticks and resolve all contacts together.
+export function races(mode: Mode, setup: Setup): Game & { race: Race } {
+  const { count, seed, power, level, fx } = setup
+  const side = mode === 'side',
+    drive = mode === 'drive'
+  const rand = rng(seed)
+  const track = circuit(mode, level, rand)
+  const { finish, gates, course } = track
+  const pace = side ? [1.084, 1.034, 0.998] : drive ? [1.084, 1.044, 1.026] : [1.12, 1.061, 1.035]
   const cars = Array.from(
     { length: count + 3 },
     (_, id): Driver => ({
@@ -90,98 +137,198 @@ export function races(mode: Mode, setup: Setup): Game {
       jump: 0,
       duck: false,
       key: 0,
-      pace: id < count ? 1 + power * 0.009 : pace[id - count] + 0.003 * level,
+      pace: id < count ? 1 + power * 0.005 : pace[id - count] + 0.004 * level,
       place: 1,
+      heat: 0,
+      lock: 0,
+      burst: 0,
+      drift: 0,
+      flip: 0,
+      stunt: false,
+      draft: false,
+      chain: 0,
+      best: 0,
+      clean: 0,
+      event: 'charge',
     })
   )
-  const race: Race = { gates, cars, t: 0, finish, course }
+  const race: Race = { ...track, mode, cars, t: 0 }
 
   function incident(p: Driver) {
     if (p.hit > 0) return
-    p.hit = 39
-    p.v *= (side ? 0.46 : 0.4) + (p.human ? 0.023 * power : 0)
-    p.charge = Math.max(0, p.charge - 9)
-    p.boost = false
+    p.hit = 42
+    p.v *= (side ? 0.36 : 0.37) + (p.human ? 0.021 * power : 0)
+    p.charge = Math.max(0, p.charge - 12)
+    p.boost = p.stunt = false
+    p.burst = p.drift = p.chain = p.flip = 0
+    p.event = 'crash'
+    p.flash = 31
     if (p.human) fx('hit')
   }
+  function bonus(p: Driver, event: Driver['event'], charge: number, burst = 0) {
+    p.charge = Math.min(100, p.charge + charge)
+    p.heat = Math.max(0, p.heat - 12)
+    p.flash = 28
+    p.event = event
+    p.burst = Math.max(p.burst, burst)
+    if (p.human) fx('coin')
+  }
+  function advance(p: Driver) {
+    p.chain++
+    p.clean++
+    p.best = Math.max(p.chain, p.best)
+    bonus(p, 'charge', 19 + Math.min(10, p.chain * 2), p.chain % 3 === 0 ? 24 : 0)
+    p.v = Math.max(p.v, 1.14)
+  }
 
+  // Three personalities choose different braking points and launch windows.
+  // They see the same course and move using the very same controls.
+  function opponent(p: Driver) {
+    const rank = p.id - count
+    let mask = 0
+    const next = nextGate(race, p.s)
+    if (next) {
+      const gap = next.s - p.s
+      if (side) {
+        if (next.type === 'drone' && gap < 21) mask = D
+        if (next.type === 'block' && gap < 19 + rank * 3) mask = B
+      } else if (gap < 86 - rank * 9) {
+        const target = gates.find((g) => g.s === next.s && g.type === 'pad')!.x
+        const dx = target - p.x - 3 * p.vx
+        if (Math.abs(dx) > 0.038) mask = dx > 0 ? R : L
+      }
+    }
+    const turn = (race.t + rank * 79) % (201 + rank * 42)
+    if (turn < 55 - rank * 11 && p.heat < 86) mask |= A
+    return mask
+  }
+  function ride(p: Driver, input: number) {
+    const down = !!(input & D)
+    if (p.jump) {
+      p.jump = Math.max(0, p.jump - (down ? 3 : 1))
+      if (p.flip) p.flip--
+      if (input & U && p.jump > 13 && !p.stunt && !p.hit) {
+        p.stunt = true
+        p.flip = 25
+      }
+      if (!p.jump && p.stunt) {
+        if (p.flip) incident(p)
+        else bonus(p, 'stunt', 18, 21)
+        p.stunt = false
+      }
+    }
+    if (!p.jump && !down && input & B && !(p.key & B)) {
+      p.jump = 49
+      if (p.human) fx('jump')
+    }
+    p.duck = !p.jump && down
+  }
+  function steer(p: Driver, input: number, brake: boolean) {
+    const s = p.s
+    const steering = Number(!!(input & R)) - Number(!!(input & L))
+    const bend = drive ? bendAt(race, s) : 0
+    const drift = drive ? -bend * 7.7 * p.v ** 2 : -(course(s + p.v) - course(s)) * 0.55 + race.current(s)
+    const control = brake ? 0.035 : drive ? 0.026 : 0.03
+    p.vx += (control * steering - p.vx) * (brake ? 0.44 : 0.235)
+    p.x += p.vx + drift * (brake ? 0.24 : 1)
+    if (drive) {
+      if (brake && steering && Math.abs(bend) > 0.00017 && steering * bend > 0 && p.v > 0.71) {
+        p.drift = Math.min(28, p.drift + 1)
+      } else if (!brake) {
+        if (p.drift >= 7 && !p.hit) bonus(p, 'skid', 11, 14 + Math.round(p.drift * 0.92))
+        p.drift = 0
+      } else p.drift = Math.max(0, p.drift - 1)
+    }
+    const shoulder = drive ? 0.81 : 0.84
+    if (Math.abs(p.x) > shoulder) {
+      p.x = Math.sign(p.x) * shoulder
+      p.vx *= -0.5
+      p.v *= 0.966
+      p.drift = 0
+    }
+  }
   function step(p: Driver, input: number) {
     if (p.hit > 0) p.hit--
     if (p.flash > 0) p.flash--
-    if (p.jump > 0) p.jump--
+    if (p.burst > 0) p.burst--
+    // The safety cut-out must cool and the driver must lift the boost button.
+    if (p.lock > 0) p.lock = Math.max(input & A ? 1 : 0, p.lock - 1)
     const { s, human } = p
-    if (!human) {
-      const next = gates.find((g) => g.s >= s && g.type !== 'pad')
-      if (side) {
-        input = next && next.s < s + 23 ? (next.type === 'drone' ? D : B) : 0
-      } else {
-        const target = next ? gates.find((g) => g.s === next.s && g.type === 'pad')!.x : 0
-        input = p.x < target - 0.05 ? R : p.x > target + 0.05 ? L : 0
-      }
-    }
-
-    const brake = human && !side && !!(input & B)
-    const boost = human && !brake && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 16)
-    if (boost && !p.boost) fx('boost')
+    const brake = !side && !!(input & B)
+    const boost = !brake && !p.lock && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 14)
+    if (boost && !p.boost && human) fx('boost')
     p.boost = boost
-    p.charge = clamp(p.charge + (boost ? -0.52 : brake ? 0.21 : recharge), 0, 100)
-    const cruise = p.pace + (!human ? 0.035 * Math.sin(race.t / 69 + p.id * 3) : 0)
-    const aim = brake ? 0.56 : cruise + (boost ? 0.36 : 0)
-    p.v += (aim - p.v) * (brake ? 0.105 : boost ? 0.068 : p.hit > 20 ? 0.009 : 0.028)
-
-    if (side) {
-      if (!p.jump && input & B && !(p.key & B)) {
-        p.jump = 49
-        if (human) fx('jump')
-      }
-      p.duck = !p.jump && !!(input & D)
-    } else {
-      const steering = (input & R ? 1 : 0) - (input & L ? 1 : 0)
-      const bend = drive ? (course(s + 6) + course(s - 6) - 2 * course(s)) / 36 : 0
-      const drift = drive ? -bend * 6 * p.v ** 2 : -(course(s + p.v) - course(s)) * 0.55
-      p.vx += ((brake ? 0.034 : drive ? 0.026 : 0.03) * steering - p.vx) * (brake ? 0.45 : 0.24)
-      p.x += p.vx + drift
-      const shoulder = drive ? 0.81 : 0.84
-      if (Math.abs(p.x) > shoulder) {
-        p.x = Math.sign(p.x) * shoulder
-        p.vx *= -0.5
-        p.v *= 0.982
-      }
+    const recharge = (side ? 0.054 : 0.04) + (human ? 0.005 * power : 0)
+    p.charge = clamp(p.charge + (boost ? -0.51 : brake ? 0.17 : recharge) + (p.draft ? 0.25 : 0), 0, 100)
+    p.heat = clamp(p.heat + (boost ? 1.12 : brake ? -1.57 : -0.98), 0, 100)
+    if (p.heat >= 100) {
+      p.boost = false
+      p.lock = 100
+      p.event = 'burn'
+      p.flash = 46
+      p.charge = Math.max(0, p.charge - 16)
+      if (human) fx('boom')
     }
+    const cruise = p.pace + (!human ? 0.023 * Math.sin(race.t / 69 + p.id * 3) : 0)
+    const aim = brake
+      ? drive
+        ? 0.72
+        : 0.62
+      : cruise + (p.boost ? 0.38 : 0) + (p.burst ? 0.26 : 0) - (p.lock ? 0.16 : 0)
+    p.v += (aim - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
+    if (side) ride(p, input)
+    else steer(p, input, brake)
     p.key = input
     p.s += p.v
 
-    for (const gate of gates) {
-      if (s >= gate.s || p.s < gate.s) continue
-      if (gate.type === 'pad') {
-        if (side ? jumpHeight(p) < 0.54 : Math.abs(gate.x - p.x) > 0.28) continue
-        p.flash = 26
-        p.charge = Math.min(100, p.charge + 29)
-        p.v = Math.max(p.v, 1.24)
-        if (human) fx('coin')
-      } else if (side ? (gate.type === 'drone' ? !p.duck : jumpHeight(p) < 0.38) : Math.abs(gate.x - p.x) < 0.265) {
-        incident(p)
-      }
+    for (const g of gates) {
+      if (s >= g.s || p.s < g.s) continue
+      const miss = Math.abs(gateX(g, race.t) - p.x)
+      if (g.type === 'pad') {
+        if (side ? jumpHeight(p) >= 0.54 : miss <= 0.26) advance(p)
+        else p.chain = 0
+      } else if (side) {
+        if (g.type === 'drone' ? !p.duck : jumpHeight(p) < 0.38) {
+          incident(p)
+          if (g.type === 'drone') p.jump = 0
+        } else if (g.type === 'drone') bonus(p, 'close', 10)
+      } else if (miss < 0.264) incident(p)
+      else if (miss < 0.36 && !p.hit) bonus(p, 'close', 8)
     }
   }
-
   function rank() {
     for (const p of cars) p.place = 1 + cars.filter((o) => o.s > p.s).length
   }
   rank()
 
-  const game: Game = {
+  const game: Game & { race: Race } = {
+    race,
     tick(keys) {
       if (game.result) return
       race.t++
-      for (const p of cars) step(p, keys[p.id] ?? 0)
+      for (const p of cars) {
+        const wake = cars.some(
+          (o) => o.s - p.s > 4 && o.s - p.s < 26 && (side ? p.duck === o.duck && !p.jump : Math.abs(o.x - p.x) < 0.22)
+        )
+        if (wake && !p.draft && !p.flash) {
+          p.event = 'draft'
+          p.flash = 24
+        }
+        p.draft = wake
+      }
+      for (const p of cars) step(p, p.human ? keys[p.id] ?? 0 : opponent(p))
       rank()
       const team = cars.slice(0, count)
       if (team.some((p) => p.s >= finish) || race.t >= 90 * 60) {
         game.result = {
           won: team.some((p) => p.s >= finish && p.place <= 3),
           scores: team.map(
-            (p) => Math.round(p.s * 3) + Math.max(0, 4 - p.place) * 100 + Math.max(0, finish + 360 - race.t)
+            (p) =>
+              Math.round(p.s * 3) +
+              Math.max(0, 4 - p.place) * 100 +
+              Math.max(0, finish + 360 - race.t) +
+              p.best * 6 +
+              p.clean * 4
           ),
         }
       }

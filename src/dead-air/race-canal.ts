@@ -1,6 +1,6 @@
 import { rng } from './engine'
 import { bitmap, disk, grad, halo, line, mod, panel, playerColors, poly, type Ctx } from './race-art'
-import type { Driver, Race } from './races'
+import { gateX, type Driver, type Race } from './races'
 
 let roofs: HTMLCanvasElement
 function district() {
@@ -49,7 +49,7 @@ function district() {
 function hydrofoil(c: Ctx, p: Driver, t: number) {
   const color = playerColors[p.id],
     dark = '#0c0929'
-  const speed = p.boost ? 66 : 31
+  const speed = p.boost || p.burst ? 66 : 31
   poly(c, grad(c, 12, 88, '#97faff95', '#82faff3b', '#82faff00'), -14, 13, 14, 13, 37, 88, -37, 88)
   for (let i = 0; i < 28; i++) {
     const x = (mod(i * 43, 83) - 42) * 0.45
@@ -77,7 +77,12 @@ function hydrofoil(c: Ctx, p: Driver, t: number) {
   poly(c, '#695baf', 0, -12, 4, -3, -2, 2, -4, -4)
   panel(c, -3, 11, 6, 2, dark)
   panel(c, -3, 14, 6, 2, dark)
-  if (p.boost) halo(c, 0, 22, 31, color + '93')
+  for (const d of [-1, 1]) {
+    line(c, '#fce5cc', 1, d * 14, 7, d * 10, -8, d * 6, -11)
+    line(c, dark, 1.7, d * 12, 2, d * 9, -4, d * 10, 8)
+    panel(c, d * 7 - 1, 8, 2, 4, '#ec456d')
+  }
+  if (p.boost || p.burst) halo(c, 0, 22, 31, color + '93')
 }
 
 export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
@@ -108,6 +113,19 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
   for (let i = bank.length - 2; i >= 0; i -= 2) other.push(bank[i] - 2 * half, bank[i + 1])
   poly(c, water, ...bank, ...other)
 
+  // Foamy chevrons move with the lateral flow, so its sign is readable
+  // before the bow enters it. Counter-steer or brake to hold a straight line.
+  for (let j = -1; j < 10; j++) {
+    const y = j * 44 + mod(move, 44)
+    const s = p.s + (top - y) / speed
+    const flow = race.current(s)
+    if (Math.abs(flow) < 0.0026) continue
+    const dir = Math.sign(flow)
+    for (let i = 0; i < 6; i++) {
+      const x = xAt(s) + dir * half * ((i + mod(race.t * 0.021, 1)) * 0.29 - 0.83)
+      line(c, Math.abs(flow) > 0.006 ? '#58ffde99' : '#87d9ff4f', 2, x - dir * 5, y - 4, x, y, x - dir * 5, y + 4)
+    }
+  }
   for (let i = 0; i < 128; i++) {
     const y = mod(move * 1.14 + i * 97, 396) - 20
     const s = p.s + (top - y) / speed
@@ -148,7 +166,15 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     const y = yAt(g.s)
     if (y < -55 || y > 410) continue
     c.save()
-    c.translate(xAt(g.s) + half * g.x, y)
+    const gatePos = gateX(g, race.t)
+    if (g.phase !== undefined) {
+      const center = xAt(g.s) + half * g.x
+      line(c, '#ffb179ad', 2, center - half * 0.31, y, center + half * 0.31, y)
+      const dir = Math.sign(gateX(g, race.t + 1) - gatePos)
+      const x = center + half * 0.335 * dir
+      line(c, '#ffcc7c', 2, x - dir * 6, y - 5, x, y, x - dir * 6, y + 5)
+    }
+    c.translate(xAt(g.s) + half * gatePos, y)
     c.scale(scale, scale)
     if (g.type === 'pad') {
       halo(c, 0, 0, 46, '#27ffe37a')
@@ -159,7 +185,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
       }
     } else {
       panel(c, -26, -11, 52, 22, '#080829')
-      panel(c, -23, -8, 46, 16, '#ec2255')
+      panel(c, -23, -8, 46, 16, g.phase === undefined ? '#ec2255' : '#e25932')
       for (let j = -20; j < 21; j += 9) line(c, '#ffefac', 4, j, 6, j + 5, -6)
       for (const d of [-1, 1]) {
         disk(c, d * 23, 0, 7, '#390b36')

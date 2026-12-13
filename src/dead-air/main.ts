@@ -4,6 +4,20 @@ import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-mono/cyrillic-600.css'
 import '@fontsource-variable/manrope'
 import './style.css'
+import {
+  partner,
+  walkWith,
+  strollLabel,
+  portMarkup,
+  mountPort,
+  checkpoint,
+  portBack,
+  portAction,
+  fieldWin,
+  quitPort,
+  runPort,
+  type Exit,
+} from './world'
 import { LANG_LABEL } from '../languages'
 import { A, B, R, type Game, type Mode, type Result, type Setup } from './engine'
 import { bindControls, clearKeys, keys } from './controls'
@@ -33,6 +47,7 @@ import {
 } from './ui'
 
 type Screen =
+  | 'world'
   | 'quest'
   | 'home'
   | 'story'
@@ -47,7 +62,7 @@ type Screen =
   | 'play'
   | 'result'
 let screen: Screen = 'home'
-let session: 'story' | 'local' | 'net' = 'local'
+let session: 'field' | 'story' | 'local' | 'net' = 'local'
 let players = 1,
   selected: Mode = 'drive',
   contact = 0,
@@ -81,7 +96,7 @@ const online = () => session === 'net' && !!wire.room
 const help = () => hint(track()[2][lang])
 const rankName = () => t('Ур.', 'Stufe', 'Lv.') + ' ' + two(rank())
 const runAt = () => chapters[tape.chapter]
-const count = () => (session === 'story' ? 1 : online() ? wire.room!.count : players)
+const count = () => (session === 'story' || session === 'field' ? 1 : online() ? wire.room!.count : players)
 const scene = () =>
   ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end'].includes(screen)
     ? 'night'
@@ -100,16 +115,12 @@ function home() {
   return `<section class="title-screen">
     <img class="logo" src="/dead-air/art/logo.svg" alt="DEAD AIR 89.9">
     <nav class="menu">
-      ${item(
-        'story',
-        'cassette',
-        tape.chapter ? t('Продолжить', 'Fortsetzen', 'Continue') : t('Кампания', 'Kampagne', 'Campaign'),
-        '1P'
-      )}
+      ${item('world', 'radio', t('Порт Аврора', 'Hafen Aurora', 'Port Aurora'), '1P')}
       ${item('arcade', 'pad', t('Аркада', 'Arcade', 'Arcade'), '1–3P')}
       ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P')}
+      ${item('story', 'cassette', t('Архив', 'Archiv', 'Archive'), '1P')}
     </nav>
-    <div class="home-meta"><span></span> ${t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')}　/　2089</div>
+    <div class="home-meta"><span></span> ${t('Открытый мир', 'Offene Welt', 'Open world')}　/　2089</div>
   </section>`
 }
 function group() {
@@ -289,7 +300,9 @@ function date() {
   )}${title(who(contact))}
     <strong class="hearts">${'♥'.repeat(v)}${'♡'.repeat(3 - v)}</strong>
     <p data-voice>${sayThis}</p><div class="choices">${
-    reply ? btn('talk', t('Ещё раз', 'Noch mal', 'Try again')) : choices
+    reply
+      ? btn('talk', t('Ещё раз', 'Noch mal', 'Try again'))
+      : (session === 'field' ? strollLabel(contact) : '') + choices
   }</div></article></section>`
 }
 function mods() {
@@ -301,7 +314,14 @@ function mods() {
   return `<section class="panel middle">${group()}${title(t('Прокачка', 'Upgrades', 'Upgrades'))}
     ${kicker(t('Боец', 'Kämpfer', 'Fighter'))}
     <div class="fighters">${[0, 1, 2]
-      .map((i) => btn('hero' + i, portrait(i) + who(i), active(tape.hero === i)))
+      .map((i) =>
+        btn(
+          'hero' + i,
+          portrait(i) + who(i),
+          active(tape.hero === i),
+          session === 'field' && partner() === i ? 'disabled' : ''
+        )
+      )
       .join('')}</div>
     <div class="choices">${labels
       .map((n, i) => {
@@ -479,7 +499,10 @@ function results() {
       .join('')}
     ${hint('+' + bonus + ' XP　 /　 +' + Math.round(bonus * 0.75) + ' ₡')}
     ${
-      session === 'story'
+      session === 'field'
+        ? pla('world', t('В город', 'Zur Stadt', 'Back to town')) +
+          (!win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : '')
+        : session === 'story'
         ? pla('story', t('В студию', 'Zum Studio', 'To the studio'))
         : online()
         ? wire.room!.slot === 0
@@ -492,6 +515,7 @@ function results() {
   </section>`
 }
 const views: Record<Screen, () => string> = {
+  world: portMarkup,
   quest,
   home,
   story,
@@ -524,6 +548,7 @@ function render(reset = false) {
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
   bar()
   stage.innerHTML = views[screen]()
+  if (screen === 'world') portWords = mountPort(depart)
   stage.scrollTop = offset
   if ($('#preview')) {
     preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
@@ -531,20 +556,40 @@ function render(reset = false) {
   } else preview = undefined
   if (screen === 'play') paint()
 }
+let portWords = ''
+function depart(exit: Exit, i = 0) {
+  if (exit === 'home') {
+    session = 'local'
+    go('home', 'Dead Air')
+  } else if (exit === 'archive') {
+    session = 'story'
+    go('story')
+  } else if (exit === 'mods' || exit === 'people' || exit === 'date') {
+    if (exit === 'date') {
+      contact = i
+      reply = undefined
+    }
+    go(exit)
+  } else {
+    selected = exit
+    launch()
+  }
+}
 function go(next: Screen, words = '') {
+  if (screen === 'world' && next !== 'world') quitPort()
   if (next !== 'play') game = undefined
   else if ($('#player iframe')) $('#player').hidden = true
   clearKeys()
   paused = false
   screen = next
   render(true)
-  say(words || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
+  say(words || (screen === 'world' ? portWords : '') || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
 }
 function launch(seed = Math.floor(Math.random() * 1e8)) {
-  const story = session === 'story'
+  const story = session === 'story' || session === 'field'
   game = make(selected, {
     count: count(),
-    level: story ? tape.chapter : 0,
+    level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
     hero: story ? tape.hero : 0,
     view: wire.room?.slot,
@@ -556,6 +601,7 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
   go('play', track()[0][lang])
 }
 function finish(result: Result) {
+  if (session === 'field' && result.won) fieldWin()
   score = result
   const localBest = online() ? result.scores[wire.room!.slot] : Math.max(...result.scores)
   tape.best[selected] = Math.max(localBest, tape.best[selected] || 0)
@@ -605,7 +651,8 @@ let lastFrame = 0,
 function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
-  if (inGame()) {
+  if (screen === 'world') runPort(elapsed)
+  else if (inGame()) {
     if (online()) publish()
     else {
       time += elapsed
@@ -681,6 +728,10 @@ function pause() {
   say(paused ? t('Пауза', 'Pause', 'Pause') : track()[0][lang])
 }
 function back() {
+  if (screen === 'world') {
+    portBack()
+    return
+  }
   if (screen === 'home') return
   if (screen === 'play' && !online() && !paused) {
     pause()
@@ -697,7 +748,8 @@ function back() {
     joining = false
     onlineError = undefined
   }
-  if (screen === 'date') go('people')
+  if (session === 'field') go('world')
+  else if (screen === 'date') go('people')
   else if (['dial', 'mods', 'people', 'end', 'quest'].includes(screen)) go('story')
   else if (screen === 'result' || screen === 'play') go(session === 'story' ? 'story' : 'arcade')
   else go('home', 'Dead Air')
@@ -710,6 +762,7 @@ function action(el: HTMLElement) {
   const label = el.innerText
   if (act !== 'mute') activate()
   if (act !== 'mute' && act !== 'lang') fx('select')
+  if (screen === 'world' && portAction(raw, label)) return
   switch (act) {
     case 'back':
     case 'exit':
@@ -761,6 +814,10 @@ function action(el: HTMLElement) {
       radio(false)
       bar()
       say(t('Радио', 'Radio', 'Radio'))
+      break
+    case 'world':
+      session = 'field'
+      go('world')
       break
     case 'story':
       session = 'story'
@@ -860,6 +917,12 @@ function action(el: HTMLElement) {
       contact = i
       reply = undefined
       go('date')
+      break
+    case 'walk':
+      if (session === 'field') {
+        walkWith(i)
+        go('world', label)
+      }
       break
     case 'talk':
       reply = undefined
@@ -961,7 +1024,7 @@ window.addEventListener('keydown', (e) => {
     const idx = choices.indexOf(document.activeElement as HTMLButtonElement)
     if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
       e.preventDefault()
-      choices[idx < 0 ? 0 : (idx + (e.code === 'ArrowDown' ? 1 : 2)) % 3].focus()
+      choices[idx < 0 ? 0 : (idx + (e.code === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length].focus()
     } else if (e.code === 'Enter' && document.activeElement === document.body) choices[0].click()
   }
 })
@@ -982,6 +1045,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', () => {
+  checkpoint()
   clearKeys()
   stop()
   wire.close()

@@ -1,0 +1,188 @@
+import { rng } from './engine'
+import { clamp } from './port'
+import { bus, tone } from './synth'
+import type { Tide } from './tide'
+import { sound } from './ui'
+
+// One short stereo texture per unlocked context. The same recording supplies
+// rain on the street, low wash by the canal and short scuffs underfoot.
+const textures = new WeakMap<BaseAudioContext, AudioBuffer>()
+function texture(ctx: BaseAudioContext) {
+  const cached = textures.get(ctx)
+  if (cached) return cached
+  const buffer = ctx.createBuffer(2, 48_000, 16_000)
+  const random = rng(70289)
+  for (let side = 0; side < 2; side++) {
+    const data = buffer.getChannelData(side)
+    let low = 0
+    for (let i = 0; i < data.length; i++) {
+      const noise = random() * 2 - 1
+      low += (noise - low) * 0.084
+      data[i] = low * 1.35 + noise * 0.19
+    }
+  }
+  textures.set(ctx, buffer)
+  return buffer
+}
+
+function layer(output: AudioNode) {
+  const ctx = output.context
+  const mix = bus(output, 0)
+  const wash = bus(mix, 0)
+  const water = ctx.createBiquadFilter()
+  water.frequency.value = 750
+  water.connect(wash)
+  const noise = ctx.createBufferSource()
+  noise.buffer = texture(ctx)
+  noise.loop = true
+  noise.connect(water)
+  const engine = bus(mix, 0)
+  const motor = ctx.createBiquadFilter()
+  motor.connect(engine)
+  motor.frequency.value = 310
+  const bass = ctx.createOscillator(),
+    rasp = ctx.createOscillator()
+  bass.type = 'triangle'
+  rasp.type = 'sawtooth'
+  bass.frequency.value = 54
+  rasp.frequency.value = 109
+  bass.connect(motor)
+  rasp.connect(bus(motor, 0.34))
+  const sources = [noise, bass, rasp]
+  const start = ctx.currentTime
+  try {
+    mix.gain.setValueAtTime(0, start)
+    for (const src of sources) src.start(start)
+    mix.gain.linearRampToValueAtTime(1, start + 0.12)
+  } catch (error) {
+    for (const src of sources) {
+      try {
+        src.stop()
+      } catch {
+        /* A source may not have started. */
+      }
+    }
+    mix.disconnect()
+    throw error
+  }
+
+  let updateAt = 0,
+    alertAt = 0,
+    nextStep = 0
+  let lastScan = 0,
+    lastStep = -1,
+    pursuit = false
+  function footstep(t: number, side: number, sprint: boolean) {
+    tone(mix, t, 157 + 9 * side, 0.11, sprint ? 0.087 : 0.065, { to: 62, glide: 0.078, pan: side * 0.17 })
+    const foot = ctx.createBufferSource()
+    foot.buffer = noise.buffer
+    const tap = bus(mix, 0, side * 0.18)
+    tap.gain.setValueAtTime(0, t)
+    tap.gain.linearRampToValueAtTime(sprint ? 0.13 : 0.09, t + 0.008)
+    tap.gain.exponentialRampToValueAtTime(0.0001, t + 0.092)
+    foot.connect(tap)
+    foot.start(t, t % 2.8, 0.1)
+  }
+
+  function update(game: Tide) {
+    const t = ctx.currentTime
+    const { p, speed, sprint, scan } = game
+    if (t >= updateAt) {
+      // Low-pass the higher layer until the engine is under load. Limit
+      // parameter events to 25 Hz even on 120 Hz displays.
+      const rpm = clamp(speed / 22, 0, 1)
+      const canal = clamp(1 - (Math.abs(p.z) - 7.5) / 19, 0, 1)
+      const drift = 0.88 + 0.12 * Math.sin(p.clock * 1.18)
+      // Below street level the two engine oscillators become the resonant
+      // tunnel. Follow the actual 24-second flood cycle, including drainage.
+      const tide = p.below ? game.swell : 0
+      const rev = p.below ? 49 + 24 * tide : 54 + rpm * 98 + Math.sin(p.clock * 11) * 0.9
+      const rain = p.below ? (p.drained ? 0.035 : 0.087 + 0.15 * tide) : 0.031 + 0.081 * canal + rpm * 0.019
+      const level = p.below ? (p.drained ? 0 : 0.018 + tide * 0.047) : p.ride ? 0.044 + rpm * 0.046 : 0
+      wash.gain.setTargetAtTime(rain * drift, t, 0.24)
+      water.frequency.setTargetAtTime(p.below ? 238 + 180 * tide : 1450 - canal * 835 + rpm * 360, t, 0.2)
+      engine.gain.setTargetAtTime(level, t, 0.072)
+      motor.frequency.setTargetAtTime(p.below ? 120 + 102 * tide : 214 + rpm * 480 + (sprint ? 220 : 0), t, 0.1)
+      bass.frequency.setTargetAtTime(rev, t, 0.087)
+      rasp.frequency.setTargetAtTime(rev * 2.013, t, 0.06)
+      updateAt = t + 0.04
+    }
+    // Same half-cycle as the planted foot in the walk and run rig.
+    const step = Math.floor((game.walk * 12) / (speed > 3 ? 16 : 27))
+    if (!p.ride && speed > 0.6 && !game.flash && !scan && step !== lastStep && t >= nextStep) {
+      footstep(t, step % 2 ? 1 : -1, sprint)
+      nextStep = t + 0.14
+    }
+    lastStep = step
+    if (scan > lastScan) {
+      tone(mix, t, 392, 0.5, 0.073, { to: 784, glide: 0.085, hold: 0.11 })
+      for (const side of [-1, 1]) {
+        tone(mix, t + 0.28 + 0.093 * side, 784, 0.41, 0.034, { pan: side * 0.66 })
+      }
+    }
+    lastScan = scan
+
+    if (p.below) {
+      pursuit = false
+      alertAt = 0
+      return
+    }
+
+    // Pan toward the most urgent patrol relative to the camera. The two
+    // short notes begin only when the patrol commits to pursuit.
+    const guard = game.guards.reduce((a, b) => (a.alert + Number(!!a.pursuit) >= b.alert + Number(!!b.pursuit) ? a : b))
+    const chasing = guard.pursuit > 0
+    if ((chasing || guard.alert > 0.24) && (t >= alertAt || (chasing && !pursuit))) {
+      const pan = clamp(
+        ((guard.x - p.x) * Math.cos(p.bearing) + (guard.z - p.z) * Math.sin(p.bearing)) / 10,
+        -0.75,
+        0.75
+      )
+      const freq = chasing ? 587.33 : 392
+      tone(mix, t, freq, 0.17, chasing ? 0.065 : 0.044, { wave: 'triangle', to: freq * 0.75, pan })
+      if (chasing) tone(mix, t + 0.112, 440, 0.16, 0.049, { wave: 'triangle', to: 330, pan })
+      alertAt = t + (chasing ? 0.82 : 1.35)
+    }
+    pursuit = chasing
+  }
+
+  function close() {
+    const t = ctx.currentTime
+    const fade = ctx.state === 'running'
+    if (fade) {
+      mix.gain.cancelScheduledValues(t)
+      mix.gain.setTargetAtTime(0, t, 0.009)
+      noise.onended = () => mix.disconnect()
+    } else mix.disconnect()
+    for (const src of sources) src.stop(t + (fade ? 0.05 : 0))
+  }
+  return { output, update, close }
+}
+
+let active: ReturnType<typeof layer> | undefined
+const unsupported = new WeakSet<AudioNode>()
+
+export function streetAudio(game: Tide | undefined) {
+  const output = game && !document.hidden ? sound.output : undefined
+  if (active && active.output !== output) {
+    try {
+      active.close()
+    } catch {
+      /* The shared context already closed on mute. */
+    }
+    active = undefined
+  }
+  if (!output || !game || unsupported.has(output)) return
+  try {
+    active ??= layer(output)
+    active.update(game)
+  } catch {
+    unsupported.add(output)
+    try {
+      active?.close()
+    } catch {
+      /* Keep movement independent of device audio. */
+    }
+    active = undefined
+  }
+}

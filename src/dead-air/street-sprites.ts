@@ -1,6 +1,9 @@
-// The rig is drawn on a low-resolution pixel grid, then cached by pose.
-// Each game owns its atlas so inactive modes release the bitmap memory.
-export type Pose = 'idle' | 'run' | 'guard' | 'rise' | 'fall' | 'jab' | 'cross' | 'kick' | 'dash' | 'wind' | 'hurt'
+import { frameIndex, tile } from './actors-atlas'
+
+export type Pose =
+  | 'idle' | 'walk' | 'ride' | 'ready' | 'run' | 'guard' | 'rise' | 'fall'
+  | 'jab' | 'cross' | 'kick' | 'dash' | 'wind' | 'hurt'
+  | 'aim' | 'aimRise' | 'aimFall' | 'duck'
 export type Point = [number, number]
 type Paint = [string, string, string]
 export const trim = ['#52fff4', '#ffbc49', '#ff6bdf', '#ff395c', '#ce86ff', '#ff8342']
@@ -23,6 +26,8 @@ const hide: Paint = ['#1b1126', '#301c38', '#684468']
 const ink = '#0a0719'
 const paper = '#fff5cb'
 
+// A small procedural stand-in keeps input and animation live during a cold
+// network load or if an arcade sheet cannot be decoded.
 function frame(id: number, pose: Pose, step: number) {
   const img = document.createElement('canvas')
   img.width = 168
@@ -353,12 +358,51 @@ function frame(id: number, pose: Pose, step: number) {
   return img
 }
 
-export function atlas() {
-  const poses = new Map<string, HTMLCanvasElement>()
-  return (id: number, pose: Pose, t: number) => {
-    const step = pose === 'run' ? Math.floor(t / 4) % 8 : pose === 'idle' ? Math.floor(t / 9) % 8 : 0
-    const key = id + pose + step
-    if (!poses.has(key)) poses.set(key, frame(id, pose, step))
-    return poses.get(key)!
+// Each game owns only the sheets actually requested. One scratch frame per
+// character is enough for synchronous drawImage(), even for dash afterimages.
+// No WebGL or Three.js is required on a client that only plays arcade modes.
+export function atlas(initial: number[] = []) {
+  const sheets = new Map<number, HTMLImageElement>()
+  const fallback = new Map<string, HTMLCanvasElement>()
+  const cache = new Map<number, { canvas: HTMLCanvasElement; current: number }>()
+  const { width, height, columns, scale, offset } = tile
+  function sheet(id: number) {
+    let source = sheets.get(id)
+    if (!source) {
+      source = new Image()
+      source.decoding = 'async'
+      source.src = '/dead-air/actors/rig-' + id + '.webp'
+      sheets.set(id, source)
+    }
+    return source
+  }
+  if (typeof Image !== 'undefined') initial.forEach(sheet)
+  return (id: number, pose: Pose | 'portrait', t: number) => {
+    const source = sheet(id)
+    if (source.complete && source.naturalWidth === columns * width) {
+      const current = frameIndex(pose, t)
+      let saved = cache.get(id)
+      if (!saved) {
+        const canvas = document.createElement('canvas')
+        canvas.width = 168 * scale
+        canvas.height = 112 * scale
+        saved = { canvas, current: -1 }
+        cache.set(id, saved)
+      }
+      if (saved.current !== current) {
+        const c = saved.canvas.getContext('2d')!
+        c.clearRect(0, 0, saved.canvas.width, saved.canvas.height)
+        c.drawImage(source, (current % columns) * width, Math.floor(current / columns) * height, width, height,
+          offset, 0, width, height)
+        saved.current = current
+      }
+      return saved.canvas
+    }
+    const standIn = pose === 'aim' ? 'run' : pose === 'aimRise' ? 'rise' : pose === 'aimFall' ? 'fall'
+      : pose === 'duck' ? 'guard' : pose === 'portrait' ? 'idle' : pose
+    const step = standIn === 'run' ? Math.floor(t / 4) % 8 : standIn === 'idle' ? Math.floor(t / 9) % 8 : 0
+    const key = id + standIn + step
+    if (!fallback.has(key)) fallback.set(key, frame(id, standIn, step))
+    return fallback.get(key)!
   }
 }

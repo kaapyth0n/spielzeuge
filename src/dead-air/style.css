@@ -1379,3 +1379,85 @@ iframe {
     font-size: 21px;
   }
 }
+
+@media (max-width: 365px) and (orientation: portrait),
+  (max-width: 440px) and (max-height: 675px) and (orientation: portrait) {
+  [data-screen='home'] #stage,
+  [data-screen='arcade'] #stage,
+  [data-screen='story'] #stage {
+    padding-block: 3px;
+  }
+  [data-screen='home'] .title-screen {
+    margin-bottom: 1vh;
+  }
+  [data-screen='home'] .menu {
+    gap: 5px;
+  }
+  [data-screen='home'] .menuitem {
+    height: 39px;
+  }
+  [data-screen='home'] .home-meta {
+    margin-top: 10px;
+  }
+  .arcade {
+    padding: 9px;
+    gap: 8px;
+  }
+  .arcade .tabs {
+    margin: 4px 0;
+  }
+  .arcade .tabs button,
+  .arcade .modes button {
+    min-height: 30px;
+    font-size: 12px;
+    padding: 5px;
+  }
+  .arcade .modes {
+    gap: 4px;
+  }
+  .arcade .monitor {
+    width: min(100%, 40vh);
+    margin: 0 auto 5px;
+  }
+  .arcade .card h1,
+  .hub h1 {
+    font-size: 18px;
+    margin-block: 4px;
+  }
+  .arcade .hint,
+  .arcade .bindings {
+    font-size: 11.5px;
+    margin: 4px auto;
+    min-height: 0;
+  }
+  .arcade .bindings {
+    gap: 4px;
+  }
+  .arcade .hot {
+    padding: 9px;
+  }
+  .hub {
+    gap: 10px;
+  }
+  .station .tabs,
+  .hub .speech {
+    margin: 6px auto;
+  }
+  .station .statusline {
+    margin: 6px 0;
+  }
+  .station button,
+  .station .tabs button {
+    padding: 7px;
+  }
+  .hub .speech {
+    grid-template-columns: 45px 1fr;
+    gap: 8px;
+  }
+  .hub .speech p {
+    font-size: 13px;
+  }
+  .hub .transmission {
+    padding: 12px;
+  }
+}

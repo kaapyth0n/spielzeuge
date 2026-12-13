@@ -7,72 +7,72 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Шоссе на закат', 'Abendrot', 'Sunset freeway'),
     line('Гонка 3D', '3D-Rennen', '3D race'),
     line(
-      'Войди в тройку. ← → руль · A нитро · B тормоз. Голубые стрелки дают заряд.',
-      'Unter die ersten drei! ← → Lenken · A Nitro · B Bremsen. Blaue Pfeile laden auf.',
-      'Finish in the top three. ← → steer · A nitro · B brake. Cyan arrows recharge boost.'
+      'Войди в тройку. ← → руль. A нитро, отпускай до перегрева. В повороте держи B и рули, отпусти для рывка. Голубые стрелки дают заряд.',
+      'Unter die ersten drei! ← → lenken. A Nitro, vor Überhitzung loslassen. Mit B in die Kurve driften, für Schub loslassen. Blaue Pfeile laden auf.',
+      'Finish top three. ← → to steer. A for nitro, release before overheating. Hold B while turning to drift, release for a burst. Blue arrows recharge.'
     ),
   ],
   brawl: [
     line('Зона отчуждения', 'Sperrzone', 'Exclusion zone'),
     line('Уличная драка', 'Straßenkampf', 'Beat ’em up'),
     line(
-      'Отбей три волны. Уходи с красных полос. ↕ ↔ шаг · держи A для серии · B рывок.',
-      'Drei Wellen. Raus aus den roten Bahnen! ↕ ↔ Laufen · A halten für Kombos · B Sprint.',
-      'Clear three waves. Dodge red lanes. ↕ ↔ move · hold A to chain hits · B dash.'
+      'Выдержи 3 волны. ↕ ↔ шаг · A серия · нажми B на жёлтой вспышке для контратаки.',
+      'Überstehe 3 Wellen. ↕ ↔ Laufen · A Kombo · bei Gelb B zum Kontern drücken.',
+      'Survive 3 waves. ↕ ↔ move · A combo · tap B on the yellow flash to counter.'
     ),
   ],
   side: [
     line('Красный причал', 'Roter Kai', 'Red docks'),
     line('Мотогонка сбоку', 'Motorrad · Seitenansicht', 'Side view · bikes'),
     line(
-      'Войди в тройку. A нитро · B прыгай через барьеры и к стрелкам · ↓ под дронами.',
-      'Unter die ersten drei! A Nitro · B über Hürden zu Pfeilen springen · ↓ unter Drohnen.',
-      'Finish top three. A nitro · B jump barriers and catch arrows · ↓ duck under drones.'
+      'Войди в тройку. A нитро, отпускай до перегрева. B прыжок, ↓ пригнись или приземлись, ↑ в воздухе — сальто за заряд.',
+      'Unter die ersten drei! A Nitro, vor Überhitzung loslassen. B springen, ↓ ducken oder landen, ↑ in der Luft für einen Salto mit Nitrobonus.',
+      'Finish top three. A for nitro, release before overheating. B jumps, ↓ ducks or lands, ↑ midair flips for charge.'
     ),
   ],
   fly: [
     line('Коридор ноль', 'Korridor Null', 'Corridor zero'),
     line('Вертикальный шутер', 'Vertikal-Shooter', 'Vertical shooter'),
     line(
-      'Пройди шлюзы и сбей Глушитель. ↕ ↔ полёт · держи A для огня · B импульс, когда шкала полна.',
-      'Flieg durch die Tore, besiege den Störsender. ↕ ↔ Flug · A halten für Feuer · B Impuls bei voller Leiste.',
-      'Clear gates and destroy the Jammer. ↕ ↔ fly · hold A to fire · B pulse when charged.'
+      '↕ ↔ полёт · A огонь · нажми B для импульса. Голубые маяки снимают щит. Рискованные пролёты заряжают B.',
+      '↕ ↔ Flug · A Feuer · B Impuls. Blaue Baken brechen den Schild. Knappes Ausweichen lädt B auf.',
+      '↕ ↔ fly · A fire · tap B to pulse. Cyan beacons break the shield. Near misses recharge B.'
     ),
   ],
   duel: [
     line('Стальной круг', 'Stahlring', 'Steel ring'),
     line('Файтинг', 'Duell', 'Fighting'),
     line(
-      'Выиграй два раунда. ← → шаг · ↑ прыжок · ↓ блок · A серия · B пробить блок.',
-      'Gewinne zwei Runden. ← → Laufen · ↑ Sprung · ↓ Block · A Kombo · B Blockbrecher.',
-      'Win two rounds. ← → move · ↑ jump · ↓ guard · A combo · B break guard.'
+      'Два раунда. ← → шаг · A серия · B пробой · ↓ парируй жёлтый удар · ↑ прыгай над красным.',
+      'Zwei Siege. ← → Laufen · A Kombo · B Blockbrecher · ↓ Gelb parieren · ↑ über Rot springen.',
+      'Win twice. ← → move · A combo · B guard break · ↓ parry yellow · ↑ jump over red.'
     ),
   ],
   top: [
     line('Мёртвая вода', 'Totes Wasser', 'Dead water'),
     line('Гонка сверху', 'Rennen · Draufsicht', 'Top-down race'),
     line(
-      'Войди в тройку. ← → обходи буи · A нитро · B тормоз. Собирай голубые стрелки.',
-      'Unter die ersten drei! ← → Bojen umfahren · A Nitro · B Bremsen. Sammle blaue Pfeile.',
-      'Place top three. ← → weave past buoys · A nitro · B brake. Collect cyan arrows.'
+      'Войди в тройку. ← → рули, B гаси течение. A нитро с перегревом. Лови голубые стрелки и следи за плавучими барьерами.',
+      'Unter die ersten drei! ← → steuern, B gegen die Strömung. A Nitro mit Überhitzung. Sammle blaue Pfeile und meide treibende Sperren.',
+      'Finish top three. ← → to steer, B to resist currents. A boosts but can overheat. Catch blue arrows and dodge drifting barriers.'
     ),
   ],
   jump: [
     line('Выше прилива', 'Über der Flut', 'High tide'),
     line('Платформер', 'Plattformer', 'Platformer'),
     line(
-      'Доберись до антенны. ← → бег · A дважды для двойного прыжка · B рывок в воздухе.',
-      'Erreiche die Antenne. ← → Laufen · zweimal A für Doppelsprung · B Luftsprint.',
-      'Reach the antenna. ← → run · tap A twice to double jump · B air dash.'
+      'К вышке! ← → бег · A дважды прыжок · B рывок · ↓ сквозь верхние мостки. Кассеты заряжают B.',
+      'Zum Turm! ← → Laufen · zweimal A Doppelsprung · B Sprint · ↓ durch Stege. Kassetten laden B auf.',
+      'Reach the tower. ← → run · double tap A to double jump · B dash · ↓ drop through catwalks. Tapes refill B.'
     ),
   ],
   run: [
     line('Линия огня', 'Feuerlinie', 'Line of fire'),
     line('Беги и стреляй', 'Run and Gun', 'Run and gun'),
     line(
-      'Сбей Глушитель. ← → бег · держи A для стрельбы · B прыгай через барьеры. Лови бонусы.',
-      'Besiege den Störsender. ← → Laufen · A halten für Feuer · B über Hürden springen. Sammle Boni.',
-      'Destroy the Jammer. ← → run · hold A to fire · B jump barriers. Catch power-ups.'
+      '← → бег · A огонь · B прыжок · ↓ под барьер. Касайся голубых маяков, чтобы снять щит Глушителя.',
+      '← → Laufen · A Feuer · B Sprung · ↓ Ducken. Berühre blaue Baken, um den Schild zu knacken.',
+      '← → run · A fire · B jump · ↓ duck. Touch cyan beacons to break the Jammer’s shield.'
     ),
   ],
 }

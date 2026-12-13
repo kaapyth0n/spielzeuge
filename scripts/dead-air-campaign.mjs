@@ -1,5 +1,6 @@
 // Play through a new profile using visible UI controls, real input bindings and
 // the production game loop. Only the animation clock and random seed are fixed.
+import { pilot } from './dead-air-pilots.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
@@ -90,28 +91,11 @@ try {
       assert.equal(await page.locator('.overlay').count(), 1)
       await click('pause')
     }
-    const ticks = await page.evaluate((mode) => {
-      const L = 1,
-        R = 2,
-        U = 4,
-        D = 8,
-        A = 16,
-        B = 32
-      const race = (t) => A | (t % 51 < 10 ? L : t % 51 < 20 ? R : 0)
-      const inputs = {
-        idle: () => 0,
-        brawl: (t) => A | B | (t % 498 < 249 ? D : U),
-        side: (t) => A | D | (t % 51 === 0 ? B : 0),
-        jump: (t) => R | (t % 41 === 0 ? A : 0),
-        top: race,
-        duel: () => A | B,
-        run: (t) => A | ((t < 1920 ? t % 230 === 17 : (t - 1920) % 53 === 0) ? B : 0),
-        drive: race,
-        fly: (t) => {
-          const dir = t < 1920 ? ((t + 32) % 128 < 64 ? 1 : -1) : Math.cos((t - 1920 + 23) * 0.024)
-          return A | B | (dir > 0.35 ? R : dir < -0.35 ? L : 0)
-        },
-      }
+    const profile = await save()
+    const gear = ['side', 'top', 'drive'].includes(mode) ? 0 : ['run', 'fly'].includes(mode) ? 1 : 2
+    const power = profile.gear[gear] + Number(profile.xp >= 600) + Number(profile.relations.includes(3))
+    const record = mode === 'idle' ? [] : await pilot(mode, { ...profile, power })
+    const ticks = await page.evaluate((record) => {
       const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyZ', 'KeyX']
       let prior = 0,
         tick = -120
@@ -124,7 +108,7 @@ try {
         }
         prior = mask
       }
-      const at = (t) => (t < 0 ? 0 : inputs[mode](t))
+      const at = (t) => record[t] || 0
       while (document.querySelector('#game') && tick < 16000) {
         const mask = at(tick)
         set(mask)
@@ -136,7 +120,7 @@ try {
       }
       set(0)
       return tick
-    }, mode)
+    }, record)
     assert.equal(await screen(), 'result', mode)
     const result = await page.locator('.result h1').innerText()
     const saved = await save()

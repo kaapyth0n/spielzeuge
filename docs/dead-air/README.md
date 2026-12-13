@@ -2,12 +2,37 @@
 
 [Play](https://spielzeuge.kapitonov.su/dead-air/) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md)
 
-Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. The studio connects eight solo chapters, a search for the depot cat, three radio puzzles and six illustrated dates. Two close relationships open the third ending. New Season + preserves upgrades, bonds, the cat and records.
+Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. Start in **Port Aurora** for the free-roaming, single-player story. Explore a coastal city and a flooded underground railway in third person. The earlier eight chapters, depot cat, three radio puzzles and six illustrated dates remain available in **Archive**. Arcade and Online are separate multiplayer modes.
 
-## Play
+## Port Aurora
 
-- **Campaign** uses the player's chosen fighter, RPG upgrades, rank and bond bonuses. Retry after a loss to keep partial XP and credits. The engine, pulse and frame groups improve races, shooters and street games respectively. The three-digit receiver lights up each correct digit.
-- **Arcade** opens all eight games for one to three players. Fight off waves in the docks, duel over two winning rounds, race across the roofs, jump motorcycles over barriers, slalom through the harbour, drive a 3D highway, run along a causeway and fly over the canal. Races accelerate automatically. Aim for the top three including AI opponents. In the two shooters, hold A, collect extra health and spread shots, then defeat the Jammer.
+- Rescue three groups of 11, 14 and 17 residents in any order. Escort them to bus 7 or restore power to the northern clinic. Bring at least 25 people to safety to broadcast from the studio. The third broadcast requires all 42 and three voice recordings. The shrine gives clues. You can stay in the city after a broadcast.
+- You begin with two cells. A group borrows one until arrival. Spend the other on a bridge, the clinic or a jammer. Recover cells from relays or find more through exploration, courier jobs, companion walks and optional arcade challenges. A street win at a shelter removes a patrol.
+- Four M markers connect the surface to nine underground halls. On the lower line, high water comes every 24 seconds. Wait on dry platforms, accounting for the back of your group. A pump drains its own branch. Two powered pumps let you decide between draining the railway permanently and sending one train for a group. If you send the train, meet it at the designated station within 29 seconds. If you miss it, call again from the hub.
+- The map opens Character and Crew. Vega rides faster, Ruslan withstands more damage and Kira has a longer pulse range. Pick a different crew member to invite them on a walk. Walking together, reaching the heart on the map and answering their question awards a bond point and your choice of resources. Each walk has one persistent outcome per profile. Close relationships confer further field bonuses listed in the log.
+- The diner offers three timed routes. Turn into corners early on the bike. Impacts cost time. Your first delivery on each route awards a cell. In an escort, holding your position and keeping the group close can be worth more than a sprint. Use a pulse to stun nearby drones or reveal stashes.
+- Progress is saved on this browser. The city has a separate checkpoint from the archive and shares the hero, gear, bonds, XP, cash and best arcade scores. The Three.js renderer loads on entry to the city. Devices without WebGL 2 have an overhead route view using the same simulation.
+
+| Field action | Keyboard or mouse |
+| --- | --- |
+| Move on foot | WASD or arrows |
+| Look around | Drag the view or hold Q or R |
+| Interact | E or the action prompt |
+| Sprint or boost | Shift |
+| Summon or park bike | B |
+| Steer bike, accelerate, brake or reverse | A/D, W, S |
+| Ask group to wait or follow | B |
+| Pulse | Space |
+| Map, pause and waypoint selection | M |
+| Radio log | H |
+| Close panel or return to menu | Escape |
+
+Touch uses a left stick, a right-side camera drag and on-screen controls. Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
+
+## Arcade and archive
+
+- **Archive** uses the player's chosen fighter, RPG upgrades, rank and bond bonuses. Retry after a loss to keep partial XP and credits. The engine, pulse and frame groups improve races, shooters and street games respectively. The three-digit receiver lights up each correct digit. Two close relationships open the third archive ending. New Season + preserves upgrades, bonds, the cat and records.
+- **Arcade** opens all eight games for one to three players. Fight off waves in the docks, duel over two winning rounds, race across the roofs, jump motorcycles over barriers, slalom through the harbour, drive a 3D highway, run along a causeway and fly over the canal. Races accelerate automatically. Aim for the top three including AI opponents. Nitro can overheat. Drift out of corners, flip over hurdles on the bike and brake against currents on the canal. Counter on yellow in brawls. In duels, parry yellow and jump over red. On the roofs, take the upper route to find recordings. In both shooters, touch cyan beacons to break the Jammer’s shield.
 - **Online** uses the same arcade rules for two or three separate devices. The host chooses the game and sends a five-character code or invite link. Guests press Join. After a match the host returns everyone to the room for a rematch. Closing the host ends the room. Losing a guest during play returns the others to the lobby.
 - Arcade and online use equal starting stats. A shared result shows all scores. Local races use split screen, online races have an individual camera on each device. In team games, individual scores reflect contributions.
 
@@ -33,6 +58,8 @@ The three original synth arrangements and the sound effects run locally in Web A
 Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run dev:radio` in separate terminals. Vite proxies WebSockets and health requests to localhost port 8789. All local play works without the relay.
 
 - `npm test` and `npm run build` cover project checks and bundling.
+- `npm run test:dead-air-depth` compares responsive pilots with repetitive inputs. `npm run test:dead-air-port` checks the field and the browser UI. See the [iteration log](field-notes.md) for risks, results and the playtest cycle.
+- `node scripts/dead-air-actors.mjs --proof` renders the skinned 3D models and checks poses. Omit the flag to bake the six WebP animation sheets used by the street games and the horizontal shooter.
 - `npm run test:dead-air` starts temporary Vite instances for deterministic simulations and a full campaign using a virtual frame clock. Use `MOBILE=1 ENGINE=webkit node scripts/dead-air-campaign.mjs` to check touch controls on WebKit.
 - With both servers running, `npm run test:dead-air-ui` tests layout, speech calls, preference storage, missing APIs, the quest and the local arcade. `npm run test:dead-air-room` tests the relay and a real-time three-browser match. Set `BASE_URL` to run these two against production.
 

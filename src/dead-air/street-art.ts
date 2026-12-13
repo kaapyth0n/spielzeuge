@@ -231,7 +231,9 @@ function stadium(c: Ctx, t: number, crew: HTMLImageElement | null, hero: number,
 }
 
 export function painter(mode: 'duel' | 'brawl' | 'jump', hero: number, count: number) {
-  const get = atlas()
+  const actors = Array.from({ length: count }, (_, i) => (hero + i) % 3)
+  if (mode === 'brawl') actors.push(3, 4, 5)
+  const get = atlas(actors)
   const docks = typeof Image !== 'undefined' ? new Image() : null
   if (docks) docks.src = mode === 'jump' ? '/dead-air/art/rail.webp' : '/dead-air/art/docks.webp'
   const crew = mode === 'duel' && typeof Image !== 'undefined' ? new Image() : null
@@ -281,20 +283,28 @@ export function painter(mode: 'duel' | 'brawl' | 'jump', hero: number, count: nu
     c.save()
     c.translate(Math.round(x), Math.round(y))
     c.scale(dir * scale, scale)
-    c.drawImage(img, -76, -104)
+    c.drawImage(img, -76, -104, 168, 112)
     if (reflect) {
       c.scale(1, -0.28)
       c.globalAlpha = 0.19
-      c.drawImage(img, -76, -104)
+      c.drawImage(img, -76, -104, 168, 112)
     }
     c.restore()
   }
 
   function portrait(c: Ctx, id: number, x: number, y: number) {
-    const img = get(id, 'idle', 0)
+    const img = get(id, 'portrait', 0)
     box(c, trim[id], x - 1, y - 1, 31, 31)
     box(c, dark, x, y, 29, 29)
-    c.drawImage(img, 68, 16 - (id === 1 || id === 5 ? 4 : 0), 26, 26, x, y, 29, 29)
+    if (img.width === 168) {
+      c.drawImage(img, 68, 16 - (id === 1 || id === 5 ? 4 : 0), 26, 26, x, y, 29, 29)
+    } else {
+      c.save()
+      c.imageSmoothingEnabled = true
+      c.imageSmoothingQuality = 'high'
+      c.drawImage(img, 72, 0, 192, 192, x, y, 29, 29)
+      c.restore()
+    }
   }
   return { skyline, rain, sprite, portrait }
 }

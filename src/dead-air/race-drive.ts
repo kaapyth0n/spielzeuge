@@ -1,5 +1,5 @@
 import { bitmap, grad, halo, line, panel, playerColors, poly, sunset, type Ctx, type Ink } from './race-art'
-import type { Driver, Race } from './races'
+import { bendAt, type Driver, type Race } from './races'
 
 type Point = [number, number, number]
 type Model = (x: number, y: number, z?: number) => Point
@@ -61,10 +61,34 @@ function coupe(m: Model, face: Face, p: Driver, t: number) {
     rect('#c7a6dd', x + 0.19, 0.17, -1.02, 0.53, 0.15)
     rect(ink, x + 0.22, 0.18, -1.03, 0.46, 0.115)
     rect('#343559', i * 0.98 - 0.07, 0.93, -0.58, 0.14, 0.28)
-    if (p.boost || p.flash > 19) {
+    if (p.boost || p.burst) {
       const z = -2.55 + 0.43 * Math.sin(t * 3 + i)
       face('#56fff7', m(x + 0.16, 0.41, -1.05), m(x + 0.73, 0.41, -1.05), m(x + 0.46, 0.25, z))
       face('#fffde4', m(x + 0.27, 0.37, -1.05), m(x + 0.64, 0.37, -1.05), m(x + 0.46, 0.24, z + 0.4))
+    }
+  }
+  if (p.drift) {
+    for (const dir of [-1, 1]) {
+      const x = dir * 0.94
+      const len = p.drift * 0.19
+      const delta = -p.vx * len * 6
+      face(
+        '#f4539cc0',
+        m(x - 0.18, 0.055, -1),
+        m(x + 0.18, 0.055, -1),
+        m(x + 0.13 + delta, 0.05, -1 - len),
+        m(x - 0.13 + delta, 0.05, -1 - len)
+      )
+      for (let j = 0; j < 7; j++) {
+        const f = ((t * 3 + j * 11) % 23) / 23,
+          a = x + delta * f + dir * 0.36 * f
+        face(
+          '#ffe47a',
+          m(a, 0.06 + f * 0.23, -1 - len * f),
+          m(a + 0.072, 0.085 + f * 0.23, -1 - len * f),
+          m(a + 0.15, 0.15 + f * 0.23, -1.4 - len * f)
+        )
+      }
     }
   }
   face('#dbe9ff', m(-1.46, 1.24, -0.8), m(1.46, 1.24, -0.8), m(1.46, 1.24, -0.44), m(-1.46, 1.24, -0.44))
@@ -112,6 +136,28 @@ function frequency() {
     }
   })
   return sign
+}
+
+// The eastern viaduct cuts through the half-flooded residential quarter.
+// Towers beyond the road are projected from the same spline as the guard rail.
+function highrise(m: Model, face: Face, dir: number, j: number) {
+  const front = dir * (12 + Math.abs(Math.sin(j)) * 8)
+  const back = front + dir * 6
+  const h = 12 + Math.abs(Math.cos(j * 7)) * 25
+  const light = j % 2 === 0 ? '#64eeff' : '#fe419d'
+  const pane = (tone: Ink, x: number, x2: number, y: number, y2: number) =>
+    face(tone, m(x, y), m(x2, y), m(x2, y2), m(x, y2))
+  pane('#321840', front, back, -8, h)
+  pane(light, front, front + dir * 0.16, -2, h)
+  pane('#a0518c', front, back, h - 0.19, h)
+  pane('#39204a', front + dir * 2, back - dir * 2, h, h + 2)
+  face('#170e33', m(front, -8), m(front, h), m(front, h, 13), m(front, -8, 13))
+  for (let i = 0; i < 8; i++) {
+    const y = h - i * 3.1 - 1.6
+    if (y < -4) break
+    pane(i % 3 ? '#71315c' : light, front + dir * 0.6, back - dir * 0.6, y, y + 0.53)
+    if (i % 2) face('#672b64', m(front, y, 1), m(front, y + 0.67, 1), m(front, y + 0.67, 11), m(front, y, 11))
+  }
 }
 
 export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
@@ -204,7 +250,17 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
     const strip = (ink: Ink, left: number, right: number, bottom = 0, top = bottom) =>
       face(ink, near(left, bottom), near(right, top), far(right, top), far(left, bottom))
     c.globalAlpha = j > start + 31 ? (43 + start - j) / 12 : 1
+    const city = (j >= 74 && j < 175) || (j >= 287 && j < 415) || (j >= 582 && j < 662)
+    if (city && s > p.s + 1) {
+      if (j % 5 === 1) highrise(near, face, 1, j)
+      if (j % 5 === 3) highrise(near, face, -1, j)
+    }
     strip(tunnel ? '#171238' : tar, -7, 7)
+    if (!tunnel) {
+      strip('#f66b9c16', -1.12, -0.79)
+      strip('#72ecf41a', 1.22, 1.34)
+      if (j % 4 === 0) strip('#ff706c1e', -4.9, 4.9)
+    }
     if (tunnel) {
       strip('#0d0a20', -7.05, 7.05, 7.65)
       if (j % 4 === 0) {
@@ -248,7 +304,22 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
       strip('#150a31', 6.3 * d, 6.3 * d, 0, 0.72)
       strip('#432466', 6.3 * d, 7 * d, 0.72)
       strip(j % 3 ? '#ff478d' : '#fdfbc1', 6.3 * d, 6.3 * d, 0.52, 0.65)
-      if (!tunnel && j % 2 === 0) {
+      const turn = bendAt(race, s)
+      if (Math.abs(turn) > 0.00048 && Math.sign(turn) !== d && j % 3 === 0 && s > p.s - 2) {
+        // Reflective arrows on the outside of a bend telegraph drift windows.
+        const x = d * 6.37,
+          step = -d * 0.68
+        face('#190b34', near(x - step, 0.93), near(x + step, 0.93), near(x + step, 2.52), near(x - step, 2.52))
+        face(
+          '#ffcf50',
+          near(x - step * 0.83, 1.06),
+          near(x + step * 0.8, 1.73),
+          near(x - step * 0.83, 2.41),
+          near(x - step * 0.83, 2.04),
+          near(x, 1.73),
+          near(x - step * 0.83, 1.44)
+        )
+      } else if (!tunnel && j % 2 === 0) {
         face('#211138', near(6.7 * d, 0.72), near(6.99 * d, 0.72), near(6.99 * d, 1.42), near(6.7 * d, 1.42))
         face('#f9ffb6', near(6.7 * d, 1.03), near(6.99 * d, 1.03), near(6.99 * d, 1.34), near(6.7 * d, 1.34))
       }
@@ -287,7 +358,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number) {
     for (const o of vehicles) {
       // Emit each model after the ground beneath its tail and exhaust.
       if (o.s - 3 < s || o.s - 3 >= s + 5 || (o !== p && o.s < p.s + 4 && Math.abs(o.x - p.x) < 0.36)) continue
-      const m = model(o.s, o.x * halfWidth, o.vx * 6)
+      const m = model(o.s, o.x * halfWidth, o.vx * (o.drift ? 11 : 6))
       coupe(m, face, o, t)
       if (o === p) {
         for (const d of [-1, 1]) {

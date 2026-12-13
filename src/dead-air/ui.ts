@@ -141,7 +141,7 @@ export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise', onl
         )
       : ''
   }
-  ${playing ? iconButton('radio', 'disc', t('Музыка', 'Musik', 'Music') + ' · Suno') : ''}
+  ${playing || screen === 'world' ? iconButton('radio', 'disc', t('Музыка', 'Musik', 'Music') + ' · Suno') : ''}
   <div class="utilities">
   ${btn('lang', lang.toUpperCase(), 'tool', `aria-label="${t('Язык', 'Sprache', 'Language')} · ${LANG_LABEL[lang]}"`)}
   ${iconButton(

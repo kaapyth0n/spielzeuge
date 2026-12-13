@@ -1,0 +1,648 @@
+import { inviteWalk } from './port-walks'
+import { contacts } from './story'
+import { eventFor } from './port-stories'
+import { streetAudio } from './port-audio'
+import { waterTip, subwayLabel } from './port-underground'
+import './world.css'
+import { $, activate, btn, fx, lang, say, t, portrait } from './ui'
+import { tape, save } from './profile'
+import { dist, district, names, sites, clamp, tone, pt } from './port'
+import { cells, hour, PORT_SAVE, readPort, rescued, Tide, type Notice } from './tide'
+import {
+  atSite,
+  bikeLabel,
+  briefing,
+  closeLabel,
+  directory,
+  finalMix,
+  heroLabel,
+  mapLabel,
+  savedLabel,
+  stats,
+  walkLabel,
+  echoCount,
+} from './port-radio'
+import { directions, chart, glass, mapTitle, type View } from './port-hud'
+import type { Mode } from './engine'
+
+export type Exit = 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
+type Page = 'map' | 'guide' | 'talk' | 'broadcast' | ''
+let enabled = false,
+  ready = false,
+  loading = false
+let view: View, canvas: HTMLCanvasElement
+let scene: Page = '',
+  near = -1,
+  site = -1,
+  pitch = 0
+let notice: Notice | undefined,
+  expires = 0
+let regroup = -1,
+  savedAt = 0,
+  display = 0
+let transmission: ReturnType<typeof eventFor>,
+  nextCue = 0,
+  cueUntil = 0
+function air() {
+  const box = $('#pr-air')
+  const now = p.clock
+  if (
+    expires > now ||
+    near >= 0 ||
+    game.flash > 0 ||
+    p.train >= 0 ||
+    (game.inWater && game.swell > 0.58) ||
+    (!p.below && game.guards.some((g) => g.pursuit))
+  ) {
+    box.hidden = true
+    return
+  }
+  if (now >= nextCue && now > 6) {
+    const cue = eventFor(game)
+    nextCue = now + (cue ? 19 : 0.6)
+    if (cue) {
+      p.heard |= 1 << cue.id
+      transmission = cue
+      cueUntil = now + Math.min(11, 4 + cue.line[lang].length / 21)
+      say(cue.line[lang])
+    }
+  }
+  const cue = transmission
+  box.hidden = !cue || now > cueUntil
+  if (cue && !box.hidden && box.dataset.cue !== cue.id + lang) {
+    box.dataset.cue = cue.id + lang
+    box.innerHTML =
+      portrait(cue.person) +
+      '<div><small>' +
+      contacts[cue.person][0][lang] +
+      '　/　89.9</small><span>' +
+      cue.line[lang] +
+      '</span></div>'
+  }
+}
+const pressed = new Set<string>()
+let stick = pt(0, 0),
+  padButtons = 0
+const game = new Tide(readPort(), tape, (n) => {
+  notice = n
+  expires = game.p.clock + 3.45
+  fx(n.fx)
+  say(n.message[lang])
+})
+const p = game.p
+let leave: (exit: Exit, i?: number) => void
+export function checkpoint() {
+  if (!enabled) return
+  try {
+    localStorage.setItem(PORT_SAVE, JSON.stringify(p))
+  } catch {
+    /* Session lives in memory */
+  }
+  save()
+  savedAt = p.clock
+}
+export function quitPort() {
+  checkpoint()
+  enabled = false
+  resetInput()
+  streetAudio(undefined)
+}
+export const partner = () => game.p.out
+export const strollLabel = (id: number) => inviteWalk(game, id)
+export const walkWith = (id: number) => game.stroll(id)
+export function fieldWin() {
+  if (site >= 0) {
+    game.win(site)
+    try {
+      localStorage.setItem(PORT_SAVE, JSON.stringify(p))
+    } catch {}
+  }
+}
+function resetInput() {
+  pressed.clear()
+  stick = pt(0, 0)
+  const knob = $('#pr-stick i')
+  if (knob) knob.style.transform = ''
+  game.vx = game.vz = 0
+}
+function button(act: string, key: string, label: string, attrs = '') {
+  return `<button type="button" class="pr-control" data-port="${act}" ${attrs}><kbd>${key}</kbd><span>${label}</span></button>`
+}
+const foot = () => t('Идти', 'Gehen', 'Move')
+const guide = () => t('Журнал', 'Logbuch', 'Log')
+const pulse = () => t('Импульс', 'Puls', 'Pulse')
+const sprint = () => t('Рывок', 'Sprint', 'Sprint')
+const mount = () =>
+  p.escort < 0 && p.out < 0
+    ? p.ride
+      ? walkLabel()
+      : bikeLabel()
+    : game.waiting
+    ? t('За мной', 'Folgen', 'Follow')
+    : t('Ждать', 'Warten', 'Wait')
+const go = () => t('Исследуй порт', 'Hafen erkunden', 'Explore the port')
+export function portMarkup() {
+  return `<section id="port" aria-label="${go()}">
+ <div id="pr-display"></div>
+ <canvas id="pr-glass"></canvas><div id="pr-hit"></div>
+ <div id="pr-loading">89.9 / ${t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')}</div>
+ <div class="pr-hud">
+ <div class="pr-head">
+ <strong id="pr-district"></strong><small id="pr-clock"></small>
+ <div id="pr-info" aria-label="${savedLabel()}"></div>
+ <div class="pr-line"><i id="pr-life"></i></div><div class="pr-line pr-boost"><i id="pr-gas"></i></div>
+ </div>
+ <div class="pr-goal"><div id="pr-hint"></div><div id="pr-tip"></div></div>
+ <button data-port="map" class="pr-radar" aria-label="${mapLabel()}"><canvas id="pr-mini" width="300" height="300"></canvas><span>M　 /　 ${mapLabel()}</span></button>
+ <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
+ <div class="pr-use" hidden>${button('interact', 'E', '')}</div>
+ <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
+ <div class="pr-keys">
+ ${button('guide', 'H', guide())}
+ ${button('mount', 'B', mount())}
+ ${button('sprint', 'Shift', sprint())}
+ ${button('pulse', '␣', pulse())}
+ </div></div>
+ <div id="pr-dialog" hidden></div></section>`
+}
+function message() {
+  if (scene === 'map') return mapTitle(game)
+  if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
+  return p.clock < 8
+    ? t(
+        'Три укрытия. Сорок два человека. Веди их к автобусу.',
+        'Drei Schutzräume. Zweiundvierzig Menschen. Bring sie zum Bus.',
+        'Three shelters. Forty-two people. Get them to the bus.'
+      )
+    : mapTitle(game)
+}
+export function mountPort(onExit: typeof leave) {
+  enabled = true
+  leave = onExit
+  resetInput()
+  const root = $('#port')
+  root.addEventListener('pointerdown', drag)
+  root.addEventListener('click', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-port]')
+    if (el) {
+      activate()
+      command(el.dataset.port!, el.innerText)
+    }
+  })
+  if (!canvas) {
+    canvas = document.createElement('canvas')
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault()
+      view = undefined
+      if (enabled) $('#pr-display').replaceChildren()
+    })
+  }
+  function show() {
+    if (!enabled) return
+    $('#pr-display').replaceChildren(...(view ? [canvas] : []))
+    $('#pr-loading').hidden = true
+    $('#port').dataset.view = view ? '3d' : 'map'
+    repaint()
+    refresh()
+    modal(scene, false)
+  }
+  if (ready) show()
+  else if (!loading) {
+    loading = true
+    void import('./port-view')
+      .then((m) => {
+        view = m.createView(canvas)
+      })
+      .catch((e) => {
+        console.warn('Port Aurora 2D', e)
+      })
+      .finally(() => {
+        ready = true
+        loading = false
+        show()
+      })
+  }
+  return message()
+}
+function drag(e: PointerEvent) {
+  if (scene) return
+  const target = (e.target as HTMLElement).closest<HTMLElement>('[data-port],#pr-glass,#pr-stick')
+  if (!target) return
+  const action = target.dataset.port
+  if (action && action !== 'sprint') return
+  if (action === 'sprint') pressed.add('sprint')
+  const joy = target.id === 'pr-stick'
+  let x = e.clientX,
+    y = e.clientY
+  const bounds = target.getBoundingClientRect()
+  target.setPointerCapture(e.pointerId)
+  const move = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId || scene) return
+    if (joy) {
+      const r = bounds.width / 2
+      const dx = ev.clientX - bounds.left - r,
+        dz = ev.clientY - bounds.top - r
+      const factor = Math.max(r * 0.58, Math.hypot(dx, dz))
+      stick = pt(dx / factor, dz / factor)
+      $('#pr-stick i').style.transform = 'translate(' + stick.x * r * 0.57 + 'px,' + stick.z * r * 0.57 + 'px)'
+    } else if (!action) {
+      game.cameraFree = 0.9
+      p.bearing -= (ev.clientX - x) * 0.006
+      pitch = clamp(pitch - (ev.clientY - y) * 0.003, -0.2, 0.69)
+      x = ev.clientX
+      y = ev.clientY
+    }
+  }
+  function end(ev: PointerEvent) {
+    if (ev.pointerId !== e.pointerId) return
+    target!.removeEventListener('pointermove', move)
+    target!.removeEventListener('lostpointercapture', end)
+    if (joy) {
+      stick = pt(0, 0)
+      if ($('#pr-stick i')) $('#pr-stick i').style.transform = ''
+    }
+    if (action === 'sprint') pressed.delete('sprint')
+  }
+  target.addEventListener('pointermove', move)
+  target.addEventListener('lostpointercapture', end)
+  move(e)
+}
+function mapHtml() {
+  return `<div class="pr-atlas"><div class="pr-map">
+ <h2>${mapLabel()}　/　89.9</h2>${stats(game)}
+ <canvas id="pr-big" width="804" height="700"></canvas>
+ <div class="pr-tabs">${btn('pguide', guide())}${btn('mods', heroLabel())}${btn(
+    'people',
+    t('Команда', 'Crew', 'Crew')
+  )}</div>
+ </div><div class="pr-sites"><h3 data-voice>${mapTitle(game)}</h3>
+ ${
+   p.out >= 0 || p.escort >= 0 || p.job >= 0 || p.train >= 0
+     ? btn('pcancel', t('Прервать задание', 'Auftrag abbrechen', 'Abort job'))
+     : ''
+ }
+ ${directory(game)}
+ </div></div>`
+}
+function modal(next: Page, speak = true) {
+  scene = next
+  resetInput()
+  if (scene) streetAudio(undefined)
+  const el = $('#pr-dialog')
+  el.hidden = !scene
+  $('#port').classList.toggle('pr-paused', !!scene)
+  el.innerHTML = scene
+    ? `<div class="pr-sheet ${
+        scene === 'map' ? 'wide' : ''
+      }" role="dialog" aria-modal="true" aria-label="${go()}">${btn(
+        'closeport',
+        '×',
+        'pr-close',
+        'aria-label="' + closeLabel() + '"'
+      )}${
+        scene === 'map'
+          ? mapHtml()
+          : scene === 'talk'
+          ? atSite(game, site)
+          : scene === 'broadcast'
+          ? finalMix(game)
+          : briefing(game)
+      }</div>`
+    : ''
+  if (scene === 'map') {
+    const map = $<HTMLCanvasElement>('#pr-big')
+    chart(map.getContext('2d')!, game, 'city')
+    map.onclick = (e) => {
+      if (p.out >= 0 || p.job >= 0 || p.train >= 0) return
+      const r = map.getBoundingClientRect(),
+        size = p.below ? 128 : 202,
+        at = pt(
+          ((e.clientX - r.left) / r.width - 0.5) * size,
+          (((e.clientY - r.top) / r.height - 0.5) * size * 700) / 804
+        )
+      const i = sites.findIndex((s, i) => game.visible(i) && dist(s, at) < 6)
+      if (i >= 0) command('way' + i)
+    }
+  }
+  if (scene) {
+    el.scrollTop = 0
+    $('.pr-sheet').scrollTop = 0
+  }
+  if (speak) say(message())
+  checkpoint()
+}
+function interact() {
+  const i = game.nearest()
+  if (i < 0) {
+    modal('map')
+    return
+  }
+  site = i
+  modal('talk')
+}
+export function portBack() {
+  if (scene) modal('')
+  else leave('home')
+}
+export function portAction(raw: string, label: string) {
+  if (!enabled) return false
+  if (
+    [
+      'closeport',
+      'rally',
+      'stairs',
+      'pcancel',
+      'pguide',
+      'lead',
+      'drop',
+      'supply',
+      'keep',
+      'contest',
+      'rest',
+      'archive',
+      'people',
+      'mods',
+    ].includes(raw) ||
+    /^(date|way|job|cast|train|memory)\d+$/.test(raw)
+  ) {
+    command(raw, label)
+    return true
+  }
+  return false
+}
+function command(raw: string, label = '') {
+  const act = raw.replace(/\d+$/, ''),
+    i = Number(raw.slice(act.length))
+  if (act !== 'sprint') fx('select')
+  switch (act) {
+    case 'closeport':
+      modal('', false)
+      say(closeLabel())
+      return
+    case 'map':
+      modal(scene === 'map' ? '' : 'map')
+      return
+    case 'pguide':
+    case 'guide':
+      modal(scene === 'guide' ? '' : 'guide')
+      return
+    case 'mount':
+      game.ride()
+      break
+    case 'sprint':
+      return
+    case 'pulse':
+      game.pulse()
+      break
+    case 'interact':
+      interact()
+      return
+    case 'date':
+    case 'mods':
+    case 'people':
+    case 'archive':
+      scene = ''
+      leave(act, i)
+      return
+    case 'contest':
+      scene = ''
+      leave(sites[site].mode!)
+      return
+    case 'way':
+      if (p.job < 0) p.target = i
+      modal('')
+      return
+    case 'pcancel':
+      game.abandon()
+      modal('', false)
+      say(label)
+      return
+    case 'rally':
+      game.waiting = false
+      regroup = site
+      modal('', false)
+      say(label)
+      return
+    case 'memory':
+      game.remember(i)
+      modal('talk')
+      return
+    case 'lead':
+      game.escort(site)
+      modal('', false)
+      return
+    case 'drop':
+      game.deposit(site)
+      modal('', false)
+      return
+    case 'supply':
+      game.switch(site)
+      modal('', false)
+      return
+    case 'keep':
+      game.discover(site)
+      modal('', false)
+      say(label)
+      return
+    case 'job':
+      game.delivery(i)
+      modal('', false)
+      return
+    case 'rest':
+      p.clock = Math.ceil((p.clock + 1) / 460) * 460
+      modal('', false)
+      say(label)
+      return
+    case 'stairs':
+      game.cross(site)
+      pitch = 0
+      modal('', false)
+      return
+    case 'train':
+      game.dispatch(i)
+      modal('', false)
+      return
+    case 'cast':
+      if (rescued(p) < 25 || (i === 2 && (p.saved !== 7 || echoCount(game) < 3))) return
+      p.ending = i
+      p.target = game.goal()
+      if (i === 1) p.power &= ~64
+      modal('broadcast')
+      return
+  }
+  refresh()
+  checkpoint()
+}
+const bindings: Record<string, string> = { KeyE: 'interact', KeyM: 'map', KeyB: 'mount', KeyH: 'guide', Space: 'pulse' }
+function key(e: KeyboardEvent) {
+  if (!enabled || e.altKey || e.metaKey || e.ctrlKey) return
+  const code = e.code
+  if (scene && code !== 'KeyM' && code !== 'KeyH' && code !== 'KeyE') return
+  if (!bindings[code] && !/^(Key[WASDQR]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(code)) return
+  e.preventDefault()
+  if (e.type === 'keyup') pressed.delete(code)
+  else if (!e.repeat) {
+    activate()
+    if (bindings[code]) {
+      if (scene && code === 'KeyE') modal('')
+      else command(bindings[code])
+    } else pressed.add(code)
+  }
+}
+window.addEventListener('keydown', key)
+window.addEventListener('keyup', key)
+window.addEventListener('blur', () => {
+  if (enabled) {
+    resetInput()
+    streetAudio(undefined)
+    checkpoint()
+  }
+})
+document.addEventListener('visibilitychange', () => {
+  if (enabled && document.hidden) {
+    resetInput()
+    streetAudio(undefined)
+    checkpoint()
+  }
+})
+function pad() {
+  try {
+    const pad = Array.from(navigator.getGamepads()).find(Boolean)
+    if (pad) {
+      const keys = pad.buttons.reduce((m, b, i) => (b.pressed ? m | (1 << i) : m), 0)
+      const now = keys & ~padButtons
+      padButtons = keys
+      const axis = (i: number) => (Math.abs(pad.axes[i]) > 0.17 ? pad.axes[i] : 0)
+      if (scene) {
+        const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.pr-sheet button:enabled'))
+        const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        if (now & 2) modal('')
+        else if (now & 1) buttons[Math.max(idx, 0)]?.click()
+        else if (now & 12288) buttons[(idx + (now & 8192 ? 1 : buttons.length - 1)) % buttons.length]?.focus()
+      } else {
+        const act = now & 1 ? 'interact' : now & 2 ? 'pulse' : now & 4 ? 'mount' : now & 512 ? 'map' : ''
+        if (act) command(act)
+      }
+      return { x: axis(0), z: axis(1), turn: axis(2), sprint: !!(keys & 32) }
+    }
+  } catch {}
+  return { x: 0, z: 0, turn: 0, sprint: false }
+}
+export function runPort(elapsed: number) {
+  if (!enabled || !ready || document.hidden) return
+  const controller = pad()
+  if (!enabled || scene) return
+  const held = (...keys: string[]) => keys.some((k) => pressed.has(k))
+  const input = {
+    x: Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')) + stick.x + controller.x,
+    z: Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')) + stick.z + controller.z,
+    sprint: held('ShiftLeft', 'ShiftRight', 'sprint') || controller.sprint,
+  }
+  if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
+  p.bearing += (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
+  for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  if (regroup !== -1) {
+    if ((p.escort < 0 && p.out < 0) || game.waiting || dist(p, sites[regroup]) > 3.4) regroup = -1
+    else if (game.tail && dist(game.tail, sites[regroup]) < 9 && game.range < (p.out >= 0 ? 7 : 11)) {
+      regroup = -1
+      interact()
+      return
+    }
+  }
+  streetAudio(game)
+  if (p.clock - savedAt > 2) checkpoint()
+  repaint()
+}
+function repaint() {
+  const glassCanvas = $<HTMLCanvasElement>('#pr-glass')
+  const w = glassCanvas.clientWidth,
+    h = glassCanvas.clientHeight
+  if (!w || !h) return
+  if (glassCanvas.width !== w || glassCanvas.height !== h) {
+    glassCanvas.width = w
+    glassCanvas.height = h
+  }
+  view?.draw(game, pitch, w, h)
+  glass(glassCanvas.getContext('2d')!, game, view, w, h)
+  if (p.clock - display > 0.075 || display === 0 || p.clock < display || game.nearest() !== near) refresh()
+}
+function refresh() {
+  display = p.clock
+  const set = (selector: string, text: string) => {
+    const el = $(selector)
+    if (el.textContent !== text) el.textContent = text
+  }
+  chart($<HTMLCanvasElement>('#pr-mini').getContext('2d')!, game, 'hud')
+  const time = hour(p)
+  set(
+    '#pr-clock',
+    String(Math.floor(time)).padStart(2, '0') + ':' + String(Math.floor((time % 1) * 60)).padStart(2, '0')
+  )
+  set('#pr-district', p.below ? subwayLabel() : names[district(p)][lang])
+  set('#pr-info', '✚ ' + rescued(p) + '/42　 ϟ ' + cells(p) + '　 ♫ ' + echoCount(game) + '/3')
+  $('#pr-life').style.width = p.integrity + '%'
+  $('#pr-gas').style.width = game.stamina + '%'
+  const goal = $('#pr-hint')
+  goal.style.color = tone(game.destination)
+  const d = dist(sites[game.destination], p)
+  const ahead = directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? sites[game.destination]
+  const angle = Math.atan2(ahead.x - p.x, p.z - ahead.z) - p.bearing
+  const arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8]
+  set('#pr-hint', arrow + ' ' + mapTitle(game) + '  /  ' + Math.round(d) + ' m')
+  let tip = go() + ' · M'
+  if (!p.saved && p.clock < 20)
+    tip = matchMedia('(pointer:coarse)').matches
+      ? t('Слева ходьба · справа камера', 'Links laufen · rechts Kamera', 'Left to move · right to look')
+      : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
+  if (p.job >= 0) tip = '◇ ' + (p.moves + 1) + ' / 3　' + p.seconds.toFixed(1) + ' s'
+  else if (p.out >= 0)
+    tip = '♥ ' + contacts[p.out][0][lang] + ' · ' + Math.ceil(game.range) + ' m' + (game.waiting ? '　Ⅱ' : '')
+  else if (p.escort >= 0)
+    tip =
+      (game.waiting ? t('Группа ждёт', 'Gruppe wartet', 'Group waiting') : t('Группа', 'Gruppe', 'Group')) +
+      ' · ' +
+      Math.ceil(game.range) +
+      ' m'
+  else if (rescued(p) >= 25 && p.ending < 0)
+    tip = t('Эфир доступен · Студия', 'Sendebereit · Studio', 'Ready to broadcast · Studio')
+  else if (p.ending >= 0 && p.saved === 7)
+    tip = echoCount(game) < 3 ? t('Найди три голоса', 'Finde drei Stimmen', 'Find three voices') : go()
+  else if (p.saved) tip = savedLabel() + ' ' + rescued(p) + '/42　·　' + guide() + ' H'
+  if (p.ride && p.job < 0)
+    tip =
+      Math.round(game.speed * 3.6) +
+      ' ' +
+      t('км/ч · ← → руль · ↓ тормоз', 'km/h · ← → lenken · ↓ Bremse', 'km/h · ← → steer · ↓ brake')
+  if (p.below)
+    tip =
+      waterTip(game) +
+      (p.train >= 0
+        ? ' · ⑦ ' + p.crossing.toFixed(1) + ' s'
+        : p.escort >= 0
+        ? ' · ✚ ' + Math.ceil(game.range) + ' m'
+        : '')
+  set('#pr-tip', tip)
+  $('[data-port=mount]').hidden = p.below && p.escort < 0
+  near = game.nearest()
+  $('.pr-use').hidden = near < 0
+  if (near >= 0) set('.pr-use span', sites[near].name[lang])
+  set('[data-port=mount] span', mount())
+  const cooling = game.cooldown > 0.01
+  set('[data-port=pulse] span', cooling ? game.cooldown.toFixed(1) + ' s' : pulse())
+  $('[data-port=pulse]').classList.toggle('cooling', cooling)
+  const threat = !p.below && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
+  const msg =
+    expires > p.clock && notice
+      ? notice.message[lang]
+      : game.inWater && game.swell > 0.58
+      ? t('К платформе!', 'Zum Bahnsteig!', 'Reach a platform!')
+      : threat
+      ? t('Патруль рядом', 'Patrouille nahe', 'Patrol nearby')
+      : game.range > 13
+      ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
+      : ''
+  set('.pr-alert', msg)
+  $('.pr-alert').classList.toggle('danger', threat)
+  $('#pr-hit').style.opacity = String(game.flash * 1.6)
+  air()
+}

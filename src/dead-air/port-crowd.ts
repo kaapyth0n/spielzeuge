@@ -1,0 +1,333 @@
+import { CircleGeometry, Group, Mesh, MeshBasicMaterial, type Scene } from 'three'
+import { createResident, type Gesture } from './actors'
+import { clamp, dist, lineOfSight, mix, open, pt, sites, turn, type Point } from './port'
+import { bit, night, type Tide } from './tide'
+
+type Stop = [x: number, z: number, wait?: number, yaw?: number]
+type Moment = Point & { yaw: number; pose: Gesture; pace: number }
+type Shift = { look: number; sample: (game: Tide) => Moment | undefined }
+
+const tau = Math.PI * 2
+const bearing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
+const onDuty = (q: Point, yaw: number, pose: Gesture): Moment => ({ ...q, yaw, pose, pace: 0 })
+
+// Sample routines from the port clock, including when a district is out of
+// sight. Returning to the quay doesn't reset the people to their first stop.
+function circuit(look: number, stops: Stop[], phase: number, speed: number, express = false): Shift {
+  const legs = stops.map(([x, z, wait = 0, yaw], i) => {
+    const [u, v] = stops[(i + 1) % stops.length]
+    const from = pt(x, z),
+      to = pt(u, v)
+    return { from, to, wait, yaw, face: bearing(from, to), length: dist(from, to) / speed }
+  })
+  const duration = legs.reduce((seconds, leg) => seconds + leg.length + leg.wait, 0)
+  return {
+    look,
+    sample(game) {
+      // At night, couriers sprint the exposed last stretch between shelters.
+      const rush = express && night(game.p) > 0.52
+      let time = (game.p.clock + phase) % duration
+      for (const { from, to, wait, yaw, face, length } of legs) {
+        if (time < wait) return onDuty(from, yaw ?? face, time < wait * 0.58 ? 'listen' : 'idle')
+        time -= wait
+        if (time <= length) {
+          const f = time / length
+          return {
+            x: mix(from.x, to.x, f),
+            z: mix(from.z, to.z, f),
+            yaw: face,
+            pose: rush ? 'run' : 'walk',
+            pace: speed,
+          }
+        }
+        time -= length
+      }
+      return onDuty(legs[0].from, legs[0].face, 'idle')
+    },
+  }
+}
+
+function routines() {
+  const list: Shift[] = []
+  function meeting(
+    x: number,
+    z: number,
+    angle: number,
+    look: number,
+    other: number,
+    where: 'market' | 'refuge' | 'bus' | 'clinic' | 'club',
+    group = 0
+  ) {
+    for (let i = 0; i < 2; i++) {
+      const yaw = angle + i * Math.PI
+      const q = pt(x - Math.sin(yaw) * 0.81, z - Math.cos(yaw) * 0.81)
+      list.push({
+        look: i ? other : look,
+        sample(game) {
+          const { p } = game
+          if (where === 'refuge' && (bit(p.saved, group) || p.escort === group)) return
+          if (where === 'bus' && !bit(p.saved, group)) return
+          if (where === 'clinic' && (!game.active(4) || !p.saved)) return
+          if (where === 'club' && night(p) < 0.42) return
+          const elapsed = (p.clock + x * 2.73 + z * 3.21 + 1000) % 12
+          if (where === 'market' && night(p) > 0.77) {
+            return onDuty(q, z > 0 ? Math.PI : 0, i ? 'listen' : 'idle')
+          }
+          // People in the rescued groups recognise the driver on return.
+          if (dist(p, q) < 5.4 && (where === 'bus' || where === 'refuge') && elapsed < (i ? 4.7 : 6.4)) {
+            return onDuty(q, bearing(q, p), i ? 'talk' : 'hail')
+          }
+          const talking = elapsed >= i * 6 && elapsed < i * 6 + 4.9
+          return onDuty(q, yaw, talking ? 'talk' : elapsed % 6 > 4.9 ? 'listen' : 'idle')
+        },
+      })
+    }
+  }
+
+  // Distinct footways around the blocks, stopping at a diner, a vending
+  // machine, the studio or a crossing. Only the two fixed bridges are used.
+  for (const sign of [-1, 1]) {
+    const z = sign * 48.15,
+      near = sign * 18.6,
+      far = sign * 71.4
+    for (const side of [-1, 1]) {
+      const x = side * 4.03,
+        mid = side * 39.95,
+        edge = side * 83.84
+      const pass: Stop[] = [
+        [x, z],
+        [mid, z, 1.2],
+        [mid, near],
+        [x, near, 3.5, sign < 0 ? 0 : Math.PI],
+      ]
+      const pier: Stop[] = [
+        [edge, z],
+        [side * 48, z],
+        [side * 48, far],
+        [edge, far, 2.5],
+      ]
+      const id = (side + 1) / 2 + sign + 1
+      list.push(circuit(id, pass, 18 + id * 19, 1.34), circuit((id + 3) % 6, pass.slice().reverse(), 24 + id * 5, 1.55))
+      list.push(circuit(id + 1, pier, 19 + id * 5, 1.4), circuit((id + 3) % 6, pier.slice().reverse(), id * 10, 1.22))
+      list.push(
+        circuit(
+          (id + 2) % 6,
+          [
+            [x, far],
+            [mid, far, 2.6],
+            [mid, z],
+            [x, z, 1.2],
+          ],
+          id * 14,
+          1.57
+        )
+      )
+    }
+    for (let j = 0; j < 4; j++) {
+      const row = sign * [47.1, 19.68, 11.07, 72.62][j]
+      list.push(
+        circuit(
+          (j + sign + 3) % 6,
+          [
+            [-85, row, 2.7],
+            [85, row, 3],
+          ],
+          16 * j + 4,
+          1.64
+        )
+      )
+      list.push(
+        circuit(
+          (j + sign + 1) % 6,
+          [
+            [85, row, 1],
+            [-85, row, 2.8],
+          ],
+          65 + 11 * j,
+          1.39
+        )
+      )
+    }
+    const bx = sign * 44
+    list.push(
+      circuit(
+        sign + 1,
+        [
+          [bx + 2.74, 20.2],
+          [bx + 2.74, -20.2, 1.3],
+          [bx - 2.74, -20.2],
+          [bx - 2.74, 20.2, 4.7],
+        ],
+        7,
+        2.4,
+        true
+      )
+    )
+    meeting(66, sign * 41.3, 1.31, 2, 4, 'market')
+    meeting(-74, sign * 41.55, 1.79, 3, 1, 'market')
+  }
+
+  list.push(
+    circuit(
+      4,
+      [
+        [-13, 49.51, 2.3],
+        [7, 49.51, 6, 1.45],
+      ],
+      9.16,
+      1.29
+    )
+  )
+  list.push(
+    circuit(
+      0,
+      [
+        [4, 54],
+        [4, 40.2],
+        [10, 40.2, 4.8, Math.PI],
+        [4, 40.2],
+      ],
+      4.8,
+      1.34
+    )
+  )
+  list.push(
+    circuit(
+      2,
+      [
+        [-4.14, 69],
+        [-4.14, 45, 2],
+        [-26, 45, 4.4],
+        [-4.14, 45],
+      ],
+      11,
+      1.45
+    )
+  )
+  meeting(12.6, 49.2, 1.32, 4, 1, 'club')
+  meeting(-28.5, 40.1, 1.26, 5, 2, 'club')
+  meeting(-28, -40.6, 1.91, 2, 5, 'clinic')
+  for (const [group, x, z] of [
+    [0, 7.3, 39],
+    [1, 18.5, 39.8],
+    [2, 12.62, 41.55],
+  ]) {
+    const home = sites[group]
+    meeting(home.x + 2.8, home.z + (group ? 0.4 : -0.5), 1.22, group * 2, group * 2 + 1, 'refuge', group)
+    meeting(x, z, 1.2 + group * 0.27, group * 2, group * 2 + 1, 'bus', group)
+  }
+  return list
+}
+
+type Space = Point & { radius: number }
+const landmarks: Space[] = sites.filter((s) => s.actor !== undefined).map((s) => ({ ...s, radius: 1.24 }))
+
+// Prefer the near side of a collision, including when the player parks on a
+// civilian's route. Never displace somebody through a wall to reach a target.
+function detour(from: Point, goal: Point, avoid: Space[], bridge: boolean): Point | undefined {
+  const clear = (q: Point) => open(q.x, q.z, bridge, 0.38) && avoid.every((o) => dist(q, o) >= o.radius)
+  if (clear(goal)) return goal
+  const side = bearing(goal, from)
+  for (const r of [0.44, 0.85, 1.28, 1.86, 2.28]) {
+    for (const a of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const angle = side + (a * tau) / 8
+      const q = pt(goal.x + r * Math.sin(angle), goal.z + r * Math.cos(angle))
+      if (clear(q)) return q
+    }
+  }
+}
+
+export function crowd(scene: Scene) {
+  const group = new Group()
+  group.name = 'Port residents'
+  scene.add(group)
+  const shifts = routines()
+  const disk = new CircleGeometry(0.52, 16).rotateX(-Math.PI / 2)
+  const shade = new MeshBasicMaterial({ color: 0x0d0a21, transparent: true, opacity: 0.62, depthWrite: false })
+  const pool = new Map<number, ReturnType<typeof createResident>[]>()
+  function acquire(look: number) {
+    let actors = pool.get(look)
+    if (!actors) {
+      actors = []
+      pool.set(look, actors)
+    }
+    const idle = actors.find((a) => !a.root.visible)
+    if (idle) return idle
+    const actor = createResident(look)
+    const shadow = new Mesh(disk, shade)
+    shadow.position.y = 0.047
+    shadow.scale.z = 0.69
+    actor.root.add(shadow)
+    group.add(actor.root)
+    actors.push(actor)
+    return actor
+  }
+
+  const live = new Map<Shift, { pos: Point; yaw: number; steps: number }>()
+  let last = -1
+  function update(game: Tide) {
+    const { p } = game
+    const dt = clamp(p.clock - last, 0, 0.12)
+    if (p.clock < last || p.clock - last > 0.8) live.clear()
+    last = p.clock
+    for (const actor of group.children) actor.visible = false
+    const avoid: Space[] = [...landmarks, { ...pt(p.x, p.z), radius: p.ride ? 1.76 : 1.06 }]
+    for (const member of game.crowd) avoid.push({ ...member, radius: 0.97 })
+    const candidates: { shift: Shift; target: Moment; d: number; index: number }[] = []
+    for (const [index, shift] of shifts.entries()) {
+      const target = shift.sample(game)
+      if (!target) continue
+      const d = dist(p, target)
+      if (d < 32) candidates.push({ shift, target, d: d - (live.has(shift) ? 2 : 0), index })
+    }
+    candidates.sort((a, b) => a.d - b.d)
+    const seen = new Set<Shift>()
+    for (const { shift, target, index } of candidates) {
+      if (seen.size >= 8) break
+      if (!lineOfSight(p, target)) continue
+      const old = live.get(shift)
+      const wanted = detour(old?.pos ?? target, target, avoid, game.bridge)
+      if (!wanted) continue
+      let q = wanted,
+        yaw = target.yaw
+      const step = old ? dist(old.pos, wanted) : 0
+      if (old && step < 3) {
+        const k = Math.min(1, (dt * Math.max(target.pace * 1.25, 2.1)) / Math.max(0.001, step))
+        const next = pt(mix(old.pos.x, wanted.x, k), mix(old.pos.z, wanted.z, k))
+        q = detour(old.pos, next, avoid, game.bridge) ?? wanted
+        if (step > 0.16 && dist(q, old.pos) > 0.026) yaw = bearing(old.pos, q)
+        yaw = turn(old.yaw, yaw, 1 - Math.exp(-dt * 9))
+      }
+      let pose = target.pose
+      const close = dist(p, q)
+      if (close < 4.6 && (game.scan > 0.14 || (p.ride && game.speed > 5))) {
+        yaw = bearing(q, p)
+        pose = game.scan ? 'listen' : 'guard'
+      }
+      const person = acquire(shift.look)
+      const scale = 0.91 + ((index * 17) % 13) / 100
+      person.root.visible = true
+      person.root.scale.setScalar(scale)
+      person.root.position.set(q.x, 0.047, q.z)
+      person.root.rotation.y = yaw
+      const steps = old ? old.steps + dist(old.pos, q) / scale : index * 0.57
+      person.animate(pose, pose === 'walk' ? steps * 43 : pose === 'run' ? steps * 17 : p.clock * 60 + index * 17)
+      avoid.push({ ...pt(q.x, q.z), radius: 0.88 })
+      live.set(shift, { pos: q, yaw, steps })
+      seen.add(shift)
+    }
+    for (const shift of live.keys()) if (!seen.has(shift)) live.delete(shift)
+  }
+
+  return {
+    update,
+    dispose() {
+      scene.remove(group)
+      for (const actors of pool.values()) for (const actor of actors) actor.dispose()
+      disk.dispose()
+      shade.dispose()
+      live.clear()
+      pool.clear()
+    },
+  }
+}

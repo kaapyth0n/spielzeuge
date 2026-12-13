@@ -49,7 +49,7 @@ function bike(c: Ctx, p: Driver, t: number) {
   const light = '#ffefc3',
     shade = '#423361'
   const f = p.duck ? 10 : 0
-  if (p.boost) {
+  if (p.boost || p.burst) {
     for (let i = 0; i < 6; i++) {
       const length = 20 + mod(i * 35 + t * 9, 76)
       panel(c, -31 - length, -22 + i * 2, length, 2, accent + 'c0')
@@ -77,6 +77,25 @@ function bike(c: Ctx, p: Driver, t: number) {
   poly(c, '#fff5a2', 30, -25, 36, -25, 39, -22, 32, -22)
   poly(c, '#fff29722', 37, -25, 117, -25, 118, 0, 37, -22)
   halo(c, 37, -23, 12, '#ffe380')
+  // Ceramic radiator vanes, rear suspension, disk brakes and a smoked screen.
+  poly(c, '#714570', 17, -33, 25, -39, 38, -26, 29, -28)
+  line(c, '#fcd7b5', 1, 21, -36, 25, -39, 36, -28)
+  for (const x of [-30, 30]) {
+    disk(c, x, -12, 4, '#aea3ba')
+    disk(c, x, -12, 2.1, dark)
+    line(c, shade, 2, x, -12, x + (x < 0 ? 16 : -10), -23)
+    line(c, light, 1, x, -13, x + (x < 0 ? 15 : -10), -24)
+    line(c, accent, 2, x - 9, -22, x, -26, x + 8, -23)
+  }
+  for (let i = 0; i < 4; i++) line(c, shade, 1.3, 9 + 3 * i, -17, 13 + 3 * i, -23)
+  poly(c, light, -42, -23, -17, -22, -9, -18, -28, -18)
+  poly(c, dark, -43, -21, -21, -21, -16, -19, -43, -18)
+  if (p.lock) {
+    for (let i = 0; i < 10; i++) {
+      const n = mod(t * 1.6 + i * 7, 67)
+      disk(c, -42 - n, -21 - n * 0.4, 2 + n * 0.095, '#d7cdd336')
+    }
+  }
   // Rider
   poly(c, dark, -18, -25, -8, -39 + f / 2, 5 + f, -44 + f, 13 + f, -35 + f, -6, -22, 5, -18, -9, -10, -15, -11, -7, -17)
   line(c, '#db507f', 3, -15, -30, -4, -38 + f / 2, 5 + f, -41 + f)
@@ -86,6 +105,20 @@ function bike(c: Ctx, p: Driver, t: number) {
   poly(c, accent, 4 + f, -49 + f, 9 + f, -53 + f, 14 + f, -52 + f, 18 + f, -47 + f)
   panel(c, 11 + f, -46 + f, 8, 3, light)
   panel(c, 14 + f, -44 + f, 5, 2, accent)
+  // Shoulder armour and the articulated knee remain visible under the tuck.
+  const coat = p.id % 2 ? '#864770' : '#3e437b'
+  poly(c, coat, -18, -26, -9, -37 + f * 0.42, 4 + f, -42 + f, 5 + f, -37 + f, -5, -25)
+  line(c, light, 1.6, -14, -32 + f * 0.23, -8, -36 + f * 0.48, 4 + f, -40 + f)
+  line(c, shade, 5, -12, -27, 1, -22, -9, -14)
+  line(c, accent, 1.5, -11, -27, 1, -22, -8, -14)
+  panel(c, -10, -15, 9, 3, '#201936')
+  disk(c, 1, -22, 3, coat)
+  disk(c, 1, -22, 1.4, light)
+  disk(c, 4 + f, -38 + f, 3.2, dark)
+  disk(c, 4 + f, -38 + f, 2.1, accent)
+  poly(c, '#61578d', 2 + f, -47 + f, 6 + f, -48 + f, 10 + f, -43 + f, 6 + f, -40 + f)
+  line(c, light, 1, 7 + f, -52 + f, 13 + f, -50 + f, 16 + f, -47 + f)
+  line(c, accent, 1.3, 5 + f, -42 + f, 15 + f, -40 + f)
   line(
     c,
     '#fe3a68',
@@ -105,6 +138,23 @@ function bike(c: Ctx, p: Driver, t: number) {
       line(c, '#ffbe43', 2, x, -4 - i * 4, x + 8, -i * 4)
     }
   }
+}
+
+function bikePose(c: Ctx, p: Driver, t: number) {
+  c.translate(0, -jumpHeight(p) * 66 - 24)
+  const angle = p.flip ? -Math.PI * 2 * (1 - p.flip / 25) : 0
+  if (p.flip) {
+    for (let i = 0; i < 3; i++) {
+      c.beginPath()
+      c.strokeStyle = i === 1 ? '#fff5b9' : playerColors[p.id] + '9c'
+      c.lineWidth = 1 + i * 0.7
+      c.arc(0, 0, 42 + i * 3, angle + i * 2, angle + i * 2 + 1.6)
+      c.stroke()
+    }
+  }
+  c.rotate(angle + (p.jump ? (24 - p.jump) * 0.009 : 0))
+  c.translate(0, 24)
+  bike(c, p, t)
 }
 
 function drone(c: Ctx, t: number) {
@@ -190,8 +240,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
     c.globalAlpha = 0.48
     c.translate(px + (o.s - p.s) * speed, road - 7 * scale)
     c.scale(scale * 0.72, scale * 0.72)
-    c.translate(0, -jumpHeight(o) * 66)
-    bike(c, o, race.t)
+    bikePose(c, o, race.t)
     c.restore()
   }
   for (const g of race.gates) {
@@ -213,8 +262,6 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   c.translate(px, road)
   c.scale(scale, scale)
   panel(c, -40, 0, 80, 3, '#0f0629')
-  c.translate(0, -jumpHeight(p) * 66)
-  c.rotate(p.jump ? (24 - p.jump) * 0.009 : 0)
-  bike(c, p, race.t)
+  bikePose(c, p, race.t)
   c.restore()
 }

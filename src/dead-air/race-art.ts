@@ -1,5 +1,5 @@
-import { rng, type Lang } from './engine'
-import type { Driver, Race } from './races'
+import { A, B, rng, type Lang } from './engine'
+import { gateX, nextGate, type Driver, type Race } from './races'
 
 export type Ctx = CanvasRenderingContext2D
 export type Ink = string | CanvasGradient
@@ -156,15 +156,26 @@ export function sunset(side: boolean) {
 
 const units = { ru: 'КМ/Ч', de: 'KM/H', en: 'KM/H' }
 const nitro = { ru: 'НИТРО', de: 'NITRO', en: 'NITRO' }
-const pad = { ru: 'ЗАРЯД', de: 'LADUNG', en: 'CHARGE' }
+const events = {
+  charge: { ru: 'ЗАРЯД', de: 'LADUNG', en: 'CHARGE' },
+  stunt: { ru: 'САЛЬТО', de: 'SALTO', en: 'FLIP' },
+  skid: { ru: 'ДРИФТ', de: 'DRIFT', en: 'DRIFT' },
+  close: { ru: 'НА ГРАНИ', de: 'KNAPP', en: 'CLOSE' },
+  crash: { ru: 'УДАР', de: 'CRASH', en: 'CRASH' },
+  draft: { ru: 'В ПОТОКЕ', de: 'WINDSCHATTEN', en: 'DRAFT' },
+  burn: { ru: 'ПЕРЕГРЕВ', de: 'ÜBERHITZT', en: 'OVERHEAT' },
+}
+const hot = { ru: 'ЖАР', de: 'HEISS', en: 'HOT' }
+const release = { ru: 'ОТПУСТИ A', de: 'A LOSLASSEN', en: 'RELEASE A' }
+const brake = { ru: 'ТОРМОЗ', de: 'BREMSE', en: 'BRAKE' }
 
 export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h: number, count: number, speed: number) {
   const color = playerColors[p.id]
   if (p.hit > 22 || p.flash > 20) {
-    const shade = p.hit > 22 ? '#ff3257' : '#54ffea'
+    const shade = p.hit > 22 || p.lock ? '#ff3257' : '#54ffea'
     panel(c, 0, 0, w, h, grad(c, 0, h, shade + '68', shade + '00', shade + '00', shade + '56'))
   }
-  if (p.boost) {
+  if (p.boost || p.burst) {
     for (let i = 0; i < 21; i++) {
       const n = mod(i * 323 + race.t * 37, 197) / 197
       const x = Math.cos(i * 2.4) * w * (0.42 + n * 0.2)
@@ -216,9 +227,65 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
   for (let i = 0; i < 10; i++) {
     panel(c, 5 + ((meter - 6) * i) / 10, my + 4, (meter - 6) / 10 - 2, 8, p.charge > i * 10 ? color : '#392751')
   }
+  const warning = p.lock > 0 || p.heat > 74
+  panel(c, 0, my + 16, meter, 6, backing)
+  panel(c, 4, my + 16, meter - 8, 3, '#392751')
+  panel(c, 4, my + 16, ((meter - 8) * p.heat) / 100, 3, warning ? '#ff3b4e' : '#ffb25c')
+  panel(c, meter * 0.74, my + 15, 2, 6, '#ffe7ce')
   if (!compact) {
-    const word = p.flash > 0 ? '+' + pad[lang] : nitro[lang]
-    panel(c, meter, my, word.length * 7 + 7, 16, backing)
-    text(word, meter + 2, my + 9, 11, p.flash ? '#ffffff' : color)
+    const word = p.lock ? events.burn[lang] : warning ? hot[lang] : nitro[lang]
+    panel(c, meter, my, word.length * 7 + 7, 22, backing)
+    text(word, meter + 2, my + 11, 11, warning ? '#ffa278' : color)
+  }
+
+  // The approach strip shows actual gate positions. Drift markers slide with
+  // the pontoons. A white triangle marks the driver's cross-track position.
+  const next = nextGate(race, p.s)
+  const side = race.mode === 'side'
+  const span = compact ? 75 : 101
+  const mx = w - span - 4
+  if (next && next.s - p.s < 118) {
+    const gap = next.s - p.s
+    panel(c, mx - 3, my, span + 7, 25, backing)
+    if (side) {
+      const item = next.type === 'drone' ? '↓' : 'B ↑'
+      const second = race.gates.find((g) => g.s > next.s && g.s - next.s < 66 && g.type !== 'pad')
+      const combo = second ? (second.type === 'drone' ? '  › ↓' : next.type === 'block' ? ' ×2' : '  › B') : ''
+      text(item + combo, mx + 8, my + 10, 14, gap < 34 ? '#ffbd68' : '#a2fff5')
+    } else {
+      const px = (x: number) => mx + span * (0.5 + 0.47 * x)
+      for (let j = 0; j < 3; j++) panel(c, mx + (span * j) / 3 + 1, my + 3, span / 3 - 2, 9, '#32355d')
+      for (const g of race.gates)
+        if (g.s === next.s) {
+          const x = px(gateX(g, race.t))
+          const size = span * 0.098
+          if (g.type === 'pad') line(c, '#5affea', 3, x - size, my + 10, x, my + 5, x + size, my + 10)
+          else panel(c, x - size, my + 4, size * 2, 7, '#ff334b')
+        }
+      const x = px(p.x)
+      poly(c, '#fffcdd', x - 4, my + 19, x, my + 12, x + 4, my + 19)
+    }
+    panel(c, mx, my + 21, span, 2, '#3e2f59')
+    panel(c, mx, my + 21, span * (1 - gap / 118), 2, gap < 34 ? '#ffae46' : '#78faf5')
+  }
+  const note =
+    p.lock && p.key & A
+      ? release[lang]
+      : p.lock
+      ? events.burn[lang]
+      : p.drift >= 7
+      ? events.skid[lang] + ' +'
+      : p.flash
+      ? events[p.event][lang]
+      : p.draft
+      ? events.draft[lang]
+      : !side && p.key & B
+      ? brake[lang]
+      : ''
+  if (note || p.chain >= 2) {
+    const word = note + (p.chain >= 2 && !p.lock ? ' ×' + p.chain : '')
+    const eventY = h < 190 ? h - 20 : h - 40
+    panel(c, 3, eventY, word.length * 7 + 11, 16, backing)
+    text(word, 8, eventY + 8.5, 11, p.lock || p.hit ? '#ff7892' : p.drift ? '#ffcf6a' : '#abfff9')
   }
 }
