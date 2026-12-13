@@ -1,3 +1,4 @@
+import { pawLoadout } from './ginger-link'
 import { kitAction, kitPanel } from './kit-ui'
 import '@fontsource/russo-one/latin-400.css'
 import '@fontsource/russo-one/cyrillic-400.css'
@@ -408,7 +409,7 @@ function mods() {
     t('Каркас · улицы', 'Rahmen · Straße', 'Frame · streets'),
   ]
   return `<section class="panel middle">${group()}${title(t('Прокачка', 'Upgrades', 'Upgrades'))}
-    ${kitPanel()}
+    ${kitPanel()}${pawLoadout()}
     ${kicker(t('Боец', 'Kämpfer', 'Fighter'))}
     <div class="fighters">${[0, 1, 2]
       .map((i) => btn('hero' + i, portrait(i) + who(i), active(tape.hero === i), partner() === i ? 'disabled' : ''))
@@ -758,7 +759,7 @@ const views: Record<Screen, () => string> = {
   crate: album,
   carriage: () => lounge.markup(),
   world: portMarkup,
-  quest,
+  quest: () => quest(session === 'field'),
   home,
   story,
   people: dates,
@@ -829,6 +830,10 @@ function launchNight(i: number, mix = false) {
   go('carriage', mix ? t('Микшер', 'Mixer', 'Mixer') : '')
 }
 function depart(exit: Exit, i = 0) {
+  if (exit === 'lost') {
+    clue()
+    return go('quest')
+  }
   if (exit === 'surge') {
     selected = 'surge'
     session = 'local'
@@ -1396,6 +1401,11 @@ function action(el: HTMLElement) {
         save()
         go('story', t('Сигнал принят', 'Signal empfangen', 'Signal received'))
       }
+      break
+    case 'collar':
+      session = 'field'
+      go('world')
+      portAction('catlog', '')
       break
     case 'quest':
     case 'clue':

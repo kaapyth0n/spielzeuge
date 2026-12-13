@@ -1,3 +1,6 @@
+import { tape as profile } from './profile'
+import { gingerStage } from './ginger-stage'
+import { isCat, catClose } from './ginger-link'
 import { flyingRecords } from './sleeve-rig'
 import { lightTrail } from './port-velocity'
 import { barge } from './dredger-barge'
@@ -83,6 +86,7 @@ export function createView(canvas: HTMLCanvasElement) {
   lower.background = new T.Color(0x10213e)
   lower.fog = new T.FogExp2(0x183557, 0.027)
   let sub: ReturnType<typeof metro> | undefined
+  let ginger: ReturnType<typeof gingerStage> | undefined
   const people = crowd(scene)
   const traffic = motors(scene)
   const sentinel = dredger(scene)
@@ -147,6 +151,7 @@ export function createView(canvas: HTMLCanvasElement) {
     const w = Math.round(width * ratio),
       h = Math.round(height * ratio)
     if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
+    if (camera.view?.enabled) camera.clearViewOffset()
     camera.aspect = width / height
     const hero = heroes[crew.hero]
     for (const h of heroes) h.root.visible = h === hero
@@ -193,20 +198,26 @@ export function createView(canvas: HTMLCanvasElement) {
       game,
       set,
       reduced,
-      game.loft.active || game.battle.active || game.leap.lane >= 0 || !!take || (!p.below && p.radio.on)
+      !!isCat(game) ||
+        catClose(game) ||
+        game.loft.active ||
+        game.battle.active ||
+        game.leap.lane >= 0 ||
+        !!take ||
+        (!p.below && p.radio.on)
     )
     light[crew.hero](t, dark, p.below || game.loft.active || !!take)
     const pose: Pose = p.ride
       ? 'ride'
       : game.flash > 0.22
-        ? 'hurt'
-        : game.scan > 0.46
-          ? 'guard'
-          : game.speed < 0.25
-            ? 'idle'
-            : game.speed > 3
-              ? 'run'
-              : 'walk'
+      ? 'hurt'
+      : game.scan > 0.46
+      ? 'guard'
+      : game.speed < 0.25
+      ? 'idle'
+      : game.speed > 3
+      ? 'run'
+      : 'walk'
     const near = markers.find(
       ({ npc }, i) => npc && sites[i].actor !== crew.hero && sites[i].actor !== p.out && dist(sites[i], p) < 4.8
     )
@@ -343,6 +354,8 @@ export function createView(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix()
       hero.root.visible = false
     }
+    if (profile.clue === 5) ginger ??= gingerStage(scene, reduced)
+    ginger?.show(game, camera, hero.root, dt)
     landing = game.leap.air ? undefined : hero.root.userData.step
     weather(game, dark, low, reduced || p.below, game.loft.active ? undefined : landing, take?.elapsed)
     if (!p.below) sky.reflect(game, dark, low)
@@ -368,6 +381,7 @@ export function createView(canvas: HTMLCanvasElement) {
       equipment.dispose()
       records.dispose()
       people.dispose()
+      ginger?.dispose()
       for (const m of markers) m.dispose()
       heights.dispose()
       city.dispose()

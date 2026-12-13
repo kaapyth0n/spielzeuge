@@ -1,3 +1,20 @@
+import {
+  clearMouse,
+  replayMouse,
+  catPortrait,
+  portraitLink,
+  catFrame,
+  catMenu,
+  catMarkup,
+  catNearby,
+  catPage,
+  catStart,
+  catTick,
+  claim,
+  nextDoor,
+  remote,
+  unlink,
+} from './ginger-link'
 import { pickRoof } from './loft-chart'
 import { airMap, loftLink, loftStatus, postCard, postLog, skyPlan } from './loft-ui'
 import { post, routeHints, type Receipt } from './loft-mail'
@@ -71,9 +88,21 @@ import { directions, destination } from './port-path'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
-export type Exit = 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
+export type Exit = 'lost' | 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
 let receipt: Receipt
-type Page = 'post' | 'postlog' | 'sound' | 'field' | 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
+type Page =
+  | 'tail'
+  | 'post'
+  | 'postlog'
+  | 'sound'
+  | 'field'
+  | 'inspect'
+  | 'manual'
+  | 'map'
+  | 'guide'
+  | 'talk'
+  | 'broadcast'
+  | ''
 let enabled = false,
   ready = false,
   loading = false
@@ -171,6 +200,9 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  clearMouse()
+  catPortrait(game, false)
+  unlink()
   stopScore()
   checkpoint()
   enabled = false
@@ -258,10 +290,11 @@ export function portMarkup() {
  ${button('mount', 'B', mount())}
  ${button('sprint', 'Shift', sprint())}
  ${button('pulse', '␣', pulse())}
- </div></div>
+ </div>${catMarkup()}</div>
  <div id="pr-dialog" hidden></div></section>`
 }
 function message() {
+  if (remote) return t('Рыжий · поймай трёх мышей', 'Kater · Fang drei Mäuse', 'Ginger · Catch three mice')
   if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
   if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
   if (p.room) return sites[p.room].name[lang]
@@ -446,6 +479,7 @@ function mapHtml() {
  }
  ${arrived(p) && (!p.berth || (p.berth === 1 && p.escort >= 0)) ? btn('path8', berth.name[lang], 'hot') : ''}
  ${expressLinks()}
+ ${nextDoor()}
  ${crewMap(game)}
  ${btn('field', fieldLabel(), 'pr-wave-log')}
  ${!p.below ? loftLink(game) : ''}
@@ -456,7 +490,11 @@ function mapHtml() {
  </div></div>`
 }
 function modal(next: Page, speak = true) {
+  if (scene === 'tail') clearMouse()
   scene = next
+  const portrait = next === 'tail' && !!view
+  catPortrait(game, portrait)
+  $('#port').classList.toggle('gc-focus', portrait)
   resetInput()
   take = undefined
   $('#port').classList.remove('pr-take')
@@ -473,7 +511,9 @@ function modal(next: Page, speak = true) {
         'pr-close',
         'aria-label="' + closeLabel() + '"'
       )}${
-        scene === 'post'
+        scene === 'tail'
+          ? catMenu()
+          : scene === 'post'
           ? postCard(game, receipt)
           : scene === 'postlog'
           ? postLog(game)
@@ -538,6 +578,7 @@ function modal(next: Page, speak = true) {
     if (take?.object === 'picture' && !(p.keepsakes & 1)) el.prepend(memoryPhoto())
     if (view && take) repaint()
   }
+  if (portraitLink && view) repaint()
   if (speak) say(message())
   checkpoint()
 }
@@ -558,6 +599,11 @@ function interact() {
     return
   }
   const i = game.nearest()
+  if (i < 0 && catNearby(game)) {
+    catPage()
+    modal('tail')
+    return
+  }
   if (i < 0) {
     modal('map')
     return
@@ -566,12 +612,20 @@ function interact() {
   modal('talk')
 }
 export function portBack() {
+  if (remote) {
+    command('catend')
+    return
+  }
   if (scene) modal('')
   else if (p.room) command('outside')
   else leave('home')
 }
 export function portAction(raw: string, label: string) {
   if (!enabled) return false
+  if (/^cat(start[01]|listen[012]|gift[012]|log|jump|end)$/.test(raw)) {
+    command(raw, label)
+    return true
+  }
   if (
     [
       'closeport',
@@ -616,8 +670,45 @@ export function portAction(raw: string, label: string) {
 function command(raw: string, label = '') {
   const act = raw.replace(/\d+$/, ''),
     i = Number(raw.slice(act.length))
+  if (remote) {
+    if (act === 'catjump' || act === 'pulse' || act === 'interact') remote.pounce = true
+    else if (act === 'map' || act === 'catend' || act === 'guide') {
+      clearMouse()
+      unlink()
+      modal('', false)
+      refresh()
+      repaint()
+      say(message())
+    }
+    return
+  }
   if (act !== 'sprint') fx('select')
   switch (act) {
+    case 'catlog':
+      if (tape.clue !== 5) {
+        scene = ''
+        leave('lost')
+        return
+      }
+      catPage()
+      modal('tail')
+      return
+    case 'catstart':
+      if (scene !== 'tail') return
+      modal('', false)
+      streetAudio(undefined)
+      catStart(game, i === 1)
+      repaint()
+      return
+    case 'catlisten':
+      if (scene === 'tail' && (tape.pawGift || tape.purr)) replayMouse(i)
+      return
+    case 'catgift':
+      if (scene !== 'tail') return
+      claim(i)
+      modal('', false)
+      refresh()
+      return
     case 'sky':
     case 'vent':
       if (!skyPlan(game, act === 'sky' ? undefined : i)) return
@@ -919,7 +1010,7 @@ function key(e: KeyboardEvent) {
     return
   }
   if (scene && code !== 'KeyM' && code !== 'KeyH' && code !== 'KeyE') return
-  if (!scene && actuate(code, e.type === 'keydown', e.repeat)) {
+  if (!scene && !remote && actuate(code, e.type === 'keydown', e.repeat)) {
     e.preventDefault()
     return
   }
@@ -974,6 +1065,9 @@ function pad() {
         } else if (Math.abs(axis(3)) > 0.2) {
           $('.pr-sheet').scrollTop += axis(3) * 10
         }
+      } else if (remote) {
+        if (now & 1) remote.pounce = true
+        if (now & (512 | 2)) command('catend')
       } else {
         const act =
           now & 8
@@ -1014,6 +1108,10 @@ export function runPort(elapsed: number) {
   const controller = pad()
   if (!enabled) return
   if (scene) {
+    if (portraitLink && view) {
+      portraitLink.p.clock += elapsed / 1000
+      repaint()
+    }
     if (take && view) {
       take.dt = clamp(elapsed / 1000, 0.001, 0.12)
       take.elapsed += take.dt
@@ -1027,6 +1125,14 @@ export function runPort(elapsed: number) {
     x: Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')) + stick.x + controller.x,
     z: Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')) + stick.z + controller.z,
     sprint: held('ShiftLeft', 'ShiftRight', 'sprint') || controller.sprint || (!p.ride && held('outer')),
+  }
+  if (remote) {
+    if (catTick(elapsed, input)) {
+      modal('tail')
+      refresh()
+    }
+    repaint()
+    return
   }
   if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
   pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
@@ -1057,6 +1163,15 @@ function repaint() {
   if (glassCanvas.width !== w || glassCanvas.height !== h) {
     glassCanvas.width = w
     glassCanvas.height = h
+  }
+  if (portraitLink && view) {
+    view.draw(portraitLink, 0, w, h)
+    glassCanvas.getContext('2d')!.clearRect(0, 0, w, h)
+    return
+  }
+  if (remote) {
+    catFrame(glassCanvas.getContext('2d')!, view, w, h)
+    return
   }
   view?.draw(game, pitch, w, h, take)
   if (take && view) {
@@ -1160,10 +1275,12 @@ function refresh() {
   near = game.nearest()
   const prop = game.leap.elevated || game.battle.active ? undefined : things.nearby()
   const sample = !game.loft.active && nearestSong(game)
-  $('.pr-use').hidden = !sample && !prop && near < 0
+  const pet = catNearby(game)
+  $('.pr-use').hidden = !sample && !prop && near < 0 && !pet
   if (sample) set('.pr-use span', sample)
   else if (prop) set('.pr-use span', prop.label)
   else if (near >= 0) set('.pr-use span', sites[near].name[lang])
+  else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01
   set(

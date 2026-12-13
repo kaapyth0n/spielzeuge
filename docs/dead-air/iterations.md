@@ -84,6 +84,16 @@ One player could complete a rescue for three people while the others stood still
 
 **Evidence.** A pilot reached every roof in ten winds, linked all twelve rings and delivered all four letters without touching the street in 51.95 seconds. Inputs spaced 267 ms apart reached 80 of 80 addresses, and 317 ms reached 79. These are controller simulations. Chrome and WebKit visited all five channels, switched characters, checked saves, controller edges, context loss, a software map, reduced motion and a carried companion. The campaign, room, audio, rooftop, network and street suites cover separate slices of the game.
 
+## 09 · The missing track
+
+**Review.** After five clues the most personal errand in the archive ended in a still image and cash. It gave the player no reason to meet Ginger on the street. The announcement about bus 07 still told very little about the people it carried.
+
+**Change.** Play at cat height in the same streets with a separate clock. A rig with 48 bones animates a cat who can stalk three moving mice by scent, dash and spring. Each mouse holds a passenger's line and a fragment of the missing piano part. Pick one of three effects on the city after returning. Night watch gives the trail a second life as a time trial.
+
+**Second pass.** An early trail pointed into a wall. It now plots around corners. A pending prize survives a reload before selection. The new sprint control briefly stole the workshop display on the street. Bound it to the street control and retested the winch, second pulse and collar in the same build.
+
+**Evidence.** Each of 24 pilot settings ran from 89 initial states. Following the moving trail with decisions 267 ms apart won 89/89 against the short clock. A fixed route managed 80/89. Repeated blind leaps with a dash won 2/89. Walking alone still won 88/89 with precise knowledge of mouse positions. This gives room for error in the first outing, while the short clock still favours route knowledge. Verified all three effects separately and replayed the recordings in three languages. Speech tests observe calls to the browser. Actual voices depend on the device.
+
 ## What to challenge next
 
 | Area | Failure to look for |

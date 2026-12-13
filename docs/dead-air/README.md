@@ -54,6 +54,14 @@ On a controller, move and look with the two sticks, interact with A and back out
 
 Touch uses a left stick, a right-side camera drag and on-screen controls. Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
 
+## Ginger and the collar camera
+
+From the port press **M** and choose **07 Ginger** or start the five clues in the Archive. Once you find the cat, use the same map entry or visit him on foot near the east pier. His camera has its own clock. You can return with **M** or B on a controller. The courier, escort and street checkpoint remain where you left them.
+
+Stand still for a moment. A scent trail turns around buildings and leads to a moving clockwork mouse. Use WASD, arrows or the left stick to follow. Hold **Shift** or push the touch stick past the rim to dash. Slow down before getting close. When the marker turns green, pounce with **Space**, the on-screen button or A on a controller. Recover the three recordings in any order in 89 seconds. After a win, replay the piano phrases from the collar menu or try **Night watch** with 30 seconds.
+
+Your first claim grants 225 XP and 120 credits. Keep one charm active at a time. Metro cuts sprint cost by 22%, Radio adds two metres to pulse reach and Engine adds 2 m/s to the bike. Another win lets you swap. A win is saved before the selection, so you can also claim after reloading.
+
 ## Car 07 and the two sides of a tape
 
 Pick **Car 07** on the title screen, on the city map or under Crew. The window seat is available before the first chapter. Choose one of six adults. The conversation can recall a previous reply, a walk or the barge. Promise how you will use a tape. Pick one of two sounds to trace its route through Port Aurora. Come within reach of the tape drone and press **E** or tap the action prompt. You keep the sound and earn 25 XP. Routes start outdoors with no job in progress.
@@ -72,7 +80,7 @@ Explore the garage and the cinema in either order. Both have a physical prop puz
 ## Arcade and archive
 
 - **Archive** uses the player's chosen fighter, RPG upgrades, rank and bond bonuses. Retry after a loss to keep partial XP and credits. The engine, pulse and frame groups improve races, shooters and street games respectively. The three-digit receiver lights up each correct digit. Two close relationships open the third archive ending. New Season + preserves upgrades, bonds, the cat and records.
-- **Arcade** opens all nine games for one to three players. Fight off waves in the docks, duel over two winning rounds, race across the roofs, jump motorcycles over barriers, slalom through the harbour, drive a 3D highway, run along a causeway fly over the canal or rescue a city together. Races accelerate automatically. Aim for the top three including AI opponents. Nitro can overheat. Drift out of corners, flip over hurdles on the bike and brake against currents on the canal. Counter on yellow in brawls. In duels, parry yellow and jump over red. On the roofs, take the upper route to find recordings. In both shooters, touch cyan beacons to break the Jammer’s shield.
+- **Arcade** opens all nine games for one to three players. Fight off waves in the docks, duel over two winning rounds, race across the roofs, jump motorcycles over barriers, slalom through the harbour, drive a 3D highway, run along a causeway, fly over the canal or rescue a city together. Races accelerate automatically. Aim for the top three including AI opponents. Nitro can overheat. Drift out of corners, flip over hurdles on the bike and brake against currents on the canal. Counter on yellow in brawls. In duels, parry yellow and jump over red. On the roofs, take the upper route to find recordings. In both shooters, touch cyan beacons to break the Jammer’s shield.
 - **Online** uses the same arcade rules for two or three separate devices. The host chooses the game and sends a five-character code or invite link. Guests press Join. After a match the host returns everyone to the room for a rematch. Closing the host ends the room. Losing a guest during play returns the others to the lobby.
 - Arcade and online use equal starting stats. A shared result shows all scores. Local races use split screen, online races have an individual camera on each device. In team games, individual scores reflect contributions.
 
@@ -122,6 +130,8 @@ The three original synth arrangements and the sound effects run locally in Web A
 - The [moodboard](moodboard.html) opens locally with internet access for the linked previews. Source references are separate from the game's original images, animated sprites and 3D meshes.
 
 ## Development
+
+- `npm run test:dead-air-ginger` checks patrol starts, steering, the street bonuses, the quest and the collar camera. `ENGINE=webkit` repeats the UI portion in WebKit.
 
 - `npm run test:dead-air-fm` checks title interaction, intercepts and the first delivery in a browser. Use `ENGINE=webkit` to repeat with WebKit. `node scripts/dead-air-loft.mjs` checks four deliveries, twelve roofs, ring chaining and saves. `node scripts/dead-air-loft-view.mjs` tests cameras.
 

@@ -218,7 +218,7 @@ try {
     await scene(...a)
   assert.deepEqual(failures, [])
   console.log(
-    'DEAD AIR · controller, context loss and restore, carried progress, audio unavailable, five broadcasts, three languages, six aspect ratios OK'
+    'DEAD AIR · controller, context loss and restore, carried progress, static cover, five broadcasts, three languages, six aspect ratios OK'
   )
 } finally {
   await browser.close()

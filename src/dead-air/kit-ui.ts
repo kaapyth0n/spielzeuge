@@ -162,7 +162,7 @@ export const kitHud = () => `
   </small>`
 function updateThrust(g: Tide, active: boolean) {
   const el = document.getElementById('kit-thrust')
-  const button = document.querySelector<HTMLButtonElement>('#port [data-port="sprint"]')
+  const button = document.querySelector<HTMLButtonElement>('#port .pr-keys [data-port="sprint"]')
   if (!el || !button) return
   const k = g.kit,
     exit = k.drift >= driftMin

@@ -1,0 +1,224 @@
+#gc-hud {
+  display: none;
+}
+#port.gc-active .pr-hud > :not(#gc-hud, #pr-stick) {
+  display: none !important;
+}
+#port.gc-active #gc-hud {
+  display: block;
+}
+.gc-state,
+#gc-life,
+.gc-controls {
+  position: absolute;
+  background: linear-gradient(110deg, #110d2cf0, #0e0a25d9);
+  font: 600 clamp(12px, 1.1vw, 18px) var(--mono);
+  color: var(--paper);
+}
+.gc-state {
+  left: 15px;
+  top: 66px;
+  padding: 12px 18px;
+  border-left: 3px solid #ffbd71;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 22px;
+}
+.gc-state strong {
+  font: 400 1.14em var(--face);
+  color: #ffdc95;
+}
+.gc-state i {
+  height: 5px;
+  background: #574572;
+  grid-column: span 2;
+}
+.gc-state em {
+  display: block;
+  background: var(--cyan);
+  height: 100%;
+}
+.gc-state div {
+  grid-column: span 2;
+}
+.gc-controls {
+  right: 20px;
+  bottom: 18px;
+  display: flex;
+  gap: 6px;
+  background: none;
+}
+.gc-controls button {
+  padding: 0.8em 1em;
+  text-shadow: 0 1px 2px #160c27;
+  background: #130b26dc;
+}
+.gc-controls .gc-leap {
+  color: #ffdb72;
+}
+.gc-controls .gc-leap.can {
+  background: #75ffc9;
+  color: #130b27;
+  text-shadow: none;
+}
+.gc-controls .gc-leap.waiting {
+  opacity: 0.52;
+}
+#gc-life {
+  left: 50%;
+  bottom: 16%;
+  transform: translateX(-50%);
+  padding: 10px 15px;
+  text-align: center;
+  max-width: min(500px, 80vw);
+  width: max-content;
+}
+.gc-options {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+}
+.gc-sheet p {
+  font-size: clamp(14px, 1.22vw, 19px);
+  line-height: 1.48;
+}
+.gc-sheet small {
+  font: 600 12px var(--mono);
+  color: var(--cyan);
+}
+.gc-sheet .gc-lines p {
+  font-size: 14px;
+  color: #ffdfa9;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .gc-controls {
+    right: 10px;
+    bottom: 10px;
+    flex-direction: column;
+  }
+  .gc-controls button {
+    height: 45px;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  #gc-life {
+    top: 63px;
+    bottom: auto;
+    left: auto;
+    right: 9px;
+    transform: none;
+    width: 47vw;
+    font-size: 12px;
+    padding: 7px;
+  }
+  .gc-state {
+    padding: 8px;
+    top: 63px;
+    left: 8px;
+    gap: 3px 7px;
+    font-size: 11px;
+  }
+  .gc-state strong {
+    font-size: 13px;
+  }
+}
+@media (max-height: 420px) {
+  .gc-state,
+  #gc-life {
+    top: 43px;
+  }
+  .gc-controls button {
+    height: 36px;
+  }
+  #gc-life {
+    width: max-content;
+    max-width: 50vw;
+  }
+}
+
+.gc-bonus {
+  font: 600 13px var(--mono);
+  color: var(--honey);
+  margin-top: 8px;
+}
+.gc-focus #pr-dialog {
+  place-items: center start;
+  background: linear-gradient(90deg, #0d05236e, transparent 58%);
+  padding-inline: max(13px, 5vw);
+  backdrop-filter: none;
+}
+.gc-focus .pr-sheet {
+  width: min(46vw, 590px);
+  background: #130b26ea;
+}
+.gc-focus .gc-sheet p {
+  font-size: clamp(14px, min(2.15vh, 1.29vw), 22px);
+  margin: 10px 0;
+}
+.gc-focus .gc-lines p {
+  font-size: clamp(12px, min(1.95vh, 1.1vw), 18px);
+  margin: 6px 0;
+}
+@media (max-aspect-ratio: 0.94) {
+  .gc-focus #pr-dialog {
+    place-items: end center;
+    padding: 43dvh 12px 9px;
+    background: linear-gradient(0deg, #0e031dba, transparent 58%);
+  }
+  .gc-focus .pr-sheet {
+    width: min(100%, 560px);
+    max-height: 47dvh;
+    padding: 14px;
+  }
+  .gc-focus .gc-sheet p {
+    font-size: 14px;
+    line-height: 1.26;
+  }
+  .gc-focus .gc-options button {
+    padding: 10px 6px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gc-focus #pr-dialog {
+    padding: 46px 12px 10px;
+  }
+  .gc-focus .pr-sheet {
+    width: 53vw;
+    padding: 12px;
+  }
+  .gc-focus .gc-sheet p {
+    line-height: 1.22;
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  .gc-focus .gc-options button {
+    padding: 9px;
+  }
+}
+
+.gc-lines {
+  display: grid;
+  gap: 4px;
+}
+.gc-lines button {
+  justify-content: flex-start;
+  padding: 8px 10px;
+  text-align: left;
+  background: #34213b;
+  font: 600 clamp(12px, 1vw, 17px) / 1.32 'Manrope Variable', sans-serif;
+}
+.gc-lines button b {
+  flex: none;
+  color: var(--honey);
+}
+.gc-lines button span {
+  font: inherit;
+}
+.gc-charm {
+  margin: 9px auto;
+  padding: 10px 12px;
+  border-left: 3px solid #ffc681;
+  background: #221531;
+  color: #ffdd9b;
+  font: 600 14px/1.26 var(--mono);
+}

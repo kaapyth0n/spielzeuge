@@ -83,7 +83,15 @@ export const fresh = () => ({
   loft: readLoft(),
 })
 export type Port = ReturnType<typeof fresh>
-export type Crew = { hero: number; gear: number[]; relations: number[]; cash: number; xp: number; kit?: number }
+export type Crew = {
+  hero: number
+  gear: number[]
+  relations: number[]
+  cash: number
+  xp: number
+  kit?: number
+  purr?: number
+}
 export function readPort(): Port {
   const p = fresh()
   try {
@@ -348,7 +356,13 @@ export class Tide {
     return bit(this.p.power, 5)
   }
   get radius() {
-    return 9 + (this.p.berth === 2 ? 4 : 0) + this.crew.gear[1] + Number(this.crew.hero === 2) * 2
+    return (
+      9 +
+      (this.p.berth === 2 ? 4 : 0) +
+      this.crew.gear[1] +
+      Number(this.crew.hero === 2) * 2 +
+      Number(this.crew.purr === 2) * 2
+    )
   }
   get destination() {
     const p = this.p
@@ -749,14 +763,18 @@ export class Tide {
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
     if (this.sprint) {
-      this.stamina = Math.max(0, this.stamina - dt * this.kit.cost(this))
+      this.stamina = Math.max(0, this.stamina - dt * this.kit.cost(this) * (c.purr === 1 ? 0.78 : 1))
       if (this.stamina === 0) this.exhaustion = true
     } else {
       this.stamina = Math.min(100, this.stamina + dt * (13 + c.gear[2] * 2) * this.kit.regen)
       if (this.stamina >= 26) this.exhaustion = false
     }
     const speed = p.ride
-      ? (this.sprint ? 19 : 11.5) + c.gear[0] + Number(c.relations[0] === 3) * 2 + (c.hero === 0 ? 1 : 0)
+      ? (this.sprint ? 19 : 11.5) +
+        c.gear[0] +
+        Number(c.relations[0] === 3) * 2 +
+        (c.hero === 0 ? 1 : 0) +
+        (c.purr === 3 ? 2 : 0)
       : this.sprint
       ? 7.2
       : 4.65

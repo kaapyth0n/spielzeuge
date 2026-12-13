@@ -22,6 +22,7 @@
     "test:dead-air-coop": "node scripts/dead-air-surge-room.mjs && node scripts/dead-air-race-team-room.mjs",
     "test:dead-air-depth": "node scripts/dead-air-streets.mjs && node scripts/dead-air-races.mjs && node scripts/dead-air-shoot.mjs && node scripts/dead-air-port.mjs",
     "test:dead-air-fm": "node scripts/dead-air-frequency.mjs && node scripts/dead-air-loft-ui.mjs",
+    "test:dead-air-ginger": "node scripts/dead-air-ginger.mjs && node scripts/dead-air-ginger-ui.mjs",
     "test:dead-air-ui": "node scripts/dead-air-ui.mjs",
     "test:dead-air-room": "BASE_URL=${BASE_URL:-http://localhost:5173} node server/dead-air/test.mjs && node scripts/dead-air-room.mjs",
     "test:devochka": "node scripts/devochka-spec.mjs && node scripts/devochka-scenes-spec.mjs && node scripts/devochka-room-spec.mjs && node scripts/devochka-jobs-spec.mjs",

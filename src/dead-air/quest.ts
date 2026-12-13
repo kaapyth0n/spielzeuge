@@ -103,8 +103,8 @@ const steps = [
   ],
 ] as const
 const found = line(
-  'Руслан забрал кота. Теперь перед каждой сменой по радио мурчит талисман седьмого маршрута.',
-  'Ruslan hat seinen Kater wieder. Vor jeder Schicht schnurrt das Maskottchen der Linie sieben im Radio.',
+  'Руслан забрал кота. Из депо Рыжий носит домой заводных мышей. Попробуем поймать их вместе?',
+  'Ruslan hat seinen Kater wieder. Er bringt Blechmäuse aus dem Depot mit. Gehen wir zusammen auf die Jagd?',
   'Ruslan has his cat back. Now the route seven mascot purrs on the radio before every shift.'
 )
 let examined = -1
@@ -120,7 +120,7 @@ export function inspect(index: number) {
   }
   save()
 }
-export function quest() {
+export function quest(field = false) {
   const complete = tape.clue === steps.length
   const scene = complete ? 'docks' : 'studio'
   const narration = complete ? found[lang] : examined === -1 ? steps[tape.clue][1][lang] : reel[examined].hint[lang]
@@ -146,7 +146,11 @@ export function quest() {
       <p data-voice>${narration}</p>
       ${
         complete
-          ? btn('story', t('В студию', 'Zum Studio', 'Back to studio') + '　+100 XP · 120 ₡', 'hot')
+          ? btn('collar', t('Играть за Рыжего', 'Kater steuern', 'Play as Ginger'), 'hot') +
+            (field
+              ? btn('world', t('В порт', 'Zum Hafen', 'Port'))
+              : btn('story', t('В студию', 'Zum Studio', 'Back to studio'))) +
+            '<div class="gc-bonus">✓　+100 XP · 120 ₡</div>'
           : examined !== -1
           ? btn('clue', t('Подсказка', 'Hinweis', 'Clue'))
           : ''

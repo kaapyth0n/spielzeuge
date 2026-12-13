@@ -6,6 +6,9 @@ export function restore() {
   const initial = {
     sleeve: emptySleeve(),
     kit: 0,
+    purr: 0,
+    pawBest: 0,
+    pawGift: false,
     express: 0,
     xp: 0,
     clue: 0,
@@ -23,6 +26,10 @@ export function restore() {
     const data = JSON.parse(localStorage.getItem(SAVE) || 'null')
     if (!data) return initial
     data.kit = readKit(data.kit)
+    data.purr = data.clue === 5 && Number.isInteger(data.purr) && data.purr > 0 && data.purr <= 3 ? data.purr : 0
+    data.pawGift = data.clue === 5 && data.pawGift === true
+    data.pawBest =
+      data.purr && Number.isInteger(data.pawBest) && data.pawBest > 0 && data.pawBest <= 3000 ? data.pawBest : 0
     data.express = Number.isInteger(data.express) && data.express >= 0 && data.express <= 18 ? data.express : 0
     data.sleeve = readSleeve(data.sleeve)
     for (const k of ['xp', 'cash', 'chapter', 'unlocked', 'hero', 'attempts', 'ending'])
