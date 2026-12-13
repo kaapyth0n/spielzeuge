@@ -1,3 +1,4 @@
+import { strandMotion } from './hair-dynamics'
 import * as T from 'three'
 import { createActor } from './actors'
 import { performer } from './actors-performance'
@@ -7,6 +8,7 @@ import { tailored } from './night-dress'
 import { portraitMaterial } from './night-portrait'
 import type { KeyShadow } from './night-shadow'
 import type { V } from './night-forge'
+import { delivery } from './delivery'
 
 type Cue = { at: V; ray: V; palm: V; curl: number; spread: number; point?: number }
 // Poses are wrist constraints in table space. A cue travels continuously
@@ -214,6 +216,7 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
   mesh.frustumCulled = false
   mesh.layers.enable(4)
   scene.add(avatar.root)
+  const comb = strandMotion(b, rig)
   const actor = performer(rig, b, face!),
     arms = limbs.map((l) => arm(l, wide))
   const gaze = new T.Vector3()
@@ -235,7 +238,8 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     shot: number,
     cam: T.Vector3,
     wrists: T.Vector3[],
-    tips: T.Vector3[]
+    tips: T.Vector3[],
+    beam?: number
   ) {
     const snap = !drawn
     const change = text !== prior || shot !== cut
@@ -255,7 +259,7 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     const float = wave1 * 0.66 + 0.34 * Math.cos(3.2 * t) * movement
     const coast = snap ? 1 : 1 - Math.exp(-dt * 6.44)
     warmth.value = mix(warmth.value, mood === 'warm' ? 1 : 0, coast)
-    const yaw = Math.atan2(cam.x, cam.z)
+    const yaw = beam === undefined ? Math.atan2(cam.x, cam.z) : Math.atan2((beam - 50) * 0.265, 53) * 2.1
     const windowLook =
       shot === 4 ? smooth((age - duration * 0.77) * 1.12) : shot === 0 ? 0.36 * (1 - smooth(age * 1.39)) : 0
     const target = shot === 3 ? 0.67 : 0
@@ -277,7 +281,21 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     ends.rotation.set(0.041 * breath, 0.091 * wave1, 0.052 * float)
     for (const l of limbs) l.shoulder.position.y = 30
     if (snap) actor.play({ role: 'wait', mood, text, elapsed: id === 2 ? 0.41 : 0.17, duration, reduced }, 0, true)
-    actor.play({ role: text ? 'speak' : 'wait', mood, text, elapsed: age, duration, reduced }, dt, false)
+    const voice = delivery.take(text, age, duration)
+    actor.play(
+      {
+        role: text && voice.speech < duration ? 'speak' : 'wait',
+        mood,
+        text,
+        elapsed: age,
+        duration,
+        reduced,
+        ...voice,
+        focus: shot === 3 ? { yaw: beam === undefined ? 0.045 : (beam - 50) * 0.0035, pitch: 0.29 } : undefined,
+      },
+      dt,
+      false
+    )
     const active = age < duration + 0.54
     const wait = Math.max(0, age - duration - 0.58)
     const block = active ? Math.floor(age / 2.39) : Math.floor(wait / 4.86)
@@ -324,6 +342,7 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
       )
       limbs[i].wrist.getWorldPosition(wrists[i])
     }
+    comb(dt, snap || reduced)
     head.getWorldPosition(gaze)
     gaze.y += 13.92
     gaze.z += 10.32

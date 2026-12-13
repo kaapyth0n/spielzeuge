@@ -1,3 +1,4 @@
+import { fibre } from './hair-lustre'
 import type { Bone } from 'three'
 import { Pattern, sides, tau, type V } from './actors-mesh'
 import { brush, cap, front, type Inks, type Knot } from './hair-cut'
@@ -167,35 +168,22 @@ export function hairdo(g: Pattern, id: number, head: Bone, locks: Bone, close: b
           )
         continue
       }
-      leaf(
-        [
-          [u * 4, 28, z * 3, 1],
-          [u * 11.83, 24.3, z * 11.7 - 1.6, w],
-          [u * 13.8, 16, z * 14.25 - 1.72, w + 0.26],
-          [u * (13.33 + spread), long ? 3 : 10.47, z * 14 - 3, w * 0.87],
-          [u * (13.56 + outward) + drift, end + 3, z * 12.23 - (long ? 12 : 3.64 + outward), w * 0.46],
-          [u * (11.22 + outward) + drift * 1.97, end, z * 11.2 - (long ? 15 : 3.64 + outward), 0.018],
-        ],
-        [x, 0, z],
-        j % 4 ? 2 : 1,
-        close && j % 3 ? 0.39 : 0,
-        0.51,
-        roll,
-        true
-      )
-      if (close && !short && j % 2 === 0)
+      if (!close)
         leaf(
           [
-            [u * 9.67, 25, z * 10, 1.4],
-            [u * 13.54, 21, z * 14.33 - 1.4, 1.29],
-            [u * 15.22, 15.71, z * 15.2 - 1.41, 0.84],
-            [u * 15.11 + drift, end + 3.44, z * 13.77 - 2.61, 0.024],
+            [u * 4, 28, z * 3, 1],
+            [u * 11.83, 24.3, z * 11.7 - 1.6, w],
+            [u * 13.8, 16, z * 14.25 - 1.72, w + 0.26],
+            [u * (13.33 + spread), long ? 3 : 10.47, z * 14 - 3, w * 0.87],
+            [u * (13.56 + outward) + drift, end + 3, z * 12.23 - (long ? 12 : 3.64 + outward), w * 0.46],
+            [u * (11.22 + outward) + drift * 1.97, end, z * 11.2 - (long ? 15 : 3.64 + outward), 0.018],
           ],
           [x, 0, z],
-          3,
-          0,
-          0.61,
-          roll
+          j % 4 ? 2 : 1,
+          close && j % 3 ? 0.39 : 0,
+          0.51,
+          roll,
+          true
         )
     }
     if (close && !short) {
@@ -213,31 +201,46 @@ export function hairdo(g: Pattern, id: number, head: Bone, locks: Bone, close: b
         ],
         26
       )
-      for (let j = -8; j <= 8; j++) {
-        const t = j / 8,
-          a = t * 1.64,
-          x = sin(a),
-          z = -cos(a),
-          d = random(j),
-          swirl = 0.54 + d
-        const plane: V = [x, 0.13, z]
-        const shadeTone = id === 16 && j % 3 === 0 ? 3 : j % 4 ? 2 : 1
-        leaf(
-          [
-            [x * 2.7 + 1.4, 31.43, 1, 1.43],
-            [x * 7.7 + 1.3, 30.54 + swirl, z * 7.7 - 0.41, 2.77],
-            [x * 12.61 * full + 0.49, 26.24 + swirl, z * 12.43 - 1, 3.54],
-            [x * 13.61 * full, 20.44, z * 14.54 - 1.34, 3.03],
-            [x * 14.22 * full - 0.42, 17.41 - swirl, z * 14.47 - 1.79, 1.54],
-            [x * 13.66 * full - 0.23, 12.47 + d * 3.23, z * 14.33 - 2.91, 0.013],
-          ],
-          plane,
-          shadeTone,
-          j % 3 === 0 ? 0 : 0.45,
-          0.47,
-          0.19,
-          true
-        )
+      // Carry one strand from the part to the nape instead of stacking
+      // horizontal rows. A few shorter outer locks break that contour.
+      for (let j = -9; j <= 9; j++) {
+        const f = j / 9,
+          k = sin(j * 3.79 + 0.41),
+          seed = random(j + 0.13)
+        const angle = f * 1.52 + 0.079 * sin(j * 1.47 + 0.89)
+        const x = sin(angle) * full,
+          z = -cos(angle),
+          out: V = [x, 0.12, z]
+        const sweep = id === 16 ? 1.26 : id === 17 ? -0.72 : 0.63
+        const rise = length + (long ? 5 * seed + 4 * x * x : 3.51 * seed) + 0.43 * k
+        const kick = long ? 1.67 : id === 16 ? 2.36 : id === 17 ? 0.6 : -1.12
+        const reach = long ? 11.33 : 2
+        const fall = long ? 1 : bare ? 0.36 : 0.52
+        const mid = long ? -2.17 : 13.48 + 1.33 * k
+        const across = Math.abs(x)
+        const bend = (1.34 + 0.44 * k) * sweep
+        const path: Knot[] = [
+          [2 + x * 1.62, 31.12, 1, 1.1],
+          [1.71 + x * 6.92, 31.36 + seed, z * 8.01 - 0.67, 2.27],
+          [x * 11.37 + 1.94 * bend, 27.23 + k, z * 12.23 - 1.6, 3.98],
+          [x * 14.19 + bend, 21.03 + k, z * 14.88 - 1.17, 4.27],
+          [x * 14.65 - bend, 15.92 + 0.83 * k, z * 15.41 - 1.64, 4.01],
+          [x * 14.43 - bend * 1.79, mid - 2 * seed, z * 14.53 - 2 - reach * 0.36, 3.67],
+          [x * (13.84 + kick) - bend, rise + (long ? 7.34 : 3.47), z * 13.91 - 3.74 - reach * 0.8, 1.98 + 0.46 * k],
+          [x * (12.91 + kick) + sweep + 2.17 * k, rise, z * 12.32 - 3.67 - reach, 0.02],
+        ]
+        leaf(path, out, id === 16 && j % 3 === 0 ? 3 : j % 4 ? 2 : 1, j % 5 === 0 ? 0 : 0.45, 0.51, fall, true)
+        if (j % 2 === 0 || across > 0.96) {
+          const sub: Knot[] = [
+            [x * 8.26, 30.77, z * 8.19 - 0.53, 0.38],
+            [x * 12.57 + 1.94 * bend, 28.46 + k, z * 12.61 - 1.81, 1.34],
+            [x * 15.13 + bend, 22.94 + k, z * 15.38 - 1.72, 1.84],
+            [x * 16.47 - bend, 17.41 + 0.84 * k, z * 15.87 - 2.86, 1.13],
+            [x * 15.77 - 2 * bend, 12.41 + 0.91 * k, z * 15.82 - 3.52, 0.74],
+            [x * (14.19 + kick) - 2.4 * bend, 9.43 - 1.84 * k, z * 14.69 - 3.81, 0.08],
+          ]
+          leaf(sub, out, j % 4 ? 2 : 3, 0.3, 0.44, fall * 0.56, true)
+        }
       }
     }
   }
@@ -835,11 +838,18 @@ function oilCut(g: Pattern) {
     const z = cos(a)
     return [sin(a) * l * (12.67 + bias), h, z * l * (13.13 + bias) - 0.52]
   }
-  g.patch(0x291e2c, n, 10, (u, v) => {
-    const a = tau * u,
-      start = hairline(a)
-    return p(a, start + (31.68 - start) * sin((v * Math.PI) / 2))
-  })
+  g.patch(
+    0x291e2c,
+    n,
+    10,
+    (u, v) => {
+      const a = tau * u,
+        start = hairline(a)
+      return p(a, start + (31.68 - start) * sin((v * Math.PI) / 2))
+    },
+    undefined,
+    fibre(3, 3)
+  )
   for (const s of sides) {
     for (let i = 0; i < 3; i++)
       g.patch([0x3e2732, 0x523037, 0x703f3a][i], n / 2, 1, (u, v) => {
@@ -853,14 +863,15 @@ function oilCut(g: Pattern) {
       })
   }
   const wave = (u: number, v: number, tone: number): V => {
-    const x = u * 10.66
-    const width = 1 - 0.28 * v
-    const a = v * 2.71 - 0.03
-    const height = 11.46 - 0.023 * x * x
+    const x = u * 10.77
+    const a = v * 2.85
+    const crest = Math.pow(sin(v * Math.PI), 0.78)
+    const lift = 13.04 - 0.051 * x * x - 0.28 * x
+    const part = 1.99 * Math.abs(u + 0.15) + 0.87 * cos(5.3 * u) - 1.4 * u + 0.47 * sin(8 * u)
     return [
-      x * width - 2.98 * sin(a),
-      20.57 + 0.011 * x * x + (height + tone + 1.14 * cos(a)) * sin(a),
-      -0.12 + (13.43 - 0.034 * x * x + tone) * cos(a),
+      x * (1 - 0.19 * v) - 2.97 * sin(a) + 1.4 * crest * cos(5.64 * v + u),
+      20.98 + part * (1 - v) * (1 - v) + (lift + tone + 0.93 * cos(a)) * sin(a),
+      -0.98 + (12.7 - 0.0486 * x * x + tone) * cos(a) * (1 - 0.17 * v) + 3.19 * crest * (1 - v),
     ]
   }
   // Join the rolled top to the temple fade, including the underside of
@@ -869,21 +880,54 @@ function oilCut(g: Pattern) {
     const [x, y, z] = wave(2 * u - 1, v, 0.03)
     return [x * (1 - 0.41 * t), y * (1 - t) + 21 * t, z * (1 - 0.41 * t)]
   }
-  g.patch(0x39212c, 32, 14, (u, v) => wave(2 * u - 1, v, -0.8))
+  g.patch(0x39212c, 28, 16, (u, v) => wave(2 * u - 1, v, -0.21), undefined, fibre(1, 3))
   for (const end of [0, 1]) {
-    g.patch(0x382230, 14, 2, (u, v) => layer(end, u, v))
-    g.patch(0x382230, 16, 2, (u, v) => layer(u, end, v))
+    g.patch(0x382230, 14, 2, (u, v) => layer(end, u, v), undefined, fibre(4, 3))
+    g.patch(0x382230, 16, 2, (u, v) => layer(u, end, v), undefined, fibre(5, 3))
   }
-  for (let i = -6; i <= 6; i++) {
-    const j = i / 6,
+  for (let i = -5; i <= 5; i++) {
+    const j = i / 5.2,
       r = random(i + 0.74)
-    const surface = (u: number, v: number, raise = 0): V =>
-      wave(j + (u - 0.5) * 0.212, v, 1.1 * Math.sin(Math.PI * u) ** 0.69 + 0.38 * r + raise)
-    g.patch(i % 3 === 0 ? 0x452332 : 0x532c30, 4, 14, surface)
-    g.patch(0x211727, 1, 13, (u, v) => surface(0.04 + 0.11 * u, v, 0.14))
-    g.patch(0x875340, 1, 11, (u, v) => surface(0.61 + 0.072 * u, 0.14 + 0.77 * v, 0.18))
-    g.patch(0xac7352, 1, 5, (u, v) =>
-      surface(0.34 + 0.22 * u * Math.sin(Math.PI * v), 0.18 + 0.11 * v + 0.054 * r, 0.17)
+    const surface = (u: number, v: number, raise = 0): V => {
+      const flow = sin(Math.PI * v) ** 0.57
+      const comb = 0.67 * r + 0.07
+      const lateral = j + (u - 0.5) * (0.259 + 0.071 * flow) + 0.178 * flow * cos(6.6 * v + comb)
+      const height = 0.14 + flow * ((0.84 + comb) * sin(Math.PI * u) ** 0.66 + 0.48 * r + raise)
+      return wave(lateral, v, height)
+    }
+    g.patch(i % 3 === 0 ? 0x452332 : 0x532c30, 4, 16, surface, undefined, fibre(i, 1))
+    if (i === -5 || i === 5) continue
+    for (const s of [-1, 1]) {
+      g.patch(
+        s < 0 ? 0x392136 : 0x743c31,
+        1,
+        13,
+        (u, v) => {
+          const lift = 0.31 * sin(Math.PI * v)
+          const t = v * 0.82
+          return surface(0.5 + 0.24 * s + 0.12 * sin(7.4 * t + i * 0.34) + 0.18 * (u - 0.5) * lift * 3, t, 0.033 + lift)
+        },
+        undefined,
+        fibre(i + 0.3 * s)
+      )
+    }
+  }
+  // An escaped curl below the part counterbalances the high crest.
+  const roll = brush(g, nut)
+  for (const s of [0, 1]) {
+    roll(
+      [
+        [-6.47, 31.12, 6.52, 0.12],
+        [-3.61, 28.33, 10.22, 1.39 - 0.63 * s],
+        [-1.76, 25.81, 13.43, 1.41 - 0.49 * s],
+        [-1.28 + 0.47 * s, 22.88, 13.56, 0.81 - 0.31 * s],
+        [-2.47 + s, 20.11, 13.74, 0.49 - 0.17 * s],
+        [-3.41 + 1.23 * s, 18.42 + s, 13.43, 0.032],
+      ],
+      front,
+      s ? 1 : 2,
+      0.52,
+      0.56
     )
   }
 }

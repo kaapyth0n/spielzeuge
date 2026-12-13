@@ -1,3 +1,4 @@
+import { ends } from './hair-contour'
 import { fall } from './hair-back'
 import { grom } from './hair-grom'
 import { nika } from './hair-nika'
@@ -88,8 +89,8 @@ function tuck(g: Pattern, hair: Bone) {
     )
   }
 }
-function crest(g: Pattern, bob: boolean) {
-  const paint = brush(g, bob ? berry : fuel)
+function crest(g: Pattern, bob: boolean, hair: Bone) {
+  const paint = brush(g, bob ? berry : fuel, hair)
   const part = bob ? 4.6 : 4.19
   const u = bob ? 0 : 1
   for (const s of sides) {
@@ -214,8 +215,8 @@ function crest(g: Pattern, bob: boolean) {
   }
 }
 
-function fringe(g: Pattern, bob: boolean) {
-  const paint = brush(g, bob ? berry : fuel)
+function fringe(g: Pattern, bob: boolean, hair: Bone) {
+  const paint = brush(g, bob ? berry : fuel, hair)
   // Dark roots support a continuous shadow under the arch of the part.
   paint(
     [
@@ -551,8 +552,9 @@ export function mane(g: Pattern, id: number, hair: Bone) {
   cap(g, bob ? berry[1] : fuel[1])
   fall(g, hair, bob ? berry : fuel, id)
   if (bob) tuck(g, hair)
-  crest(g, bob)
-  fringe(g, bob)
+  crest(g, bob, hair)
+  fringe(g, bob, hair)
+  ends(g, hair, bob ? berry : fuel, bob)
   fine(g, bob, hair)
   if (!bob) {
     for (const s of sides) g.gem(fuel[1], [s * 12.01, 18.03, 4.76], 2.42, 5.63, 3.76)
@@ -891,28 +893,45 @@ function headset(g: Pattern) {
     0.53
   )
   for (const s of sides) {
-    for (const z of [-5, 0]) {
-      g.lock(
-        ink,
+    // Raised yoke over the crown. The rear hinge stands clear of the
+    // comb so its fastener does not show through a moving lock.
+    const arch = (radius: number, z: number): V[] => {
+      const arc: V[] = []
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 11) * 1.414
+        arc.push([s * (21.24 + radius) * sin(a), 17.81 + (19.91 + radius) * cos(a), z + 0.34 * cos(a)])
+      }
+      return arc
+    }
+    for (const z of [-4.24, 0]) {
+      g.line(ink, arch(0, z), 0.87, [0, 0, 1], 1.22)
+      g.line(steel, arch(0.73, z), 0.31, [0, 0, 1], 1.42, 5)
+    }
+    g.line(black, arch(-0.39, -2.14), 0.91, [0, 0, 1], 2.65)
+    const pad: V[] = [
+      [s * 18.51, 30.23, -1.41],
+      [s * 20.17, 26.67, -1.04],
+      [s * 20.71, 23.17, -0.55],
+      [s * 19.81, 18.42, -0.41],
+    ]
+    g.line(ink, pad, [0.87, 1.84, 1.77, 1.23], front, 1.61, 8)
+    g.gem(black, [s * 21.81, 23.74, -0.61], 1.42, 2.51, 2.34)
+    for (const [x, r, c] of [
+      [22.61, 1.54, steel],
+      [23.11, 1.12, ink],
+      [23.39, 0.75, 0xd66d56],
+      [23.61, 0.34, 0xefbea4],
+    ]) {
+      g.line(
+        c,
         [
-          [0, 35, z],
-          [s * 9, 33, z],
-          [s * 17.24, 26, z],
-          [s * 18.2, 14, z],
+          [s * x, 23.74, -0.61],
+          [s * (x + 0.48), 23.74, -0.61],
         ],
-        [1.47, 1.47, 1.54, 1.29],
-        [0, 0, 1],
-        0.94
-      )
-      g.lock(
-        steel,
-        [
-          [0, 36.3, z],
-          [s * 9.6, 34, z],
-          [s * 18.43, 26, z],
-          [s * 19.44, 14, z],
-        ],
-        [0.58, 0.65, 0.64, 0.59]
+        r,
+        front,
+        1,
+        8
       )
     }
     for (const [rx, x, c] of [
@@ -951,17 +970,21 @@ function headset(g: Pattern) {
         6
       )
     }
-    g.line(
-      black,
-      [
-        [s * 16.1, 32, -1],
-        [s * 18.36, 27, -1],
-        [s * 19.7, 22, -1],
-        [s * 19.52, 20, -1],
-      ],
-      [1.42, 2.33, 2.42, 1.87]
-    )
-    g.gem(silver, [s * 20.84, 25, -1], 0.94, 1.2, 1.36)
+    // Four offset perforations run across the cassette-red earpiece.
+    for (const h of [-1.12, -0.41, 0.4, 1.18]) {
+      const r = 1.58 - 0.41 * Math.abs(h)
+      g.line(
+        ink,
+        [
+          [s * 20.86, 14 + h, -r + 0.23],
+          [s * 20.86, 14 + h, r + 0.23],
+        ],
+        0.16,
+        [1, 0, 0],
+        0.81,
+        4
+      )
+    }
   }
 }
 

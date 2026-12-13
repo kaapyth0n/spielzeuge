@@ -2,13 +2,14 @@ import * as T from 'three'
 import { carriage } from './night-carriage'
 import { interiorLight } from './night-forge'
 import { keepsake } from './night-keepsakes'
+import { lamplight } from './night-light'
 import { shadowRig } from './night-shadow'
 import { lens } from './night-lens'
 import { guest } from './night-performance'
 
 export type NightMood = 'warm' | 'sad' | 'guarded' | 'calm' | 'urgent'
 export interface NightStage {
-  step(dt: number, text: string, mood: NightMood, shot: number): boolean
+  step(dt: number, text: string, mood: NightMood, shot: number, beam?: number): boolean
   dispose(): void
 }
 
@@ -30,7 +31,8 @@ export function night(canvas: HTMLCanvasElement, id: number, reduced: boolean): 
   const key = shadowRig(small)
   const stage = lens(renderer, scene, time, small, key.uniforms)
   const room = carriage(scene, surface, time)
-  keepsake(scene, surface, id)
+  const parcel = keepsake(scene, surface, id)
+  const turn = lamplight(parcel, surface, id)
   const companion = guest(scene, id, time, reduced, key.uniforms)
   const { camera } = stage
   const aim = new T.Vector3(),
@@ -46,7 +48,7 @@ export function night(canvas: HTMLCanvasElement, id: number, reduced: boolean): 
     distance = 0,
     closed = false
   const side = [-1, 1, 1, -1, 1, -1][id]
-  function step(delta: number, text: string, mood: NightMood, shot: number) {
+  function step(delta: number, text: string, mood: NightMood, shot: number, beam?: number) {
     if (closed || renderer.getContext().isContextLost()) return false
     const dt = Math.max(0, Math.min(0.1, delta))
     stage.resize()
@@ -61,6 +63,7 @@ export function night(canvas: HTMLCanvasElement, id: number, reduced: boolean): 
     clock += dt
     time.value = reduced ? 0 : clock
     room.run(time.value)
+    const offset = turn(beam, dt, reduced || first)
     const a = camera.aspect
     const width = Math.min(1, a)
     const sway = reduced ? 0 : Math.sin(clock * 0.527)
@@ -89,6 +92,13 @@ export function night(canvas: HTMLCanvasElement, id: number, reduced: boolean): 
       x = 16 * side
       y = 75 - 4 * push
       center.set(1, 1.7, 65.9)
+      if (beam !== undefined) {
+        x = 2 + offset * 0.24
+        y = 78
+        z = 99
+        center.x += offset * 0.27
+        fov = 21.5
+      }
     } else if (shot === 4) {
       fov = 38
       x = side * -25
@@ -100,7 +110,7 @@ export function night(canvas: HTMLCanvasElement, id: number, reduced: boolean): 
     const blend = first || reduced ? 1 : 1 - Math.exp(-dt * 5.7)
     camera.position.lerp(position, blend)
     camera.fov += (fov - camera.fov) * blend
-    const gaze = companion.pose(dt, text, mood, shot, camera.position, stage.wrists, stage.tips)
+    const gaze = companion.pose(dt, text, mood, shot, camera.position, stage.wrists, stage.tips, beam)
     if (shot === 1 || shot === 2) {
       const follow = shot === 2 ? 0.88 : 0.51
       center.x += gaze.x * follow

@@ -1,3 +1,4 @@
+import { delivery } from './delivery'
 import * as T from 'three'
 import { clamp, dist, mix, pt, type Point } from './port'
 import { goldCup, prop } from './room-stories'
@@ -14,6 +15,7 @@ import type { Tide } from './tide'
 export type Take = {
   street?: number
   human?: boolean
+  reunion?: boolean
   listen?: boolean
   rider?: number
   answer?: number
@@ -73,9 +75,12 @@ export function performances(camera: T.PerspectiveCamera, reduced: boolean) {
     inside = false
   ) {
     const { dt, elapsed, mood, duration, text, bottom } = take
+    const voice = delivery.take(text, elapsed, duration)
     const action: ActorPerformance = {
       reduced,
-      role: elapsed > duration ? 'wait' : 'speak',
+      reunion: take.reunion,
+      ...voice,
+      role: voice.speech >= duration ? 'wait' : 'speak',
       mood,
       elapsed,
       duration,
@@ -90,8 +95,12 @@ export function performances(camera: T.PerspectiveCamera, reduced: boolean) {
     const time = (clock + elapsed) * 60
     const withActor = take.shot !== 'close'
     hero.root.visible = withActor
-    actor.animate('idle', time, { dt, speed: 0, look: other, performance: action })
-    hero.animate('idle', time, { dt, speed: 0, look: focus, performance: { ...action, role: 'listen', text: '' } })
+    // Room spots carry the height of the interaction badge above the
+    // head. Aim at the partner's eyes, without feeding back their nod.
+    const hostEyes = { x: focus.x, z: focus.z, y: actor.root.position.y + 1.62 * actor.root.scale.y }
+    const heroEyes = { x: other.x, z: other.z, y: hero.root.position.y + 1.62 * hero.root.scale.y }
+    actor.animate('idle', time, { dt, speed: 0, look: heroEyes, performance: action })
+    hero.animate('idle', time, { dt, speed: 0, look: hostEyes, performance: { ...action, role: 'listen' } })
     shot.update(focus, other, { dt, elapsed, duration, interior: inside, shot: take.shot, clear, bottom, reduced })
     started = true
   }

@@ -1,3 +1,4 @@
+import { hairLighting } from './hair-lustre'
 import {
   BackSide,
   Color,
@@ -52,6 +53,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
     fragmentShader: `
     ${gazeFragment}
       ${illustration}
+      ${hairLighting}
     uniform sampler2D inkTransfer;
     uniform vec3 tone;
     uniform vec4 reaction,energy;
@@ -63,7 +65,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
       vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
       vec3 c=vPaint.rgb;
       if(vPatch.x<0.) c=iris(vPatch,c);
-      if(vPatch.x>0.){
+      if(vPatch.x>0.&&vPatch.x<1.5){
         vec4 transfer=texture2D(inkTransfer,vPatch);
         if(transfer.a<.43)discard;
         c=transfer.rgb;
@@ -110,6 +112,8 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
       paint+=lockMask*band*(.061+.172*max(.0,n.y))*(.21+tone);
       paint+=lockMask*band*band*vec3(.071,.064,.139);
       paint=unvarnish(paint,c,vBind,n,facing,key,vPaint.a,vPatch);
+      if(vPatch.x>1.5)paint=hairSurface(c,vPatch,n,vec3(-.468,.622,.628),vec3(0.,0.,1.),
+        mix(warm,cool,smoothstep(-.23,.22,n.x)),vec3(1.16,.99,1.1),0.);
       float glow=energy.x;
       float spark=energy.y;
       float frenzy=energy.z;

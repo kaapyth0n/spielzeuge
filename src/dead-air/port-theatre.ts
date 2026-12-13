@@ -53,8 +53,8 @@ export function propsFor(g: Tide) {
       id === 'vera'
         ? rendezvous(g, option.key)
         : isDetail(id)
-          ? detail(g, id, option.key)
-          : radioChoose(g, id, option.key)
+        ? detail(g, id, option.key)
+        : radioChoose(g, id, option.key)
     if (!moored && arrived(g.p)) g.p.course = 9
     soundFor(id, option.key)
     return true
@@ -71,6 +71,7 @@ export function propsFor(g: Tide) {
       text,
       site: inspect ? -1 : site,
       object,
+      reunion: !!g.p.berth,
       preview: inspect ? cue?.preview : undefined,
       elapsed: 0,
       duration: Math.min(14, Math.max(1.7, 0.45 + text.length / (lang === 'de' ? 14 : 15))),
@@ -79,18 +80,18 @@ export function propsFor(g: Tide) {
         object === 'vera'
           ? 'warm'
           : number < 0
-            ? 'calm'
-            : g.p.radio.vera && number === 5
-              ? 'warm'
-              : inside
-                ? number === 5
-                  ? 'sad'
-                  : 'guarded'
-                : site < 3
-                  ? 'urgent'
-                  : site === 7
-                    ? 'guarded'
-                    : 'warm',
+          ? 'calm'
+          : g.p.radio.vera && number === 5
+          ? 'warm'
+          : inside
+          ? number === 5
+            ? 'sad'
+            : 'guarded'
+          : site < 3
+          ? 'urgent'
+          : site === 7
+          ? 'guarded'
+          : 'warm',
       shot: matchMedia('(orientation:portrait)').matches || (face && text.length < 98) ? 'close' : 'shoulder',
       bottom: Math.min(0.52, (article.getBoundingClientRect().height + 60) / Math.max(220, innerHeight)),
     }

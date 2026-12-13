@@ -1,4 +1,5 @@
 import type { NightStage, NightMood } from './night-stage'
+import { Lamplight, invitation } from './sleeve-light'
 import { tape, save } from './profile'
 import { contacts } from './story'
 import { strolls } from './port-walks'
@@ -11,7 +12,7 @@ import { sample } from './sleeve-field'
 import { Tracks } from './sleeve-audio'
 import { TapeDesk } from './sleeve-mix'
 import { listens } from './sleeve-locations'
-import { $, btn, icon, portrait, t, lang, fx, say, sound } from './ui'
+import { hush, $, btn, icon, portrait, t, lang, fx, say, sound } from './ui'
 import './sleeve.css'
 
 const s = tape.sleeve
@@ -93,6 +94,7 @@ export function album() {
 }
 
 export class NightBooth {
+  private lamp?: Lamplight
   private stage?: NightStage
   private ticket?: Ticket
   private request = false
@@ -131,6 +133,7 @@ export class NightBooth {
     this.info = ''
     this.request = false
     this.arrival = true
+    this.lamp = undefined
     this.ticket?.stop()
     this.ticket = undefined
     this.page = this.q.cut ? 'final' : this.q.pledge ? 'dock' : 'first'
@@ -344,6 +347,10 @@ export class NightBooth {
   private story() {
     const { page, n, id } = this
     let content: string
+    if (this.lamp) {
+      this.pose(this.lamp.cut, this.lamp.waiting ? 'calm' : this.lamp.answer === 1 ? 'guarded' : 'warm')
+      return this.lamp.draw()
+    }
     if (this.ticket) {
       this.pose(this.ticket.saved ? 4 : 3, this.ticket.saved ? 'warm' : 'calm')
       return `<div class="nt-sheet nt-ticket"><small>07　/　${ticketTitle[lang]}</small>${this.ticket.draw()}</div>`
@@ -386,6 +393,7 @@ export class NightBooth {
     if (this.arrival && context && witness && this.q.trust !== 1)
       content = content.replace('<p data-voice>', '<p data-voice><span class="nt-memory">' + witness + '</span> ')
     if (context && id === 1 && tape.purr) content += ticketButton()
+    if (context && this.q.trust !== 1) content += invitation(this.id, this.q.memory)
     return `<div class="nt-sheet">
      <small>89.9　/　0${id + 1}　·　${this.info || (this.mixing ? mixTitle() : who(id))}</small>
      <h1>${n.name[lang]}</h1>
@@ -413,6 +421,7 @@ export class NightBooth {
     return this.words || mixTitle()
   }
   key(e: KeyboardEvent) {
+    if (this.lamp) return this.lamp.key(e)
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
     if (this.ticket && ['1', '2', '3'].includes(e.key)) {
       const button = document.querySelectorAll<HTMLButtonElement>('.tk-card')[Number(e.key) - 1]
@@ -444,6 +453,11 @@ export class NightBooth {
     dest?.focus()
   }
   backToTable() {
+    if (this.lamp) {
+      this.lamp = undefined
+      this.refresh()
+      return true
+    }
     if (!this.ticket && ['confirm', 'decision', 'hear'].includes(this.page)) {
       this.page = this.page === 'confirm' ? 'decision' : 'dock'
       this.refresh()
@@ -455,20 +469,51 @@ export class NightBooth {
     this.refresh()
     return true
   }
+  private lightControls() {
+    const table = $<HTMLElement>('.night-seat figure')
+    if (!table) return
+    const inspect = this.lamp?.answer === -1
+    table.classList.toggle('nt-table', inspect)
+    table.classList.toggle('nt-rest', !!this.lamp?.waiting)
+    if (inspect) this.lamp?.bind(table)
+    else table.onpointermove = table.onpointerdown = null
+    this.lamp?.mount()
+  }
   refresh() {
     const article = $('#car-story')
     if (!article) return
     const keyFocused = article.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')
     article.innerHTML = this.story()
+    this.lightControls()
     article.scrollTop = 0
     if (keyFocused)
       article
         .querySelector<HTMLElement>('[aria-pressed=true]:enabled, button:not([disabled])')
         ?.focus({ preventScroll: true })
     const words = this.voice()
-    if (!this.requesting) say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words)
+    if (this.lamp?.waiting) hush()
+    else if (!this.requesting) say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words)
   }
   action(act: string, i: number) {
+    if (act === 'lamplight' && this.q.trust !== 1 && !this.ticket && ['dock', 'first', 'final'].includes(this.page)) {
+      this.lamp = new Lamplight(this.id)
+      this.info = ''
+      this.arrival = false
+      this.refresh()
+      return true
+    }
+    if (this.lamp) {
+      if (act === 'unlight') return this.backToTable()
+      if (act === 'replynow') this.lamp.finish()
+      else if (act === 'lampshade' || act === 'asklight') this.lamp.select(Number(act === 'lampshade'))
+      else return false
+      if (this.lamp.answer >= 0 && !this.lamp.waiting) {
+        this.q.memory = this.lamp.answer + 1
+        save()
+      }
+      this.refresh()
+      return true
+    }
     if (this.ticket) {
       if (act === 'unticket') return this.backToTable()
       if (this.ticket.act(act, i)) {
@@ -587,6 +632,7 @@ export class NightBooth {
     this.unmount()
     const canvas = $<HTMLCanvasElement>('#overnight')
     this.canvas = canvas
+    this.lightControls()
     this.voice()
     if (this.requesting && matchMedia('(pointer:fine)').matches)
       $<HTMLButtonElement>('.mx-target button')?.focus({ preventScroll: true })
@@ -602,11 +648,16 @@ export class NightBooth {
       })
   }
   frame(dt: number) {
+    if (this.lamp?.advance(dt)) {
+      this.q.memory = this.lamp.answer + 1
+      save()
+      this.refresh()
+    }
     this.desk.pulse()
     this.rails.roll(this.quiet || document.hidden ? undefined : sound.output)
     if (this.stage && this.canvas) {
       try {
-        if (!this.stage.step(dt, this.words, this.mood, this.shot)) this.unmountStage()
+        if (!this.stage.step(dt, this.words, this.mood, this.shot, this.lamp?.beam)) this.unmountStage()
         else if (this.canvas.style.opacity !== '1') this.canvas.style.opacity = '1'
       } catch (e) {
         console.warn('Car 07', e)
@@ -624,6 +675,7 @@ export class NightBooth {
     this.canvas = undefined
   }
   dispose() {
+    this.lamp = undefined
     this.ticket?.stop()
     this.ticket = undefined
     this.rails.stop()

@@ -5,6 +5,7 @@ export const emptySleeve = () => ({
   selected: -1,
   ready: 0,
   scenes: Array.from({ length: 6 }, () => ({
+    memory: 0,
     slight: 0,
     pledge: 0,
     cut: 0,
@@ -44,7 +45,17 @@ export function readSleeve(input: unknown): Sleeve {
     const owned = (parsed.found >> (id * 2)) & 3
     if (cut ? !pledge || (owned & cut) !== cut || !trust || (heart && trust !== 2) : heart || trust) continue
     if ((pattern[3] && !(owned & 1)) || (pattern[4] && !(owned & 2))) continue
-    parsed.scenes[id] = { slight, pledge, cut, heart, trust, mix, bpm, pattern: pattern.slice() }
+    parsed.scenes[id] = {
+      memory: int(q.memory, 3) ? q.memory : 0,
+      slight,
+      pledge,
+      cut,
+      heart,
+      trust,
+      mix,
+      bpm,
+      pattern: pattern.slice(),
+    }
   }
   if (parsed.selected >= 0 && !canCall(parsed.scenes[parsed.selected])) parsed.selected = -1
   return parsed

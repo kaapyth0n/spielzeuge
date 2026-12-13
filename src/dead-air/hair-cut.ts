@@ -1,3 +1,5 @@
+import { tipSkin } from './hair-dynamics'
+import { fibre } from './hair-lustre'
 import type { Bone } from 'three'
 import { Pattern, tau, type V } from './actors-mesh'
 
@@ -7,8 +9,8 @@ export const fuel: Inks = [0x072036, 0x093d58, 0x12627a, 0x2a8799, 0x8fdad6]
 export const berry: Inks = [0x370e28, 0x771039, 0xb91d57, 0xdd386e, 0xff8cb3]
 export const moon: Inks = [0x453755, 0x7d729c, 0xafa6c9, 0xd3ccee, 0xfff6df]
 export const smoke: Inks = [0x332638, 0x564756, 0x857383, 0xb098a0, 0xdbc0b3]
-export const radio: Inks = [0x0b091c, 0x15122b, 0x231e3f, 0x3e3366, 0x78669f]
-export const salt: Inks = [0x080d22, 0x111931, 0x1d2544, 0x3e4b75, 0x828db4]
+export const radio: Inks = [0x0b091c, 0x1a122f, 0x2d214d, 0x51417a, 0x78669f]
+export const salt: Inks = [0x080d22, 0x111931, 0x1d2c54, 0x49588c, 0x828db4]
 
 export type Knot = [x: number, y: number, z: number, radius: number]
 export const front: V = [0, 0, 1]
@@ -25,15 +27,14 @@ export function hermite(a: number, b: number, c: number, d: number, u: number) {
 // the back. A dark edge and broken highlight are sampled on the same
 // surface and follow the same skin weights, including through head turns.
 export function brush(g: Pattern, colors: Inks, hair?: Bone) {
-  const head = hair?.parent as Bone
-  const [line, shade, , light, glint] = colors
+  const [line, shade] = colors
   let serial = 0
   function leaf(path: Knot[], normal: V = front, tone = 2, gleam = 0, depth = 0.46, swing = 0, comb = false) {
     const phase = serial++ * 1.871
     const length = path.length - 1,
       broad = path.some((k) => k[3] > 1.82)
     const crown = comb || normal[2] < 0 || Math.abs(normal[0]) > 0.77
-    const steps = length * (broad && !crown ? 4 : 2)
+    const steps = length * (broad ? (crown ? 3 : 4) : 2)
     const frame = path.map((_, i) => {
       const a = path[max(0, i - 1)],
         b = path[min(length, i + 1)]
@@ -73,49 +74,64 @@ export function brush(g: Pattern, colors: Inks, hair?: Bone) {
     const edge = (v: number) => rows[Math.round(v * steps)]
     function point(u: number, v: number, back = false, lift = 0): V {
       const { x, y, z, w, a, b, c, p, q, r } = edge(v)
-      const l = u * w,
+      // Taper into a slightly asymmetric fold. The apex drifts across
+      // the strand, giving both sides a different profile in a turn.
+      const crimp = broad ? 0.083 * sin(v * 4.73 + phase) : 0
+      const l = (u + crimp * (1 - u * u)) * w,
         h = (back ? -0.64 : 1) * depth * w * sqrt(max(0, 1 - u * u)) + lift
       return [x + a * l + p * h, y + b * l + q * h, z + c * l + r * h]
     }
-    const bind =
-      swing && hair
-        ? (_: number, v: number): [Bone, number][] => {
-            const { y } = edge(v)
-            const w = min(0.54, max(0, 0.37 * swing * v * v * (3 - 2 * v)))
-            const tip = 0.41 * min(1, max(0, (hair.position.y - y - 6) / 15))
-            return [
-              [head, 1 - w],
-              [hair, w * (1 - tip)],
-              [hair.children[0] as Bone, w * tip],
-            ]
-          }
-        : undefined
-    g.patch(colors[tone], broad ? (crown ? 4 : 6) : 2, steps, (u, v) => point(sin((u - 0.5) * PI), v), bind)
-    g.patch(tone > 1 ? shade : line, broad && !crown ? 2 : 1, steps, (u, v) => point(1 - 2 * u, v, true), bind)
-    if (!broad) return
-    // Brush marks follow the triangle edges instead of piercing the silhouette.
-    function mark(color: number, l: number, r: number, begin = 0, end = steps, broken = false) {
-      const row = (v: number) => (begin + (end - begin) * v) / steps
+    const last = path[length]
+    const skin = tipSkin(hair, last[0], last[1], last[2], swing, phase)
+    const bind = skin ? (_: number, v: number) => skin(v) : undefined
+    const variant = phase + path[0][0] * 3 + path[length][2] * 0.73
+    g.patch(
+      colors[tone],
+      broad ? (crown ? 4 : 6) : 2,
+      steps,
+      (u, v) => point(sin((u - 0.5) * PI), v),
+      bind,
+      fibre(variant, broad && gleam > 0 ? 1 : 0)
+    )
+    g.patch(
+      tone > 1 ? shade : line,
+      broad && !crown ? 2 : 1,
+      steps,
+      (u, v) => point(1 - 2 * u, v, true),
+      bind,
+      fibre(variant, 2)
+    )
+    if (!broad || g.civilian) return
+    // A few flyaways actually lift away from the contour, then curl
+    // back across the lock. Roots and tips share the lock's skinning.
+    const side = sin(variant * 19.12) < 0 ? -1 : 1
+    const escape = (edgeSide: number, fine: boolean) => {
+      const stride = fine ? 0.31 : 0.11
+      const start = Math.floor(steps * stride)
+      const stop = steps - (fine ? 1 : 0)
+      const radius = (fine ? 0.057 : 0.116) * (1 + 0.23 * sin(variant))
+      const pull = 0.41 + 0.28 * sin(variant + 1.53)
+      const row = (t: number) => (start + t * (stop - start)) / steps
       g.patch(
-        color,
+        colors[fine ? 1 : tone > 1 && serial % 4 === 0 ? 3 : tone],
         1,
-        end - begin,
-        (u, v) => {
-          const k = broken ? sin(v * PI) ** 0.65 * (0.91 + 0.22 * sin(29 * v + phase)) : sin(v * PI) ** 0.42
-          return point(l + (r - l) * (u * k + 0.5 * (1 - k)), row(v), false, 0.054)
+        stop - start,
+        (u, t) => {
+          const v = row(t)
+          const { x, y, z, w, a, b, c, p, q, r } = edge(v)
+          const arch = sin(t * PI) ** 0.81
+          const flare = edgeSide * (pull * arch * (1.34 + 0.5 * cos(t * 6.28 + variant)) + (fine ? 0.7 : 1.04) * t * t)
+          const offset = edgeSide * (0.63 + 0.19 * sin(4.1 * t + variant)) * (0.71 + t * 0.29)
+          const l = offset * w + flare + (u - 0.5) * radius * 2 * arch
+          const h = depth * w * sqrt(1 - offset * offset) + arch * (fine ? 0.38 : 0.56) - 0.19 * (1 - t)
+          return [x + a * l + p * h, y + b * l + q * h, z + c * l + r * h]
         },
-        bind ? (_, v) => bind(0, row(v)) : undefined
+        skin ? (_, v) => skin(row(v)) : undefined,
+        fibre(variant + stride)
       )
     }
-    mark(line, -0.848, -0.765)
-    if (tone > 1 && gleam > 0 && !crown) mark(tone > 2 ? colors[2] : shade, 0.36, 0.463, 1)
-    if (gleam > 0) {
-      const j = max(2, min(steps - 3, Math.round(steps * gleam)))
-      mark(light, -0.58, -0.12, j - 2, j + 3, true)
-      mark(glint, -0.42, -0.19, j - 1, j + 2, true)
-      mark(light, -0.08, 0.29, j, j + 3, true)
-      if (!crown) mark(glint, -0.04, 0.17, j, j + 2, true)
-    }
+    escape(side, false)
+    if (!crown && serial % 3 === 0) escape(-side, true)
   }
   return leaf
 }

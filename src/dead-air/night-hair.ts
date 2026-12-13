@@ -1,12 +1,13 @@
+import type { Bone } from 'three'
 import { Pattern, sides } from './actors-mesh'
 import { brush, berry, front, fuel, moon, radio, smoke } from './hair-cut'
 
 // Extra calligraphic contours on the locks closest to the window. Their
 // tips are deliberately short of the cheek, glasses and moving lashes.
-export function detailHair(g: Pattern, id: number) {
+export function detailHair(g: Pattern, id: number, locks?: Bone) {
   if (id === 1) return
   g.rim = 0.83
-  const paint = brush(g, id === 0 ? fuel : id === 2 ? berry : id === 6 ? moon : id === 7 ? smoke : radio)
+  const paint = brush(g, id === 0 ? fuel : id === 2 ? berry : id === 6 ? moon : id === 7 ? smoke : radio, locks)
   if (id === 0 || id === 2) {
     const shift = id === 0 ? 0 : -1.6
     paint(

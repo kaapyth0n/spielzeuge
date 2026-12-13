@@ -1,3 +1,4 @@
+import { hairLighting, hairVertex, packTangents } from './hair-lustre'
 import {
   Bone,
   BufferGeometry,
@@ -109,7 +110,8 @@ export class Pattern {
     across: number,
     down: number,
     point: (u: number, v: number) => V,
-    weights?: (u: number, v: number) => [Bone, number][]
+    weights?: (u: number, v: number) => [Bone, number][],
+    flow?: (u: number, v: number) => [number, number]
   ) {
     const first = this.positions.length / 3
     for (let i = 0; i <= down; i++)
@@ -117,6 +119,11 @@ export class Pattern {
         const u = j / across,
           v = i / down
         const k = 4 * this.vertex(c, ...point(u, v))
+        if (flow) {
+          const [a, b] = flow(u, v)
+          this.transfers[k / 2] = a
+          this.transfers[k / 2 + 1] = b
+        }
         if (weights) {
           const source = weights(u, v)
           for (let l = 0; l < source.length; l++) {
@@ -125,6 +132,7 @@ export class Pattern {
           }
         }
       }
+    if (flow && this.transfers[first * 2] > 1.5) packTangents(this.positions, this.transfers, first, across, down)
     for (let i = 0; i < down; i++)
       for (let j = 0; j < across; j++) {
         const a = first + i * (across + 1) + j,
@@ -145,10 +153,13 @@ export class Pattern {
   ) {
     const start = this.positions.length / 3
     this.at(lid, head)
-    this.patch(color, this.civilian ? 8 : 16, this.civilian ? 2 : 4, surface)
+    const columns = this.civilian ? 8 : 20,
+      rows = this.civilian ? 2 : 5
+    this.patch(color, columns, rows, surface)
     const gaze = this.bones.indexOf(pupil)
     for (let i = start; i < this.positions.length / 3; i++) {
       this.joints[4 * i + 1] = gaze
+      this.colors[4 * i + 3] = 0.025 + (0.024 * Math.floor((i - start) / (columns + 1))) / rows
       this.transfers[2 * i] = (this.positions[3 * i] - this.bind.x - cx) / radius - 10
       this.transfers[2 * i + 1] = (this.positions[3 * i + 1] - this.bind.y - cy) / radius
     }
@@ -270,7 +281,9 @@ export function celMaterial() {
       varying vec3 vN;
       varying vec2 vPatch;
       varying vec3 vBind;
+      varying vec3 vHairPoint;
       ${gazeVertex}
+      ${hairVertex}
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
@@ -278,10 +291,12 @@ export function celMaterial() {
         #include <defaultnormal_vertex>
         #include <begin_vertex>
         #include <skinning_vertex>
+        vPatch = aim(transformed, uv, pigment.a, boneMatX, boneMatY);
+        brushDirection(vPatch,mat3(modelViewMatrix)*mat3(skinMatrix));
         #include <project_vertex>
         #include <fog_vertex>
         vBind = position;
-        vPatch = aim(uv, boneMatX, boneMatY);
+        vHairPoint = mvPosition.xyz;
         vN = transformedNormal;
         vPaint = pigment;
       }
@@ -291,16 +306,18 @@ export function celMaterial() {
       #include <fog_pars_fragment>
       ${gazeFragment}
       ${illustration}
+      ${hairLighting}
       uniform sampler2D inkTransfer;
       varying vec4 vPaint;
       varying vec3 vN;
       varying vec2 vPatch;
       varying vec3 vBind;
+      varying vec3 vHairPoint;
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         vec3 pigment=vPaint.rgb;
         if(vPatch.x<0.) pigment=iris(vPatch,pigment);
-        if(vPatch.x>0.0){
+        if(vPatch.x>0.0&&vPatch.x<1.5){
           vec4 transfer=texture2D(inkTransfer,vPatch);
           if(transfer.a<0.44) discard;
           pigment=transfer.rgb;
@@ -349,6 +366,8 @@ export function celMaterial() {
         paint += rim * edge * smoothstep(-0.92, 0.22, n.y) * (rimPower * 0.46);
         paint += rim * smoothstep(0.75, 0.95, abs(n.x)) * rimPower * 0.055;
         paint=unvarnish(paint,pigment,vBind,n,abs(n.z),key,vPaint.a,vPatch);
+        if(vPatch.x>1.5)paint=hairSurface(pigment,vPatch,n,
+          normalize(mix(vec3(-.49,.64,.59),lamp,.38)),normalize(-vHairPoint),rim,vec3(.99,.88,1.),0.);
         gl_FragColor = vec4(paint, 1.0);
         #include <colorspace_fragment>
         #include <fog_fragment>

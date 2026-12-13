@@ -1,3 +1,4 @@
+import { thread } from './hair-contour'
 import { fall } from './hair-back'
 import type { Bone } from 'three'
 import { Pattern, sides, type V } from './actors-mesh'
@@ -203,4 +204,28 @@ export function brine(g: Pattern, hair: Bone) {
       i % 3 ? 2 : 1
     )
   }
+  const stroke = thread(g, hair, salt)
+  for (const s of sides) {
+    stroke(2, [
+      [s * 3, 26, 6, 0.26],
+      [s * 9, 32.44, 4.67, 0.43],
+      [s * 15.47, 31.48, 1.46, 0.31],
+      [s * 18.71, 24.7, -0.34, 0.29],
+      [s * 17.94, 20.48, -1.3, 0.12],
+      [s * 19.76, 17.47, -2, 0.018],
+    ])
+    stroke(3, [
+      [s * 11.41, 18, 6, 0.34],
+      [s * 13.47, 15.81, 8, 0.31],
+      [s * 11.77, 11.36, 9.27, 0.21],
+      [s * 10.31, 9.44, 8.36, 0.16],
+      [s * 10.87, 6.42, 7.82, 0.012],
+    ])
+  }
+  stroke(1, [
+    [1.27, 26.11, 13.24, 0.2],
+    [0.74, 22.17, 15.17, 0.23],
+    [-0.71, 18.03, 14.41, 0.17],
+    [0.06, 14.63, 13.62, 0.02],
+  ])
 }

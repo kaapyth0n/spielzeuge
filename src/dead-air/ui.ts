@@ -1,4 +1,5 @@
 import { LANG_LABEL, loadLang, nextLang, saveLang } from '../languages'
+import { delivery } from './delivery'
 import { ToySpeech } from '../speech'
 import { Synth } from './synth'
 import { records } from './turntable'
@@ -53,6 +54,7 @@ let waiting: number | undefined
 // A fading source can release its own voice without cutting off a new call.
 export let speechRevision = 0
 export function cancelLine() {
+  delivery.cancel()
   clearTimeout(waiting)
   waiting = undefined
 }
@@ -78,8 +80,10 @@ export function say(text: string, after = 0) {
   if (text && sound.speech && !muted && !document.hidden)
     try {
       sound.narration(false)
-      voice?.speak(text, lang, sound.speech, (active) => sound.narration(active))
-    } catch {}
+      voice?.speak(text, lang, sound.speech, (active) => sound.narration(active), delivery.begin(text))
+    } catch {
+      delivery.cancel()
+    }
 }
 export function fx(s: Fx) {
   if (!muted && !document.hidden) sound.fx(s)

@@ -1,3 +1,4 @@
+import { thread } from './hair-contour'
 import type { Bone } from 'three'
 import { Pattern, sides, type V } from './actors-mesh'
 import { brush, front, smoke } from './hair-cut'
@@ -338,5 +339,30 @@ export function grom(g: Pattern, hair: Bone) {
     front,
     2
   )
+  const stroke = thread(g, hair, smoke)
+  stroke(3, [
+    [-3.61, 28.73, 9.28, 0.28],
+    [-5.37, 34.16, 11.71, 0.37],
+    [-11.47, 34.79, 9.81, 0.44],
+    [-15.81, 33.84, 6.73, 0.31],
+    [-18.64, 35.29, 4.83, 0.02],
+  ])
+  stroke(2, [
+    [-2.43, 26.44, 12.69, 0.2],
+    [-2.17, 23.64, 15.83, 0.37],
+    [0.83, 20.64, 15.53, 0.29],
+    [1.71, 18.21, 14.3, 0.23],
+    [1.27, 16.83, 13.19, 0.02],
+  ])
+  for (const s of sides) {
+    stroke(3, [
+      [s * 13, 20, -7, 0.24],
+      [s * 17.89, 12, -5.43, 0.43],
+      [s * 18.26, 6.33, -7.83, 0.51],
+      [s * 21.84, 0.76, -10.13, 0.37],
+      [s * 22.48, -3.61, -12.44, 0.13],
+      [s * 24.96, -5.84, -13.3, 0.012],
+    ])
+  }
   g.rim = 1
 }

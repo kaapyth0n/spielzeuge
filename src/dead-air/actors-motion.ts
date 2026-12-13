@@ -1,5 +1,7 @@
 import { Euler, Quaternion, Vector3, type Group, type Bone } from 'three'
 import { setLids, type Features, type HandJoints } from './actors-expression'
+import { strandMotion } from './hair-dynamics'
+import { lookout, spring } from './actors-attention'
 import { performer, type ActorPerformance } from './actors-performance'
 import type { Gesture } from './actors'
 import { GroundFoot } from './stride-plant'
@@ -73,21 +75,6 @@ function reach(limb: Limb, target: GroundFoot, pelvis: Bone, local: Vector3, inv
     .multiply(knee.quaternion)
     .invert()
     .multiply(target.goal)
-}
-
-// A continuously damped follow-through without a frame-rate dependent force.
-// Same form for gaze, the end of the ponytail and the free tab on the belt.
-function spring(k: number) {
-  let x = 0,
-    v = 0
-  return (goal: number, dt: number, snap: boolean) => {
-    const f = Math.exp(-k * dt)
-    const err = x - goal,
-      a = v + k * err
-    x = snap ? goal : goal + (err + dt * a) * f
-    v = snap ? 0 : (v - dt * k * a) * f
-    return x
-  }
 }
 
 const localGaits: Partial<Record<number, Partial<typeof neutralGait>>> = {
@@ -233,6 +220,7 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
   const style = neighbour !== undefined ? residentStride(neighbour) : r.face ? gaits[id] : undefined
   const rest = style && neighbour === undefined ? restPose(r, id) : undefined
   let platform: ActorMotion['support']
+  let listening = 0
   let quiet = 0,
     pivotYaw = 0,
     previousHeight = 91
@@ -246,6 +234,8 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
     neighbour !== undefined ? Math.sin(neighbour * 2.47 + 0.93) : id === 0 ? 1 : id === 2 ? -1 : Math.sin(id * 1.78)
   const soles = wide ? 20 : 18.3
 
+  const comb = strandMotion(r, id, neighbour)
+  const watch = lookout(neighbour === undefined ? id : 17 + neighbour)
   let stage: ReturnType<typeof performer> | undefined
   let performing = false,
     stageTime = 0,
@@ -298,6 +288,10 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
     const down = !!landing?.first
     if (reset || down) for (const foot of feet) foot.clear()
     quiet = active || landing || reset ? 0 : quiet + dt
+    // Someone entering the personal space gets a brief acknowledgement.
+    // The wrist rises after the eyeline and relaxes even if they stay here.
+    listening = !action && pose === 'listen' ? (reset ? 0 : listening) + dt : 0
+    const greet = smooth(0.12, 0.67, listening) * (1 - smooth(1.97 + 0.19 * neutral, 2.77 + 0.19 * neutral, listening))
     if (down) phase = landing!.lead === 1 ? 0 : 0.5
     const loadIn = landing?.progress ?? 1
     const compression = smooth(0, 0.41, loadIn) * (1 - smooth(0.41, 1, loadIn))
@@ -352,9 +346,13 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       // or a deliberate world-space eye landmark from the two-shot camera.
       const level = action && (input.look.y ?? 0) < pos.y + 0.48 ? 1.662 : input.look.y ?? 1.62
       height = clip(Math.atan2(eyeLevel - level, range), -0.5, 0.55) * focus
-    } else {
-      interest = (1 - travel) * (0.044 * sway + 0.17 * Math.sin(now * 0.53 + id) ** 9)
-      height = 0.035 * Math.sin(now * 0.7)
+    }
+    const attention = action
+      ? undefined
+      : watch(dt, reset, !!input.look, interest, height, walk && !overridden && !landing ? 1 - travel : 0, bigTurn)
+    if (attention) {
+      interest = attention.yaw
+      height = attention.pitch
     }
     const turn = gaze(
       interest * (ride ? 0.49 : 1 - 0.42 * run) + rotation * 0.049 - clip(pivotYaw * 0.21, -0.26, 0.26),
@@ -362,12 +360,19 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       reset
     )
     const tilt = elevation(height, dt, reset)
-    const glance = clip(interest - turn, -0.066, 0.066) + Math.sin(now * 3.8 + id) * 0.006
-    pupils.rotation.y = glance
-    pupils.rotation.x = clip(height - tilt, -0.03, 0.03)
-    const blink = (now + (neighbour === undefined ? id * 0.44 : neighbour * 1.937) + 19.7) % 5.86
-    const dist = Math.min(Math.abs(blink - 1.68), Math.abs(blink - 4.91))
-    setLids(eyes, r.face, 0.026 + 0.974 * smooth(0.009, 0.081, dist), 0.032 * Math.sin(now * 4.3))
+    const check = attention && input.look ? (attention.accent * 0.011 + attention.notice * 0.014) * neutral : 0
+    pupils.rotation.y = clip(0.55 * (interest - turn) + check, -0.057, 0.057)
+    pupils.rotation.x = clip(0.53 * (height - tilt), -0.032, 0.032)
+    if (attention) {
+      const wake = attention.notice
+      const open = attention.open * (1 + 0.074 * wake - 0.056 * attention.accent - 0.068 * sprint)
+      setLids(eyes, r.face, open, -0.038 * attention.accent + 0.021 * wake)
+      if (r.face) {
+        const lift = 0.48 * wake - 0.16 * attention.accent
+        r.face.brows[0].position.y = 17.42 + lift
+        r.face.brows[1].position.y = 17.42 + 0.63 * lift
+      }
+    }
 
     // Cinematic moves overwrite every chain. Keep the oscillator clocks
     // running, release old anchors, and avoid solving each limb twice.
@@ -401,10 +406,10 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
         pelvis.position.z = mix(incoming.p.z, pelvis.position.z, transfer)
         pelvis.quaternion.slerp(incoming.q, 1 - transfer)
       }
-      const gesture = pose === 'talk' ? Math.sin(now * 5.7) * 4 : 0
+      const gesture = !action && pose === 'talk' ? 3.2 * (attention?.accent ?? 0) : 0
       const pitch =
         mix(
-          1.7 + breath * 0.9 + (pose === 'talk' ? 3 : 0),
+          1.7 + breath * 0.9 + (!action && pose === 'talk' ? 3 : 0),
           4.9 + run * 8 + sprint * 7.3 + double * 1.5 + shape.forward * (0.52 + 0.48 * run),
           travel
         ) +
@@ -415,7 +420,7 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       const roll = mix(-2.08 * neutral, 2.1 * Math.sin(theta - 0.16), travel) - side * shape.lean
       chest.rotation.set(pitch * d, (bodyTwist - hipYaw) * d, (roll - hipRoll) * d, 'YXZ')
       head.rotation.set(
-        (-pitch * 0.85 - 0.8 + gesture + breath * 0.6 + (pose === 'listen' ? 7 : 0)) * d + tilt,
+        (-pitch * 0.85 - 0.8 + gesture + breath * 0.6 + 7 * greet) * d + tilt,
         -bodyTwist * d * 0.84 + turn,
         (-roll * 0.71 - side * 0.39 + 1.45 * sway) * d,
         'YXZ'
@@ -503,9 +508,9 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
             shape.open +
             compression * (16 - run * 9))
         const yawArm = -s * mix(6.7, 5 + 7 * run, load)
-        const gesturing = ((pose === 'talk' || pose === 'listen') && s > 0) || (pose === 'hail' && s < 0)
+        const gesturing = !action && (((pose === 'talk' || pose === 'listen') && s > 0) || (pose === 'hail' && s < 0))
         const hand = greeting[i]
-        const extent = hand.amount(gesturing ? 1 : 0, dt, reset)
+        const extent = hand.amount(gesturing ? (pose === 'listen' ? greet : 1) : 0, dt, reset)
         if (pose === 'listen' && s > 0) {
           // Leave space for the standing collar. Carry the elbow forward
           // and keep the open hand outside the front of the jacket.
@@ -565,12 +570,18 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       (-9 + flick * 0.53) * d
     )
     if (action) stage!.play(action, dt, reset)
+    comb(dt, reset || !!action?.reduced)
   }
   // Arcade poses can be sampled directly, without a live motion object.
   // A cut back to one must also release the previous speaking expression.
   function exit() {
     rest?.clear()
-    if (!performing) return
+    comb(0, true)
+    if (!performing) {
+      // A passer-by may have raised a brow before the arcade pose sampler.
+      if (r.face) for (const brow of r.face.brows) brow.position.y = 17.42
+      return
+    }
     stage?.clear()
     performing = false
     previous = -Infinity

@@ -1,3 +1,4 @@
+import { rigHair } from './hair-dynamics'
 import { rider, workSleeve } from './port-riders'
 import { residentHead, residentTones, stature } from './actors-neighbours'
 import { hairdo } from './actors-salon'
@@ -149,6 +150,7 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
     return { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle }
   })
 
+  if (!street && face && (look === undefined ? id !== 1 : look !== 0 && look !== 19)) rigHair(joint, head, locks, ends)
   head.name = 'Gaze'
   const body = { root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs, face }
   pelvis.updateMatrixWorld(true)

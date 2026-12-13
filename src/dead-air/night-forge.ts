@@ -140,7 +140,7 @@ export class Forge {
 
 export function interiorLight(time: { value: number }) {
   return new T.ShaderMaterial({
-    uniforms: { time },
+    uniforms: { time, raking: { value: new T.Vector3() } },
     side: T.DoubleSide,
     vertexShader: `
     attribute vec4 pigment;
@@ -154,6 +154,7 @@ export function interiorLight(time: { value: number }) {
     }`,
     fragmentShader: `
     uniform float time;
+    uniform vec3 raking;
     varying vec4 paint;
     varying vec3 normalW,world;
     void main() {
@@ -180,6 +181,9 @@ export function interiorLight(time: { value: number }) {
       surface+=highlight*(.16+1.92*metal)+window*(.061*edge+metal*metalBand*(c+vec3(.15))*(.64+.24*washer));
       surface+=edge*metal*vec3(.29,.181,.14);
       if(paint.a>1.5) surface=c*(paint.a-1.);
+      vec2 offset=world.xz-raking.xy;
+      float falloff=exp(-.027*dot(offset,offset));
+      surface+=raking.z*falloff*vec3(1.,.75,.29)*(.096+c*.57+metal*.21)*(.83+.17*n.y);
       gl_FragColor=vec4(surface,1.);
       #include <colorspace_fragment>
     }`,

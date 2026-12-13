@@ -1,3 +1,6 @@
+import { thread } from './hair-contour'
+import { flowing } from './hair-dynamics'
+import { fibre } from './hair-lustre'
 import type { Bone } from 'three'
 import { Pattern, black, ink, pearl, sides, silver, steel, tau, type V } from './actors-mesh'
 import { brush, front, hermite, moon } from './hair-cut'
@@ -8,7 +11,7 @@ const { sin, cos, max, PI } = Math
 // one continuous shell into that knot, then lay the ridges on its surface.
 export function sol(g: Pattern, hair: Bone) {
   const paint = brush(g, moon, hair)
-  const [line, shade, tone, light, flash] = moon
+  const [, shade, tone, light] = moon
   g.rim = 0.83
   function stroke(a: number, v: number, pad: number): V {
     const x = sin(a),
@@ -36,15 +39,25 @@ export function sol(g: Pattern, hair: Bone) {
       const lift = 0.11 + 0.06 * h + (0.21 + 0.08 * k) * h * sin(u * PI)
       return stroke(theta(u, v), v, lift + offset)
     }
-    g.patch(i % 5 ? tone : light, 5, 12, point)
-    g.patch(i % 5 === 0 ? line : shade, 1, 7, (u, v) => point(u * 0.055 + 0.02, 0.09 + v * 0.78, 0.054))
-    g.patch(light, 1, 7, (u, v) => point(0.33 + (u - 0.46) * 0.26 * sin(v * PI), v * 0.72 + 0.04, 0.121))
-    g.patch(flash, 1, 4, (u, v) => point(0.47 + (u - 0.56) * 0.21 * sin(v * PI), v * 0.21 + 0.21 + 0.045 * k, 0.137))
-    if (i % 3 === 0) {
-      g.patch(i % 4 ? light : shade, 1, 5, (u, v) => {
-        const q = a + sin(v * 2.6) * 0.18
-        return stroke(q + 0.09 * (u - 0.5) * sin(v * PI), v * 0.29, 0.21 + sin(v * 2.34) * 0.37)
-      })
+    g.patch(i % 5 ? tone : light, 5, 16, point, undefined, fibre(i, 0))
+    // Twisted baby hairs soften the drawn-up nape and temples.
+    for (const s of [-1, 1]) {
+      g.patch(
+        s < 0 ? shade : i % 3 ? tone : light,
+        1,
+        13,
+        (u, v) => {
+          const lift = 0.56 * sin(PI * v) ** 0.6
+          const t = v * (0.46 + 0.33 * k * s)
+          const x = 0.5 + s * (0.21 + 0.23 * sin(4 * t + k)) + (u - 0.5) * 0.11 * lift
+          const [px, py, pz] = point(x, t, lift * (0.63 + 0.23 * k))
+          const f = (1 - v) ** 4
+          const d = 0.77 + 0.34 * k
+          return [px + 0.58 * s * f, py - f * d * (0.81 - 0.54 * cos(a)), pz - 0.24 * f]
+        },
+        undefined,
+        fibre(43 + s * i)
+      )
     }
   }
   // A side part leaves room for the reflected signal above her visor.
@@ -167,16 +180,10 @@ export function sol(g: Pattern, hair: Bone) {
       f - i
     )
   }
-  const head = hair.parent as Bone,
-    ends = hair.children[0] as Bone
   const tied = (t: number): [Bone, number][] => {
-    const w = 0.48 * t * t * (3 - 2 * t)
+    const w = 0.56 * t * t * (3 - 2 * t)
     const tip = w * max(0, t - 0.41) * 0.94
-    return [
-      [head, 1 - w],
-      [hair, w - tip],
-      [ends, tip],
-    ]
+    return flowing(hair, w, tip, 0.86)
   }
   const tuft = (a: number, t: number, pad: number): V => {
     const dx = along(t + 0.021, 0) - along(t - 0.021, 0),
@@ -203,23 +210,8 @@ export function sol(g: Pattern, hair: Bone) {
       return tuft(a, t, pinch * (0.29 + (0.81 + 0.24 * l) * sin(PI * u)) + 0.61 * k * t + pad)
     }
     const bind = (_: number, v: number) => tied(v * length)
-    g.patch(i % 3 ? tone : light, 5, 28, point, bind)
-    g.patch(shade, 2, 28, (u, v) => point(u, v, -0.94 * sin(PI * u)), bind)
-    g.patch(shade, 1, 18, (u, v) => point(0.14 + u * 0.094 * sin(PI * v), v, 0.083), bind)
-    g.patch(
-      flash,
-      1,
-      9,
-      (u, v) => point(0.33 + (u - 0.5) * 0.24 * sin(v * PI), 0.23 + v * 0.39, 0.068),
-      (_, v) => tied((0.23 + 0.39 * v) * length)
-    )
-    g.patch(
-      i % 3 ? light : shade,
-      1,
-      8,
-      (u, v) => point(0.69 + (u - 0.5) * 0.17 * sin(v * PI), 0.41 + v * 0.36, 0.074),
-      (_, v) => tied((0.41 + 0.36 * v) * length)
-    )
+    g.patch(i % 3 ? tone : light, 5, 28, point, bind, fibre(i + 27, 1))
+    g.patch(shade, 2, 28, (u, v) => point(u, v, -0.94 * sin(PI * u)), bind, fibre(i + 27, 2))
   }
   for (let i = 0; i < 4; i++) {
     const u = i * 0.52
@@ -238,6 +230,61 @@ export function sol(g: Pattern, hair: Bone) {
       0.44,
       0.92
     )
+  }
+  const silhouette = thread(g, hair, moon)
+  for (const s of [-1, 1]) {
+    const n: V = [s * 0.5, 0, -0.8]
+    silhouette(
+      2,
+      [
+        [s * 7, 22, -11, 0.14],
+        [s * 11.54, 16, -9.43, 0.57],
+        [s * 10.79, 11, -8.67, 0.43],
+        [s * 9.34, 6.41, -9.81, 0.18],
+        [s * 10.94, 3.54, -8.62, 0.01],
+      ],
+      n
+    )
+    silhouette(
+      1,
+      [
+        [s * 9, 19, -9, 0.19],
+        [s * 12.33, 14.63, -8.47, 0.24],
+        [s * 11.71, 9.37, -7.2, 0.23],
+        [s * 10.1, 7.44, -7.7, 0.12],
+        [s * 10.17, 4.52, -8.67, 0.01],
+      ],
+      n
+    )
+  }
+  // Two silver loops escape the steel tie. Their tails follow the mass
+  // of the ponytail behind Sol's shoulder.
+  for (const s of sides) {
+    const t = s * 1.41
+    silhouette(s < 0 ? 3 : 2, [
+      [-4.41, 32.11, -9.68, 0.22],
+      [-8.23, 40.46 + t, -9.41, 0.31],
+      [-16.41, 41.71 + t, -10.65, 0.27],
+      [-24.68, 34.41 + t, -12.4, 0.26],
+      [-30.54, 27.41 + t, -16.34, 0.19],
+      [-31.37, 19.73 + t, -19.42, 0.15],
+      [-28.68, 14.41 + t, -20.47, 0.015],
+    ])
+    silhouette(s < 0 ? 1 : 3, [
+      [-22, 18, -14.03, 0.19],
+      [-21.54 + t, 12.44, -13.73, 0.43],
+      [-24.38 + t, 4.28, -17.01, 0.36],
+      [-24.16 + t, -7.34, -19.88, 0.27],
+      [-20.78 + t, -18.42, -24.19, 0.17],
+      [-17.91 + t, -29.3, -25.34, 0.02],
+    ])
+    silhouette(3, [
+      [s * 9.41, 24.1, 6.3, 0.29],
+      [s * 12.77, 21.41, 6.73, 0.31],
+      [s * 13.47, 17.81, 6.08, 0.14],
+      [s * 12.31, 14.03, 5.73, 0.08],
+      [s * 12.44, 11.26, 6.61, 0.011],
+    ])
   }
   g.rim = 1.48
   const cuff: V[] = [

@@ -1,3 +1,4 @@
+import { delivery } from './delivery'
 import { type PerspectiveCamera, type Scene } from 'three'
 import { createResident, type createActor, type ActorMood } from './actors'
 import { type Point, clamp, dist, turn, lineOfSight, sites } from './port'
@@ -39,6 +40,7 @@ function partner(
   reduced: boolean
 ) {
   const { elapsed, duration, text, mood, dt } = take
+  const voice = delivery.take(text, elapsed, duration)
   const speaking = !!take.human === human
   a.root.rotation.set(0, Math.atan2(target.x - a.root.position.x, target.z - a.root.position.z), 0)
   a.animate('idle', time * 60, {
@@ -49,9 +51,10 @@ function partner(
       reduced,
       elapsed,
       duration,
-      role: speaking ? (elapsed < duration ? 'speak' : 'wait') : 'listen',
+      ...voice,
+      role: speaking ? (voice.speech < duration ? 'speak' : 'wait') : 'listen',
       mood: speaking ? mood : response[mood],
-      text: speaking ? text : '',
+      text,
     },
   })
   // Open the shoulders slightly towards the common side of the line, while

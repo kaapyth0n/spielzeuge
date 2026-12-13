@@ -74,6 +74,25 @@ function sun(g: Paint) {
     g.lineTo(x + 0.34, y - 0.09)
     g.stroke()
   }
+  // A low spit of sand in the foreground bears the two runners' tracks.
+  const shore = g.createLinearGradient(4, 10, 3, 14.4)
+  shore.addColorStop(0, '#e39166')
+  shore.addColorStop(1, '#763347')
+  g.beginPath()
+  g.moveTo(0.76, 9.71)
+  g.bezierCurveTo(9.56, 10.05, 7.36, 11.02, 6.65, 11.66)
+  g.bezierCurveTo(6.39, 12.41, 7.85, 13.43, 9.39, 14.45)
+  g.lineTo(0.76, 14.45)
+  g.closePath()
+  g.fillStyle = shore
+  g.fill()
+  g.save()
+  g.clip()
+  for (let i = 0; i < 230; i++) {
+    g.fillStyle = i % 3 ? '#3c234233' : '#ffd48955'
+    g.fillRect(0.76 + 9 * rnd(), 9.96 + 4.4 * rnd(), 0.06 + rnd() * 0.1, 0.057)
+  }
+  g.restore()
   g.fillStyle = '#472133'
   g.font = 'italic 1.1px Georgia'
   g.fillText('07 • 08   19:45', 1.04, 16.75)
@@ -491,4 +510,5 @@ export function keepsake(scene: T.Scene, material: T.Material, id: number) {
   parcel.userData.material = material
   ;[vega, ruslan, kira, sol, grom, nika][id](parcel, g)
   g.mount(parcel, material)
+  return parcel
 }

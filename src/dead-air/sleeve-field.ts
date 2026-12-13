@@ -1,3 +1,4 @@
+import { underGlass } from './sleeve-details'
 import { tape, save } from './profile'
 import { contacts } from './story'
 import { ticketSong, ticketTitle, takes } from './ticket-audio'
@@ -77,7 +78,7 @@ export function helpCrew(g: Tide) {
   if (id < 0) return
   if (call(g, s)) {
     save()
-    g.inform({ message: greeting[id], fx: 'boost' })
+    g.inform({ message: underGlass[id]?.[s.scenes[id].memory - 1]?.radio ?? greeting[id], fx: 'boost' })
   } else {
     fx('select')
     const n = waitTime(g, s)

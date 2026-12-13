@@ -33,7 +33,13 @@ export class ToySpeech {
     synth.speak(priming)
   }
 
-  speak(word: string, lang: Lang, volume = 1, speaking?: (active: boolean) => void): void {
+  speak(
+    word: string,
+    lang: Lang,
+    volume = 1,
+    speaking?: (active: boolean) => void,
+    timing?: (event: 'start' | 'boundary' | 'end' | 'error', charIndex: number) => void
+  ): void {
     if (!this.ready) return
     const generation = ++this.generation
     const utterance = this.makeUtterance(word, lang)
@@ -47,6 +53,15 @@ export class ToySpeech {
       })
       utterance.addEventListener('end', ended)
       utterance.addEventListener('error', ended)
+    }
+    if (timing) {
+      // Only the active utterance can animate a character. A late error on a
+      // cancelled voice must not close the mouth on the replacement line.
+      for (const kind of ['start', 'boundary', 'end', 'error'] as const) {
+        utterance.addEventListener(kind, (event) => {
+          if (generation === this.generation) timing(kind, (event as SpeechSynthesisEvent).charIndex || 0)
+        })
+      }
     }
     this.hold(utterance)
 

@@ -98,6 +98,10 @@ Pick **Car 07** on the title screen, on the city map or under Crew. The window s
 - In the illustrated meetings, play a short request on the synth or pay 50 ₡ for a gift. Listen to the example or display the steps. Friendship and romance have different replies. Breaking a promise affects support in the archive until you make amends.
 - After finding the three mice with Ginger, ask Ruslan about ticket 43 in Car 07. Restore the three parts of the trip in sequence. Pick an arrangement for the street player. You can return to it later.
 
+### In the lamplight
+
+Open any unbroken friendship in Car 07 or visit a window seat on the first night. Choose **In the lamplight**. Drag across the table or use the slider or left and right arrows to catch a reflection. Pick the detail to hear its story. Look again for the second one. Switching off the light starts a shared pause. You can turn it back on at any point. Nika asks for eight seconds. An interrupted pause keeps the previous memory. The last story you shared changes the partner's next radio reply when called with Y, even after reloading. The ability, bond and ending stay yours to choose.
+
 ### Garage, cinema and equipment
 
 Explore the garage and the cinema in either order. Both have a physical prop puzzle, an installation you can preview before fixing its state, and a red phone. Compare the records for seat B14. Dial digits persist when moving between phones. Revisit after the call for the aftermath.
@@ -186,6 +190,7 @@ Set music, effects and speech individually. The speaker still cuts all three. St
 
 - `npm run test:dead-air-signals` covers the radio log, the three favours, boarding, the eight-beat desk, ticket 43 and friendship or romance across screens. Run with `ENGINE=webkit` for the other browser.
 
+- `npm run test:dead-air-performance` checks word timing, silent playback, arm speed, dialogue cuts, eyelids, gaze, hair motion and Car 07 memories in three languages. Use `BASE_URL` to run interface checks on an existing build and `ENGINE=webkit` for WebKit.
 - `npm run test:dead-air-cast` checks mesh bindings, seam continuity, expression, locomotion, recovery from old water checkpoints, photo exports and the map fallback. Use `ENGINE=webkit WK=1` for both browser checks and `node scripts/dead-air-stride.mjs --stress` for 20 frame rates.
 - After changing the cast, run `node scripts/dead-air-actors.mjs`, `node scripts/dead-air-ring-bake.mjs --write` and `node scripts/dead-air-broadcast.mjs --write`. The last one needs Chrome or Chromium, FFmpeg with libx264 and cwebp. It records five silent scenes using the same port and rescue drivers as the tests.
 - `npm run test:dead-air-midnight` checks the three AI controllers with human input replay, late counter-passes, simultaneous finishes, all three routes, the three personal upgrades, the garage trophy, scoreboard, save and mobile controls. Run `node scripts/dead-air-weather.mjs` for road captures and `node scripts/dead-air-wheelhouse.mjs` for camera and mirror checks. Add `REDUCED=1` to check camera stability.

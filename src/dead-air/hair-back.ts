@@ -1,3 +1,5 @@
+import { flowing } from './hair-dynamics'
+import { fibre } from './hair-lustre'
 import type { Bone } from 'three'
 import { Pattern, type V } from './actors-mesh'
 import { hermite, type Inks } from './hair-cut'
@@ -77,9 +79,7 @@ export function fall(g: Pattern, hair: Bone, inks: Inks, id: number) {
   const cut = id === 2 ? bob : id === 7 ? grey : id === 8 ? curtain : id === 9 ? crop : shag
   const short = cut === bob || cut === crop,
     rough = cut === grey
-  const head = hair.parent as Bone,
-    ends = hair.children[0] as Bone
-  const [line, shade, tone, light, flash] = inks
+  const [line, shade, tone, light] = inks
   const angle = cut === crop ? 1.54 : short ? 1.38 : rough ? 1.45 : 1.55
   function section(t: number) {
     const y = clip(t) * (cut.length - 1)
@@ -111,13 +111,9 @@ export function fall(g: Pattern, hair: Bone, inks: Inks, id: number) {
     ]
   }
   function weights(t: number): [Bone, number][] {
-    const total = smooth((t - 0.16) / 0.84) * (short ? 0.29 : rough ? 0.34 : 0.42)
-    const tip = total * smooth((t - 0.56) / 0.44) * 0.37
-    return [
-      [head, 1 - total],
-      [hair, total - tip],
-      [ends, tip],
-    ]
+    const total = smooth((t - 0.16) / 0.84) * (short ? 0.37 : rough ? 0.38 : 0.52)
+    const tip = total * smooth((t - 0.56) / 0.44) * 0.61
+    return flowing(hair, total, tip)
   }
   const baseEnd = short ? 0.84 : 0.837
   g.patch(
@@ -157,8 +153,8 @@ export function fall(g: Pattern, hair: Bone, inks: Inks, id: number) {
   function leaf(i: number, n: number, upper: boolean) {
     const f = i / n,
       a = 2 * angle * (f - 0.5)
-    const k = sin(i * 4.29 + 1.34),
-      tilt = cos(i * 13.61 + 1.23)
+    const k = sin(i * 4.29 + 1.34 + id * 0.53),
+      tilt = cos(i * 13.61 + 1.23 - id * 0.4)
     const start = upper ? 0.047 + 0.07 * abs(k) : 0
     const stop = upper ? (rough ? 0.63 : short ? 0.83 : cut === curtain ? 0.77 : 0.71) + 0.089 * k : 0.936 + 0.064 * k
     const rows = upper ? 18 : 24
@@ -174,7 +170,7 @@ export function fall(g: Pattern, hair: Bone, inks: Inks, id: number) {
       const aa = a + q * width + shift + tip * k * (upper ? 0.16 : 0.054)
       const ridge = sin(PI * u) ** 0.65
       const roll = upper ? 1.07 + 1.22 * curve : 0.42 + 0.64 * curve
-      const depth = roll + ridge * curve * (upper ? 1.62 : 1.24) - 0.41 * q * q
+      const depth = roll + (1 - 0.98 * tip) * (ridge * curve * (upper ? 1.62 : 1.24) - 0.41 * q * q)
       const curl = tip * (upper ? (short ? -0.41 : cut === curtain ? 0.31 : 1.51) : 0.31)
       return surface(aa, t, depth + curl + pad)
     }
@@ -191,31 +187,71 @@ export function fall(g: Pattern, hair: Bone, inks: Inks, id: number) {
         ? shade
         : tone
     const bind = (_: number, v: number) => weights(path(v))
-    g.patch(ink, 5, rows, point, bind)
-    g.patch(shade, 2, rows, (u, v) => point(u, v, -0.94 * sin(PI * u)), bind)
-    function stroke(c: number, l: number, r: number, begin: number, end: number, broken = false) {
-      const seconds = (v: number) => (begin + v * (end - begin)) / rows
+    g.patch(ink, 5, rows, point, bind, fibre(i + (upper ? 45 : 0), 1))
+    g.patch(shade, 2, rows, (u, v) => point(u, v, -0.94 * sin(PI * u) * (1 - v ** 9)), bind, fibre(i, 2))
+    for (let j = 0; j < (upper || !(i % 2) ? 2 : 1); j++) {
+      const side = (j ? 1 : -1) * Math.sign(k)
+      const rise = upper ? 0.53 + 0.41 * k : 0.87 + 0.32 * tilt
+      const length = j ? 0.87 : 1
+      const start = j ? 0.13 : 0.24
+      const follow = (v: number) => start + (length - start) * v
       g.patch(
-        c,
-        1,
-        end - begin,
+        j ? shade : upper && i % 3 === 1 && cut !== curtain ? light : ink,
+        j ? 1 : 2,
+        rows - 4,
         (u, v) => {
-          const k = sin(v * PI) ** 0.62 * (broken ? 0.89 + 0.14 * cos(v * 21.43 + i) : 1)
-          const offset = (l + r) * 0.5 + (r - l) * (u - 0.5) * k
-          return point(offset, seconds(v), 0.094)
+          const crest = sin(PI * v) ** 0.61
+          const arc = crest * (rise + 0.299 * sin(8 * v + tilt)) + 0.29 * v * v
+          const w = (j ? 0.04 : 0.076) * crest
+          const at = 0.5 + side * (0.21 + 0.168 * sin(v * 4.41 + 4.27 * k)) + w * (u - 0.5)
+          const [x, y, z] = point(at, follow(v), arc - 0.6 * (1 - v) ** 3)
+          const twist = side * (0.84 + 0.82 * k + 0.14 * tilt) * v * v
+          return [x + cos(a) * twist, y - v * v * (0.59 + 0.87 * tilt), z + sin(a) * twist]
         },
-        (_, v) => bind(0, seconds(v))
+        (_, v) => bind(0, follow(v)),
+        fibre(i + 27 + j * 7)
       )
-    }
-    stroke(line, 0.024, 0.094, 2, rows)
-    if (upper || i % 3) stroke(ink === tone ? shade : line, 0.65, 0.73, 3, rows - 1)
-    const j = upper ? 6 + ((i + 1) % 3) : 14 + (i % 3)
-    if ((upper && i % 3) || (!upper && i % 2)) {
-      stroke(light, 0.22, 0.52, j - 1, j + 3, true)
-      stroke(flash, 0.33, 0.41, j, j + 2, true)
-      stroke(light, 0.51, 0.63, j + 1, j + 4, true)
     }
   }
   for (let i = 0; i <= 11; i++) leaf(i, 11, false)
   for (let i = 0; i <= 8; i++) leaf(i, 8, true)
+  if (rough) return
+  // Deliberately break up the reflective band on the crown. Each
+  // fine line rolls across two underlying locks and hangs in space at
+  // the nape, staying attached as the character changes direction.
+  const strokes =
+    cut === shag
+      ? [-1.42, -0.8, -0.25, 0.25, 0.68, 1.08, 1.31]
+      : cut === bob
+      ? [-1.35, -1.03, -0.57, 0.14, 0.53, 0.9, 1.18]
+      : [-1.31, -0.74, -0.32, 0.42, 0.89, 1.2]
+  for (const [i, center] of strokes.entries()) {
+    const k = sin(i * 4.44 + id * 1.89)
+    const sign = center > 0 ? 1 : -1
+    const start = 0.077 + 0.124 * Math.abs(k)
+    const stop = (cut === curtain ? 0.68 : short ? 0.89 : 0.78) + 0.09 * k
+    const trail = (v: number) => start + (stop - start) * v
+    for (const n of [0, 1]) {
+      const seed = i * 4.42 + id + 68.54 * n
+      const col = n ? (i % 2 ? tone : shade) : i % 3 === 0 ? light : tone
+      g.patch(
+        col,
+        n ? 1 : 2,
+        18,
+        (u, v) => {
+          const crest = sin(PI * v) ** 0.78
+          const bow = sign * (0.063 * k + 0.11 * sin(v * 8 + k + 0.41 * i))
+          const taper = crest * (1 - v * 0.33)
+          const lift = (4.39 + 0.72 * k - 0.84 * n) * crest + 0.94 * v
+          const w = (n ? 0.0095 : 0.0165) * (2 * u - 1) * taper
+          const x = center + bow + w + 0.041 * n * sign * sin(PI * v * 2) + sign * 0.12 * v * v
+          const [px, py, pz] = surface(x, trail(v), lift + (u === 0.5 ? 0.22 * taper : 0) - 1.44 * (1 - v) ** 4)
+          const drift = (2.18 + 0.91 * k) * v ** 3 * sign
+          return [px + cos(center) * drift, py - 0.87 * v * v, pz + sin(center) * drift]
+        },
+        (_, v) => weights(trail(v)),
+        fibre(seed)
+      )
+    }
+  }
 }

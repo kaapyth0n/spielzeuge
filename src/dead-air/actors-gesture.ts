@@ -104,7 +104,7 @@ const minmax = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, h
 const ease = (x: number) => x * x * (3 - 2 * x)
 const mix = (x: number, y: number, t: number) => x + (y - x) * t
 
-export function gestureRig(limb: Limb, wide: boolean) {
+export function gestureRig(limb: Limb, wide: boolean, dialogue = false) {
   const { s, shoulder, elbow, wrist, fingers, hand } = limb
   const destination = new Vector3(),
     pole = new Vector3()
@@ -122,6 +122,8 @@ export function gestureRig(limb: Limb, wide: boolean) {
   const previous = new Quaternion(),
     previousWrist = new Quaternion()
   const axis = new Vector3(1, 0, 0)
+  let active: GestureName | undefined,
+    rate = 0
   let amount = 0,
     bend = 0,
     curl = 0,
@@ -130,7 +132,8 @@ export function gestureRig(limb: Limb, wide: boolean) {
     handWeight = 0
 
   function clear() {
-    amount = bend = curl = splay = index = handWeight = 0
+    active = undefined
+    rate = amount = bend = curl = splay = index = handWeight = 0
     if (!hand) return
     hand.thumb.rotation.set(0, 0, 0)
     for (const d of hand.digits) {
@@ -150,8 +153,17 @@ export function gestureRig(limb: Limb, wide: boolean) {
     snap: boolean
   ) {
     if (!hand) return
+    // A reply can interrupt the raised hand at any point in its arc.
+    // Finish lowering it with the original elbow pole before aiming at the
+    // next key pose, instead of swinging through the chest in one frame.
+    if (!dialogue || !active || amount < 0.012 || snap) active = name
+    const leaving = active !== name
+    const t = leaving ? 0 : minmax(strength, 0, 1)
+    if (leaving) {
+      name = active
+      gesture = dx = dy = dz = 0
+    }
     const pose: Shape = shapes[name]
-    const t = minmax(strength, 0, 1)
     const w = wide ? 1.12 : 1
     const up = 28,
       fore = 23.2
@@ -200,7 +212,18 @@ export function gestureRig(limb: Limb, wide: boolean) {
       previousWrist.slerp(wristQ, jointBlend)
       bend = mix(bend, elbowAngle, bodyBlend)
     }
-    amount = mix(amount, t, bodyBlend)
+    // Headset and salute travel furthest. Keep both reach and recovery
+    // bounded when a cue is skipped or a word boundary jumps forward.
+    const top = name === 'headset' ? 2.08 : 2.61
+    if (!dialogue) amount = mix(amount, t, bodyBlend)
+    else if (snap) {
+      amount = t
+      rate = 0
+    } else if (dt > 0) {
+      const target = minmax(((t - amount) * bodyBlend) / dt, -top, top)
+      rate += minmax(target - rate, -25 * dt, 25 * dt)
+      amount = minmax(amount + rate * dt, 0, 1)
+    }
     handWeight = mix(handWeight, amount, jointBlend)
     shoulder.quaternion.slerp(previous, amount)
     elbow.rotation.x = mix(elbow.rotation.x, bend, amount)

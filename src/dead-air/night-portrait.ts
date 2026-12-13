@@ -1,3 +1,4 @@
+import { hairLighting, hairVertex } from './hair-lustre'
 import { illustration, gazeFragment, gazeVertex } from './actors-gaze'
 import * as T from 'three'
 import { penumbra, type KeyShadow } from './night-shadow'
@@ -12,6 +13,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
     #include <common>
     #include <skinning_pars_vertex>
     ${gazeVertex}
+    ${hairVertex}
     varying vec2 vPatch;
     attribute vec4 pigment;
     varying vec4 paint;
@@ -22,9 +24,10 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       #include <skinnormal_vertex>
       #include <begin_vertex>
       #include <skinning_vertex>
+      vPatch=aim(transformed,uv,pigment.a,boneMatX,boneMatY);
+      brushDirection(vPatch,mat3(modelMatrix)*mat3(skinMatrix));
       world=(modelMatrix*vec4(transformed,1.)).xyz;
       normalW=mat3(modelMatrix)*objectNormal;
-      vPatch=aim(uv,boneMatX,boneMatY);
       paint=pigment;
       bindPoint=position;
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -34,6 +37,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
     varying vec3 normalW,world,bindPoint;
     ${gazeFragment}
       ${illustration}
+      ${hairLighting}
     varying vec2 vPatch;
     uniform float time,tender;
     ${penumbra}
@@ -114,6 +118,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       color+=fiber*blue*((.017+.051*line)*smoothstep(.51,.91,n.x));
       if(r>1.3)color+=.19*c+gold*spec*.61+blue*pow(side,7.)*.14;
       color=unvarnish(color,c,bindPoint,n,facing,spot,r,vPatch);
+      if(vPatch.x>1.5)color=hairSurface(c,vPatch,n,lamp,eye,rim,vec3(1.13,.862,.831),occ);
       color*=.68+.29*smoothstep(-1.,34.,world.y);
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>

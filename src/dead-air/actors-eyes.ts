@@ -7,13 +7,13 @@ import type { Portrait } from './actors-sculpt'
 // inner and outer canthus, centre height, tilt, upper and lower arc,
 // iris radius and tone, brow root, weight and lift at the arch.
 const eyes: Record<number, number[]> = {
-  0: [2.01, 8.72, 14.23, 1.12, 0.77, 0.71, 1.11, 0x35587d, 15.13, 0.77, 1.86],
-  1: [1.8, 8.63, 14.18, 1.21, 0.42, 0.49, 0.93, 0x382334, 14.12, 1.44, 2.35],
-  2: [2.1, 8.69, 14.29, 1.12, 0.84, 0.69, 1.23, 0x983554, 15.84, 0.49, 1.37],
-  6: [2.11, 8.64, 14.39, 0.51, 0.65, 0.52, 1.09, 0x507be7, 15.99, 0.63, 1.41],
-  7: [2.01, 8.65, 14.32, 0.67, 0.47, 0.47, 0.82, 0xd19c6e, 14.87, 1.81, 1.88],
-  8: [2.18, 8.56, 14.32, 0.82, 0.824, 0.57, 1.194, 0x753f56, 15.46, 0.68, 1.64],
-  9: [2.27, 8.31, 14.41, 0.63, 1.16, 0.83, 1.28, 0x398a8c, 16.28, 0.6, 1.17],
+  0: [2.1, 8.74, 14.26, 0.85, 1.143, 0.931, 1.363, 0x247bb1, 16.56, 0.649, 1.392],
+  1: [2.08, 8.27, 14.23, 0.84, 0.739, 0.636, 1.034, 0xa65528, 15.51, 1.301, 1.69],
+  2: [2.03, 8.68, 14.28, 1.315, 1.087, 0.873, 1.371, 0xb1256f, 16.31, 0.56, 1.593],
+  6: [2.21, 8.58, 14.42, 0.435, 0.91, 0.77, 1.178, 0x4c79e9, 16.37, 0.57, 1.29],
+  7: [2.22, 8.43, 14.28, 0.436, 0.649, 0.63, 0.948, 0xb87e38, 15.76, 1.59, 1.73],
+  8: [2.24, 8.42, 14.23, 0.705, 1.21, 0.967, 1.393, 0x9e4460, 16.28, 0.68, 1.74],
+  9: [2.28, 8.43, 14.29, 0.34, 1.249, 1.008, 1.391, 0x338887, 16.31, 0.56, 1.26],
 }
 
 export function paintEyes(
@@ -46,100 +46,128 @@ export function paintEyes(
     const span = b - a
     const x = (t: number) => a + t * span
     const v = (t: number) => cy + (t - 0.5) * angle
-    const high = (t: number) => v(t) + top * (1 - Math.pow(Math.abs(2 * t - 1), man ? 2.75 : 2.33)) * (0.84 + 0.28 * t)
-    const low = (t: number) => v(t) - bottom * (1 - Math.pow(Math.abs(2 * t - 1), 2.71)) * (1.17 - 0.33 * t)
+    const high = (t: number) => v(t) + top * (1 - Math.pow(Math.abs(2 * t - 1), man ? 2.51 : 2.17)) * (0.915 + 0.17 * t)
+    const low = (t: number) => v(t) - bottom * (1 - Math.pow(Math.abs(2 * t - 1), 2.243)) * (1.092 - 0.184 * t)
     const z = (t: number, h: number) => {
       const k = x(t)
       if (visor) return glassZ(k) + 0.19
-      const arch = 0.17 + 0.27 * 4 * t * (1 - t)
-      return Math.max(profile(k, h) + 0.078, profile(k, cy) + arch, profile(k, 14) + 0.13, profile(k, 13.7) + 0.05)
+      const arch = 0.093 + 0.269 * 4 * t * (1 - t)
+      return Math.max(profile(k, h) + 0.067, profile(k, cy) + arch, profile(k, 14) + 0.11, profile(k, 13.53) + 0.032)
     }
     const pt = (t: number, y: number, d = 0): V => [s * x(t), y, z(t, y) + d]
-    const bnd = (t: number, v: number) => pt(t, high(t) + (low(t) - high(t)) * v, 0.126 - 0.106 * (v * 2 - 1) ** 2)
+    const bnd = (t: number, v: number) => pt(t, high(t) + (low(t) - high(t)) * v, 0.093 - 0.073 * (v * 2 - 1) ** 2)
     g.rim = 0.024
-    g.eye(iris, lid, pupil, head, bnd, s * x(man ? 0.493 : 0.484), cy + (man ? 0.37 : 0.36), r)
-    // Tight dark edge of the upper eyelid, then a soft shaded crease.
+    g.eye(iris, lid, pupil, head, bnd, s * x(man ? 0.49 : 0.477), cy + (man ? 0.13 : 0.156), r)
+    // Every ribbon keeps a narrow ink margin on the *closed* curve too.
+    // The wing tapers into the corners and carries its short lashes down
+    // with the lid, instead of cross-fading to a separate fixed line.
     const band = (
       tone: number,
       start: number,
       end: number,
       path: (t: number) => number,
       width: (t: number) => number,
-      d = 0.19
+      offset: (t: number, q: number) => number,
+      d = 0.159
     ) => {
-      g.patch(tone, 18, 1, (u, q) => {
-        const t = start + u * (end - start)
-        return pt(t, path(t) + width(t) * (1 - q), d)
-      })
+      const t = (u: number) => start + u * (end - start)
+      g.patch(
+        tone,
+        end - start < 0.31 ? 7 : 22,
+        1,
+        (u, q) => pt(t(u), path(t(u)) + width(t(u)) * (1 - q), d),
+        undefined,
+        (u, q) => [-1, offset(t(u), q)]
+      )
     }
-    const strength = man ? 0.39 : visor ? 0.46 : 0.59
-    const radius = (t: number) => 0.12 + 0.89 * Math.pow(Math.sin(Math.max(0, Math.min(1, t)) * Math.PI * 0.83), 0.73)
+    const strength = man ? 0.294 : visor ? 0.379 : id === 2 ? 0.544 : 0.489
+    const radius = (t: number) => Math.pow(Math.max(0, Math.sin(Math.max(0, Math.min(1, t)) * Math.PI * 0.874)), 0.74)
+    const close = (t: number, q: number) => (strength * 0.845 * radius(t) + 0.043) * (0.82 - q)
+    const wing = (t: number) => Math.max(0, t - 0.86)
     band(
-      visor ? 0x2d3660 : man ? 0x753735 : 0xb95565,
-      0.02,
-      1.054,
-      (t) => high(t) - 0.065,
-      (t) => (strength + 0.52) * radius(t),
-      0.11
+      visor ? 0x49477d : man ? 0x88473f : id === 9 ? 0xad5652 : id === 2 ? 0xa14061 : 0xb3485c,
+      0.026,
+      1.005,
+      (t) => high(t) - 0.05,
+      (t) => (strength + (man ? 0.31 : 0.37)) * radius(t),
+      (t, q) => close(t, q) + 0.226 * radius(t) * (1 - q),
+      0.09
     )
     band(
       liner,
-      -0.034,
-      1.01,
-      (t) => high(t) - 0.083,
-      (t) => strength * radius(t) + 0.112
+      -0.018,
+      1.076,
+      (t) => high(Math.min(1, t)) - 0.081 + 0.67 * wing(t),
+      (t) => (strength * radius(t) + 0.083) * (t > 1 ? (1.076 - t) / 0.076 : 1),
+      close,
+      0.168
     )
     band(
-      man ? 0x39212c : 0x642539,
-      0.015,
-      0.98,
-      (t) => low(t) - 0.128,
-      (t) => 0.047 + 0.15 * Math.sin(t * 2.85) ** 2
-    )
-    band(
-      liner,
-      0.615,
-      1.054,
-      (t) => low(t) - 0.217,
-      (t) => 0.24 * Math.sin((t - 0.615) * 3.93)
+      man ? 0x461e2b : 0x803046,
+      0.012,
+      1.016,
+      (t) => low(t) - 0.121,
+      (t) => 0.053 + 0.114 * Math.sin(t * 2.85) ** 2,
+      (t, q) => radius(t) * (-0.077 - 0.044 * q),
+      0.131
     )
     band(
       liner,
-      0,
-      0.226,
-      (t) => low(t) - 0.141,
-      (t) => 0.19 * (1 - t / 0.226)
+      0.658,
+      1.024,
+      (t) => low(t) - 0.142,
+      (t) => 0.193 * Math.sin((t - 0.658) * 4.34),
+      (t, q) => -0.067 * radius(t) - 0.041 * q,
+      0.174
+    )
+    band(
+      liner,
+      -0.012,
+      0.21,
+      (t) => low(t) - 0.143,
+      (t) => 0.197 * (1 - t / 0.21),
+      (_, q) => -0.067 * q,
+      0.174
     )
     if (!man) {
-      for (let i = 0; i < 3; i++) {
-        const t = 0.969 - i * 0.077
-        g.panel(
-          liner,
-          pt(t, high(t) - 0.12, 0.19),
-          pt(t + 0.069, high(t) - 0.21, 0.17),
-          pt(1.195 - i * 0.057, v(1) + 0.67 + 0.27 * i, 0.12),
-          pt(t - 0.108, high(t) + 0.28, 0.17)
-        )
+      const offset = visor ? 0.83 : id === 9 ? 0.91 : 1
+      for (let j = 0; j < 4; j++) {
+        const start = 0.952 - j * 0.065
+        const base = high(start)
+        const height = v(1) + (0.57 + j * 0.302) * offset
+        const length = (0.244 - j * 0.021) * offset
+        const wing = (u: number, v: number) => {
+          const w = (1 - u) * (0.122 - 0.018 * j)
+          const t = start + length * u - w * v
+          const y =
+            base + (height - base) * u + (1 - u) * (0.086 + 0.34 * v) + 0.31 * Math.sin(Math.PI * u) * (0.61 + v * 0.39)
+          return pt(t, y, 0.197 + u * 0.092)
+        }
+        g.patch(liner, 6, 1, wing, undefined, (u, q) => [-1, (0.075 + q * 0.187) * (1 - u) + u * (0.21 - j * 0.104)])
       }
       band(
-        visor ? 0x8284c1 : 0xffddbe,
-        0.24,
-        0.63,
-        (t) => low(t) - 0.347,
-        (t) => 0.104 * Math.sin(((t - 0.24) * Math.PI) / 0.39),
-        0.104
+        visor ? 0xc6dbef : 0xffdfcb,
+        0.197,
+        0.628,
+        (t) => low(t) - 0.213,
+        (t) => 0.112 * Math.sin(((t - 0.197) * Math.PI) / 0.431),
+        (t, q) => close(t, q) * 0.04,
+        0.103
       )
-      for (let i = 0; i < 2; i++) {
-        const t = 0.79 + 0.087 * i
-        g.panel(liner, pt(t, low(t), 0.2), pt(t + 0.11, low(t) - 0.37, 0.17), pt(t + 0.038, low(t) + 0.05, 0.17))
+      for (let i = 0; i < 3; i++) {
+        const t = 0.744 + 0.078 * i
+        g.patch(
+          liner,
+          4,
+          1,
+          (u, q) => pt(t + u * 0.087 + 0.041 * q * (1 - u), low(t) - u * (0.395 + 0.028 * i) - 0.021, 0.18),
+          undefined,
+          (u, q) => [-1, -0.081 - u * 0.126 - 0.043 * q]
+        )
       }
     }
-    g.at(f.lashes, head)
-    g.patch(liner, 18, 1, (u, q) => {
-      const t = u * 1.04
-      return pt(t, 13.87 + Math.sin(Math.PI * t) * (-0.48 + 0.38 * q) + angle * (t - 0.5), 0.26)
-    })
     g.at(head)
+
     const trace = (
       color: number,
       start: number,
@@ -155,13 +183,13 @@ export function paintEyes(
         return [s * k, h, visor ? glassZ(k) + 0.23 : profile(k, h) + d]
       })
     }
-    trace(shadow, 0.01, 0.95, (t) => high(t) + 0.73 + 0.41 * Math.sin(3 * t), man ? 0.24 : 0.144)
+    trace(shadow, 0.01, 0.95, (t) => high(t) + 0.67 + 0.361 * Math.sin(3 * t), man ? 0.171 : 0.111)
     trace(
       visor ? 0x383375 : man ? 0x68362d : 0xb45b57,
       0.22,
       1.072,
       (t) => low(t) - 0.63 - 0.23 * t,
-      man ? 0.218 : 0.126
+      man ? 0.169 : 0.096
     )
     if (man) {
       trace(shadow, -0.014, 0.8, (t) => low(t) - 1.21, 0.126)
@@ -170,10 +198,13 @@ export function paintEyes(
     const ix = s < 0 ? 0 : 1
     g.at(f.brows[ix], head)
     const pencil = (u: number, q: number, d: number): V => {
-      const k = (man ? 0.61 : 1.04) + (man ? 9.47 : 8.88) * u
-      const bend = lift * (u / 0.79) ** 1.11
-      const outer = lift * (1 - 0.41 * ((u - 0.79) / 0.32) ** 1.39)
-      const y = root + (u > 0.79 ? outer : bend) + weight * (0.5 - q) * Math.pow(Math.sin(Math.PI * u), 0.47)
+      const k = (man ? 0.959 : 1.29) + (man ? 9.134 : 8.67) * u
+      const bend = lift * Math.sin((u / 0.79) * 1.493) ** (man ? 1.23 : 1.682)
+      const outer = lift * (1 - 0.421 * ((u - 0.79) / 0.211) ** 1.19)
+      const y =
+        root +
+        (u > 0.79 ? outer : bend) +
+        weight * (0.5 - q) * Math.pow(Math.sin(Math.PI * u), 0.411) * (1.29 - 0.64 * u)
       const deep = visor ? glassZ(k) : Math.max(profile(k, y), profile(k, y - 0.83), profile(k, y + 0.63))
       return [s * k, y, deep + d]
     }
@@ -186,7 +217,7 @@ export function paintEyes(
           custom?.brow ?? brow,
           pencil(t, 1, 0.26),
           pencil(t + 0.04, 0.68, 0.26),
-          pencil(t + 0.014, (id === 7 ? -0.25 : -0.09) - 0.17 * Math.sin(i * 1.67), 0.31)
+          pencil(t + 0.014, (id === 7 ? -0.07 : -0.014) - 0.089 * Math.sin(i * 1.67), 0.31)
         )
       }
     }

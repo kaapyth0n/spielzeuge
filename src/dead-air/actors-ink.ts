@@ -1,7 +1,7 @@
 import type { Bone } from 'three'
 import { Pattern, sides, type V } from './actors-mesh'
 import type { Features } from './actors-expression'
-import { limit, type Portrait } from './actors-sculpt'
+import { smooth, type Portrait } from './actors-sculpt'
 
 type Mark = [x: number, y: number, width: number]
 // Contour strokes follow the actual cheek and share its jaw weights, even
@@ -9,126 +9,96 @@ type Mark = [x: number, y: number, width: number]
 export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
   const { id, shape, point, man } = p
   const { tip, lip, bridge: n } = shape
-  const layer = (x: number, y: number, width: number = 1) => {
-    const w = limit((lip + 1.9 - y) / 4.21)
-    const strength = w * w * (3 - 2 * w) * Math.max(0, 1 - 0.0037 * x * x) * width
-    return [
-      [head, 1 - strength],
-      [f.jaw, strength],
-    ] as [Bone, number][]
-  }
-  const line = (color: number, marks: Mark[], side = 1, lift = 0.116) => {
-    for (let j = 1; j < marks.length; j++) {
-      const [a, b, c] = marks[j - 1],
-        [x, y, r] = marks[j]
-      const length = Math.hypot(x - a, y - b)
-      const edge = (u: number, v: number): V => {
-        const width = ((c + (r - c) * u) * (0.5 - v)) / Math.max(0.001, length)
-        const xx = side * (a + (x - a) * u + (y - b) * width)
-        const yy = b + (y - b) * u - (x - a) * width
-        return point(xx, yy, lift)
+  const line = (color: number, marks: Mark[], side = 1, lift = 0.106) => {
+    // Hermite strokes keep tangent, width and skin weights continuous at
+    // turns. A nine-point dragon tattoo used to have seven visible joins.
+    const n = marks.length - 1
+    let length = 0
+    for (let i = 1; i <= n; i++) length += Math.hypot(marks[i][0] - marks[i - 1][0], marks[i][1] - marks[i - 1][1])
+    const edge = (u: number, v: number): V => {
+      const i = Math.min(n - 1, Math.floor(u * n)),
+        k = u * n - i
+      const a = marks[i],
+        b = marks[i + 1],
+        c = marks[Math.max(0, i - 1)],
+        d = marks[Math.min(i + 2, n)]
+      const pen = (dim: number, derivative = false) => {
+        const dv = b[dim] - a[dim],
+          m = 0.5 * (b[dim] - c[dim]),
+          h = 0.5 * (d[dim] - a[dim])
+        if (derivative) return 6 * k * (1 - k) * dv + (1 - 4 * k + 3 * k * k) * m + (3 * k * k - 2 * k) * h
+        return a[dim] + k * k * (3 - 2 * k) * dv + k * (1 - k) * ((1 - k) * m - k * h)
       }
-      g.patch(color, Math.max(1, Math.ceil(length * 2.35)), 1, edge, (u, v) => {
-        const [x, y] = edge(u, v)
-        return layer(x, y)
-      })
+      const dx = pen(0, true),
+        dy = pen(1, true)
+      const width = ((0.5 - v) * Math.max(0, pen(2))) / Math.max(0.001, Math.hypot(dx, dy))
+      return point(side * (pen(0) + width * dy), pen(1) - width * dx, lift)
     }
+    const steps = Math.max(n, Math.ceil(length * (n === 1 ? 1.67 : 2.91)))
+    g.patch(color, steps, 1, edge, (u, v) => {
+      const [x, y, z] = edge(u, v)
+      return p.weights(head, f, x, y, z)
+    })
   }
-  const pen = man ? 0x351627 : 0x602332
-  const sepia = id === 6 ? 0x60232a : man ? 0x763935 : 0xb45544
+  const pen = man ? 0x48212a : 0x863b39
+  const sepia = id === 6 ? 0x793d39 : man ? 0x804038 : 0xb2755f
   const ivory = id === 6 ? 0xefaa78 : man ? 0xe7a070 : 0xffe6c6
   g.at(head)
   g.rim = 0.007
-  // The occluded side of the nose breaks at the high point. The near
-  // nostril ends in a dark comma. Keep a sliver of reflected light on it.
-  const mask = (y: number, l: number, r: number) => [y, l, r] as const
-  const edge = [
-    mask(15.41, 0.63, 0.64),
-    mask(13.81, 0.31, man ? 1.26 : 0.73),
-    mask(tip + 1.18, 0.27, man ? 2.16 : 1.13),
-    mask(tip + 0.08, 0.13, man ? 1.82 : 1.49),
-    mask(tip - 0.73, 0.04, man ? 1.43 : 0.94),
-    mask(tip - 1.11, 0, 0.03),
-  ]
-  for (let k = 1; k < edge.length; k++) {
-    const [y0, l0, r0] = edge[k - 1],
-      [y1, l1, r1] = edge[k]
-    g.patch(id === 6 ? 0x77362c : man ? 0x8e4732 : 0xc87862, 6, Math.ceil((y0 - y1) * 4), (u, v) => {
-      const h = y0 + v * (y1 - y0),
-        left = l0 + v * (l1 - l0),
-        right = r0 + v * (r1 - r0)
-      return point(left + u * (right - left), h, 0.07)
-    })
-  }
-  line(
-    man ? 0x652429 : 0x96403b,
-    [
-      [0.54, 15.77, 0],
-      [0.21, 13.62, 0.079],
-      [0.17, tip + 1.69, 0.048],
-      [0.19, tip + 0.32, 0],
-    ],
-    1,
-    0.115
-  )
+  // The key controls the large shadow plane. A broken bridge and two
+  // nostril accents are the only lines that stay put as the head turns.
   line(ivory, [
-    [-0.62, tip + 0.13, 0],
-    [-0.27, tip + 0.21, 0.16],
-    [0.09, tip + 0.21, 0.03],
+    [-0.44, tip + 0.46, 0],
+    [-0.34, tip + 0.94, man ? 0.061 : 0.105],
+    [-0.39, tip + 2.01, 0.029],
+    [-0.47, tip + 2.63, 0],
+  ])
+  line(man ? 0x7d3b31 : 0xad5949, [
+    [0.46, 14.61, 0],
+    [0.392, 13.43, man ? 0.121 : 0.036],
+    [0.632, tip + 0.949, 0],
   ])
   line(
     pen,
     [
-      [n * 0.96, tip - 0.42, 0],
-      [n * 0.62, tip - 0.58, 0.19],
-      [0.03, tip - 1.063, 0.093],
-      [-n * 0.26, tip - 0.78, 0],
+      [n * 0.879, tip - 0.693, 0],
+      [n * 0.573, tip - 0.78, man ? 0.179 : 0.101],
+      [0.187, tip - 1.071, man ? 0.213 : 0.09],
+      [-n * 0.26, tip - 0.86, 0],
     ],
     1,
-    0.173
+    0.122
   )
   if (!man) {
-    line(0x9e4b45, [
-      [-1.51, lip - 1.61, 0],
-      [-0.62, lip - 1.83, 0.4],
-      [0.66, lip - 1.82, 0.38],
-      [1.16, lip - 1.58, 0],
-    ])
-    line(0x793139, [
-      [-0.86, lip - 1.68, 0],
-      [-0.41, lip - 1.79, 0.154],
-      [0.78, lip - 1.71, 0],
-    ])
     for (const s of sides) {
       line(
-        0x8e3f43,
+        0xae4648,
         [
-          [5.47, 12.88, 0],
-          [7.48, 12.67, 0.074],
-          [9.69, 13.47, 0],
+          [8.22, 14.16, 0],
+          [8.733, 14.18, 0.086],
+          [9.117, 14.36, 0],
         ],
         s
       )
       line(
-        0xa74342,
+        id === 6 ? 0xe49872 : 0xffceac,
         [
-          [8.21, 14.53, 0],
-          [9.38, 14.86, 0.13],
-          [9.95, 15.26, 0],
-        ],
-        s
-      )
-      line(
-        0xffcca2,
-        [
-          [6.25, 11.98, 0],
-          [7.27, 12.16, 0.135],
-          [8.46, 12.18, 0],
+          [5.91, 12.027, 0],
+          [6.62, 12.064, 0.108],
+          [7.54, 12.198, 0],
         ],
         s
       )
     }
+    // A soft broken accent directly under the reflected edge of the lip.
+    line(id === 6 ? 0x733828 : 0xaf5d4b, [
+      [-0.908, lip - 1.32, 0],
+      [-0.273, lip - 1.464, 0.161],
+      [0.571, lip - 1.448, 0.095],
+      [1.235, lip - 1.289, 0],
+    ])
   }
+
   if (id === 0) g.gem(0x4f2130, point(-6.19, 11.42, 0.091), 0.156, 0.136, 0.096, 6)
   if (id === 6) {
     line(0x471323, [
@@ -158,7 +128,7 @@ export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
   if (id === 2 && !g.civilian) {
     // Ink dragon curling round the right cheekbone, with a second
     // negative-space turn and a gold inlay at the eye.
-    const dye = 0x392340
+    const dye = 0x35203c
     line(dye, [
       [4.81, 10.47, 0],
       [5.49, 11.24, 0.47],
@@ -207,133 +177,173 @@ export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
     g.gem(0xffb145, point(5.96, 11.36, 0.19), 0.16, 0.08, 0.113)
   }
   if (!man) return
+  const old = id === 7
   for (const s of sides) {
-    // Fold of the brow, glabellar crease and a broken plane below the eye.
+    // Rhythm of deep-set sockets and the brow bone. Leave the sides of
+    // the nose clear so a lifted eyebrow can actually soften the face.
+    line(
+      sepia,
+      [
+        [0.13, 14.51, 0],
+        [0.33, 15.389, 0.139],
+        [0.81, 16.22, 0.093],
+        [1.449, 16.904, 0],
+      ],
+      s
+    )
     line(
       pen,
       [
-        [0.21, 13.33, 0],
-        [0.58, 14.36, 0.18],
-        [0.43, 15.03, 0.22],
-        [0.81, 16.42, 0],
+        [0.67, 13.91, 0],
+        [1.022, 14.67, 0.119],
+        [1.323, 15.11, 0],
       ],
       s
     )
     line(
       sepia,
       [
-        [0.28, 15.19, 0],
-        [1.12, 15.83, 0.38],
-        [2.58, 17.92, 0],
-      ],
-      s
-    )
-    line(
-      pen,
-      [
-        [0.35, 16.93, 0],
-        [2.06, 17.48, 0.14],
-        [4.66, 19.11, 0],
-      ],
-      s
-    )
-    line(
-      pen,
-      [
-        [0.92, 13.19, 0],
-        [2.33, 13.56, 0.13],
-        [4.22, 12.29, 0],
-      ],
-      s
-    )
-    line(
-      pen,
-      [
-        [1.49, 13.96, 0.21],
-        [2.37, 13.05, 0.26],
-        [4.28, 12.11, 0.016],
-      ],
-      s
-    )
-    line(
-      pen,
-      [
-        [8.21, 12.59, 0],
-        [10.14, 13.01, 0.22],
-        [11.34, 13.89, 0],
+        [1.83, 13.074, 0],
+        [2.935, 12.447, 0.101],
+        [4.63, 12.113, 0],
       ],
       s
     )
     line(
       sepia,
       [
-        [6.32, 9.37, 0],
-        [8.94, 10.18, 0.59],
-        [10.42, 11.53, 0.44],
-        [11.8, 12.37, 0],
+        [7.321, 12.68, 0],
+        [8.59, 13.059, 0.121],
+        [9.857, 13.864, 0],
       ],
       s
     )
     line(
-      pen,
+      0x9a5142,
       [
-        [6.63, 9.65, 0],
-        [9.31, 10.47, 0.15],
-        [10.51, 11.72, 0],
+        [6.53, 9.21, 0],
+        [8.11, 10.06, 0.298],
+        [9.428, 11.036, 0.319],
+        [11.28, 12.67, 0],
       ],
       s
     )
     line(
-      pen,
+      0x662e2c,
       [
-        [9.46, 16.8, 0],
-        [10.24, 18.3, 0.28],
-        [10.21, 19.48, 0],
+        [7.12, 9.61, 0],
+        [9.16, 10.714, 0.144],
+        [10.47, 11.877, 0],
+      ],
+      s
+    )
+    line(
+      ivory,
+      [
+        [7.14, 10.101, 0],
+        [8.971, 11.053, 0.091],
+        [10.633, 12.302, 0],
       ],
       s
     )
     line(
       sepia,
       [
-        [2.05, tip - 0.21, 0.06],
-        [1.98, tip - 0.82, 0.27],
-        [0.56, tip - 1.43, 0.34],
-        [0.04, lip + 0.69, 0],
+        [8.364, 15.52, 0],
+        [9.27, 16.27, 0.125],
+        [10.62, 17.92, 0],
       ],
       s
     )
     line(
       pen,
       [
-        [1.66, tip + 0.06, 0],
-        [2.02, tip - 0.84, 0.18],
-        [0.12, tip - 1.57, 0.14],
+        [2.16, tip + 0.206, 0],
+        [2.135, tip - 0.545, 0.129],
+        [1.42, tip - 0.961, 0],
       ],
       s
     )
-    for (let j = 0; j < 7; j++) {
-      const x = 6.33 + j * 0.59,
-        y = 10.36 + Math.max(0, j - 3) * 0.51
+    line(
+      sepia,
+      [
+        [0.587, tip - 1.316, 0],
+        [0.341, lip + 1.31, 0.119],
+        [0.425, lip + 0.474, 0],
+      ],
+      s
+    )
+    if (old) {
       line(
-        sepia,
+        pen,
         [
-          [x, y, 0],
-          [x - 0.2, y - 0.63, 0.097],
-          [x - 0.27, y - 1.18, 0],
+          [0.745, 16.848, 0],
+          [1.434, 17.91, 0.176],
+          [3.479, 19.112, 0],
         ],
         s
       )
       line(
-        0x693631,
+        sepia,
         [
-          [j * 0.47 + 0.96, 17.13 + j * 0.29, 0.01],
-          [j * 0.49 + 1.16, 16.59 + j * 0.28, 0.14],
-          [1.55 + j * 0.53, 16.26 + j * 0.24, 0],
+          [1.64, 17.944, 0],
+          [3.167, 18.963, 0.154],
+          [5.87, 19.463, 0],
+        ],
+        s
+      )
+      line(
+        sepia,
+        [
+          [7.42, 12.08, 0],
+          [9.177, 12.692, 0.094],
+          [10.3, 13.374, 0],
+        ],
+        s
+      )
+      line(
+        0x72332f,
+        [
+          [8.219, 13.915, 0],
+          [9.064, 13.856, 0.107],
+          [10.32, 14.24, 0],
+        ],
+        s
+      )
+      line(
+        0x61292b,
+        [
+          [7.893, 14.483, 0],
+          [9.307, 14.748, 0.097],
+          [10.23, 15.35, 0],
+        ],
+        s
+      )
+      line(
+        0xbe694f,
+        [
+          [7.26, 13.315, 0],
+          [8.74, 13.585, 0.112],
+          [10.21, 13.332, 0],
+        ],
+        s
+      )
+    }
+    for (let j = 0; j < (old ? 7 : 4); j++) {
+      const x = 7.41 + j * 0.323,
+        y = 10.871 + Math.max(0, j - 2) * 0.31
+      line(
+        sepia,
+        [
+          [x, y, 0],
+          [x - 0.125, y - 0.422, 0.074],
+          [x - 0.283, y - 0.817, 0],
         ],
         s
       )
     }
   }
+
   if (id === 1 && !g.civilian) {
     line(0x77372f, [
       [10.1, 14.43, 0],
@@ -379,40 +389,44 @@ export function finishFace(g: Pattern, p: Portrait, head: Bone, f: Features) {
         0.19
       )
     }
-    line(0x5c302e, [
-      [-2.25, 2.77, 0],
-      [-1.53, 2.49, 0.62],
-      [1.42, 2.5, 0.57],
-      [2.13, 2.74, 0],
-    ])
-    line(
-      0x291822,
-      [
-        [-1.81, 2.66, 0],
-        [-1.24, 2.52, 0.38],
-        [0.94, 2.52, 0.39],
-        [1.85, 2.66, 0],
-      ],
-      1,
-      0.166
-    )
-    for (let i = 1; i <= 790; i++) {
-      const k = (i * 0.618033988749895) % 1
-      const x = (k - 0.5) * 22.5,
-        y = -2 + 11.79 * ((i * 0.41421356) % 1)
-      if (y > shape.chin + 0.27 && Math.abs(x) < p.section(y).w - 0.4) {
-        const side = Math.abs(x)
-        const stache = side < 4.64 && y > 5.47 - 0.064 * side * side && y < 6.56 - 0.049 * side * side
-        if (!stache && y > 0.1 + side * 0.82 && side < 9.3) continue
-        if (!stache && y > 2.73 && side < 4.76) continue
-        const len = 0.21 + 0.23 * Math.cos(i * 44) ** 2
-        const drift = x * 0.016 + 0.036 * Math.cos(i * 14)
-        line(i % 4 === 0 ? 0x955339 : i % 3 === 0 ? 0x431b2b : 0x673137, [
-          [x, y, 0.091],
-          [x - drift, y - len, 0.029],
-        ])
-      }
+    // Short, broken shadows follow different grain directions above the
+    // lip, below the chin and out along the two sides of the jaw. Scatter
+    // in the actual curved surface area to avoid vertical rows in profile.
+    const grain = (i: number) => 0.5 + 0.5 * Math.sin(i * 28.7957 + 1.321 * Math.sin(i * 7.1129))
+    const bristle = (x: number, y: number, d: number, h: number, b: number, i: number) => {
+      const color = i % 11 === 0 ? 0xb5704e : i % 4 === 0 ? 0x311626 : i % 3 === 0 ? 0x532239 : 0x6a3441
+      line(
+        color,
+        [
+          [x, y, b],
+          [x + d, y - h, 0.016],
+        ],
+        1,
+        0.074
+      )
     }
+    for (let i = 0; i < 1657; i++) {
+      const y = shape.chin + 0.361 + ((i * 0.3897711 + 0.0051 * grain(i)) % 1) * 11.8
+      const f = ((i * 0.618033988749895 + 0.0097 * grain(i + 21)) % 1) * 2 - 1
+      const x = Math.sin(1.48 * f) * (p.section(y).w - 0.144)
+      const k = Math.abs(x)
+      const z = grain(i * 3 + 33)
+      const threshold = 0.677 * k - 0.147 + 1.32 * smooth(7.87, 10.11, k) + z * 0.447
+      const soul = y < lip - 1.216 + 0.12 * z && k < 1.73 - 0.414 * Math.abs(y - 3.148)
+      if (!soul && y > threshold) continue
+      if (y > shape.chin + 0.5 && k > 2.91 && k < 4.75 && y > lip - 1.69) continue
+      if (z < 0.065) continue
+      const dx = (x * 0.0091 + (grain(i + 18) - 0.5) * 0.16) * (1 - 0.661 * smooth(7, 10.4, k))
+      const size = (0.11 + 0.227 * z) * (0.91 + 0.321 * smooth(7.741, 10.431, k))
+      bristle(x, y, dx, size, (0.054 + 0.069 * grain(i + 2)) * (1 - 0.41 * smooth(6, 10.4, k)), i)
+    }
+    for (const side of sides)
+      for (let i = 0; i < 44; i++) {
+        const t = ((i + grain(i)) * 0.619061) % 1
+        const x = 0.41 + t * 3.874
+        const y = lip + 1.31 + 0.264 * grain(i + 29) - 0.0481 * x * x
+        bristle(x * side, y, side * (0.04 + x * 0.041), 0.14 + 0.431 * grain(i + 11), 0.062 + 0.017 * grain(i + 13), i)
+      }
   } else if (!g.civilian) {
     line(0x763031, [
       [5.34, 22.12, 0],

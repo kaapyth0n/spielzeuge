@@ -23,7 +23,7 @@ function portrait(g: Pattern, id: number, b: Body) {
   const jewel = fabrics[id][3]
   const f = b.face!
   g.at(b.head)
-  detailHair(g, id)
+  detailHair(g, id, b.locks)
   for (const s of sides) {
     if (!man) {
       const j = id === 6 ? 1 : 0

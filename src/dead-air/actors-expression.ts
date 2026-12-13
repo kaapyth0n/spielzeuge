@@ -1,3 +1,4 @@
+import { fibre } from './hair-lustre'
 import type { Bone } from 'three'
 import { Pattern, ink, pearl, sides, silver, steel, type V } from './actors-mesh'
 
@@ -20,8 +21,8 @@ export function features(head: Bone, joint: Joint) {
 }
 export type Features = ReturnType<typeof features>
 
-// The lash line takes over as the eye patch closes. Apply the same offset
-// in the live rig, a sampled arcade pose and a held knockout.
+// Shared control for the open eye, the legacy shutter on masks and
+// the fully closed pose sampled for a held knockout.
 export function setLids(eyes: Bone, face: Features | undefined, open: number, drift = 0) {
   eyes.scale.y = Math.max(0.006, open)
   eyes.position.y = 14.4 + drift - (1 - open) * 0.53
@@ -45,10 +46,8 @@ export type HandJoints = ReturnType<typeof handJoints>
 // Grom's beard grows around the replacement jaw. The left side is
 // continuous, with flexible hair over the seam. The right hinge is exposed.
 export function whiskers(g: Pattern, f: Features, head: Bone) {
-  const grey = 0x837685,
-    shadow = 0x534659,
-    white = 0xbcb0ae,
-    steelBlue = 0x69667b
+  const shadow = 0x5b4b60,
+    steelBlue = 0x676581
   const grain = (i: number) => Math.sin(i * 183.52) * 0.5 + 0.5
   g.at(f.jaw, head)
   g.rim = 0.36
@@ -74,65 +73,125 @@ export function whiskers(g: Pattern, f: Features, head: Bone) {
     20,
     0.87
   )
-  // Fan the ends away from the mouth, following the lower jaw through speech.
-  for (let i = -16; i <= 15; i++) {
-    const s = i < 0 ? -1 : 1,
-      u = i / 16,
-      k = Math.abs(u),
-      a = u * 1.52
-    if (i > 10) continue
-    const x = 12.26 * Math.sin(a),
-      z = 5.1 + 9.02 * Math.cos(a)
-    const start = 5.19 + 5.9 * k * k + grain(91 + i) * 0.93
-    const end = -3.86 + 7.13 * k * k + 2.43 * grain(71 + i)
-    const wave = grain(i + 15) - 0.5
-    const dx = 0.62 + grain(87 + i) * 0.44
-    const tone = i % 4 === 0 ? shadow : i % 3 === 0 ? 0x8c7c84 : grey
-    const normal: V = [Math.sin(a), 0, Math.cos(a)]
-    const path: V[] = [
-      [x * 0.93, start + 0.24, z - 1.21],
-      [x, start - 0.85, z + 0.29],
-      [x + s * 1.12 * wave, start * 0.5 + end * 0.5 + 0.11, z + 1.02],
-      [x * 0.93 + 1.23 * wave, end + 1.35, z + 0.31],
-      [x * 0.82 + 2.55 * wave, end + 0.45, z - 0.5],
-    ]
-    g.line(tone, path, [dx * 0.67, dx * 1.26, dx * 1.39, dx * 0.83, 0.028], normal, 0.64, 5)
-    const mark: V[] = path.map(([xx, y, zz], j) => [
-      xx + normal[0] * (0.87 - Math.abs(2 - j) * 0.22),
-      y + 0.24,
-      zz + normal[2] * (0.86 - Math.abs(2 - j) * 0.25),
-    ])
-    g.line(i % 3 ? white : 0x432d3a, mark, [0.014, 0.048, 0.077, 0.037, 0.016], normal, 0.72, 3)
+  // Swept silver tufts share the fibre shader with the hairline. A
+  // continuous dark undercoat fills gaps through the turn of the jaw.
+  // Leave the starboard hinge and its amber fasteners exposed.
+  g.rim = 0.835
+  const ash = [0x9d8b8b, 0x816f80, 0xa8999c, 0x867784, 0x706374, 0xa2929d]
+  const coat = (index: number, tip: boolean, salt: number) => {
+    const a = index * 0.124
+    const k = Math.abs(a) / 1.828
+    const start = 5.108 + 6.597 * k ** 1.53 + grain(49 + index) * 0.451
+    const end = -4.379 + 6.022 * k * k + grain(29 + index) * 1.01
+    const bend = (grain(101 + index) - 0.5) * 0.161
+    const width = (tip ? 0.091 : 0.164) * (0.819 + 0.427 * grain(index + 16))
+    const offset = tip ? 0.051 : 0
+    const brush = (u: number, v: number): V => {
+      const w = u * 2 - 1,
+        arch = Math.sin(Math.PI * v)
+      const spread = width * (0.618 + 0.575 * arch) * (1 - v ** 4)
+      const swing = bend * v * v - 0.101 * Math.sin(v * 4.831 + salt * 6.28) * arch
+      const t = a + offset + w * spread + swing
+      const d = (tip ? 0.377 : 0) + (0.491 + 0.237 * arch) * (1 - w * w)
+      const x = Math.sin(t) * (12.104 + 0.863 * arch - 3.019 * v ** 3 + d)
+      const z = 4.681 + Math.cos(t) * (8.298 + 2.167 * arch + 0.193 * v ** 3 + d) - 0.175 * v ** 3
+      const y = start + (end - start) * v + (0.137 + 0.228 * arch) * w + tipOffset(v)
+      return [x, y, z]
+    }
+    const tipOffset = (v: number) => (tip ? 0.337 - 0.726 * v * v : 0)
+    g.patch(
+      ash[Math.abs(Math.round(salt * 31 + index)) % ash.length],
+      tip ? 3 : 6,
+      tip ? 7 : 10,
+      brush,
+      undefined,
+      fibre(index + salt, tip ? 0 : 2)
+    )
+  }
+  for (let i = -16; i <= 7; i++) {
+    coat(i, false, grain(56 + i))
+    if (i % 3 !== 0) coat(i, true, grain(i + 94))
   }
   for (const s of sides) {
-    g.at(head)
-    for (let i = 0; i < 8; i++) {
-      const u = i / 7,
-        x = s * (10.42 + 1.73 * u),
-        z = 6.9 - 4 * u
-      g.line(
-        i % 3 === 0 ? shadow : grey,
-        [
-          [x, 15.51 - 2.98 * grain(i + 91), z - 1.01],
-          [x + s * 0.21, 11.69, z],
-          [x + s * 0.57, 8.2, z + 1.46],
-          [x - s * 0.09, 6.43 + grain(i + 42), z + 1.91],
-        ],
-        [0.17, 0.71, 0.96, 0.04],
-        [s, 0, 0.49],
-        0.56,
-        5
+    for (let i = 0; i < 5; i++) {
+      const index = i / 4
+      const x = 10.402 + index * 2.401
+      const z = 6.66 - index * 4.18
+      const high = 16.67 - 1.931 * grain(71 + i)
+      const low = 4.847 + 1.449 * grain(43 + i) + (s > 0 ? 1.84 : 0)
+      g.patch(
+        ash[i],
+        5,
+        7,
+        (u, v) => {
+          const w = u * 2 - 1,
+            m = Math.sin(Math.PI * v)
+          const lift = 0.085 + 0.591 * (1 - w * w) + 0.433 * m
+          const flare = w * (0.73 + 0.37 * m) * (1 - v ** 4)
+          return [
+            s * (x + 0.47 * flare + lift - 0.23 * v),
+            high + (low - high) * v,
+            z - flare + 0.27 * lift + 1.515 * v,
+          ]
+        },
+        (_, v) => {
+          const jaw = 0.82 * v * v
+          return [
+            [head, 1 - jaw],
+            [f.jaw, jaw],
+          ]
+        },
+        fibre(i + 12)
       )
     }
   }
+  // The split moustache turns down at the commissures. Bind to the upper
+  // lip so the opening remains visible on a loud vowel.
+  g.at(f.upper, head)
+  const tone = [0x675460, 0x775f67, 0x8e7678, 0x8c7782, 0x655361, 0x99828a, 0x826a73, 0x856f75]
+  for (const s of sides)
+    for (let j = 0; j < 8; j++) {
+      const base = j / 7
+      g.patch(
+        tone[j],
+        5,
+        11,
+        (u, v) => {
+          const w = u * 2 - 1
+          const arc = Math.sin(v * Math.PI)
+          const h =
+            base + 0.192 * w * (0.734 + 0.31 * arc) * (1 - v ** 3) + 0.181 * arc * Math.sin(5.2 * base - 5.67 * v)
+          const reach = 6.446 + 0.88 * base + 0.376 * grain(14 + j)
+          const y =
+            6.977 +
+            1.517 * h +
+            0.374 * arc -
+            (4.141 - 0.7 * h) * v ** 2.891 -
+            0.751 * v * (1 - h) +
+            0.091 * Math.sin(6.31 * v + base * 2.76)
+          const x = s * (-0.063 + 0.117 * base + v * reach + 0.152 * arc - 0.014 * w)
+          const z =
+            14.61 +
+            0.102 * (1 - w * w) +
+            0.464 * Math.sin(Math.PI * h) +
+            0.537 * arc -
+            1.704 * v * v -
+            0.514 * h -
+            0.883 * h ** 3 * (1 - v)
+          return [x, y, z]
+        },
+        undefined,
+        fibre(91 + j + s, j % 2 ? 0 : 2)
+      )
+    }
   // Individually bevel the alloy plates at the exposed end. The fasteners
   // are seated in dark wells to make them read even in silhouette.
   g.at(f.jaw, head)
   g.rim = 0.81
   const rail: V[] = [
-    [4.19, -1.89, 12.42],
-    [7.25, -0.97, 11.49],
-    [9.1, 1.12, 10.36],
+    [4.19, -1.86, 13.04],
+    [7.37, -0.97, 11.95],
+    [9.389, 1.12, 10.49],
     [11.52, 4.03, 7.45],
     [12.35, 7.91, 4.32],
     [12.57, 10.82, 1.78],
@@ -142,7 +201,7 @@ export function whiskers(g: Pattern, f: Features, head: Bone) {
     const [x, y, z] = a,
       [u, v, t] = b
     const vector: V = [0.54, 0, 1]
-    const w0 = [w * 0.91, w, w * 0.93]
+    const w0 = [w * 0.968, w, w * 0.948]
     g.line(
       steelBlue,
       [
@@ -170,43 +229,28 @@ export function whiskers(g: Pattern, f: Features, head: Bone) {
     const pos: V = [(x + u) * 0.5 + 1.16, (y + v) * 0.5 - 0.2, (z + t) * 0.5 + 1.83]
     g.gem(ink, pos, 0.48, 0.51, 0.46, 6)
     g.gem(0xff9f58, [pos[0] + 0.14, pos[1] + 0.01, pos[2] + 0.32], 0.24, 0.23, 0.26, 6)
+    g.line(
+      ink,
+      [
+        [u + 0.39, v - 0.48, t + 0.31],
+        [u + 0.78, v - 0.07, t + 1.414],
+        [u + 0.491, v + 0.57, t + 1.718],
+      ],
+      [0.018, 0.091, 0.013],
+      vector,
+      0.93,
+      4
+    )
   }
   for (let i = 0; i < 4; i++) tile(rail[i], rail[i + 1], 1.61 - 0.036 * i)
-  g.at(f.upper, head)
-  g.rim = 0.18
-  for (const s of sides) {
-    for (let j = 0; j < 7; j++) {
-      const x = 0.21 * j,
-        y = 8.21 - 0.163 * j
-      g.line(
-        j % 2 ? shadow : grey,
-        [
-          [s * x, y, 13.43],
-          [s * (2.37 + 0.39 * x), y - 0.19, 14.33],
-          [s * (4.37 + 0.84 * x), y - 0.47 - 0.17 * j, 13.94 - 0.08 * j],
-          [s * (5.73 + x), y - 1.52 - j * 0.23, 12.73 - 0.11 * j],
-          [s * (7.21 + x), y - 3.23 - 0.29 * j, 11.41],
-        ],
-        [0.27, 0.61, 0.56, 0.45, 0.041],
-        [0, 0, 1],
-        0.81,
-        5
-      )
-      g.line(
-        j % 3 === 0 ? shadow : white,
-        [
-          [s * x, y + 0.29, 13.86],
-          [s * (2.39 + 0.32 * x), y - 0.06, 14.94],
-          [s * (4.37 + x), y - 0.3 - 0.17 * j, 14.53 - 0.08 * j],
-          [s * (6.22 + x), y - 2.23 - j * 0.24, 12.62 - 0.11 * j],
-        ],
-        [0.016, 0.071, 0.089, 0.028],
-        [0, 0, 1],
-        1,
-        3
-      )
-    }
-  }
+  // A circular hinge on the bone and its small brass insert. The softer
+  // bristles end on the other side of the visible gasket.
+  const hinge: V = [12.776, 8.294, 4.431]
+  g.gem(ink, hinge, 1.251, 1.897, 1.711, 10)
+  g.gem(steelBlue, [13.379, 8.294, 4.753], 1.118, 1.566, 1.418, 10)
+  g.gem(ink, [13.972, 8.294, 5.076], 0.722, 1.071, 0.951, 8)
+  g.gem(0xf3924d, [14.249, 8.294, 5.314], 0.549, 0.746, 0.628, 8)
+  g.gem(pearl, [14.542, 8.435, 5.654], 0.209, 0.309, 0.222, 6)
   g.at(head)
 }
 
@@ -225,15 +269,17 @@ export function shades(g: Pattern, id: number) {
         const y = 27.1 - v * 6.12 + u * 0.72 - 0.62 * v * Math.sin(Math.PI * u)
         return [s * x, y, 19.18 - 0.0395 * x * x - 0.48 * v + z]
       }
-      g.patch(0x731a42, 11, 8, (u, v) => pt(u, v))
-      g.patch(0x46142f, 11, 4, (u, v) => pt(u, v * 0.56, 0.04))
-      g.patch(0xe64969, 4, 1, (u, v) => pt(0.174 + v * 0.28 + u * 0.181, 0.03 + 0.63 * v, 0.15))
-      g.patch(0xff9f9e, 4, 1, (u, v) => pt(0.417 + v * 0.18 + u * 0.055, 0.08 + 0.47 * v, 0.2))
+      g.rim = 0.403
+      g.patch(0x541036, 16, 8, (u, v) => pt(u, v))
+      g.rim = 0.12
+      g.patch(0xaa294d, 6, 2, (u, v) => pt(0.143 + v * 0.28 + u * 0.061, 0.016 + 0.436 * v, 0.095))
+      g.patch(0xff9f9e, 5, 1, (u, v) => pt(0.307 + v * 0.241 + u * 0.036, 0.061 + 0.381 * v, 0.156))
       const loop: V[] = []
       for (let j = 0; j < 12; j++) loop.push(pt(j / 12, 0, 0.17))
       for (let j = 0; j < 8; j++) loop.push(pt(1, j / 8, 0.17))
       for (let j = 0; j < 12; j++) loop.push(pt(1 - j / 12, 1, 0.17))
       for (let j = 0; j <= 8; j++) loop.push(pt(0, 1 - j / 8, 0.17))
+      g.rim = 0.686
       g.line(ink, loop, 0.44)
       g.line(
         0xe1124a,
@@ -248,8 +294,25 @@ export function shades(g: Pattern, id: number) {
       const edge = (u: number) => 12.19 * u
       const upper = (u: number) => 18.79 - 0.39 * u * u
       const lower = (u: number) => 11.97 + 1.76 * (1 - u) ** 5 + 1.44 * u ** 6
-      g.patch(0x22397c, 12, 1, (u, v) => a(edge(u), upper(u) + (lower(u) - upper(u)) * v))
-      g.patch(0x162256, 12, 1, (u, v) => a(edge(u), upper(u) - (2.14 - 0.86 * u) * v, 0.056))
+      g.rim = 0.402
+      g.patch(0x0f2056, 20, 4, (u, v) => a(edge(u), upper(u) + (lower(u) - upper(u)) * v))
+      g.rim = 0.893
+      const blue = [s * 13.47, 17.392, 2.021] satisfies V
+      g.line(ink, [a(12.12, 18.43), blue, [s * 13.1, 14.61, 1.741]], [0.44, 0.731, 0.491])
+      g.gem(steel, [s * 13.572, 16.79, 1.977], 0.741, 1.041, 0.997, 7)
+      g.gem(silver, [s * 13.921, 16.88, 2.096], 0.524, 0.671, 0.691, 7)
+      g.rim = 1.327
+      g.gem(0x488eff, [s * 14.146, 16.782, 2.213], 0.513, 0.418, 0.442, 7)
+      g.line(
+        0x48ccf8,
+        [a(11.98, 15.816, 0.214), a(11.371, 15.697, 0.297), a(11.182, 15.356, 0.214)],
+        [0.087, 0.076, 0.013]
+      )
+      for (let j = 0; j < 3; j++) {
+        const x = 10.964 - j * 0.26
+        g.line(0x9de8fb, [a(x, 14.318, 0.118), a(x - 0.076, 14.273, 0.137)], 0.061)
+      }
+      g.rim = 0.651
       g.line(
         ink,
         [a(0, 18.75), a(5.71, 18.62), a(9, 18.31), a(12.1, 18.27), [s * 14.1, 17.72, 1]],
@@ -265,9 +328,6 @@ export function shades(g: Pattern, id: number) {
         [a(0, 13.69), a(2.4, 12.53), a(6, 11.89), a(9, 12.17), a(11.9, 13.39)],
         [0.18, 0.18, 0.22, 0.28, 0.36]
       )
-      g.line(0x75b8ff, [a(1.34, 18.05, 0.34), a(3.43, 16.98, 0.54), a(5.54, 16.38, 0.42)], [0.52, 0.41, 0.06])
-      g.line(0x68bbff, [a(8.7, 18.59, 0.43), a(10.3, 17.53, 0.61), a(11.7, 16.4, 0.51)], [0.53, 0.23, 0.06])
-      g.line(pearl, [a(6.88, 18.58, 0.29), a(8.42, 17.39, 0.31)], [0.25, 0.04])
       g.line(0x74e9ff, [a(6.9, 12.28, 0.25), a(8.7, 12.55, 0.29), a(11.5, 13.6, 0.24)], [0.08, 0.16, 0.03])
     }
   }
