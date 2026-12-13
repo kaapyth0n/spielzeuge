@@ -190,7 +190,7 @@ export function water(c: Ctx, t: number, offset: number) {
   }
 }
 
-function stadium(c: Ctx, t: number, crew: HTMLImageElement | null, hero: number, count: number) {
+function stadium(c: Ctx, t: number, crew: HTMLImageElement | null, hero: number, count: number, cheer: number) {
   // The waterfront arena carries a pirate feed on its suspended videowall.
   for (const x of [165, 470]) {
     box(c, dark, x, 0, 6, 104)
@@ -229,9 +229,10 @@ function stadium(c: Ctx, t: number, crew: HTMLImageElement | null, hero: number,
   for (let y = 85; y < 173; y += 3) box(c, '#07061b65', 143, y, 354, 1)
   for (let i = 0; i < 42; i++) {
     const x = i * 17 - 25
-    const y = 228 + ((i * 29) % 25) + Math.round(3 * Math.sin(t * 0.14 + i))
+    const y =
+      228 + ((i * 29) % 25) + Math.round(3 * Math.sin(t * 0.14 + i) - cheer * (8 + 5 * Math.sin(i * 0.68 + t * 0.27)))
     if (i % 3 === 0) {
-      const h = y - 14 + Math.round(7 * Math.sin(t * 0.21 + i))
+      const h = y - 14 - 10 * cheer + Math.round(7 * Math.sin(t * 0.21 + i))
       path(c, dark, x + 3, y + 21, x + 13, h, x + 20, h, x + 9, y + 33)
       box(c, dark, x + 12, h - 5, 8, 7)
       box(c, i % 2 ? rose : blue, x + 11, h + 2, 8, 2)
@@ -251,7 +252,7 @@ export function painter(mode: 'duel' | 'brawl' | 'jump', hero: number, count: nu
   if (docks) docks.src = mode === 'jump' ? '/dead-air/art/rail.webp' : '/dead-air/art/docks.webp'
   const crew = mode === 'duel' && typeof Image !== 'undefined' ? new Image() : null
   if (crew) crew.src = '/dead-air/art/crew.webp'
-  function skyline(c: Ctx, t: number, offset: number, wave = 0) {
+  function skyline(c: Ctx, t: number, offset: number, wave = 0, cheer = 0) {
     c.imageSmoothingEnabled = false
     const jump = mode === 'jump',
       duel = mode === 'duel'
@@ -269,7 +270,7 @@ export function painter(mode: 'duel' | 'brawl' | 'jump', hero: number, count: nu
         const px = i * spacing + (duel ? 37 : 30) - (Math.floor(offset * 0.56) % spacing)
         if (px > -360 && px < 669) crane(c, px, jump ? 334 : duel ? 273 : 221, col, t)
       }
-    if (duel) stadium(c, t, crew, hero, count)
+    if (duel) stadium(c, t, crew, hero, count, cheer)
     fade(c, 0, 83, '#0c061edb', '#12072c00')
     if (!jump) deck(c, duel ? 276 : 219, offset, col, t)
   }

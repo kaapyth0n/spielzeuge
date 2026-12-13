@@ -44,12 +44,38 @@ export function openRing(duel: boolean, preview: boolean) {
   function draw(c: CanvasRenderingContext2D, state: Turn) {
     if (lost || gl!.isContextLost()) return false
     const { elapsed, offset, wave, round, field, victor, transition } = state
-    stage.update(elapsed, wave, offset, round, state.alarm, victor ? 1 : Math.min(1, state.shake / 6))
-    players.update(field, elapsed, victor, transition)
-    const flare = state.stop > 0 ? Math.min(1, state.shake / 6) : 0
+    const focus = state.focus ?? 0
+    const starX = victor ? (victor.x - 320) / u : 0
+    const starZ = victor ? (victor.y - floor) / (u * sin) : 0
+    // Arc the dolly around the lead after impact. Keeping the winner in
+    // place avoids a second framing jump when the HUD leaves the picture.
+    const bearing = focus * (victor?.dir ?? 1) * (duel ? 0.107 : 0.062)
+    const dip = sin - focus * (duel ? 0.036 : 0.041)
+    const forward = Math.sqrt(1 - dip * dip)
+    const side = Math.sin(bearing)
+    const front = Math.cos(bearing)
+    const tx = starX * (1 - front) - starZ * side
+    const tz = starZ * (1 - front) + starX * side
+    const ty = (floor - 180) / (u * forward)
+    camera.position.set(tx + 17 * forward * side, ty + 17 * dip, tz + 17 * forward * front)
+    camera.lookAt(tx, ty, tz)
+    const boss = field.find((f) => f.id === 5)
+    const drop = boss && !boss.hp ? Math.max(0, boss.death - (boss.fall?.duration ?? 19)) : 0
+    stage.turbine.set(boss?.fury ? 1 : 0, drop)
+    stage.focus.set(starX, starZ, focus)
+    stage.update(
+      elapsed,
+      wave,
+      offset,
+      round,
+      state.alarm,
+      Math.max(state.audience ?? 0, Math.min(0.6, state.shake / 12))
+    )
+    players.update(field, elapsed, victor, transition, offset)
+    const flare = !state.reduced && state.stop > 0 ? Math.min(1, state.shake / 6) : 0
     key.intensity = 2.25 + flare * 0.74
     blue.intensity = 2.46 + flare * 0.7
-    back.intensity = 1.65 + 0.74 * Number(state.alarm > 0 && state.alarm % 21 < 11)
+    back.intensity = 1.65 + (state.reduced ? 0 : 0.74 * Number(state.alarm > 0 && state.alarm % 21 < 11))
     grade.expose(scene, camera, 0.46, flare * 0.19, preview)
     c.save()
     c.imageSmoothingEnabled = true

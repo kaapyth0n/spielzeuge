@@ -201,9 +201,9 @@ export function atSite(g: Tide, id: number) {
       )
       choices += desc(
         t(
-          'Батарея вернётся в конце пути. Держись рядом, прячься за углами. B оставит людей ждать.',
-          'Die Zelle bekommst du am Ziel zurück. Bleib nah und nutze Deckung. Mit B wartet die Gruppe.',
-          'Get your cell back on arrival. Stay close and use cover. B tells the group to wait.'
+          'Батарея вернётся в конце пути. Дроны ищут группы. За углом они потеряют след. B — ждать или следовать.',
+          'Du bekommst die Zelle am Ziel zurück. Drohnen suchen Gruppen. Geh um die Ecke, um sie abzuschütteln. B zum Warten oder Folgen.',
+          'Get your cell back on arrival. Drones track groups. Slip around a corner to lose them. B to wait or follow.'
         )
       )
     }
@@ -286,6 +286,14 @@ export function atSite(g: Tide, id: number) {
   }
   if (id === 8) option('mods', heroLabel() + ' / ' + t('Прокачка', 'Upgrades', 'Upgrades'), true)
   if (id === 9 && !busy) {
+    if (p.ending !== 2)
+      choices += desc(
+        t(
+          'Дроны ищут посылки. Если тебя заметили, сверни в переулок или дай импульс.',
+          'Drohnen suchen Pakete. Wenn sie dich entdecken, bieg in eine Gasse ab oder löse einen Puls aus.',
+          'Drones look for parcels. If spotted, turn into an alley or use a pulse.'
+        )
+      )
     if (p.best)
       choices += desc(t('Лучший запас времени', 'Bester Zeitpuffer', 'Best time left') + ' · ' + p.best + ' s')
     for (let j = 0; j < 3; j++)
@@ -410,9 +418,16 @@ export function briefing(g: Tide) {
  )}
  ${desc(
    t(
-     'Пробел — импульс. Ищи тайники в радиусе 24 м. Патрули слышат мотор. Подпусти их на 9 м и оглуши. Веди людей пешком, B — ждать или следовать.',
-     'Leertaste für Puls. Verstecke im Umkreis von 24 m finden. Patrouillen hören Motoren. Unter 9 m betäuben. Zu Fuß eskortieren, B zum Warten oder Folgen.',
-     'Space pulses. Detect caches within 24 m. Patrols hear engines. Stun them within 9 m. Escort on foot. B to wait or follow.'
+     'На прогулке патруль пропустит тебя. Дроны ищут группы, посылки и громкие сигналы FM. У дверей безопасно. Если тебя заметили, заверни за угол. Дрон проверит место, где потерял след.',
+     'Beim Spaziergang lässt dich die Patrouille in Ruhe. Drohnen suchen Gruppen, Pakete und laute Funksignale. An den Eingängen bist du sicher. Geh um die Ecke. Die Drohne sucht dort, wo sie dich zuletzt gesehen hat.',
+     'Patrols let pedestrians pass. Drones look for groups, packages and loud FM pings. Doorways are safe. Slip around a corner and the drone will search the last place it saw you.'
+   )
+ )}
+ ${desc(
+   t(
+     'Пробел — импульс. Ищи тайники в радиусе 24 м. Подпусти дрон на 9 м и оглуши или выбеги из красного круга. Веди людей пешком. Если отстанут на 9 м, начнут звать. B — ждать или следовать.',
+     'Leertaste für Puls. Verstecke im Umkreis von 24 m finden. Drohnen unter 9 m betäuben oder aus dem roten Kreis sprinten. Zu Fuß eskortieren. Ab 9 m Rückstand ruft die Gruppe. B zum Warten oder Folgen.',
+     'Space pulses. Detect caches within 24 m. Stun a drone within 9 m or sprint out of the red ring. Escort on foot. People call out if they fall 9 m behind. B to wait or follow.'
    )
  )}
  ${desc(

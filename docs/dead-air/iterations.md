@@ -102,6 +102,16 @@ One player could complete a rescue for three people while the others stood still
 
 **Recheck.** The UI test taps the painted items in image coordinates, including a false lead, checks the crop and decodes the final shot. The separate rooftop test starts at Orion and checks the sealed letter and return point. A live WebGL check counted six visible patrol elements before the collar, zero through its camera and six after returning. An exact last-frame win now survives a reload. The previous public build also finished a three-browser extraction and a relay with four passes, three avoided interruptions and matching totals in 59.5 seconds.
 
+## 11 · Three knocks
+
+**Review.** Each pass now opens with independent proposals and a review by Claude, Grok and Gemini, followed by a second look at the disputed ideas on an anonymous board with the chair. In the first pass, the boss could die and put the results over the screen on the same tick. The crane vanished from view and the pilot never saw what had happened to the passengers. After the first rescue the bus stop itself was dangerous. A brief grace period would have postponed the same problem.
+
+**Changes.** Both shoot-outs hold the decisive hit, break the machinery apart and give the people on the other end of the line time to answer. A different sequence releases the Warden's relay and returns the crane to service. Human opponents land and stay down. The street crowd, ring lights and audio react at contact. Falls have a separate set of poses for software rendering. A last shot can be kept on the results screen. The reason for a loss follows the attack that actually ended the run.
+
+Patrols now look for a group, a delivery or a radio source. One officer owns the pursuit and can lose the trail behind buildings. The approach, search and committed strike have distinct signals. Stationary stops are safe, including in a save with previous rescues. The solo change leaves the co-op rescue clock intact.
+
+**Recheck.** The same seeded shooter pilots score identically and see 144 more ticks before results, including a win at the timeout boundary. In three languages the crane stayed in the frame through 257 ticks, including a vertical phone. A market wall that hid the fighters in 118 of 119 samples no longer does so. At respawn points, 96 minutes of simulated standing across 24 start offsets per site previously produced 1,125 hits and 207 resets. Both counts fell to zero. A first escort without the pulse improved from 3 to 24 successes out of 24. A second escort with regrouping still took 58 hits over 24 trials. Using the pulse cut that to 12 and a jammer to one. These are scripted route comparisons.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

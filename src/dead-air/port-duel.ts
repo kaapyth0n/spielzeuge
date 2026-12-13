@@ -1,3 +1,4 @@
+import { relayMarks } from './port-strike-relay'
 import * as T from 'three'
 import { type ActionMotion, actionPose, createFighter, type createActor } from './actors'
 import { contact } from './port-light'
@@ -126,24 +127,28 @@ function sparks(scene: T.Scene) {
     let count = 0
     for (const e of g.events) {
       const slam = e.kind === 'slam'
+      const clatter = e.kind === 'clatter'
+      const final =
+        g.battle.outcome?.kind === 'win' && e.kind === 'hit' && g.p.clock - e.time <= g.battle.outcome.elapsed + 0.01
+      const duration = slam ? 0.66 : final ? 0.68 : 0.36
       const t = g.p.clock - e.time
       if (
         t < 0 ||
-        t > (slam ? 0.66 : 0.36) ||
-        !['hit', 'hurt', 'block', 'break', 'parry', 'slam', 'dodge'].includes(e.kind)
+        t > duration ||
+        !['hit', 'hurt', 'block', 'break', 'parry', 'slam', 'dodge', 'clatter'].includes(e.kind)
       )
         continue
-      const ratio = t / (slam ? 0.66 : 0.36),
+      const ratio = t / duration,
         factor = 1 - ratio
-      const cool = e.kind === 'parry' || e.kind === 'block' || e.kind === 'dodge'
-      const n = reduced ? 4 : slam ? 55 : cool ? 13 : 19
+      const cool = clatter || e.kind === 'parry' || e.kind === 'block' || e.kind === 'dodge'
+      const n = reduced ? 4 : final ? 56 : slam ? 55 : cool ? 13 : 19
       for (let i = 0; i < n && count < 352; i++) {
         const a = i * 2.399 + e.key * 8 + e.time
-        const r = ratio * (slam ? 3.4 : 1.55) * (0.67 + Math.sin(i * 31.4 + i) * 0.3)
+        const r = ratio * (slam ? 3.4 : final ? 2.67 : 1.55) * (0.67 + Math.sin(i * 31.4 + i) * 0.3)
         const dx = Math.sin(a) * r,
           dz = Math.cos(a) * r
         const rise = (0.46 + Math.sin(i * 4.31) * 1.44) * (slam ? 1.6 : 1)
-        const y = (slam ? 0.23 : 1.25) + rise * ratio - 1.6 * ratio * ratio
+        const y = (clatter ? 0.09 : slam ? 0.23 : 1.25) + rise * ratio - 1.6 * ratio * ratio
         pose.position.set(e.x + dx, Math.max(0.06, y), e.z + dz)
         pose.rotation.set(Math.atan2(rise - 3.2 * ratio, -r), a, 0, 'YXZ')
         const w = factor * (i % 3 === 0 ? 0.077 : 0.042)
@@ -186,6 +191,7 @@ function marker(scene: T.Scene) {
 
 export function encounter(scene: T.Scene) {
   const enemies = new Map<number, Rig>()
+  const marks = relayMarks(scene)
   const tell = telegraph(scene),
     hit = sparks(scene)
   const ring = marker(scene)
@@ -199,7 +205,7 @@ export function encounter(scene: T.Scene) {
     const h = b.hero
     const air = leap.air,
       ground = leap.landing > 0
-    const fighting = b.active && h.move !== 'idle' && h.move !== 'walk' && h.move !== 'run'
+    const fighting = (b.active || !!b.outcome) && h.move !== 'idle' && h.move !== 'walk' && h.move !== 'run'
     const skill = fighting && !['ready', 'guard', 'dash', 'dodge'].includes(h.move)
     const motion: ActionMotion = {
       dt,
@@ -208,6 +214,7 @@ export function encounter(scene: T.Scene) {
       reduced,
       air,
       progress: h.progress,
+      ko: h.hp <= 0,
       move: h.move,
       impact: h.impact,
       side: h.side,
@@ -237,9 +244,15 @@ export function encounter(scene: T.Scene) {
       spot.position.set(p.x, y + 0.079, p.z)
       spot.scale.setScalar(1 + leap.y * 0.27)
     }
-    for (const e of b.enemies) {
+    for (const foe of b.enemies) {
+      const departing = b.street.leaving.get(foe.key)
+      const e = departing ?? foe
       let rig = enemies.get(e.key)
-      if ((p.victory & (1 << e.pack) && e.move !== 'down') || dist(p, e) > 36 || (hidden && dist(p, e) < 3)) {
+      if (
+        (!departing && p.victory & (1 << e.pack) && e.move !== 'down') ||
+        dist(p, e) > 36 ||
+        (hidden && dist(p, e) < 3)
+      ) {
         if (rig) rig.root.visible = false
         continue
       }
@@ -249,14 +262,16 @@ export function encounter(scene: T.Scene) {
         scene.add(rig.root)
         enemies.set(e.key, rig)
       }
-      const active = e.pack === b.pack && b.active
-      rig.root.visible = e.hp > 0 || e.move === 'down'
+      const active = e.pack === b.pack && (b.active || !!b.outcome)
+      rig.root.visible = !!departing || e.hp > 0 || e.move === 'down'
       if (!rig.root.visible) continue
       const { root } = rig
       root.position.set(e.x, 0.04, e.z)
       root.rotation.y = e.yaw
       const time = p.clock * 60 + 17 * e.key
-      if (!active && e.hp > 0) {
+      if (departing && e.move !== 'down') {
+        rig.animate(e.move === 'run' ? 'run' : 'idle', time, { dt, speed: e.speed })
+      } else if (!active && e.hp > 0) {
         rig.animate('idle', time, { dt, speed: 0, look: dist(p, e) < 9 ? p : undefined })
       } else {
         actionPose(rig, time, {
@@ -267,16 +282,17 @@ export function encounter(scene: T.Scene) {
           progress: e.progress,
           side: e.side,
           look: p,
-          ko: e.hp <= 0,
+          ko: e.hp <= 0 && !departing,
           reduced,
         })
-        if (e.key === b.target) {
+        if (b.active && e.key === b.target && e.hp) {
           ring.visible = true
           ring.position.set(e.x, 0.103, e.z)
           ring.rotation.y = reduced ? 0 : p.clock * 2.31
         }
       }
     }
+    marks(g, enemies, reduced)
   }
   return { pose, update }
 }

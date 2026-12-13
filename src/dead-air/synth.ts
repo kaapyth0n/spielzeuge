@@ -1,4 +1,5 @@
 import { rng, type Fx } from './engine'
+import { FinaleAudio, cinematic } from './finale-audio'
 
 type Track = 'cruise' | 'battle' | 'night'
 type Scene = Track | 'off'
@@ -410,6 +411,15 @@ class Deck {
 }
 
 const gap: Record<Fx, number> = {
+  rupture: 0.078,
+  reactor: 0.41,
+  splash: 0.25,
+  slag: 0.18,
+  knockout: 0.11,
+  crowd: 0.44,
+  clear: 0.34,
+  loss: 0.34,
+  taps: 0.55,
   clang: 0.074,
   rush: 0.142,
   heavy: 0.083,
@@ -427,6 +437,35 @@ const gap: Record<Fx, number> = {
 function effect(out: AudioNode, kit: Kit, s: Fx) {
   const t = out.context.currentTime
   switch (s) {
+    case 'taps':
+      for (const dt of [0, 0.163, 0.367]) {
+        play(out, kit.hat, t + dt, 0.082, 0.48)
+        tone(out, t + dt, 257, 0.061, 0.16, { to: 169, glide: 0.022 })
+        tone(out, t + dt, 718, 0.066, 0.059, { to: 665, glide: 0.045 })
+      }
+      break
+    case 'clear':
+    case 'loss':
+      for (const [j, n] of (s === 'clear' ? [52, 59, 64, 69] : [40, 52, 55, 59]).entries())
+        tone(out, t + j * 0.067, hz(n), 1.19, 0.079, { attack: 0.032, hold: 0.091, pan: j % 2 ? 0.28 : -0.3 })
+      break
+    case 'splash':
+    case 'crowd':
+      play(out, kit.crash, t, 0.19, 0.48)
+      play(out, kit.crash, t + 0.093, 0.11, 0.38)
+      if (s === 'splash') tone(out, t, 104, 0.31, 0.2, { to: 48, glide: 0.16 })
+      break
+    case 'reactor':
+      play(out, kit.crash, t, 0.33, 0.41)
+      play(out, kit.kick, t, 0.56, 0.67)
+      tone(out, t + 0.024, 122, 1.31, 0.43, { to: 39, glide: 0.28, hold: 0.146 })
+      break
+    case 'rupture':
+    case 'slag':
+      play(out, kit.snare, t, 0.28, 0.59)
+      for (const [j, f] of [401, 650, 1212, 948].entries())
+        tone(out, t + 0.028 * j, f, 0.18, 0.061, { to: f * 0.77, glide: 0.14, pan: (j - 2) * 0.24 })
+      break
     case 'clang':
       play(out, kit.hat, t, 0.17, 1.22)
       for (const f of [733, 1103, 1558, 2108]) tone(out, t, f, 0.18, 0.057, { to: f * 0.94, glide: 0.13 })
@@ -435,6 +474,7 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
       play(out, kit.hat, t, 0.119, 0.5)
       tone(out, t, 130, 0.18, 0.127, { wave: 'triangle', to: 505, glide: 0.161, attack: 0.073, hold: 0.04 })
       break
+    case 'knockout':
     case 'heavy':
       play(out, kit.snare, t, 0.248, 0.72)
       play(out, kit.kick, t, 0.31, 1.24)
@@ -494,6 +534,8 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
 export class Synth {
   private ctx?: AudioContext
   private master?: GainNode
+  private bed?: GainNode
+  private finale = new FinaleAudio()
   private kit?: Kit
   private scene: Scene = 'off'
   private deck?: Deck
@@ -513,6 +555,8 @@ export class Synth {
         this.ctx = new Audio()
         this.master = bus(this.ctx.destination, 0.39)
         this.kit = drumKit(this.ctx)
+        this.bed = bus(this.master, 1)
+        this.finale.prime(this.ctx)
       }
       if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
       this.music(this.scene)
@@ -538,7 +582,7 @@ export class Synth {
     } catch {
       /* Already closed. */
     }
-    this.ctx = this.kit = this.master = this.deck = undefined
+    this.ctx = this.kit = this.bed = this.master = this.deck = undefined
     this.last = {}
   }
 
@@ -548,9 +592,24 @@ export class Synth {
     try {
       this.deck?.fade()
       this.deck = undefined
-      if (scene !== 'off' && this.master && this.kit) this.deck = new Deck(this.master, this.kit, scene)
+      if (scene !== 'off' && this.bed && this.kit) this.deck = new Deck(this.bed, this.kit, scene)
     } catch {
       /* Effects remain available if synthesis is unsupported. */
+    }
+  }
+
+  duck(seconds: number) {
+    if (!this.bed || !(seconds > 0)) return
+    try {
+      const t = this.bed.context.currentTime,
+        level = this.bed.gain
+      const value = level.value
+      level.cancelScheduledValues(t)
+      level.setValueAtTime(value, t)
+      level.setTargetAtTime(0.22, t, 0.026)
+      level.setTargetAtTime(1, t + seconds, 0.22)
+    } catch {
+      /* Optional on older audio engines. */
     }
   }
 
@@ -560,6 +619,13 @@ export class Synth {
     if (t - (this.last[s] ?? -1) < gap[s]) return
     this.last[s] = t
     try {
+      if (s === 'taps') this.duck(0.8)
+      if (s === 'rupture') this.duck(0.46)
+      if (cinematic(s)) {
+        if (s === 'knockout') this.duck(0.54)
+        else if (s === 'reactor') this.duck(0.62)
+        if (this.finale.trigger(this.master, s)) return
+      }
       effect(this.master, this.kit, s)
     } catch {
       /* Silent devices keep playing. */

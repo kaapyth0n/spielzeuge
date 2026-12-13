@@ -20,6 +20,15 @@ export type Fx =
   | 'heavy'
   | 'snap'
   | 'sling'
+  | 'rupture'
+  | 'reactor'
+  | 'splash'
+  | 'knockout'
+  | 'crowd'
+  | 'slag'
+  | 'clear'
+  | 'loss'
+  | 'taps'
 export interface Setup {
   team?: boolean
   practice?: boolean
@@ -32,6 +41,7 @@ export interface Setup {
   fx: (s: Fx) => void
 }
 export interface Result {
+  transmission?: Record<Lang, string>
   highlights?: Record<Lang, string>[]
   won: boolean
   scores: number[]
@@ -40,6 +50,8 @@ export interface Game {
   tick(keys: number[]): void
   draw(c: CanvasRenderingContext2D, lang: Lang): void
   result?: Result
+  /** A brief window for the presentation layer to keep a photo of the last action. */
+  readonly shutter?: boolean
   dispose?(): void
   dojo?: {
     lesson(lang: Lang): string

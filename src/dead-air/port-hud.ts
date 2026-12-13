@@ -1,3 +1,4 @@
+import { finishGlass } from './port-strike-finale'
 import { heights, wingGlass } from './loft-chart'
 import { listens, onMap } from './sleeve-locations'
 import { tape } from './profile'
@@ -8,7 +9,9 @@ import { aerials } from './port-receiver'
 import { directions, destination } from './port-path'
 import { parking } from './port-parking'
 import { blocks, roadsX, roadsZ, axes, spans, clearView, dist, sites, tone, pt, type Point } from './port'
-import { bit, reach, type Tide } from './tide'
+import { patrolMap } from './port-patrol-hud'
+import { armed } from './port-patrol'
+import { bit, type Tide } from './tide'
 import { lang } from './ui'
 import type { createView } from './port-view'
 
@@ -91,7 +94,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.lineJoin = 'round'
   c.beginPath()
   c.moveTo(p.x, p.z)
-  if (!g.loft.active && !g.battle.active && g.leap.lane < 0 && (!p.radio.on || p.below))
+  if (!g.loft.active && !g.battle.active && !g.battle.outcome && g.leap.lane < 0 && (!p.radio.on || p.below))
     for (const q of directions(g)) c.lineTo(q.x, q.z)
   c.stroke()
   c.strokeStyle = '#ffcb54'
@@ -113,17 +116,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.fillStyle = color
     c.fill()
   }
-  if (!g.loft.active && !p.below)
-    for (const d of g.guards) {
-      if (d.stun) continue
-      c.fillStyle = d.pursuit ? '#ff285388' : '#ff396447'
-      c.beginPath()
-      c.moveTo(d.x, d.z)
-      c.arc(d.x, d.z, reach(d), Math.PI / 2 - d.yaw - 0.86, Math.PI / 2 - d.yaw + 0.86)
-      c.closePath()
-      c.fill()
-      dot(d, city ? 1.12 : 0.9, '#ff315b')
-    }
+  if (!g.loft.active && !p.below) patrolMap(c, g, style)
   if (!hud && g.scan > 0) {
     c.strokeStyle = '#65ffec'
     c.lineWidth = 0.25
@@ -202,11 +195,13 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
   const p = game.p
   if (!view) {
     chart(c, game, 'flat')
+    finishGlass(c, game, w, h)
     return
   }
   c.clearRect(0, 0, w, h)
   if (game.loft.active) return wingGlass(c, game, view, w, h)
   if (p.room) return localOverlay(c, game, view, w, h)
+  if (game.battle.outcome) return finishGlass(c, game, w, h)
   kitGlass(c, game, view, w, h)
   duelHud(c, game, view, w, h)
   const target = game.destination
@@ -235,8 +230,8 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
   }
   if (!p.below)
     for (const g of game.guards) {
-      if (!g.alert && !g.pursuit) continue
-      const q = view.project(g, 3.65)
+      if (!armed(g)) continue
+      const q = clearView(p, g, false) && view.project(g, 3.43)
       if (!q) {
         const angle = Math.atan2(g.x - p.x, p.z - g.z) - p.bearing
         c.save()
@@ -256,7 +251,7 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
         c.fillStyle = '#191020'
         c.fillRect(q.x * w - 24, q.y * h, 48, 5)
         c.fillStyle = g.pursuit ? '#ff326a' : '#ffe988'
-        c.fillRect(q.x * w - 24, q.y * h, 48 * (g.pursuit ? 1 : g.alert), 5)
+        c.fillRect(q.x * w - 24, q.y * h, 48 * (g.pursuit ? 1 - g.wind : g.alert), 5)
       }
     }
   if (game.tail && game.range > 9) {

@@ -33,6 +33,7 @@ import { streets } from './streets'
 import { races, type Race } from './races'
 import { Feed } from './race-feed'
 import { Cassette } from './race-vhs'
+import { LastFrame } from './last-frame'
 import { club, stamp } from './race-lap'
 import { shoot } from './shoot'
 import { quest, inspect, clue } from './quest'
@@ -94,6 +95,7 @@ const wire = new Wire()
 const stage = $('#stage')
 const feed = new Feed()
 const film = new Cassette()
+const still = new LastFrame()
 let clubTrack = true
 let pair = false
 let redLine = false
@@ -705,10 +707,11 @@ function results() {
   if (film.active) return film.markup()
   const win = score.won
   const best = Math.max(...score.scores)
-  return `<section class="panel middle result">
+  return still.markup(`<section class="panel middle result">
     ${kicker(track()[0][lang])}
     <h1 data-voice>${win ? t('Победа', 'Gewonnen', 'Victory') : t('Сбой сигнала', 'Signalverlust', 'Signal lost')}</h1>
     ${report()}
+    ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
     ${
       selected === 'surge' && win && !online()
         ? btn('world', icon('radio') + t('Проездной · в порт', 'Fahrkarte · Hafen', 'Bus pass · Port'))
@@ -753,7 +756,7 @@ function results() {
         : ''
     }
     ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
-  </section>`
+  </section>`)
 }
 const views: Record<Screen, () => string> = {
   crate: album,
@@ -795,6 +798,7 @@ function render(reset = false) {
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
   bar()
   stage.innerHTML = views[screen]()
+  if (screen === 'result') still.print()
   if (screen === 'home') frequency.mount()
   const selector = $<HTMLSelectElement>('#match-selector')
   if (selector)
@@ -862,6 +866,7 @@ function depart(exit: Exit, i = 0) {
 }
 function go(next: Screen, words = '') {
   if (screen === 'home' && next !== 'home') frequency.close()
+  if (next !== 'result') still.clear()
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'world' && next !== 'world') quitPort()
   if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
@@ -920,8 +925,8 @@ function finish(result: Result) {
     } else tape.attempts++
   }
   save()
-  fx(result.won ? 'coin' : 'boom')
-  go('result')
+  fx(result.won ? 'clear' : 'loss')
+  go('result', result.transmission?.[lang])
 }
 function advance(input: number[]) {
   if (!game || paused) return
@@ -931,6 +936,7 @@ function advance(input: number[]) {
     return
   }
   game.tick(input)
+  still.step()
   if (selected === 'drive') {
     feed.tick()
     film.capture(game)
@@ -988,6 +994,7 @@ function paint() {
   }
   if (ctx.canvas.width === 1280) ctx.scale(2, 2)
   game.draw(ctx, lang)
+  still.capture(game, selected, ctx.canvas)
   if (countdown > 0) {
     ctx.fillStyle = '#0c082598'
     ctx.fillRect(0, 0, 640, 360)
@@ -1194,7 +1201,7 @@ function action(el: HTMLElement) {
       render()
       if ($('#player iframe')) refreshPlayerLabels()
       else if ($('#player [data-action=listen]')) radio(true)
-      say($('[data-voice]')?.innerText || LANG_LABEL[lang])
+      say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':
       mute()
@@ -1331,6 +1338,9 @@ function action(el: HTMLElement) {
     }
     case 'eject':
       back()
+      break
+    case 'snapshot':
+      if (screen === 'result') still.save()
       break
     case 'reel':
       if (screen === 'result' && film.available) {

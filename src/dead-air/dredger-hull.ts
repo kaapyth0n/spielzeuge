@@ -215,6 +215,8 @@ function sluice(f: Forge, hull: T.Object3D) {
   }
   const wheel = f.joint(hull, 0, 5.693, -1.837)
   wheel.scale.setScalar(1.093)
+  const shell = Array.from({ length: 10 }, () => f.joint(wheel))
+  f.use(wheel)
   const n = 20,
     angle = TAU / n
   f.dial(0, 0, -0.619, 0.91, 1.48, midnight, 12)
@@ -224,6 +226,7 @@ function sluice(f: Forge, hull: T.Object3D) {
   f.dial(0, 0, -1.047, 0.333, -0.144, tar, 9)
   for (let i = 0; i < n; i++)
     f.at(0, 0, 0, 0, 0, i * angle, () => {
+      f.use(wheel)
       const large = i % 5 === 0
       if (i % 2 === 0) {
         f.box(0, 0.66, 0, 0.307, 3.69, 0.212, iron)
@@ -231,6 +234,7 @@ function sluice(f: Forge, hull: T.Object3D) {
         f.front(0, 1.17, 0.109, 0.066, 2.42, pulse)
         f.front(0, 1.17, -0.109, 0.061, 2.42, pulse)
       }
+      f.use(shell[i >> 1])
       const a = angle * 0.5
       const end = (r: number, z: number, dir: number): Vec => [dir * r * Math.sin(a), r * Math.cos(a), z]
       for (const dir of sides) {
@@ -247,6 +251,7 @@ function sluice(f: Forge, hull: T.Object3D) {
       for (const r of [4.01, 4.65]) {
         f.quad(end(r, -0.25, -1), end(r, -0.25, 1), end(r, 0.25, 1), end(r, 0.25, -1), r < 4.2 ? ash : ink)
       }
+      f.use(wheel)
       for (const dir of sides) {
         const zz = dir * 0.176
         f.quad(end(3.627, zz, -1), end(3.627, zz, 1), end(3.861, zz, 1), end(3.861, zz, -1), tar)
@@ -258,6 +263,7 @@ function sluice(f: Forge, hull: T.Object3D) {
           pulse
         )
       }
+      f.use(shell[i >> 1])
       const height = large ? 5.922 : i % 2 ? 5.264 : 4.927
       f.quad(
         [-0.38, 4.27, 0.29],
@@ -303,7 +309,7 @@ function sluice(f: Forge, hull: T.Object3D) {
         }
       })
     })
-  return wheel
+  return { wheel, shell }
 }
 
 function engine(f: Forge, hull: T.Object3D) {
@@ -703,9 +709,9 @@ export function hullArt(f: Forge) {
   const foot = f.joint()
   caissons(f, foot)
   const hull = f.joint(f.rig, 0, 10.914, 0.419)
-  const wheel = sluice(f, hull)
+  const { wheel, shell } = sluice(f, hull)
   const machinery = engine(f, hull)
   upperDeck(f, hull)
   const helm = bridge(f, hull)
-  return { foot, hull, wheel, ...machinery, ...helm }
+  return { foot, hull, wheel, shell, ...machinery, ...helm }
 }

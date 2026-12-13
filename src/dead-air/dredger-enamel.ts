@@ -12,6 +12,8 @@ export function bodywork(scene: T.Scene, f: Forge, boat = false) {
     day: { value: 0 },
     signal: { value: new T.Vector4() },
     hands: { value: new T.Vector4() },
+    hero: { value: new T.Vector3() },
+    fracture: { value: new T.Vector4() },
     stations: { value: new T.Vector4() },
     haze: { value: new T.Color(0x584679) },
   }
@@ -43,6 +45,8 @@ export function bodywork(scene: T.Scene, f: Forge, boat = false) {
     uniform float day;
     uniform vec4 signal;
     uniform vec4 hands;
+    uniform vec3 hero;
+    uniform vec4 fracture;
     uniform vec4 stations;
     varying vec2 v;
     varying vec3 normalW;
@@ -89,6 +93,25 @@ export function bodywork(scene: T.Scene, f: Forge, boat = false) {
     }
     void main(){
        int kind=int(finish+.1);
+       ${
+         boat
+           ? ''
+           : `
+       // Reveal the actor only where a grab occludes them. A stationary
+       // stipple avoids sorting transparent steel and flashing at the edge.
+       if(pos.z>6.8 && pos.y<5.4){
+         vec3 axis=hero-cameraPosition;
+         vec3 ray=pos-cameraPosition;
+         float k=dot(axis,ray)/max(.001,dot(axis,axis));
+         if(k>0. && k<1.04){
+           vec3 offset=(ray/max(k,.11)-axis)*vec3(1.,.51,1.);
+           float coverage=1.-smoothstep(.42,.78,length(offset));
+           float h=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+           if(h<coverage*.94)discard;
+         }
+       }`
+       }
+
        vec3 V=normalize(cameraPosition-pos);
        vec3 N=normalize(normalW)*(gl_FrontFacing?1.:-1.);
        vec3 c=texture2D(skin,v).rgb*paint;
@@ -113,7 +136,19 @@ export function bodywork(scene: T.Scene, f: Forge, boat = false) {
            c=mix(vec3(.53,.054,1.),vec3(.058,1.,.92),status.x);
            c=mix(c,vec3(1.,.84,.44),status.y);
          }
-         c*=1.13;
+         if(kind==11)c=mix(vec3(1.,.013,.16), vec3(1.,.49,.18),fracture.x)*(.83+.16*sin(pos.x*3.+time*9.));
+         c*=1.13*(1.-fracture.z*.91);
+       }
+       ${
+         boat
+           ? ''
+           : `
+       if(fracture.y>0.){
+         vec3 toCore=pos-vec3(-22.,10.1,4.1);
+         c+=vec3(1.,.196,.037)*fracture.y*(.23+1.35/(1.+dot(toCore,toCore)*.073))*(.4+max(0.,-dot(normalize(toCore),N)));
+       }
+       if(fracture.w>0.)c+=vec3(.11,.88,1.)*fracture.w*exp(-abs(pos.y-17.*signal.y)*1.41);
+       `
        }
        if(pos.z<8.)c+=signal.w*(.14+.66*c)*vec3(.84,.24,.082)*.57;
        if(signal.z>0.)c=mix(c,vec3(.26,.65,1.),signal.z*.29);

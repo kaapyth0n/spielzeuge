@@ -291,11 +291,6 @@ const salute = pose(
   [19, 0, -19, 0, 56, 0, 54]
 )
 
-export function defeated(out: Frame, f: Fighter, duel: boolean) {
-  const revive = !duel && !f.ai && !f.saved && f.stand > 0
-  const distance = revive ? 0.524 + 0.35 * ramp(0, 39, f.stand) : clamp(f.death / 33) * 0.526
-  return sample(out, f.id, { move: 'down', progress: distance, dt: 0 }, 0)
-}
 export function tossedBy(out: Frame, age: number) {
   const t = clamp(age / 16)
   read(out, grab, folded, ramp(0, 0.27, t))
@@ -315,8 +310,34 @@ export function juggle(out: Frame, f: Fighter) {
   out[5][1] += 24 * f.airHits
   out[2][2] *= f.airHits % 2 ? -1 : 1
 }
+const command = pose(
+  [1, 85, 0, 2, 2, 0],
+  [5, 11, 4],
+  [12, 8, 2],
+  [18, 119, 42, -1, -0.32, 0.19, 21, 0.14],
+  [-20, 112, 44, 0.89, -0.53, 0.39, -18, 0.16],
+  [-21, 0, 17, 0, -12, 0, -26],
+  [17, 0, -14, 0, 38, 0, 39]
+)
+const conductor = pose(
+  [0, 89, -1, -4, 12, 2],
+  [-7, 21, -4],
+  [-14, 12, 7],
+  [-61, 114, 10, -0.91, -0.44, -0.16, -39, 0.94],
+  [69, 157, 24, 0.81, -0.65, -0.66, 47, 0.88],
+  [-21, 0, 17, 0, -12, 0, -26],
+  [17, 0, -14, 0, 38, 0, 39]
+)
 export function winPose(out: Frame, f: Fighter, transition: number) {
   const t = clamp(1 - transition / 82)
+  if (f.id >= 3) {
+    towards(out, command, ramp(0.07, 0.38, t))
+    if (f.id === 5) {
+      towards(out, conductor, ramp(0.44, 0.77, t))
+      out[2][0] += 13 * ramp(0.69, 0.97, t)
+    }
+    return
+  }
   towards(out, coil, bell(0.04, 0.21, 0.38, t))
   towards(out, f.id === 2 ? salute : win, ramp(0.19, 0.42, t))
   if (f.id === 1) {
@@ -520,7 +541,7 @@ export function strike(out: Frame, cue: Cue, f: Fighter, range: number, rise: nu
       out[4][1] += 12 * bell(1, 6, 9, at)
       // The controller flips facing at tick 33. Recover through the same
       // heading so the foot pivot remains continuous across that change.
-      if (tick >= 33) read(out, rest)
+      if (s.hit.values().next().value?.fall ? at >= 25 : tick >= 33) read(out, rest)
       else if (at > 17) {
         const w = ramp(17, 25, at)
         towards(out, rest, w)

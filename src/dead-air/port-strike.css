@@ -288,3 +288,25 @@
   box-shadow: inset 0 0 13px #ffa9577d, 0 0 12px #ff8e4a77;
   color: #ffda95;
 }
+
+/* The global back, sound and language controls remain available. */
+/* The machine's eyes stay in the top third when player control resumes. */
+@media (min-width: 720px) and (min-height: 490px) {
+  #port.pr-service .pr-alert {
+    top: 10px;
+    max-width: min(45vw, 495px);
+    font-size: clamp(13px, 1.15vw, 16px);
+    padding: 6px 12px;
+  }
+}
+@media (max-width: 719px) and (min-height: 490px) {
+  #port.pr-service .pr-alert {
+    top: 49%;
+    font-size: 12px;
+    max-width: 78vw;
+  }
+}
+#port.pr-release .pr-hud {
+  visibility: hidden;
+  pointer-events: none;
+}

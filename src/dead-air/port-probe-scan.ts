@@ -349,12 +349,7 @@ export function listen(g: Tide, boost = false) {
   if (r.marks.some((a) => a.freq === m.freq && a.range >= m.range && dist(m, a) < 4)) return tell(radioObjective(r))
   if (boost && !s.active) {
     r.loadUntil = p.clock + 14
-    if (r.relay !== 2 && !g.active(6))
-      for (const guard of g.guards)
-        if (!guard.stun && dist(p, guard) < 31) {
-          guard.alert = 1
-          guard.pursuit = 4.5
-        }
+    if (r.relay !== 2) g.patrol.broadcast(g, 31, 4.5)
   }
   // Keep the longest useful baselines and avoid erasing the other band.
   if (r.marks.length >= 6) {
@@ -402,12 +397,15 @@ export function radioTick(g: Tide, dt: number) {
   // A dispatch decision has persistent gameplay effects on real escorts,
   // independent of whether the receiver overlay happens to be open.
   const barge = r.vera === 1 && Math.abs(p.z) < 17
-  if ((barge || (p.escort >= 0 && (r.bus === 1 || r.vera === 1))) && p.clock >= r.nextCover) {
+  if (g.patrol.threat && (barge || (p.escort >= 0 && (r.bus === 1 || r.vera === 1))) && p.clock >= r.nextCover) {
     const doubled = p.escort >= 0 && r.bus === 1 && r.vera === 1
     let used = false
     for (const guard of g.guards) {
       if (guard.stun || (dist(p, guard) > 14 && (!g.tail || dist(g.tail, guard) > 14))) continue
       guard.stun = doubled ? 5 : 3.6
+      // The false call sends the unit back to its own route. It cannot
+      // wake up directly behind the same group and hit the last walker.
+      guard.lock = Math.max(guard.lock, doubled ? 11 : 9)
       guard.alert = guard.pursuit = 0
       used = true
     }

@@ -202,10 +202,11 @@ export function motors(scene: T.Scene) {
     residents ??= scene.getObjectByName('Port residents')
     people.length = 0
     people.push(p, ...game.crowd)
-    if (game.battle.active) {
+    for (const fighter of game.battle.street.leaving.values()) people.push(fighter)
+    if (game.battle.active || game.battle.outcome) {
       for (const fighter of game.battle.enemies)
-        if (fighter.pack === game.battle.pack && fighter.hp > 0) people.push(fighter)
-      if (['tell', 'slam', 'recover', 'stun'].includes(game.battle.boss.phase)) people.push(game.battle.boss)
+        if (fighter.pack === game.battle.pack && (fighter.hp > 0 || fighter.move === 'down')) people.push(fighter)
+      if (['tell', 'slam', 'recover', 'stun', 'down'].includes(game.battle.boss.phase)) people.push(game.battle.boss)
     }
     if (residents) for (const obj of residents.children) if (obj.visible) people.push(obj.position)
     for (let d = 0; d < dt; d += 0.05) {

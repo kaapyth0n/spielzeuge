@@ -14,7 +14,8 @@ import { interiors, performances, type Take } from './port-stage'
 import type { Landing } from './port-passby'
 import { motors } from './port-motors'
 import { squall } from './port-weather'
-import { beacon, sector, guideLights } from './port-holograms'
+import { patrolView } from './port-patrol-view'
+import { beacon, guideLights } from './port-holograms'
 import { cameraRig } from './port-camera'
 import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
@@ -26,9 +27,9 @@ import { buildArchitecture } from './architecture'
 import { loftView, terraces } from './loft-view'
 import { createActor, type Gesture } from './actors'
 import { horizon } from './horizon'
-import { canal, flyer, motor, van } from './traffic'
-import { blocks, clamp, open, dist, props, sites, turn, type Point } from './port'
-import { bit, night, reach, type Tide } from './tide'
+import { canal, motor, van } from './traffic'
+import { blocks, clamp, open, dist, props, sites, turn, tunnel, type Point } from './port'
+import { bit, night, type Tide } from './tide'
 import type { Pose } from './street-sprites'
 
 // A dolly may end against a pillar even when the characters see one another.
@@ -68,6 +69,45 @@ function stand(
   actor.root.position.set(q.x, 0.045, q.z)
   actor.root.rotation.y = yaw
   actor.animate(pose, tick, { dt, look, speed })
+}
+// A new escort has just one breadcrumb, directly under the player.
+// Spread the visible figures until their own footsteps separate. Never
+// change the actual van, its distance to cover or the saved route.
+function formation(game: Tide, bearing: number) {
+  const { p } = game
+  const group = game.crowd
+  if (!group.length) return group
+  const occupied: Point[] = [p]
+  const positions: Point[] = []
+  for (const [index, trail] of group.entries()) {
+    const close = occupied.find((a) => dist(a, trail) < 0.94)
+    let slot = trail
+    if (close) {
+      const offset = dist(close, trail)
+      const side = Math.PI / 2 - bearing + (index % 2 ? Math.PI : 0)
+      const out = offset > 0.001 ? Math.atan2(trail.x - close.x, trail.z - close.z) : side
+      const angle = turn(side, out, clamp(offset / 0.94, 0, 1))
+      for (const delta of [0, 0.82, -0.82, 1.58, -1.58, 2.4, -2.4, Math.PI]) {
+        const direction = angle + delta
+        const point = { x: close.x + Math.sin(direction) * 0.97, z: close.z + Math.cos(direction) * 0.97 }
+        if (occupied.some((a) => dist(a, point) < 0.9)) continue
+        if (p.below ? !tunnel(point.x, point.z, 0.33) : !open(point.x, point.z, game.bridge, 0.33)) continue
+        if (
+          !p.below &&
+          ((game.trafficFree && !game.trafficFree(point.x, point.z)) ||
+            sites.some(
+              (s) => s.actor !== undefined && s.actor !== p.out && s.actor !== game.crew.hero && dist(s, point) < 0.81
+            ))
+        )
+          continue
+        slot = point
+        break
+      }
+    }
+    positions.push(slot)
+    occupied.push(slot)
+  }
+  return positions
 }
 export function createView(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
@@ -124,17 +164,12 @@ export function createView(canvas: HTMLCanvasElement) {
   for (const a of partners) scene.add(a.root)
   const followers = [6, 1, 8].map(unit)
   for (const h of followers) scene.add(h.root)
-  const drone = flyer()
+  const drones = patrolView(scene, reduced)
   const arrowPath = guideLights()
   const weather = squall(scene)
-  const scouts = Array.from({ length: 14 }, () => {
-    const shell = drone.clone()
-    const { ring: cone, set } = sector()
-    const mark = circle(1, '#ff315e', 0.7, 0.06)
-    scene.add(shell, cone, mark)
-    return { shell, cone, mark, set }
-  })
   const vec = new T.Vector3()
+  let firstBearing = 0,
+    formationOrigin: Point | undefined
   let last = 0,
     slows = 0,
     low = false
@@ -202,6 +237,7 @@ export function createView(canvas: HTMLCanvasElement) {
         catClose(game) ||
         game.loft.active ||
         game.battle.active ||
+        !!game.battle.outcome ||
         game.leap.lane >= 0 ||
         !!take ||
         (!p.below && p.radio.on)
@@ -226,7 +262,11 @@ export function createView(canvas: HTMLCanvasElement) {
         ? { x: near.group.position.x, z: near.group.position.z }
         : undefined
     const acrobatics =
-      !speaking && !p.ride && !p.below && !take && (game.battle.active || game.leap.air || game.leap.landing > 0)
+      !speaking &&
+      !p.ride &&
+      !p.below &&
+      !take &&
+      (game.battle.active || !!game.battle.outcome || game.leap.air || game.leap.landing > 0)
     if (acrobatics) skirmish.pose(game, hero, dt, reduced)
     else if (!speaking) {
       stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed)
@@ -253,23 +293,27 @@ export function createView(canvas: HTMLCanvasElement) {
     pulse.material.opacity = game.scan
     port.moving.visible = game.bridge
     port.closed.visible = !game.bridge
+    if (formationOrigin !== game.tail) {
+      firstBearing = p.bearing
+      formationOrigin = game.tail
+    }
+    const group = formation(game, firstBearing)
     partners.forEach((v, i) => {
-      v.root.visible = p.out === i
+      v.root.visible = p.out === i && !!group[0]
       if (v.root.visible)
         stand(
           v,
-          game.tail,
-          Math.atan2(p.x - game.tail.x, p.z - game.tail.z),
+          group[0],
+          Math.atan2(p.x - group[0].x, p.z - group[0].z),
           game.waiting || game.range < 2.22 ? 'idle' : 'run',
           t * 60,
           dt,
           p
         )
     })
-    const group = p.out >= 0 ? [] : game.crowd
     followers.forEach((f, i) => {
       const q = group[i]
-      f.root.visible = !!q && dist(p, q) < 46
+      f.root.visible = p.out < 0 && !!q && dist(p, q) < 46
       if (f.root.visible) {
         const next = group[i + 1] || p
         const yaw = turn(f.root.rotation.y, Math.atan2(next.x - q.x, next.z - q.z), 1 - Math.exp(-dt * 9))
@@ -305,25 +349,7 @@ export function createView(canvas: HTMLCanvasElement) {
           )
       }
     })
-    // With no patrol in the collar feed, clear all previously lit markers.
-    scouts.forEach(({ shell, cone, mark, set }, i) => {
-      const g = game.guards[i]
-      if (!g) {
-        shell.visible = cone.visible = mark.visible = false
-        return
-      }
-      shell.visible = dist(p, g) < 45 && !(g.stun === 1 && g.alert === 0)
-      cone.visible = mark.visible = shell.visible && !g.stun
-      if (!shell.visible) return
-      shell.position.set(g.x, g.stun ? 0.46 : 2.86 + Math.cos(t * 2 + i) * 0.17, g.z)
-      shell.rotation.set(g.stun ? 0.31 : 0, g.yaw, g.stun ? 0.51 : 0.04 * Math.sin(t * 3))
-      cone.position.set(g.x, 0.091, g.z)
-      cone.scale.setScalar(reach(g))
-      cone.rotation.y = g.yaw
-      set(reduced ? 0 : t, g.alert)
-      mark.position.set(g.x, 0.1, g.z)
-      mark.scale.setScalar(1 + g.alert * 1.7)
-    })
+    drones(game, low, !!take)
     if (arrived(p) && !p.below) {
       ferry ??= barge(scene)
       ferry.update(t, dark, p.berth, p.keepsakes)

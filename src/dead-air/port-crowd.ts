@@ -3,6 +3,7 @@ import { contact } from './port-light'
 import { createResident, residentCount, type Gesture } from './actors'
 import { clamp, dist, lineOfSight, mix, open, pt, sites, turn, type Point } from './port'
 import { bit, night, type Tide } from './tide'
+import { packs, release } from './quay-types'
 
 type Stop = [x: number, z: number, wait?: number, yaw?: number]
 type Moment = Point & { yaw: number; pose: Gesture; pace: number }
@@ -257,7 +258,20 @@ export function crowd(scene: Scene) {
     return actor
   }
 
-  const live = new Map<Shift, { pos: Point; yaw: number; look: number }>()
+  // Residents run to cover along the nearest open pavement. Keep the
+  // chosen spot even if their normal itinerary has crossed the arena.
+  const live = new Map<Shift, { pos: Point; yaw: number; look: number; cover?: Point; returning?: boolean }>()
+  function refuge(from: Point, center: Point, pier: boolean, index: number, bridge: boolean) {
+    const radius = (pier ? 10.1 : 5.3) + (index % 4) * 0.61
+    const base = pier ? (from.x < center.x ? -1 : 1) * Math.PI * 0.5 : bearing(center, from)
+    for (const turn of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
+      const a = base + turn * 0.28
+      const x = center.x + radius * Math.sin(a)
+      const z = (pier ? clamp(from.z, 10.4, 18.3) : center.z) + radius * Math.cos(a)
+      if (open(x, z, bridge, 0.62) && lineOfSight(from, pt(x, z))) return pt(x, z)
+    }
+    return pt(from.x, from.z)
+  }
   let last = -1
   function update(game: Tide) {
     const { p } = game
@@ -268,13 +282,21 @@ export function crowd(scene: Scene) {
     const avoid: Space[] = [...landmarks, { ...pt(p.x, p.z), radius: p.ride ? 1.76 : 1.06 }]
     for (const member of game.crowd) avoid.push({ ...member, radius: 0.97 })
     if (scene.userData.stoppedTraffic) avoid.push(...scene.userData.stoppedTraffic)
+    const b = game.battle,
+      finish = b.outcome
+    const focus = b.active || (finish && !finish.recovered) ? packs[b.pack] : undefined
+    const pier = b.pack === 3
+    if (focus) for (const a of b.enemies) if (a.pack === b.pack) avoid.push({ ...pt(a.x, a.z), radius: 1.04 })
+    for (const a of b.street.leaving.values()) avoid.push({ ...pt(a.x, a.z), radius: 0.96 })
     const reserved = new Set(Array.from(live.values(), (a) => a.look))
     const candidates: { shift: Shift; target: Moment; d: number; index: number }[] = []
     for (const [index, shift] of shifts.entries()) {
       const target = shift.sample(game)
       if (!target) continue
       const d = dist(p, target)
-      if (d < 32) candidates.push({ shift, target, d: d - (live.has(shift) ? 2 : 0), index })
+      const previous = live.get(shift)
+      const range = previous?.cover ? Math.min(d, dist(p, previous.pos)) : d
+      if (range < 32) candidates.push({ shift, target, d: range - (previous ? 2 : 0), index })
     }
     candidates.sort((a, b) => a.d - b.d)
     const seen = new Set<Shift>()
@@ -283,20 +305,34 @@ export function crowd(scene: Scene) {
       const old = live.get(shift)
       // Let the actual building occlude close pedestrians. The chase camera
       // often sees round a corner before the player reaches it.
-      if (dist(p, target) > (old ? 15 : 13) && !lineOfSight(p, target)) continue
+      const here = old?.pos ?? target
+      const reacts = focus && (old?.cover || dist(focus, here) < (pier ? 15 : 9.2) || dist(here, p) < 7.8)
+      const cover = reacts && focus ? (old?.cover ?? refuge(here, focus, pier, index, game.bridge)) : undefined
+      const returning = !!(old && !cover && (old.cover || old.returning) && dist(old.pos, target) > 0.3)
+      if (cover && focus) {
+        const run = !!old && dist(here, cover) > 0.66
+        const safe = finish?.kind === 'win' && finish.elapsed > (pier ? release.water : 0.35) + 0.1 * (index % 3)
+        Object.assign(target, cover, {
+          yaw: bearing(cover, safe || !pier ? p : pt(-22, 0)),
+          pace: run ? 4.8 : 0,
+          pose: run ? 'run' : safe ? 'hail' : finish?.kind === 'fail' || index % 2 ? 'listen' : 'guard',
+        })
+      }
+      if (!cover && !returning && dist(p, target) > (old ? 15 : 13) && !lineOfSight(p, target)) continue
       const wanted = detour(old?.pos ?? target, target, avoid, game.bridge)
       if (!wanted) continue
       let q = wanted,
         yaw = target.yaw
       const step = old ? dist(old.pos, wanted) : 0
-      if (old && step < 3) {
+      if (old && (step < 3 || cover || returning)) {
         const k = Math.min(1, (dt * Math.max(target.pace * 1.25, 2.1)) / Math.max(0.001, step))
         const next = pt(mix(old.pos.x, wanted.x, k), mix(old.pos.z, wanted.z, k))
-        q = detour(old.pos, next, avoid, game.bridge) ?? wanted
+        q = detour(old.pos, next, avoid, game.bridge) ?? old.pos
         if (step > 0.16 && dist(q, old.pos) > 0.026) yaw = bearing(old.pos, q)
         yaw = turn(old.yaw, yaw, 1 - Math.exp(-dt * 9))
       }
-      let pose = target.pose
+      let pose = returning ? ('walk' as Gesture) : target.pose
+      if (cover && step < 2.3 && (pose === 'run' || pose === 'walk') && old && dist(q, old.pos) < 0.008) pose = 'listen'
       const close = dist(p, q)
       if (close < 4.6 && (game.scan > 0.14 || (p.ride && game.speed > 5))) {
         yaw = bearing(q, p)
@@ -324,7 +360,7 @@ export function crowd(scene: Scene) {
         look: close < 3.75 ? p : undefined,
       })
       avoid.push({ ...pt(q.x, q.z), radius: 0.88 })
-      live.set(shift, { pos: q, yaw, look })
+      live.set(shift, { pos: q, yaw, look, cover, returning })
       seen.add(shift)
     }
     for (const shift of live.keys()) if (!seen.has(shift)) live.delete(shift)

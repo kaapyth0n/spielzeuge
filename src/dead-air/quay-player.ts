@@ -299,7 +299,7 @@ export class Player {
     if (g.leap.y < 1.12) for (const pod of this.warden.pods) if (pod.hp > 0) repel(pod, 0.92)
     const a = this.warden.action
     if ((a.phase === 'recover' && a.progress < 0.8) || (a.phase === 'stun' && a.progress > 0.12 && a.progress < 0.9))
-      repel(a, 1.43)
+      repel(a, 1.85)
   }
   step(g: Tide, dt: number, i: QuayInput) {
     const h = this.unit

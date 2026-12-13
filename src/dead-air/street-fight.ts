@@ -1,3 +1,6 @@
+import { finishSheet } from './ring-sheet'
+import { ease, followThrough, knockDown, settle, type Ending, type Fall } from './ring-impact'
+import { finishShot, finalCall, inkImpact, spriteFall, response } from './ring-finale'
 import { corner, label } from './ring-panel'
 import { Dojo } from './street-gym'
 import { booth } from './ring-view'
@@ -20,7 +23,6 @@ import {
   banner,
   blue,
   box,
-  cassette,
   clamp,
   dark,
   gold,
@@ -62,6 +64,8 @@ interface Swing {
 export type Skill = 'uppercut' | 'sweep' | 'elbow' | 'throw' | 'super' | 'roll' | 'air'
 export interface Fighter {
   skill?: Skill
+  fall?: Fall
+  breach?: { tick: number; x: number; y: number; dir: number }
   juggle: number
   grabbed?: { by: Fighter; age: number }
   charge: number
@@ -129,6 +133,8 @@ interface Spark {
 function fighter(id: number, index: number, hp: number, x: number, y: number, ai: boolean): Fighter {
   return {
     index,
+    fall: undefined,
+    breach: undefined,
     id,
     hp,
     max: hp,
@@ -239,11 +245,28 @@ export function fight(duel: boolean, setup: Setup): Game {
     lane = 0
   let mark: Fighter | undefined
   let repair: { x: number; y: number } | null = null
-  let tape: { x: number; y: number } | null = null
+  let ending: Ending | undefined
+  const motion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  // Keep the last block's bodies if the camera can still see that pavement.
+  let behind: Fighter[] = []
   let sparks: Spark[] = []
   const roundTime = duel ? 45 : 100
   const game: Game = { tick, draw }
+  // The host can keep a single photograph without delaying the result.
+  // Never capture the first round, a mere wave transition, or a stale pose.
+  Object.defineProperty(game, 'shutter', {
+    get() {
+      if (!ending || done || ending.kind === 'advance' || (duel && victor && victor.rounds < 2)) return false
+      const age = ending.length - transition
+      if (ending.timed || !ending.target?.fall) return age >= 28 && age <= 42
+      if (ending.target.fall.kind === 'throw') return age >= 11 && age <= 20
+      const flight = ending.target.fall.duration
+      const open = Math.min(9, Math.floor(flight * 0.33))
+      return age >= open && age <= Math.min(flight - 1, open + 10)
+    },
+  })
   const screen = booth(duel)
+  const sheet = finishSheet()
   game.dispose = screen.dispose
   const dojo = setup.practice && duel && count === 1 ? new Dojo(field, () => fx('coin')) : undefined
   if (dojo) game.dojo = dojo
@@ -400,14 +423,30 @@ export function fight(duel: boolean, setup: Setup): Game {
     )
   }
 
+  function drop(f: Fighter, by?: Fighter) {
+    knockDown(f, by, unit, offset, field)
+    fx(f.fall?.kind === 'throw' ? 'hit' : 'knockout')
+  }
+
+  function fallen(f: Fighter) {
+    const hit = settle(f, offset)
+    if (f.id === 5 && f.fall?.kind === 'throw' && f.death === f.fall.duration + 2) fx('rupture')
+    if (!hit) return
+    const toss = f.fall?.kind === 'throw'
+    const boss = f.id === 5
+    shake = Math.max(shake, boss || toss ? 5 : 3)
+    burst(f.x, f.y - 4, blue, boss ? 15 : 8)
+    if (toss) fx('knockout')
+    else if (boss) fx('rupture')
+    else if (ending) fx('heavy')
+    if (!ending && (duel || boss)) fx('crowd')
+  }
+
   function update(f: Fighter, keys: number) {
+    if (!f.hp) return fallen(f)
     f.vx *= 0.8
     f.x += f.vx
     if (f.grabbed && arc(f, unit)) return
-    if (!f.hp) {
-      f.death++
-      return
-    }
     if (!f.swing) f.skill = undefined
     const g = nearest(f)
     if (f.ai) keys = dojo ? dojo.bot() : g ? brain(f, g) : 0
@@ -452,7 +491,8 @@ export function fight(duel: boolean, setup: Setup): Game {
       f.wait = f.dash = 0
       call(f, 'phase')
       burst(f.x, f.y - 42, rose, 24)
-      fx('boom')
+      f.breach = { tick: elapsed, x: f.x + offset, y: f.y, dir: f.dir }
+      fx('rupture')
     }
     const dx = Number(!!(keys & R)) - Number(!!(keys & L))
     const dy = Number(!!(keys & D)) - Number(!!(keys & U))
@@ -465,7 +505,7 @@ export function fight(duel: boolean, setup: Setup): Game {
               other !== f &&
               !other.hp &&
               !other.saved &&
-              other.death > 14 &&
+              other.death > (other.fall?.duration ?? 14) &&
               Math.abs(f.x - other.x) < 58 &&
               Math.abs(f.y - other.y) < 30
           )
@@ -730,11 +770,10 @@ export function fight(duel: boolean, setup: Setup): Game {
       const impact = g.x - f.dir * 10 * unit
       const height = special === 'uppercut' ? 74 : special === 'sweep' ? 13 : special === 'throw' ? 42 : 63
       burst(impact, g.y - g.z - height * unit, guard || armor ? blue : !g.hp ? rose : gold, !g.hp ? 32 : 13)
-      fx(
-        !g.hp ? 'boom' : guard || armor ? 'clang' : s.counter || broken || special === 'super' || kick ? 'heavy' : 'hit'
-      )
-      shake = !g.hp || s.counter ? 7 : 4
-      stop = !g.hp || s.counter ? 5 : guard || armor ? 1 : special === 'super' ? 4 : 2
+      if (!g.hp) drop(g, f)
+      else fx(guard || armor ? 'clang' : s.counter || broken || special === 'super' || kick ? 'heavy' : 'hit')
+      shake = Math.max(shake, !g.hp || s.counter ? 7 : 4)
+      stop = Math.max(stop, !g.hp || s.counter ? 5 : guard || armor ? 1 : special === 'super' ? 4 : 2)
       if (special === 'throw') break
     }
   }
@@ -774,6 +813,7 @@ export function fight(duel: boolean, setup: Setup): Game {
     const next = clamp(offset + clamp(change, front - 609, back - 31), wave * 640, wave * 640 + 300)
     const shift = next - offset
     for (const f of field) f.x -= shift
+    for (const f of behind) f.x -= shift
     for (const p of sparks) p.x -= shift
     if (repair) repair.x -= shift
     offset = next
@@ -808,6 +848,7 @@ export function fight(duel: boolean, setup: Setup): Game {
         f.stun = 12
         f.safe = 25
         burst(f.x, f.y - 26, rose, 22)
+        if (!f.hp) drop(f)
       }
     }
     if (waveTime === 173) repair = { x: active[0].x > 320 ? 175 : 465, y: lane < 277 ? 314 : 249 }
@@ -873,7 +914,7 @@ export function fight(duel: boolean, setup: Setup): Game {
   }
 
   function reset() {
-    victor = undefined
+    victor = ending = undefined
     timer = 0
     round++
     team.forEach((f, i) => {
@@ -890,6 +931,80 @@ export function fight(duel: boolean, setup: Setup): Game {
         technique: f.technique,
       })
     })
+  }
+
+  function end(kind: Ending['kind'], winner?: Fighter, timed = false) {
+    const victims = field.filter((f) => !f.hp && !f.death)
+    const target = kind === 'down' ? victims.find((f) => !f.ai) : victims.find((f) => f.id === 5) ?? victims[0]
+    victor =
+      winner ??
+      (kind === 'tape' || kind === 'down'
+        ? field.find((f) => f.hp && f.index === target?.fall?.by) ??
+          field.find((f) => f.hp && f.ai === (kind === 'down'))
+        : undefined)
+    transition = { round: 82, advance: 112, tape: 94, down: 80, timeout: 68, draw: 68 }[kind]
+    ending = { kind, target, timed, offset, length: transition }
+    alarm = 0
+    repair = null
+  }
+
+  function advance(scene: Ending, age: number) {
+    // Let the last opponent land before the squad advances to the next
+    // block. Ease the scroll into motion under their first step.
+    const delay = 41
+    if (age < delay) {
+      for (const f of team) {
+        if (f.hp) followThrough(f, unit)
+        else if (f.death > (f.fall?.duration ?? 14)) f.stand = Math.max(f.stand, Math.round(39 * ease(13, delay, age)))
+      }
+      return
+    }
+    if (age === delay) {
+      fx('coin')
+      for (const f of team) {
+        f.hp = Math.min(f.max, Math.max(f.hp, 30) + 29)
+        f.skill = f.grabbed = f.fall = f.swing = undefined
+        f.stand = f.juggle = f.vz = f.z = f.stun = f.death = f.safe = f.vx = 0
+        f.touched = f.guard = false
+      }
+    }
+    const distance = (wave + 1) * 640 - scene.offset
+    const shift = scene.offset + ease(delay, scene.length, age) * distance - offset
+    offset += shift
+    for (const f of field) {
+      if (f.ai) f.x -= shift
+      else {
+        const to = 145 - 34 * f.index
+        const progress = (age - delay) / (scene.length - delay)
+        const change = (to - f.x) / Math.max(1, transition + 1)
+        f.dir = 1
+        f.run = progress < 0.96
+        f.x += change
+      }
+    }
+    for (const f of behind) f.x -= shift
+    if (!transition) {
+      behind = field.filter((f) => f.ai && f.x > -80)
+      wave++
+      ending = undefined
+      spawn()
+    }
+  }
+
+  function curtain(scene: Ending) {
+    transition--
+    const age = scene.length - transition
+    buffer.fill(0)
+    for (const f of field) if (!f.hp) fallen(f)
+    if (scene.kind === 'advance') return advance(scene, age)
+    for (const f of field) if (f.hp) followThrough(f, unit)
+    if (age === (scene.target?.fall?.duration ?? 9) + 4) fx('crowd')
+    if (scene.kind === 'tape' && age === 51) fx('coin')
+    if (transition) return
+    if (scene.kind === 'round' && victor) {
+      if (victor.rounds >= 2) finish(!victor.ai)
+      else reset()
+    } else finish(scene.kind === 'tape')
   }
 
   const buffer = team.map(() => 0)
@@ -911,34 +1026,7 @@ export function fight(duel: boolean, setup: Setup): Game {
       p.ttl--
     }
     sparks = sparks.filter((p) => p.ttl > 0)
-    if (transition > 0) {
-      transition--
-      for (const f of field) if (!f.hp) update(f, 0)
-      if (tape) {
-        if (transition === 43) {
-          burst(320, 149, gold, 24)
-          fx('coin')
-        }
-        if (!transition) finish(true)
-      } else if (duel) {
-        if (!transition) {
-          if (victor && victor.rounds >= 2) finish(!victor.ai)
-          else reset()
-        }
-      } else {
-        for (const f of team) {
-          f.run = true
-          f.dir = 1
-          f.x += clamp(145 - 34 * f.index - f.x, -5, 5)
-        }
-        offset += ((wave + 1) * 640 - offset) / (transition + 1)
-        if (!transition) {
-          wave++
-          spawn()
-        }
-      }
-      return
-    }
+    if (ending) return curtain(ending)
     // A brief beat between duel rounds. The main engine supplies the first count-in.
     if (dojo) dojo.before(field)
     else timer++
@@ -957,7 +1045,7 @@ export function fight(duel: boolean, setup: Setup): Game {
           f.saved = true
           f.stand = f.stun = f.death = f.knocked = f.juggle = f.z = f.vz = 0
           f.safe = 70
-          f.grabbed = f.swing = undefined
+          f.grabbed = f.swing = f.fall = undefined
           ally.assist++
           ally.score += 300
           charge(ally, 30)
@@ -986,43 +1074,14 @@ export function fight(duel: boolean, setup: Setup): Game {
         const ranking = [...team].sort((a, b) => b.hp - a.hp || b.score - a.score)
         if (ranking[0].hp === ranking[1].hp && ranking[0].score === ranking[1].score) {
           // A tied timeout shouldn't award a round by controller order.
-          finish(false)
-          return
+          return end('draw', undefined, true)
         }
-        victor = ranking[0]
-        victor.rounds++
-        transition = 82
+        ranking[0].rounds++
+        end('round', ranking[0], expired && alive.length > 1)
       }
-    } else if (!alive.length || expired) finish(false)
-    else if (field.every((f) => !f.ai || !f.hp)) {
-      if (wave === 2) {
-        const last = field.find((f) => f.ai && f.death === 0)!
-        tape = { x: last.x, y: last.y - 44 }
-        transition = 78
-        alarm = 0
-        repair = null
-        for (const f of alive) {
-          f.swing = undefined
-          f.run = false
-          f.safe = f.stun = 0
-        }
-      } else {
-        transition = 112
-        alarm = 0
-        repair = null
-        for (const f of team) {
-          f.hp = Math.min(f.max, Math.max(f.hp, 30) + 29)
-          f.skill = f.grabbed = undefined
-          f.stand = f.juggle = f.vz = f.z = 0
-          f.swing = undefined
-          f.stun = 0
-          f.death = 0
-          f.safe = 0
-          f.vx = 0
-        }
-        fx('coin')
-      }
-    }
+    } else if (!alive.length) end('down')
+    else if (expired) end('timeout', undefined, true)
+    else if (field.every((f) => !f.ai || !f.hp)) end(wave === 2 ? 'tape' : 'advance')
   }
 
   function feedback(kind: Call, lang: Lang) {
@@ -1190,10 +1249,17 @@ export function fight(duel: boolean, setup: Setup): Game {
   }
 
   function drawFighter(c: Ctx, f: Fighter, lang: Lang, stage3: boolean) {
-    if (f.death > 19) {
-      if (!duel && !f.ai && !f.saved && count > 1 && !transition) {
-        text(c, '♥ B', f.x, f.y - 26, blue, 14)
-        meter(c, f.x - 25, f.y - 18, 50, f.stand / 39, blue, 6)
+    if (!f.hp) {
+      if (!stage3) {
+        c.fillStyle = '#070318a8'
+        c.beginPath()
+        c.ellipse(f.x, f.y + 1, unit * (38 + 15 * ease(3, 14, f.death)), unit * 6, 0, 0, 2 * Math.PI)
+        c.fill()
+        if (!sheet.draw(c, f, unit, transition)) spriteFall(c, art, f, unit)
+      }
+      if (!duel && !f.ai && !f.saved && count > 1 && !ending && f.death > (f.fall?.duration ?? 14)) {
+        text(c, '♥ B', f.x, f.y - 38, blue, 14)
+        meter(c, f.x - 25, f.y - 30, 50, f.stand / 39, blue, 6)
       }
       return
     }
@@ -1207,15 +1273,6 @@ export function fight(duel: boolean, setup: Setup): Game {
       c.ellipse(f.x, f.y + 1, 36 * size, 5 * size, 0, 0, 2 * Math.PI)
       c.fill()
       box(c, col + '99', f.x - 19 * size, f.y + 1, 38 * size, 2)
-      if (!f.hp) {
-        c.save()
-        c.globalAlpha = clamp(1.3 - f.death / 17, 0, 1)
-        c.translate(f.x, y)
-        c.rotate(-f.dir * Math.min(1.5, f.death * 0.1))
-        art.sprite(c, f.id, 'hurt', elapsed, 0, 0, size, f.dir)
-        c.restore()
-        return
-      }
       const stance = pose(f)
       const s = f.swing
       const frame = s && s.move === stance ? s.tick - s.wind : elapsed + f.index * 7
@@ -1230,7 +1287,9 @@ export function fight(duel: boolean, setup: Setup): Game {
       }
       c.save()
       if (f.safe > 0 && f.safe % 5 < 2) c.globalAlpha = 0.68
-      art.sprite(c, f.id, stance, frame, f.x, y, size, f.dir, !f.z)
+      const win = !!victor && !f.stun && !f.z && (f === victor || (!duel && !f.ai && !victor.ai))
+      if (!(win || s) || !sheet.draw(c, f, unit, transition))
+        art.sprite(c, f.id, stance, frame, f.x, y, size, f.dir, !f.z)
       c.restore()
       if (s && s.tick >= s.wind && s.tick < s.wind + 5) {
         const ext = lift(s.tick - s.wind)
@@ -1242,7 +1301,7 @@ export function fight(duel: boolean, setup: Setup): Game {
         c.restore()
       }
     }
-    if (!f.hp) return
+    if (ending) return
     if (f.guard) {
       c.strokeStyle = f.parry ? gold : blue
       c.lineWidth = f.parry ? 5 : 2
@@ -1261,23 +1320,42 @@ export function fight(duel: boolean, setup: Setup): Game {
   function draw(c: Ctx, lang: Lang) {
     c.save()
     box(c, dark, 0, 0, 640, 360)
-    if (transition && victor && duel) {
-      const pan = Math.sin(Math.PI * clamp((82 - transition) / 82, 0, 1))
-      const zoom = 1 + pan * 0.27
-      c.translate(-clamp(victor.x * zoom - 320, 0, 640 * (zoom - 1)), 340 * (1 - zoom))
-      c.scale(zoom, zoom)
+    const reduced = !!motion && motion.matches
+    const visible = behind.length ? [...behind, ...field] : field
+    const audience = response(field, ending, transition)
+    const age = ending ? ending.length - transition : 0
+    const shot = ending ? finishShot(c, ending, victor, transition, reduced) : undefined
+    if (shake && !reduced) c.translate((elapsed % 2 ? 1 : -1) * Math.round(shake * 0.7), (elapsed % 3) - 1)
+    const stage3 = screen.draw(c, {
+      field: visible,
+      elapsed,
+      offset,
+      wave,
+      round,
+      transition,
+      victor,
+      alarm,
+      lane,
+      shake,
+      stop,
+      audience,
+      reduced,
+      focus: shot?.focus,
+    })
+    if (!stage3) {
+      if (elapsed > 2 || ending) sheet.load()
+      art.skyline(c, reduced ? 0 : elapsed, offset, wave, reduced ? 0 : audience)
     }
-    if (shake) c.translate((elapsed % 2 ? 1 : -1) * Math.round(shake * 0.7), (elapsed % 3) - 1)
-    const stage3 = screen.draw(c, { field, elapsed, offset, wave, round, transition, victor, alarm, lane, shake, stop })
-    if (!stage3) art.skyline(c, elapsed, offset, wave)
     if (!duel) drawHazards(c)
-    if (!transition) drawTells(c)
-    for (const f of [...field].sort((a, b) => a.y - b.y || a.z - b.z)) drawFighter(c, f, lang, stage3)
+    if (!ending) drawTells(c)
+    for (const f of [...visible].sort((a, b) => a.y - b.y || a.z - b.z || Number(!!a.hp) - Number(!!b.hp)))
+      drawFighter(c, f, lang, stage3)
+    for (const f of field) inkImpact(c, f, elapsed, offset, unit, reduced)
     for (const p of sparks) {
       path(c, p.col, p.x, p.y - 2, p.x + p.vx * 2, p.y + p.vy * 2, p.x, p.y + 2, p.x - p.vx, p.y - p.vy)
     }
-    if (!duel) art.rain(c, elapsed, offset)
-    if (!transition) drawFeedback(c, lang)
+    if (!duel && !reduced) art.rain(c, elapsed, offset)
+    if (!ending) drawFeedback(c, lang)
     c.restore()
 
     c.save()
@@ -1286,31 +1364,47 @@ export function fight(duel: boolean, setup: Setup): Game {
       ? dojo.lesson(lang)
       : duel
       ? words(lang, 'РАУНД', 'RUNDE', 'ROUND') + ' ' + round
-      : words(lang, 'ВОЛНА', 'WELLE', 'WAVE') + ' ' + (wave + 1) + '/3'
+      : words(lang, 'ВОЛНА', 'WELLE', 'WAVE') + ' ' + (wave + (ending?.kind === 'advance' ? 2 : 1)) + '/3'
+    c.save()
+    if (ending) {
+      const fade = 1 - ease(1, 8, age)
+      c.globalAlpha = ending.kind === 'advance' ? Math.max(fade, ease(86, 106, age)) : fade
+    }
     corner(c, team, duel, art, lang, stage, Math.max(0, roundTime - Math.floor(timer / 60)), dojo)
-    if (!transition && !dojo) {
+    c.restore()
+    if (!ending && !dojo) {
       box(c, '#0b081ddb', 0, 343, 640, 17)
       const note = guide(lang)
       text(c, note, 320, 352, alarm ? gold : white, Math.min(12, 996 / note.length))
     }
-    if (tape) {
-      const t = clamp((78 - transition) / 35, 0, 1)
-      c.save()
-      c.translate(tape.x + (320 - tape.x) * t, tape.y + (149 - tape.y) * t - 45 * Math.sin(t * Math.PI))
-      c.scale(1 + 1.4 * t, 1 + 1.4 * t)
-      cassette(c, 0, 0)
-      c.restore()
-      if (t >= 1) banner(c, words(lang, 'КАССЕТА ВАША', 'KASSETTE GEBORGEN', 'TAPE RECOVERED'), 104, gold)
-    } else if (duel && victor) {
-      const name = label(victor, lang)
-      banner(c, words(lang, 'ПОБЕДА ' + name, name + ' GEWINNT', name + ' WINS'), 128, trim[victor.id])
-    } else if (duel && round > 1 && timer < 53) banner(c, stage, 134, gold)
-    else if (!duel && transition > 0) banner(c, words(lang, 'ДАЛЬШЕ', 'WEITER', 'GO') + '  ➜', 114, blue)
-    else if (!duel && wave === 2 && elapsed % 70 < 64) {
+    if (ending && shot) finalCall(c, ending, victor, transition, lang, stage, reduced, shot)
+    else if (duel && round > 1 && timer < 53) banner(c, stage, 134, gold)
+    else if (!duel && wave === 2) {
       const boss = field.find((f) => f.id === 5 && f.hp > 0)
+      if (!boss && field.some((f) => f.id === 5 && f.death < 103)) {
+        box(c, '#190e28dc', 441, 53, 185, 20)
+        text(c, words(lang, 'СМОТРИТЕЛЬ ПОВЕРЖЕН', 'WÄCHTER BESIEGT', 'WARDEN DOWN'), 533, 63, gold, 12)
+      }
       if (boss) {
-        text(c, words(lang, 'СМОТРИТЕЛЬ', 'WÄCHTER', 'WARDEN'), 533, 61, trim[5], 12)
-        meter(c, 457, 72, 152, boss.hp / boss.max, trim[5], 6)
+        const name = words(lang, 'СМОТРИТЕЛЬ', 'WÄCHTER', 'WARDEN')
+        const title = boss.fury ? name + ' · ' + feedback('phase', lang) : name
+        const hue = boss.fury ? rose : trim[5]
+        path(c, '#190e28dc', 446, 52, 625, 52, 618, 82, 439, 82)
+        text(c, title, 532, 62, boss.fury ? white : hue, 12)
+        meter(c, 453, 72, 158, boss.hp / boss.max, hue, 6)
+        box(c, white, 531, 71, 2, 8)
+      }
+    }
+    // Carry a broadcast blackout across the change of corners. The reset
+    // occurs behind the closed shutter and never under a visible fighter.
+    if (duel && !dojo) {
+      const closing = ending && victor?.rounds === 1 ? 1 - ease(0, 10, transition) : 0
+      const opening = round > 1 ? 1 - ease(0, 10, timer) : 0
+      if (closing || opening) {
+        c.globalAlpha = Math.max(closing, opening)
+        box(c, dark, 0, 0, 640, 360)
+        const next = round + (closing ? 1 : 0)
+        banner(c, words(lang, 'РАУНД', 'RUNDE', 'ROUND') + ' ' + next, 134, gold)
       }
     }
     c.restore()

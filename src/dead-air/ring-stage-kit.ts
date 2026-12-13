@@ -35,6 +35,8 @@ uniform float inertia;
 uniform float act;
 uniform float scroll;
 uniform float cheer;
+uniform vec3 focus;
+uniform vec2 turbine;
 attribute vec4 dye;
 attribute vec4 joint;
 varying vec4 tint;
@@ -54,7 +56,8 @@ void main(){
     float pulse=.5+.5*sin(t*(3.28+seed*.349)+seed*14.77);
     float wave=sin(t*1.973+seed*9.137);
     float height=max(.0,v.y);
-    float reaction=cheer*inertia*(.089+.057*wave);
+    float chant=max(cheer,focus.z)*inertia;
+    float reaction=chant*(.112+.089*sin(t*11.1+seed*3.1-p.x*.75));
     float bob=(.042+.009*act)*pulse*pulse+reaction;
     p.y+=height*bob;
     p.x+=height*(wave*.033+reaction*.22*sin(seed*87.));
@@ -66,13 +69,22 @@ void main(){
       float arm=max(.0,v.y-.746);
       p.x+=arm*amp;
       p.y+=reaction*arm;
+      // The spectators raise phones and hands together. A delayed wave
+      // travels out from the winning corner, independently of the attack.
+      float lift=chant*(.6+.4*sin(t*9.1-abs(p.x-focus.x)*1.5+seed));
+      p.x+=signX*arm*lift*.48;
+      p.y+=lift*arm*.42;
+      tint.rgb+=vec3(.62,.85,1.)*lift*smoothstep(1.02,1.31,v.y)*smoothstep(.76,1.,sin(seed*17.81));
       p.y-=(.69*arm*amp+signX*max(wrist.x*signX,.0)*.417)*amp*smoothstep(.71,.91,v.y);
     }
   }else if(code==4.){
     p.z+=max(.0,-v.y)*(.212+.17*sin(t*3.23+p.x*4.391+seed)+.066*cos(t*5.11+p.x*9.97));
     p.x+=max(.0,-v.y)*.083*cos(t*2.841+seed);
   }else if(code==5.){
-    float angle=t*(3.112+seed);
+    // The Warden and the pump share a circuit. The rotor coasts down
+    // under inertia after the relay hits the deck.
+    float brake=abs(p.x-23.058)<1.12 ? turbine.y/60. : 0.;
+    float angle=(t-inertia*(brake-(1.-exp(-brake*3.1))/3.1))*(3.112+seed);
     float a=cos(angle),b=sin(angle);
     p.xy=joint.xy+mat2(a,b,-b,a)*v.xy;
   }else if(code==6.){
@@ -126,6 +138,8 @@ uniform float act;
 uniform float time;
 uniform float roof;
 uniform float alarm;
+uniform vec3 focus;
+uniform vec2 turbine;
 uniform float inertia;
 uniform sampler2D sheet;
 varying vec4 tint;
@@ -177,6 +191,13 @@ void main(){
   }else if(code==13.){
     rgb*=.439+.428*smoothstep(.66,.698,sin(t*13.753+world.x*31.415));
   }
+  if(world.x>20.2 && world.x<27.2){
+    float circuit=smoothstep(.04,.28,rgb.b-rgb.r);
+    float off=smoothstep(0.,18.,turbine.y);
+    rgb=mix(rgb,vec3(.935,.17,.13)*rgb.b,circuit*turbine.x);
+    rgb*=1.-off*(.45+.32*circuit);
+  }
+  rgb*=mix(vec3(1.),vec3(.58,.68,.85),focus.z);
   gl_FragColor=sRGBTransferEOTF(vec4(rgb,1.));
   #include <colorspace_fragment>
 }`
@@ -398,9 +419,7 @@ export class BandMesh {
     mesh.setAttribute('uv', new T.Uint16BufferAttribute(this.uv, 2, true))
     mesh.setAttribute('joint', new T.Float32BufferAttribute(this.joint, 4))
     const select =
-      scroll === 1 && !glow && !air.uniforms.roof.value
-        ? quayWindow(mesh, this.position, this.order, air)
-        : undefined
+      scroll === 1 && !glow && !air.uniforms.roof.value ? quayWindow(mesh, this.position, this.order, air) : undefined
     if (!select) mesh.setIndex(this.order)
     const mat = new T.ShaderMaterial({
       uniforms: { ...air.uniforms, sheet: { value: sheet }, scroll: { value: scroll } },

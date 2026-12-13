@@ -1,0 +1,269 @@
+.last-frame {
+  margin: auto;
+  width: min(100%, 1300px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(344px, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 78px);
+}
+.last-frame figure {
+  margin: 0;
+  min-width: 0;
+  transform: rotate(-2.2deg);
+  position: relative;
+}
+.last-frame figure::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  background: #e2465f;
+  inset: 3px 4px 1px 5px;
+  transform: rotate(4.2deg);
+}
+.frame-print {
+  background: #f1e4d6;
+  color: #28182e;
+  padding: clamp(8px, 1.2vw, 18px);
+  padding-top: 0;
+  padding-bottom: 0;
+  box-shadow: -2px 6px 26px #0e041aad;
+}
+.frame-print > div:first-child,
+.frame-print figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.8em;
+  font: 700 clamp(10px, 1vw, 15px) / 1 var(--mono);
+  letter-spacing: 0.08em;
+}
+.frame-print time {
+  color: #b02045;
+}
+.frame-print figcaption i {
+  font: italic 400 clamp(18px, 2.4vw, 34px) / 1 var(--face);
+  letter-spacing: -0.08em;
+}
+.frame-print i span {
+  color: #d72d52;
+}
+#frame-film canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.frame-print button {
+  background: transparent;
+  padding: 8px 0;
+  font-size: clamp(12px, 1.3vw, 16px);
+  min-height: 42px;
+  border: none;
+}
+.frame-print button:is(:hover, :focus-visible) {
+  color: #a50f3c;
+  text-decoration: underline;
+}
+.frame-print button:focus-visible {
+  outline-color: #a50f3c;
+}
+.result .return-call {
+  margin: 0;
+  font-size: clamp(14px, 1.3vw, 18px);
+  line-height: 1.55;
+  color: var(--paper);
+  padding: 0.5em 0 0.5em 1em;
+  border-left: 3px solid var(--cyan);
+}
+.return-call b {
+  display: block;
+  color: var(--cyan);
+  letter-spacing: 0.08em;
+}
+.last-frame .result {
+  min-width: 0;
+  gap: 12px;
+}
+.last-frame .score {
+  font-size: 18px;
+  gap: 8px;
+  padding: 6px 0;
+}
+.last-frame .score b {
+  font-size: 20px;
+}
+.last-frame .score small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .last-frame .result {
+    animation: print-result 420ms ease-out both;
+  }
+  .last-frame figure {
+    animation: print-still 480ms cubic-bezier(0.16, 0.76, 0.35, 1) both;
+  }
+}
+@keyframes print-result {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes print-still {
+  from {
+    opacity: 0;
+    transform: rotate(0) scale(1.04);
+  }
+}
+@media (max-width: 730px) and (orientation: portrait), (max-width: 620px) {
+  .last-frame {
+    grid-template-columns: 100%;
+    gap: 16px;
+  }
+  .last-frame figure {
+    margin: auto;
+    width: min(90%, 40vh, 470px);
+    transform: rotate(-1deg);
+  }
+  .last-frame .result {
+    padding: 16px;
+    gap: 9px;
+  }
+  .last-frame h1 {
+    font-size: 25px;
+    margin: 0;
+  }
+  .last-frame .score {
+    font-size: 16px;
+  }
+  .last-frame .score b {
+    font-size: 16px;
+  }
+  .last-frame .result button {
+    padding: 10px;
+  }
+  .frame-print button {
+    min-height: 36px;
+  }
+  .return-call b {
+    display: inline;
+    margin-right: 8px;
+  }
+}
+@media (min-width: 621px) and (max-height: 570px) {
+  .last-frame {
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 18px;
+  }
+  .last-frame .result {
+    padding: 12px;
+    gap: 6px;
+    max-width: 540px;
+  }
+  .last-frame h1 {
+    margin: 0;
+    font-size: 23px;
+  }
+  .last-frame .result button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .last-frame .result .score {
+    padding: 2px 0;
+  }
+  .last-frame .score b,
+  .last-frame .result .score {
+    font-size: 15px;
+  }
+  .last-frame .score small {
+    font-size: 12px;
+  }
+  .last-frame .return-call {
+    padding: 0.1em 0 0.1em 0.5em;
+    font-size: 13px;
+  }
+  .return-call b {
+    display: inline;
+    margin-right: 8px;
+  }
+}
+
+@media (max-height: 720px) {
+  .last-frame .hint {
+    margin: 0;
+    font-size: 13px;
+  }
+  .last-frame .result:has(> button + button:last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .last-frame .result > :not(button) {
+    grid-column: 1 / -1;
+  }
+  .last-frame .result > button {
+    padding: 6px;
+    min-height: 42px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 720px) and (max-width: 620px) {
+  .last-frame {
+    position: relative;
+  }
+  .last-frame figure {
+    position: absolute;
+    margin: 0;
+    right: 10px;
+    top: 10px;
+    width: clamp(97px, 30vw, 122px);
+    z-index: 1;
+    transform: rotate(2deg);
+  }
+  .last-frame figure::before {
+    transform: rotate(-6deg);
+  }
+  .frame-print {
+    padding: 4px 4px 0;
+  }
+  .frame-print > div:first-child,
+  .frame-print figcaption i,
+  .frame-print button svg {
+    display: none;
+  }
+  .frame-print figcaption {
+    min-height: 0;
+  }
+  .frame-print button {
+    min-height: 32px;
+    width: 100%;
+    padding: 0;
+    font-size: 10px;
+  }
+  .last-frame .result {
+    min-height: 0;
+    gap: 7px;
+    padding: 14px 12px;
+  }
+  .last-frame .result > small,
+  .last-frame .result h1 {
+    width: calc(100% - clamp(100px, 32vw, 130px));
+  }
+  .last-frame .result h1 {
+    font-size: clamp(20px, 6.6vw, 27px);
+    min-height: clamp(58px, 19vw, 84px);
+  }
+  .last-frame .result .score {
+    padding: 4px 0;
+  }
+  .last-frame .score small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 420px) and (min-width: 621px) {
+  .last-frame .result {
+    padding: 8px 12px;
+    gap: 5px;
+  }
+  .last-frame .result > small {
+    font-size: 11px;
+  }
+}

@@ -1,4 +1,5 @@
 import { yard } from './port-impact'
+import { release } from './quay-types'
 import { clearAction, receiverAudio } from './port-probe-audio'
 import { passBy, type Landing, type Passing } from './port-passby'
 import { rng } from './engine'
@@ -26,6 +27,25 @@ function texture(ctx: BaseAudioContext) {
   }
   textures.set(ctx, buffer)
   return buffer
+}
+
+// One short localisation cue and one impact cue per lock, even after
+// reopening a paused map. Silent scouts never enter this mix.
+const heard = new WeakMap<Tide, number>()
+export function patrolAudio(game: Tide, mix: AudioNode, t: number) {
+  const { p } = game
+  const d = game.patrol?.threat
+  if (!d || game.battle?.active || p.below || p.room || game.loft?.active) return
+  const close = d.phase === 'charge'
+  const cue = 2 * game.patrol.serial + Number(close)
+  if ((heard.get(game) ?? -1) >= cue) return
+  heard.set(game, cue)
+  const pan = clamp(((d.x - p.x) * Math.cos(p.bearing) + (d.z - p.z) * Math.sin(p.bearing)) / 9, -0.78, 0.78)
+  if (close) {
+    tone(mix, t, 293.66, 0.25, 0.047, { wave: 'triangle', to: 587.33, glide: 0.16, attack: 0.027, hold: 0.11, pan })
+  } else {
+    tone(mix, t, 659.26, 0.21, 0.035, { wave: 'triangle', to: 493.88, glide: 0.08, attack: 0.011, hold: 0.058, pan })
+  }
 }
 
 function layer(output: AudioNode) {
@@ -75,11 +95,9 @@ function layer(output: AudioNode) {
   }
 
   let updateAt = 0,
-    alertAt = 0,
     nextStep = 0
   let lastScan = 0,
-    lastStep = -1,
-    pursuit = false
+    lastStep = -1
   function footstep(t: number, side: number, sprint: boolean) {
     tone(mix, t, 157 + 9 * side, 0.11, sprint ? 0.087 : 0.065, { to: 62, glide: 0.078, pan: side * 0.17 })
     const foot = ctx.createBufferSource()
@@ -139,6 +157,10 @@ function layer(output: AudioNode) {
       // parameter events to 25 Hz even on 120 Hz displays.
       const rpm = clamp(speed / 22, 0, 1)
       const canal = clamp(1 - (Math.abs(p.z) - 7.5) / 19, 0, 1)
+      const finish = game.battle.outcome
+      const hush =
+        finish && (finish.kind === 'fail' ? !finish.recovered : finish.pack === 3 && finish.elapsed < release.blast)
+      const ambient = hush ? 0.07 : 1
       const drift = 0.88 + 0.12 * Math.sin(p.clock * 1.18)
       // Below street level the two engine oscillators become the resonant
       // tunnel. Follow the actual 24-second flood cycle, including drainage.
@@ -160,14 +182,14 @@ function layer(output: AudioNode) {
         bass.frequency.setTargetAtTime(studio ? 61 : 84, t, 0.1)
         rasp.frequency.setTargetAtTime(studio ? 123 : 251, t, 0.08)
       } else {
-        wash.gain.setTargetAtTime(rain * drift, t, 0.24)
+        wash.gain.setTargetAtTime(rain * drift * ambient, t, hush ? 0.042 : 0.24)
         water.frequency.setTargetAtTime(p.below ? 238 + 180 * tide : 1450 - canal * 835 + rpm * 360, t, 0.2)
         engine.gain.setTargetAtTime(level, t, 0.072)
         motor.frequency.setTargetAtTime(p.below ? 120 + 102 * tide : 214 + rpm * 480 + (sprint ? 220 : 0), t, 0.1)
         bass.frequency.setTargetAtTime(rev, t, 0.087)
         rasp.frequency.setTargetAtTime(rev * 2.013, t, 0.06)
       }
-      outside.gain.setTargetAtTime(room || p.below ? 0 : 1, t, 0.029)
+      outside.gain.setTargetAtTime(room || p.below ? 0 : ambient, t, 0.029)
       if (!room && !p.below) {
         traffic.update(game, cars, t)
         rail.update(game, cars, t)
@@ -176,7 +198,6 @@ function layer(output: AudioNode) {
       updateAt = t + 0.04
     }
     if (room) {
-      pursuit = false
       lastScan = 0
       lastStep = -1
       landed = undefined
@@ -201,28 +222,7 @@ function layer(output: AudioNode) {
     }
     lastScan = scan
 
-    if (p.below || !game.guards.length) {
-      pursuit = false
-      alertAt = 0
-      return
-    }
-
-    // Pan toward the most urgent patrol relative to the camera. The two
-    // short notes begin only when the patrol commits to pursuit.
-    const guard = game.guards.reduce((a, b) => (a.alert + Number(!!a.pursuit) >= b.alert + Number(!!b.pursuit) ? a : b))
-    const chasing = guard.pursuit > 0
-    if ((chasing || guard.alert > 0.24) && (t >= alertAt || (chasing && !pursuit))) {
-      const pan = clamp(
-        ((guard.x - p.x) * Math.cos(p.bearing) + (guard.z - p.z) * Math.sin(p.bearing)) / 10,
-        -0.75,
-        0.75
-      )
-      const freq = chasing ? 587.33 : 392
-      tone(mix, t, freq, 0.17, chasing ? 0.065 : 0.044, { wave: 'triangle', to: freq * 0.75, pan })
-      if (chasing) tone(mix, t + 0.112, 440, 0.16, 0.049, { wave: 'triangle', to: 330, pan })
-      alertAt = t + (chasing ? 0.82 : 1.35)
-    }
-    pursuit = chasing
+    patrolAudio(game, mix, t)
   }
 
   function close() {

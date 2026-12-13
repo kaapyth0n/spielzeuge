@@ -1,7 +1,8 @@
+import { crane } from './port-strike-finale'
 import { arrived, berth } from './port-reunion'
 import type { View } from './port-hud'
 import type { Tide } from './tide'
-import { packs, type QuayEvent } from './quay'
+import { packs, release, type QuayEvent } from './quay'
 import { bit } from './tide'
 import { floatAt } from './port-leap'
 import { clamp, dist, type Point } from './port'
@@ -63,6 +64,33 @@ export function streets(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.restore()
   })
   if (flat) {
+    crane(c, g)
+    for (let index = 0; index < 3; index++) {
+      if (!bit(p.victory, index)) continue
+      const mark = b.street.signal(index, p.clock)
+      c.save()
+      c.translate(mark.x, mark.z)
+      c.fillStyle = '#100926'
+      c.strokeStyle = mark.t < release.clatter ? '#ff8b67' : '#61eaff'
+      c.lineWidth = 0.21
+      c.beginPath()
+      c.arc(0, 0, 0.98, 0, Math.PI * 2)
+      c.stroke()
+      c.fill()
+      c.fillStyle = c.strokeStyle
+      c.fillRect(-0.42, -0.42, 0.84, 0.84)
+      c.restore()
+    }
+    for (const e of b.street.leaving.values()) {
+      c.save()
+      c.translate(e.x, e.z)
+      c.rotate(-e.yaw)
+      c.fillStyle = '#7075a7'
+      c.fillRect(-0.56, -0.63, 1.12, 1.26)
+      c.fillStyle = '#bad6ef'
+      c.fillRect(-0.49, 0.18, 0.98, 0.18)
+      c.restore()
+    }
     for (const q of b.threats) {
       c.fillStyle = q.live ? '#fedf9baa' : q.kind === 'wave' ? '#43fff389' : '#ff376d85'
       c.save()
@@ -89,14 +117,27 @@ export function streets(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
       c.fillStyle = pod.open ? '#6effea' : '#d68457'
       c.fillRect(pod.x - 0.9, pod.z - 0.9, 1.8, 1.8)
     }
-    if (b.pack === 3) {
+    if (b.pack === 3 && b.active && b.boss.phase === 'tell') {
       c.fillStyle = b.boss.vulnerable ? '#ffd965' : '#c42759'
       c.fillRect(b.boss.x - 1, b.boss.z - 1, 2, 2)
     }
   }
   if (!full)
     for (const e of b.enemies) {
-      if (e.hp <= 0 || bit(p.victory, e.pack)) continue
+      if (e.hp <= 0 || bit(p.victory, e.pack)) {
+        if (flat && e.move === 'down') {
+          c.save()
+          c.globalAlpha = 0.86
+          c.translate(e.x, e.z)
+          c.rotate(-e.yaw)
+          c.fillStyle = '#874976'
+          c.fillRect(-0.52, -1.09, 1.04, 1.89)
+          c.fillStyle = '#ff9f91'
+          c.fillRect(-0.34, 0.66, 0.68, 0.66)
+          c.restore()
+        }
+        continue
+      }
       c.save()
       c.translate(e.x, e.z)
       c.fillStyle = e.flash > 0 ? '#fff' : e.model === 4 ? '#ec824e' : e.model === 5 ? '#bb69ed' : '#ff2560'

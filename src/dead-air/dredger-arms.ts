@@ -381,19 +381,20 @@ export function station(f: Forge, d: Bank) {
     f.side(0.308 * s, 0.936, 0, s * 0.63, 0.067, signal)
     f.drum(0.22 * s, 1.061, 0, 0.081, 0.071, signal, 8)
   }
-  return (p: PodState | undefined) => {
-    if (!p || p.hp <= 0) {
+  return (p: PodState | undefined, sink = 0) => {
+    if (!p) {
       base.position.set(0, -5, 0)
       base.scale.setScalar(0.0001)
       return
     }
+    const crushed = p.hp <= 0 ? Math.max(sink, 1 - (p.flash ?? 0)) : sink
     base.position.set(p.x + 22, 0, p.z)
-    base.scale.setScalar(1)
+    base.scale.set(1, 1 - 0.91 * crushed, 1)
     const open = Number(p.open && p.active)
     for (const i of [0, 1]) {
-      doors[i].position.x = sides[i] * (0.285 + 0.416 * open)
+      doors[i].position.x = sides[i] * (0.285 + 0.416 * open + 0.26 * crushed)
       doors[i].position.y = -0.166 * open
-      doors[i].rotation.z = -sides[i] * 0.109 * open
+      doors[i].rotation.z = -sides[i] * (0.109 * open + 0.36 * crushed)
     }
   }
 }

@@ -1,3 +1,4 @@
+import { relay } from './ring-cast-relay'
 import type { Scene, SkinnedMesh, BufferGeometry } from 'three'
 import { createActor, createFighter } from './actors'
 import type { Fighter } from './street-fight'
@@ -23,15 +24,17 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
     root.scale.setScalar(id === 5 ? 1.23 : 1)
     scene.add(root, ink.contact)
     const play = performance(body, f, duel)
+    const gear = id === 5 ? relay(scene, body, f, !!reduce) : undefined
     const marks = feedback(scene, body, f, duel, low || reduce)
     const echoes = low || reduce ? undefined : exposure(scene, mesh, f)
     return {
-      draw(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0) {
+      draw(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0, offset = 0) {
         const beat = play(field, elapsed, victor, transition)
         if (!beat) return
         const { cue, damage, shield, flare } = beat
         ink.update(f, elapsed, damage, cue.charge, flare, shield)
         marks.draw(elapsed, beat)
+        gear?.draw(elapsed, offset)
         echoes?.draw(elapsed, cue)
       },
       dispose() {
@@ -39,12 +42,13 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
         ink.dispose()
         marks.dispose()
         echoes?.dispose()
+        gear?.dispose()
         a.dispose()
       },
     }
   }
   const actors = new Map<Fighter, ReturnType<typeof outfit>>()
-  function update(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0) {
+  function update(field: Fighter[], elapsed: number, victor?: Fighter, transition = 0, offset = 0) {
     for (const [f, a] of actors)
       if (!field.includes(f)) {
         a.dispose()
@@ -56,7 +60,7 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
         a = outfit(f)
         actors.set(f, a)
       }
-      a.draw(field, elapsed, victor, transition)
+      a.draw(field, elapsed, victor, transition, offset)
     }
   }
   return {

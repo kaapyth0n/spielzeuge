@@ -62,6 +62,9 @@ export function say(text: string) {
 export function fx(s: Fx) {
   if (!muted && !document.hidden) sound.fx(s)
 }
+export function duck(seconds: number) {
+  if (!muted && !document.hidden) sound.duck(seconds)
+}
 export function activate() {
   if (!muted && !document.hidden) {
     sound.start()

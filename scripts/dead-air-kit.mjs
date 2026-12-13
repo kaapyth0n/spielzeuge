@@ -213,6 +213,9 @@ function evacuate(layout) {
 
 // One-catch reflection versus immediate stun and a lure that requires motion.
 function sentry(layout, at = { x: -19, z: 44 }) {
+  // Patrols leave pedestrians alone. Test live lock-on while carrying
+  // a delivery or escorting a group, with the same positions and equipment.
+  if (at.escort === undefined) at = { ...at, job: 0, seconds: 30 }
   const s = field(layout, at, true)
   s.g.guards = s.g.guards.slice(0, 1)
   return { ...s, d: s.g.guards[0] }
@@ -223,7 +226,11 @@ function sentry(layout, at = { x: -19, z: 44 }) {
     c = sentry([0, 2, 1])
   for (const test of [a, b, c]) test.g.pulse()
   assert(a.d.stun > 0 && !b.d.stun && !c.d.stun)
-  for (const test of [a, b, c]) test.step(1.1)
+  for (const test of [a, b, c]) {
+    test.step(1.1)
+    assert.equal(test.p.integrity, 100, 'an uninterrupted warning precedes impact')
+    test.step(0.9)
+  }
   assert.equal(b.p.integrity, 100)
   assert(b.d.stun > 0 && !b.k.mirror && b.k.charge === 1)
   assert(c.p.integrity < 100, 'stay by the decoy and you are still a target')
@@ -241,7 +248,7 @@ function sentry(layout, at = { x: -19, z: 44 }) {
 for (const gap of [4, 8]) {
   const { g, p, k, step } = sentry([0, 1, 1], { x: -19 + gap, z: 44, escort: 1, van: [pt(-19, 44)], waiting: true })
   g.pulse()
-  step(1.1)
+  step(2)
   assert.equal(p.integrity === 100, gap <= 6, 'mirror only reaches escorts within six metres')
   assert.equal(k.mirror === 0, gap <= 6)
 }
@@ -301,8 +308,10 @@ for (const gap of [0, 4, 8]) {
   step(0.59)
   assert(d.alert > 0.8)
   g.pulse()
-  step(1.45)
+  step(0.65)
   assert.equal(d.pursuit > 0, gap > 6)
+  step(0.8)
+  assert.equal(d.pursuit, 0, 'a successful pass is followed by a cooldown')
   assert.equal(p.integrity === 100, gap <= 6)
 }
 // A dry platform is a safe place to park a group and cross alone. A group

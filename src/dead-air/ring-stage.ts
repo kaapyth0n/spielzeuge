@@ -28,6 +28,8 @@ export function stadium(scene: T.Scene, duel: boolean, low: boolean) {
   const ground = deck(scene, duel, air, silk)
   return {
     update: air.update,
+    focus: air.uniforms.focus.value,
+    turbine: air.uniforms.turbine.value,
     dispose() {
       sky()
       ground()

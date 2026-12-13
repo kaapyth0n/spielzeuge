@@ -1,4 +1,5 @@
 import type { PerspectiveCamera } from 'three'
+import { release } from './quay-types'
 import { buoy } from './port-leap'
 import { loftCamera } from './loft-view-camera'
 import { blocks, clamp, mix, obstacles, props, tunnel } from './port'
@@ -20,6 +21,10 @@ function clear(x: number, z: number, below: boolean) {
   }
   return true
 }
+function ease(x: number, lo: number, hi: number) {
+  const u = clamp((x - lo) / (hi - lo), 0, 1)
+  return u * u * (3 - 2 * u)
+}
 export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
   const altitude = loftCamera(camera, reduced)
   let zoom = 4.2,
@@ -35,6 +40,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     flight = 0,
     crossing = 0,
     giant = 0,
+    service = 0,
     stagger = 0,
     bank = 0
   return function follow(game: Tide, pitch: number, dt: number) {
@@ -50,14 +56,37 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const airborne = game.leap
     const main = game.battle
     const nearWater = buoy(p) >= 0 && Math.abs(c) > 0.53 && !p.below && !p.ride
-    brawl = damp(brawl, Number(main.active), 5.2)
-    const boss = main.active && main.pack === 3
+    const finish = main.outcome
+    const ageing = finish?.elapsed ?? 0
+    const street =
+      !reduced && finish?.kind === 'win' && finish.pack !== 3
+        ? ease(ageing, 0.06, 0.69) * (1 - ease(ageing, 1.08, 1.65))
+        : 0
+    const machine = finish?.pack === 3 && finish.kind === 'win'
+    const hold = finish ? (finish.recovered ? 0 : 1 - ease(ageing, finish.duration - 0.72, finish.duration)) : 0
+    const skyline = !p.below && p.z >= 8 && p.z <= 29 && Math.abs(p.x + 22) < 12 && c > 0.7
+    // Keep a clean view of the working dredger when the controls return.
+    // Walking, looking away or touching the camera releases this framing.
+    const facing = Math.cos(p.bearing - Math.atan2(-22 - p.x, p.z))
+    const admire =
+      skyline && !p.ride && !game.loft.active && (machine || main.boss.phase === 'rest') && !game.cameraFree
+    const linger = admire
+      ? ease(facing, 0.887, 0.989) * (1 - ease(game.speed, 0.1, 2.1)) * (1 - ease(Math.abs(pitch), 0.045, 0.17))
+      : 0
+    service = damp(service, linger * (1 - hold), machine ? 19 : 5.7)
+    const reveal = clamp((machine ? ease(ageing, 0.1, reduced ? 0.54 : 0.94) * hold : 0) + 0.93 * service, 0, 1)
+    const boom = machine && !reduced ? Math.max(0, ageing - release.blast) : 0
+    const pressure = boom ? Math.sin(boom * 32) * Math.exp(-boom * 6) : 0
+    const action = main.active || !!(hold && !finish?.recovered)
+    brawl = damp(brawl, main.active ? 1 : Math.min(1, hold + 0.52 * service), 5.2)
+    const boss = action && main.pack === 3
     const wake = boss && main.boss.phase === 'wake'
-    const skyline = !p.below && p.z >= 8 && p.z <= 29 && Math.abs(p.x + 22) < 12 && Math.cos(p.bearing) > 0.7
     giant = damp(giant, boss ? (wake ? 1 : 0.72) : skyline ? 0.78 : 0, 3.8)
     flight = damp(flight, game.loft.active ? 0 : Math.max(0, airborne.y), airborne.air ? 6.6 : 11.2)
     crossing = damp(crossing, nearWater ? 1 : 0, 4)
-    const blow = game.events.at(-1)
+    const blow = game.events.findLast(
+      (e) => e.kind === 'slam' || e.kind === 'hit' || e.kind === 'hurt' || e.kind === 'parry'
+    )
     const shake =
       blow && !reduced
         ? Math.max(0, 1 - (p.clock - blow.time) * 5.5) *
@@ -81,7 +110,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     rise = damp(rise, pitch, 19)
     // Keep the avatar just inside the left third when walking. In portrait
     // and when riding the bike, move back towards the centre line.
-    const offset = (portrait ? 0.105 : 0.46) * (1 - ride) * (1 - 0.8 * brawl) + bank
+    const offset = (portrait ? 0.105 : 0.46) * (1 - ride) * (1 - 0.8 * brawl) + bank + reveal * (portrait ? 0.42 : 1.35)
     lane = damp(lane, offset, 8)
     const wanted =
       (portrait ? 4.56 : 4.08) +
@@ -89,7 +118,9 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       inertia * 0.73 +
       brawl * (portrait ? 3.5 : 2.55) +
       crossing * 0.79 -
-      giant * 0.08
+      giant * 0.08 -
+      street * (portrait ? 1.03 : 1.55) +
+      reveal * (portrait ? 0.13 : 0.63)
     let free = wanted
     for (let depth = 0.28; depth <= wanted + 0.12; depth += 0.12) {
       const frac = Math.min(1, depth / wanted)
@@ -115,8 +146,12 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       lift * 16 +
       brawl * 10 +
       crossing * 4 +
-      giant * 17
-    camera.fov = damp(camera.fov, fov, 10)
+      giant * 17 +
+      brawl * lift * (portrait ? 16 : 5) -
+      street * 4
+    const range = Math.hypot(p.x + 22, p.z)
+    const finaleFov = (portrait ? 91 : 80) + clamp((14 - range) * 1.6, -4, 11) + lift * 9
+    camera.fov = damp(camera.fov, mix(fov, finaleFov, reveal) + pressure * 2.98, 10)
     camera.updateProjectionMatrix()
     const bounce = Math.sin(game.walk * 4.29) * 0.012 * sway
     const vibration = stagger * Math.sin(p.clock * 67)
@@ -129,7 +164,9 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       flight * 0.79 +
       crossing * 2.7 +
       brawl * (portrait ? 3.68 : 2.63) * (1 - 0.64 * giant) +
-      vibration
+      vibration -
+      street * 0.94
+    y = mix(y, 2.36 + (reduced ? 0 : 0.98 * ease(ageing, 1.37, 3.3) * hold + pressure * 0.19), reveal)
     if (
       !p.below &&
       brawl > 0.12 &&
@@ -143,19 +180,37 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       z + c * zoom + s * side
     )
     const interest = 0.87 + brawl * 0.68 + 1.23 * crossing
-    camera.lookAt(
-      x + s * interest + c * side * 1.22,
+    const cy = camera.position.y
+    const look =
       1.665 -
-        0.3 * ride +
-        0.07 * inertia +
-        bounce * 0.42 +
-        flight * 0.41 +
-        giant * (boss ? 3.24 : 1.48) -
-        0.32 * brawl -
-        0.71 * crossing,
-      z - c * interest + s * side * 1.22
+      0.3 * ride +
+      0.07 * inertia +
+      bounce * 0.42 +
+      flight * 0.41 +
+      giant * (1.48 + 1.76 * (boss ? (main.active ? 1 : hold) : 0)) -
+      0.32 * brawl -
+      0.71 * crossing
+    // Aim from both angular limits, not the midpoint in metres. The wheel
+    // is twenty metres away and the boots almost touch the near plane.
+    const floor = Math.atan2(cy - airborne.y, zoom)
+    const crown = Math.atan2(cy - 23.56, zoom + range + 1)
+    const axis = (floor + crown) * 0.5
+    let tilt = mix(Math.atan2(cy - look, zoom + interest), axis, reveal)
+    if (!p.below && !p.ride && !game.loft.active) {
+      // The Red Market canopy forces a low ceiling. Compensate for the
+      // reduced boom length rather than letting the feet leave the frame.
+      const pane = Math.tan((camera.fov * Math.PI) / 360)
+      const minTilt = floor - Math.atan(pane * (0.76 + 0.12 * reveal - 0.17 * lift * brawl * (1 - reveal)))
+      const head = Math.atan2(cy - airborne.y - 2.02, zoom)
+      tilt = Math.max(minTilt, Math.min(tilt, head + Math.atan(pane * 0.82)))
+    }
+    const ahead = zoom + interest
+    camera.lookAt(
+      x + s * interest + c * side * (1.22 - 0.65 * reveal),
+      cy - Math.tan(tilt) * ahead,
+      z - c * interest + s * side * (1.22 - 0.65 * reveal)
     )
-    camera.rotateZ(roll + stagger * Math.cos(p.clock * 83) * 0.113)
+    camera.rotateZ(roll + stagger * Math.cos(p.clock * 83) * 0.113 + pressure * 0.014)
     altitude(game, pitch, dt, reset)
   }
 }

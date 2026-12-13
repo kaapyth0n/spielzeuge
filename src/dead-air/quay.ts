@@ -1,14 +1,17 @@
-import { dist, lineOfSight, turn, type Point } from './port'
+import { clamp, dist, lineOfSight, turn, type Point } from './port'
 import type { Tide } from './tide'
-import { packs, type QuayInput, type QuayEvent, type QuayThreat } from './quay-types'
-import { advance, Squad } from './quay-squad'
+import { packs, release, type Outcome, type QuayInput, type QuayEvent, type QuayThreat } from './quay-types'
+import { advance, pose, Squad } from './quay-squad'
 import { Player } from './quay-player'
+import { Aftermath } from './quay-aftermath'
 import { Warden } from './quay-warden'
 export * from './quay-types'
 
 const neutral: QuayInput = { x: 0, z: 0, attack: false, heavy: false, jump: false, guard: false, pulse: false }
 export class Quay {
   active = false
+  outcome?: Outcome
+  street = new Aftermath()
   elapsed = 0
   pack = -1
   near = -1
@@ -43,7 +46,11 @@ export class Quay {
   constructor(on: (e: QuayEvent) => void = () => {}) {
     this.on = on
   }
+  restoreDredger() {
+    this.warden.idle(true, 0)
+  }
   reset() {
+    this.outcome = undefined
     this.pack = this.near = -1
     this.elapsed = 0
     this.active = false
@@ -64,21 +71,88 @@ export class Quay {
       }
       g.p.victory |= 1 << pack
     }
-    const last = kind === 'win' && pack === 3 ? { ...this.boss } : null
-    this.emit(kind, -1, g.p)
-    if (kind === 'win' && pack !== 3) {
-      // Keep downed poses for the last frames of the knockout animation.
-      this.pack = this.near = -1
-      this.elapsed = 0
-      this.active = false
-      this.provoked = this.lost = 0
-      this.threats.length = 0
-      this.player.reset()
-      this.cooldown = 0.82
-    } else {
+    if (kind === 'flee') {
+      this.emit('flee', -1, g.p)
       this.reset()
-      if (last) Object.assign(this.boss, last, { phase: 'down', hp: 0, progress: 0, vulnerable: false })
+      return
     }
+    // Commit once, before the next checkpoint. Keep the actual arm,
+    // shattered pods, strikes and fallen fighters for the follow-through.
+    this.outcome = {
+      kind,
+      pack,
+      elapsed: 0,
+      bearing: g.p.bearing,
+      recovered: false,
+      duration: kind === 'fail' ? release.wake : pack === 3 ? release.clear : release.street,
+    }
+    this.active = false
+    this.near = -1
+    this.provoked = this.lost = 0
+    this.threats.length = 0
+    this.player.speed = 0
+    g.sprint = false
+    g.vx = g.vz = g.speed = 0
+    for (const pod of this.pods) pod.open = pod.active = false
+    if (kind === 'fail') pose(this.hero, 'down', 0.91)
+    else if (pack === 3) this.warden.release()
+    else this.street.drop(g, this.squad.team)
+    this.emit(kind, -1, g.p)
+  }
+  aftermath(g: Tide, dt: number) {
+    const finish = this.outcome
+    if (!finish) return
+    const age = finish.elapsed
+    const time = (finish.elapsed = Math.min(finish.duration, age + dt))
+    const crossed = (at: number) => age < at && time >= at
+    const failed = finish.kind === 'fail'
+    const machine = finish.pack === 3
+    if (!finish.recovered) {
+      const flow = dt * (time < 0.115 ? 0.12 : time < 0.34 ? 0.56 : 1)
+      const h = this.hero
+      advance(g, h, flow)
+      g.p.x = h.x
+      g.p.z = h.z
+      if (!failed && h.progress >= 1 && h.move !== 'ready') pose(h, 'ready', 1)
+      if (!failed && machine) {
+        this.warden.idle(true, dt)
+        const u = clamp((time - 0.12) / 0.88, 0, 1)
+        g.p.bearing = turn(finish.bearing, Math.atan2(-22 - h.x, h.z), u * u * (3 - 2 * u))
+        const yaw = Math.atan2(-22 - h.x, -h.z)
+        if (time > 0.34) g.p.yaw = h.yaw = turn(h.yaw, yaw, 1 - Math.exp(-dt * 4.3))
+        if (crossed(release.crack)) this.emit('rupture', -2, this.boss)
+        if (crossed(release.blast)) this.emit('reactor', -2, { x: -22, z: 2 })
+        if (crossed(release.water)) this.emit('splash', -2, { x: -22, z: 5 })
+      } else if (machine) {
+        // Finish the blow without advancing into another attack.
+        this.boss.progress = Math.min(1, this.boss.progress + dt / 2.55)
+        this.boss.flash = Math.max(0, this.boss.flash - dt * 4.8)
+        this.boss.vulnerable = false
+      } else {
+        if (!failed && crossed(release.clatter)) this.emit('clatter', -1, this.street.signal(finish.pack, g.p.clock))
+        for (const a of this.squad.team) {
+          advance(g, a, flow)
+          if (a.hp && a.progress >= 1 && a.move !== 'ready') pose(a, 'ready', 1)
+        }
+      }
+      if (failed && crossed(release.rescue)) {
+        this.emit('rescued', -1, g.p)
+        finish.recovered = true
+        this.squad.reset()
+        this.warden.reset()
+        this.player.reset()
+        this.player.follow(g, true)
+      }
+    }
+    if (time < finish.duration) return
+    if (!failed && !machine) this.street.disperse(this.squad.team)
+    this.emit('settled', -1, g.p, Number(failed))
+    this.player.reset()
+    this.player.follow(g, true)
+    this.cooldown = failed ? 1.35 : 0.35
+    this.outcome = undefined
+    this.pack = -1
+    this.elapsed = 0
   }
   private idle(g: Tide, dt: number) {
     this.warden.idle(!!(g.p.victory & 8), dt)
@@ -119,6 +193,8 @@ export class Quay {
   step(g: Tide, dt: number, i: QuayInput) {
     if (!Number.isFinite(dt) || dt <= 0) return
     const p = g.p
+    if (this.outcome) return this.aftermath(g, dt)
+    this.street.step(g, dt)
     this.player.follow(g, !this.active)
     this.cooldown = Math.max(0, this.cooldown - dt)
     if (!this.active) this.idle(g, dt)

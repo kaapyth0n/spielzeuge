@@ -1,6 +1,6 @@
 import { clamp, dist, type Point } from './port'
 import type { Tide } from './tide'
-import type { QuayBoss, QuayPod, QuayThreat } from './quay-types'
+import { release, type QuayBoss, type QuayPod, type QuayThreat } from './quay-types'
 import type { Cue } from './quay-squad'
 
 type Impact = (point: Point, power: number, kind: 'wave' | 'slam') => void
@@ -53,11 +53,25 @@ export class Warden {
     for (const pod of this.pods) Object.assign(pod, { hp: pod.maxHp, active: start, flash: 0, open: false })
     if (start) this.phase('wake', 1.18)
   }
+  release() {
+    Object.assign(this.action, { phase: 'down', hp: 0, progress: 0, vulnerable: false })
+    this.rings.length = 0
+    for (const pod of this.pods) pod.open = pod.active = false
+  }
   idle(won: boolean, dt: number) {
     const a = this.action
     if (!won) return
-    if (a.phase === 'down') a.progress = Math.min(1, a.progress + dt / 1.76)
-    if (a.phase !== 'down' || a.progress === 1) Object.assign(a, { hp: 0, phase: 'rest', progress: 1, flash: 0 })
+    a.flash = Math.max(0, a.flash - dt * 4.8)
+    if (a.phase === 'down') a.progress = Math.min(1, a.progress + dt / release.clear)
+    if (a.phase !== 'down' || a.progress >= 1) {
+      Object.assign(a, { hp: 0, phase: 'rest', progress: 1, flash: 0, vulnerable: false })
+    }
+    // An intact shunt sinks with the breaker. A broken one never reappears,
+    // including the first frame after reloading the city.
+    for (const pod of this.pods) {
+      pod.flash = Math.max(0, pod.flash - dt * 4.8)
+      if (a.progress * release.clear > release.blast) pod.hp = 0
+    }
   }
   private phase(phase: QuayBoss['phase'], seconds: number) {
     this.action.phase = phase

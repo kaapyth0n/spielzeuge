@@ -15,6 +15,20 @@ import type { Body } from './actors-motion'
 import type { Fighter } from './street-fight'
 import { ramp } from './actors-pose'
 
+// Hair and the hanging belt strap trail the rigid skeleton. Spread these
+// last few centimetres of fabric against the deck instead of letting the
+// floor plane cut the silhouette. Use exactly the same bend in all passes.
+const drape = `
+  #include <skinning_vertex>
+  float hemY=(modelMatrix*vec4(transformed,1.)).y;
+  if(hemY<.041){
+    float low=.041-hemY;
+    float bend=low*low/(low+.021)/length(modelMatrix[1].xyz);
+    transformed.y+=bend;
+    transformed.z-=bend*.38*smoothstep(80.,128.,position.y);
+  }
+`
+
 // The ring uses the same skinned colour attributes as the city, with a much
 // stronger reflected key and coloured kickers so that opposing silhouettes
 // separate cleanly against the dark stands. All colour operations are linear.
@@ -33,7 +47,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
     side: DoubleSide,
     forceSinglePass: true,
     toneMapped: false,
-    vertexShader: original.vertexShader,
+    vertexShader: original.vertexShader.replace('#include <skinning_vertex>', drape),
     fragmentShader: `
     uniform sampler2D inkTransfer;
     uniform vec3 tone;
@@ -50,14 +64,8 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
         if(transfer.a<.43)discard;
         c=transfer.rgb;
       }
-      float shatter=energy.w;
-      if(shatter>0.){
-        vec2 p=floor(vBind.zy*vec2(.11,.35));
-        float block=fract(sin(dot(p,vec2(17.019,93.629)))*1437.12);
-        float cut=shatter-(.19+.57*clamp(vBind.y/180.,0.,1.)+.39*(block-.46));
-        if(cut>0.)discard;
-        if(cut>-.12)c=tone+vec3(.39,.21,.06);
-      }
+      // A grounded silhouette keeps its contours, losing only the hot
+      // emissive accents as the equipment goes offline.
       float face=1.-step(0.,vPaint.a);
       if(vPaint.a< -2.5) {
         c*=mix(vec3(1.),vec3(.46,.29,.51),smoothstep(142.,148.,vBind.y-.21*abs(vBind.x)));
@@ -111,6 +119,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
       paint+=vec3(.39,.21,.08)*spark*gauntlet*glint;
       vec3 flash=mix(vec3(1.3,.32,.14),vec3(.42,1.13,1.55),reaction.z);
       paint=mix(paint,flash,clamp(reaction.y*(.31+glint*.44),0.,1.));
+      paint*=mix(vec3(1.),vec3(.62,.67,.91),energy.w);
       gl_FragColor=vec4(paint,1.);
       #include <colorspace_fragment>
     }`,
@@ -138,7 +147,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
       void main(){
         #include <skinbase_vertex>
         #include <begin_vertex>
-        #include <skinning_vertex>
+        ${drape}
         vec4 v=modelMatrix*vec4(transformed,1.);
         height=max(v.y,0.);
         reflectInk=pigment.rgb;
@@ -155,7 +164,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
         float row=floor(gl_FragCoord.y*.76);
         float h=fract(sin(row*13.171)*4347.743);
         float pulse=.41+.59*h;
-        float a=(1.-smoothstep(.1,1.5,height))*.29*pulse*(1.-energy.w);
+        float a=(1.-smoothstep(.1,1.5,height))*.29*pulse*(1.-.6*energy.w);
         if(a<.018)discard;
         gl_FragColor=vec4(reflectInk*.48+tone*(.1+.2*energy.x+reaction.y*.44),a);
         #include <colorspace_fragment>
@@ -184,7 +193,7 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
        #include <beginnormal_vertex>
        #include <skinnormal_vertex>
        #include <begin_vertex>
-       #include <skinning_vertex>
+       ${drape}
        vec4 v=modelViewMatrix*vec4(transformed,1.);
        vec3 n=normalize(normalMatrix*objectNormal);
        v.xy+=n.xy*${duel ? '.0096' : '.0132'};
@@ -233,12 +242,12 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
         return (1.-smoothstep(.11,.49,boot.y))*(1.-smoothstep(.04,1.06,dot(d,d)));
       }
       void main(){
-        vec2 q=p*vec2(1.18,1.91);
+        vec2 q=p*mix(vec2(1.18,1.91),vec2(.79,2.1),energy.w);
         float t=dot(q,q);
         float pad=(1.-smoothstep(.0,1.58,t))*.74/(1.+height*.91);
         float ao=max(footprint(soleA),footprint(soleB));
         float light=(.024+energy.x*.18+energy.z*.17)*(1.-smoothstep(.8,2.91,t));
-        float a=(1.-energy.w)*min(.959,ao*.926+pad+light*.64);
+        float a=min(.959,ao*.926+pad+light*.64);
         gl_FragColor=vec4(vec3(.001,.0002,.006)+tone*light*(1.-ao)*smoothstep(.18,.67,t),a);
         #include <colorspace_fragment>
       }`,
@@ -250,13 +259,12 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
     contact,
     update(f: Fighter, elapsed: number, damage: number, charge: number, flare: number, shield: number) {
       const dead = f.hp <= 0
-      if (line) line.visible = !dead || f.death < 18 || duel || (!f.ai && !f.saved)
       reaction.set(elapsed, damage, shield, f.safe ? Math.sin(elapsed * 0.59) ** 2 : 0)
       energy.set(
         charge,
         flare,
-        f.fury ? 0.75 + 0.25 * Math.sin(elapsed * 0.25) : 0,
-        dead && !duel && (f.ai || f.saved) ? ramp(19, 38, f.death) : 0
+        f.fury && !dead ? 0.75 + 0.25 * Math.sin(elapsed * 0.25) : 0,
+        dead ? ramp(9, 26, f.death) * (1 - ramp(1, 34, f.stand)) : 0
       )
       const scale = root.scale.x
       contact.visible = root.visible

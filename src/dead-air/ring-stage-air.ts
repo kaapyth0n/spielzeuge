@@ -5,6 +5,8 @@ export function clock(duel: boolean) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const uniforms = {
     time: { value: 0 },
+    focus: { value: new T.Vector3() },
+    turbine: { value: new T.Vector2() },
     cheer: { value: 0 },
     alarm: { value: 0 },
     advance: { value: 0 },

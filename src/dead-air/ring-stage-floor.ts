@@ -13,6 +13,7 @@ uniform float inertia;
 uniform float act;
 uniform float alarm;
 uniform float roof;
+uniform vec3 focus;
 uniform sampler2D silk;
 varying vec2 deck;
 
@@ -111,6 +112,14 @@ void main(){
     float d=distance(fract(grid),.246+emitter.xy*.487);
     float ripple=line(d-.181*progress,.009,dz*.783)*(1.-progress);
     tar+=vec3(.157,.18,.249)*ripple*wet*step(.442,emitter.g);
+  }
+  if(focus.z>0.) {
+    vec2 pool=deck-focus.xy+vec2(fx-x,fz-z);
+    float r=length(pool*vec2(.79,.81));
+    float cone=1.-smoothstep(.63,1.47,r);
+    vec3 pearl=mix(vec3(.86,.61,.41),vec3(.45,.82,1.),roof);
+    float light=(.148*cone+.065*line(r-1.09,.042,.063))*(.36+sheen);
+    tar=mix(tar,tar*(.69+.45*cone)+pearl*light,focus.z);
   }
   gl_FragColor=sRGBTransferEOTF(vec4(tar,1.));
   #include <colorspace_fragment>

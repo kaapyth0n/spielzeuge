@@ -36,7 +36,8 @@ import {
 import { available } from './sleeve-locations'
 import { kitUpdate, kitHud } from './kit-ui'
 import { arrived, berth } from './port-reunion'
-import { fieldMusic } from './ui'
+import { fieldMusic, duck } from './ui'
+import { endMix } from './port-impact'
 import { buoy } from './port-leap'
 import {
   actuate,
@@ -61,6 +62,7 @@ import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
 import { contacts } from './story'
 import { eventFor } from './port-stories'
+import { patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
 import { waterTip, subwayLabel } from './port-underground'
 import './world.css'
@@ -126,6 +128,7 @@ function air() {
   if (
     p.room ||
     game.battle.active ||
+    game.battle.outcome ||
     game.battle.near >= 0 ||
     game.leap.elevated ||
     (!p.below && buoy(p) >= 0) ||
@@ -136,7 +139,7 @@ function air() {
     game.flash > 0 ||
     p.train >= 0 ||
     (game.inWater && game.swell > 0.58) ||
-    (!p.below && game.guards.some((g) => g.pursuit))
+    (!p.below && !!game.patrol.lead)
   ) {
     box.hidden = true
     return
@@ -192,7 +195,7 @@ let leave: (exit: Exit, i?: number) => void
 export function checkpoint() {
   if (!enabled) return
   try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
+    localStorage.setItem(PORT_SAVE, JSON.stringify(game.battleCheckpoint()))
   } catch {
     /* Session lives in memory */
   }
@@ -418,7 +421,7 @@ function drag(e: PointerEvent) {
       if (Math.hypot(dx, dz) > r * 1.14) pressed.add('outer')
       else pressed.delete('outer')
       $('#pr-stick i').style.transform = 'translate(' + stick.x * r * 0.57 + 'px,' + stick.z * r * 0.57 + 'px)'
-    } else if (!action) {
+    } else if (!action && !game.battle.outcome) {
       game.cameraFree = 0.9
       if (p.room) p.ra -= (ev.clientX - x) * 0.006
       else p.bearing -= (ev.clientX - x) * 0.006
@@ -445,7 +448,7 @@ function drag(e: PointerEvent) {
 function expressLinks() {
   const here = stations.find((i) => dist(sites[i], p) < 4)
   const link =
-    tape.express && here !== undefined && available(game) && !game.guards.some((q) => q.pursuit > 0)
+    tape.express && here !== undefined && available(game) && !game.patrol.threat
       ? `<div class="fastline">${stations
           .filter((i) => i !== here)
           .map((i) => btn('busride' + i, '07 · ' + sites[i].name[lang]))
@@ -491,6 +494,7 @@ function mapHtml() {
 }
 function modal(next: Page, speak = true) {
   if (scene === 'tail') clearMouse()
+  if (scene && !next) game.patrol.resume()
   scene = next
   const portrait = next === 'tail' && !!view
   catPortrait(game, portrait)
@@ -668,6 +672,7 @@ export function portAction(raw: string, label: string) {
   return false
 }
 function command(raw: string, label = '') {
+  if (game.battle.outcome) return
   const act = raw.replace(/\d+$/, ''),
     i = Number(raw.slice(act.length))
   if (remote) {
@@ -770,7 +775,7 @@ function command(raw: string, label = '') {
         available(game) &&
         stations.includes(i) &&
         stations.some((j) => j !== i && dist(p, sites[j]) < 4) &&
-        !game.guards.some((q) => q.pursuit > 0)
+        !game.patrol.threat
       ) {
         p.x = sites[i].x
         p.z = sites[i].z
@@ -1134,15 +1139,28 @@ export function runPort(elapsed: number) {
     repaint()
     return
   }
-  if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
-  pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
-  const angle = (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
-  autoLook(game, elapsed / 1000)
-  if (p.room) p.ra += angle
-  else p.bearing += angle
+  if (!game.battle.outcome) {
+    if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
+    pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
+    const angle = (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
+    autoLook(game, elapsed / 1000)
+    if (p.room) p.ra += angle
+    else p.bearing += angle
+  }
+  const beforeFinish = game.battle.outcome
   const kicked = game.leap.kicked
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  endMix(game, fx, duck)
   if (!kicked && game.leap.kicked) fx('sling')
+  if (game.battle.outcome !== beforeFinish) {
+    resetInput()
+    display = 0
+    if (game.battle.outcome) {
+      game.cameraFree = 0
+      pitch = 0
+      checkpoint()
+    }
+  }
   if (regroup !== -1) {
     if ((p.escort < 0 && p.out < 0) || game.waiting || dist(p, sites[regroup]) > 3.4) regroup = -1
     else if (game.tail && dist(game.tail, sites[regroup]) < 9 && game.range < (p.out >= 0 ? 7 : 11)) {
@@ -1291,21 +1309,29 @@ function refresh() {
   pulseButton.hidden = false
   pulseButton.classList.toggle('cooling', cooling)
   pulseButton.style.setProperty('--charge', Math.max(0, 100 - (game.cooldown * 100) / game.pulsePeriod) + '%')
-  const threat = !game.loft.active && !p.below && !p.room && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
-  const msg =
-    expires > p.clock && notice
-      ? notice.message[lang]
-      : game.inWater && game.swell > 0.58
-      ? t('К платформе!', 'Zum Bahnsteig!', 'Reach a platform!')
-      : threat
-      ? t('Патруль рядом', 'Patrouille nahe', 'Patrol nearby')
-      : game.range > 13
-      ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
-      : ''
+  const hint = patrolTip(game)
+  const threat = !!hint && !!game.patrol.threat
+  const msg = threat
+    ? hint[lang]
+    : expires > p.clock && notice
+    ? notice.message[lang]
+    : game.inWater && game.swell > 0.58
+    ? t('К платформе!', 'Zum Bahnsteig!', 'Reach a platform!')
+    : hint
+    ? hint[lang]
+    : !game.waiting && p.escort >= 0 && game.range > 9
+    ? t('Группа зовёт · подожди', 'Die Gruppe ruft · warte', 'The group is calling · wait')
+    : !game.waiting && game.range > 13
+    ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
+    : ''
   set('.pr-alert', msg)
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
-  fieldMusic(game.battle.active, !!p.room || p.below, tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15))
+  fieldMusic(
+    game.battle.active || !!game.battle.outcome,
+    !!p.room || p.below,
+    tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15)
+  )
   streetStatus(game, set)
   kitUpdate(game)
   loftStatus(game, set)

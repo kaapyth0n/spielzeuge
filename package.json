@@ -12,6 +12,7 @@
     "test": "vitest run",
     "dev:radio": "node server/dead-air/relay.mjs",
     "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
+    "test:dead-air-aftermath": "node scripts/dead-air-ring-finale.mjs && node scripts/dead-air-aftershock.mjs && node scripts/dead-air-aftershock-ui.mjs && node scripts/dead-air-patrol.mjs && node scripts/dead-air-patrol-ui.mjs && node scripts/dead-air-quay-release.mjs && node scripts/dead-air-quay-view.mjs",
     "test:dead-air-port": "node scripts/dead-air-port.mjs && node scripts/dead-air-port-ui.mjs",
     "test:dead-air-investigation": "node scripts/dead-air-probe.mjs && node scripts/dead-air-probe-journey.mjs && node scripts/dead-air-investigation.mjs",
     "test:dead-air-yard": "node scripts/dead-air-crossings.mjs && node scripts/dead-air-quay.mjs && node scripts/dead-air-yard.mjs",

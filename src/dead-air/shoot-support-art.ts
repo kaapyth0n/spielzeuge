@@ -116,24 +116,30 @@ function convoy(c: Ctx, e: Escort) {
   zone(c, q, 66, 79, nearby.length ? blue : tint, !!nearby.length)
   for (const p of nearby) hose(c, p, q, blue, e.time)
   for (const h of e.hunters) hose(c, h, q, '#ff5779cd', e.time)
+  barge(c, q, e.time)
+  if (q.shield > 0) ring(c, q, 42 + (33 - q.shield) * 0.5, 1, blue, 2)
+}
+
+export function barge(c: Ctx, q: Pos & { kind: string; flash?: number; hp?: number }, time: number) {
   const x = Math.round(q.x),
-    y = Math.round(q.y)
+    y = Math.round(q.y),
+    tint = q.kind === 'med' ? mint : gold
   c.save()
   c.translate(x, y)
   for (const s of [-1, 1]) {
     c.save()
     c.scale(s, 1)
     for (let j = 0; j < 8; j++) {
-      const v = (j * 7 + Math.round(e.time * 1.6)) % 54
+      const v = (j * 7 + Math.round(time * 1.6)) % 54
       box(c, '#85eee982', 10 + Math.floor(v * 0.21), 22 + v, 1 + (j % 3), 2)
     }
     path(c, dark, 0, -36, 11, -21, 17, -20, 17, 24, 10, 30, 0, 30)
-    path(c, q.flash % 6 > 2 ? white : steel, 0, -32, 9, -18, 14, -17, 14, 22, 8, 26, 0, 26)
+    path(c, (q.flash ?? 0) % 6 > 2 ? white : steel, 0, -32, 9, -18, 14, -17, 14, 22, 8, 26, 0, 26)
     box(c, shade, 1, -17, 12, 41)
     box(c, tint, 12, -14, 2, 31)
     box(c, dark, 5, 22, 6, 9)
     box(c, blue, 6, 25, 4, 6)
-    box(c, '#6cf1d97e', 6, 31, 4, 6 + Math.sin(e.time) * 4)
+    box(c, '#6cf1d97e', 6, 31, 4, 6 + Math.sin(time) * 4)
     box(c, white, 10, -16, 3, 4)
     for (let i = 0; i < 4; i++) box(c, steel, 4, 9 + i * 3, 5, 2)
     c.restore()
@@ -143,10 +149,11 @@ function convoy(c: Ctx, e: Escort) {
   box(c, dark, -10, -11, 20, 19)
   if (q.kind === 'med') cross(c, 0, -2, mint)
   else text(c, '×3', 0, -1, gold, 13)
-  box(c, dark, -13, -42, 26, 8)
-  for (let i = 0; i < 2; i++) box(c, i < q.hp ? tint : '#7a3048', -11 + i * 12, -40, 10, 4)
+  if (q.hp !== undefined) {
+    box(c, dark, -13, -42, 26, 8)
+    for (let i = 0; i < 2; i++) box(c, i < q.hp ? tint : '#7a3048', -11 + i * 12, -40, 10, 4)
+  }
   c.restore()
-  if (q.shield > 0) ring(c, q, 42 + (33 - q.shield) * 0.5, 1, blue, 2)
 }
 function hunters(c: Ctx, e: Escort) {
   for (const p of e.hunters) {

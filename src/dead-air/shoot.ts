@@ -1,6 +1,7 @@
 import { railScene, canalScene, skiff, bossRig, firstLight } from './shoot-detail'
 import { escortBehind, escortFront, radioHud, emergency, escortOrder, squadTags } from './shoot-support-art'
 import { Escort } from './shoot-escort'
+import { Aftermath, retry, transmission, type Cut } from './shoot-fall'
 import { A, B, U, D, L, R, rng, type Game, type Mode, type Setup } from './engine'
 import { atlas, trim } from './street-sprites'
 import { blue, gold, path, text, words, white } from './street-art'
@@ -66,7 +67,9 @@ export function shoot(mode: Mode, setup: Setup): Game {
     beat: 0,
     link: 0,
   }))
-  let won = false
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  let wreck: Drone | undefined
+  let aftermath: Aftermath | undefined
   const bursts = crew.map(() => 0)
   let ticks = 0,
     shake = 0,
@@ -87,11 +90,13 @@ export function shoot(mode: Mode, setup: Setup): Game {
       parts.push({ x: p.x, y: p.y, dx: sparks() * 8 - 4, dy: sparks() * 8 - 4, owner, time: 8 + sparks() * 18 })
   }
   const escort = new Escort(vertical, crew, life, fx, shower)
-  function hurt(p: (typeof crew)[number]) {
+  let cause: Cut = 'ray'
+  function hurt(p: (typeof crew)[number], reason: Cut = 'ray') {
     if (p.shield > 0 || p.hp <= 0 || p.burst > 0) return
     p.shield = 74
     p.combo = p.beat = 0
     p.hp--
+    if (!p.hp) cause = reason
     escort.hurt(crew.indexOf(p))
     shake = 8
     fx('hit')
@@ -132,8 +137,11 @@ export function shoot(mode: Mode, setup: Setup): Game {
     if (d.hp <= 0) {
       kills++
       shake = 6
-      fx('boom')
-      shower(d, -1, d.type === 3 ? 60 : 18)
+      if (d.type === 3) wreck = d
+      else {
+        fx('boom')
+        shower(d, -1, 18)
+      }
       // A finisher cannot take credit for the whole fight. Split the base
       // value by actual damage; each contributor builds their own streak.
       const total = d.marks.reduce((a, v) => a + v, 0)
@@ -146,11 +154,26 @@ export function shoot(mode: Mode, setup: Setup): Game {
         if (value < total) escort.team[j].assist++
       })
       if (kills % 4 === 0) pods.push({ x: d.x, y: d.y, heal: kills % 8 === 0 })
-      if (d.type === 3) won = true
     }
   }
-  function end(won: boolean) {
-    game.result = { won, highlights: escort.highlights(), scores: crew.map((p) => p.score + (won ? p.hp * 100 : 0)) }
+  function settle() {
+    const won = !!wreck
+    const receipt = {
+      won,
+      highlights: escort.highlights(),
+      scores: crew.map((p) => p.score + (won ? p.hp * 100 : 0)),
+      transmission: won
+        ? transmission(escort)
+        : retry(
+            cause,
+            vertical,
+            crew.some((p) => p.hp > 0),
+            !!relay?.boss
+          ),
+    }
+    aftermath = new Aftermath(wreck ?? crew[0], receipt, reduced)
+    shake = 0
+    if (won) fx('rupture')
   }
   function spawn(type: number, x: number, y: number) {
     drones.push({
@@ -274,7 +297,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
       d.x = Math.max(534, d.x - 2)
       d.y = 204 + (39 + phase * 6) * Math.sin((0.022 + phase * 0.003) * d.age)
     }
-    escort.sweep(phase, cycle, hurt)
+    escort.sweep(phase, cycle, (p) => hurt(p, 'sweep'))
     const beat = cycle % 208
     if (vertical && ((phase > 0 && beat === 68) || (count > 1 && beat === 142))) {
       // The arms on the aerial rig launch interceptors on alternate banks.
@@ -319,7 +342,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
       if (wave.delay <= 0) {
         for (const p of crew) {
           const inside = vertical ? Math.abs(p.x - wave.lane) < 26 : wave.lane === 224 ? !p.duck : p.y > 218
-          if (inside) hurt(p)
+          if (inside) hurt(p, vertical ? 'lane' : wave.lane === 224 ? 'high' : 'low')
         }
       }
       if (wave.delay < -11) pulses.splice(j, 1)
@@ -328,6 +351,10 @@ export function shoot(mode: Mode, setup: Setup): Game {
 
   function tick(keys: number[]) {
     if (game.result) return
+    if (aftermath) {
+      game.result = aftermath.next(fx, vertical)
+      return
+    }
     ticks++
     escort.start(ticks)
     if (shake) shake--
@@ -428,7 +455,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
       for (const d of drones) hit(d, bursts, d.type === 3 ? 4 : 6)
       escort.burst(bursts)
       for (let j = rays.length - 1; j >= 0; j--) if (rays[j].owner < 0) rays.splice(j, 1)
-      if (won) return end(true)
+      if (wreck) return settle()
     }
     link()
     escort.moveEscort(keys, gates)
@@ -446,7 +473,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
             : g.high
             ? p.duck || escort.onDeck(i) || (escort.overpass(g.x) && Math.abs(p.y - (escort.car?.y ?? 0)) < 16)
             : p.y < 214
-          if (!safe) hurt(p)
+          if (!safe) hurt(p, vertical ? 'wall' : g.high ? 'high' : 'low')
           else {
             p.score += 80 + p.combo * 10
             p.charge = Math.min(100, p.charge + 15)
@@ -469,7 +496,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
 
       if (boss) jammer(d)
       else pattern(d)
-      for (const p of crew) if (near(d, p, boss ? 47 : 20, boss ? 35 : 20)) hurt(p)
+      for (const p of crew) if (near(d, p, boss ? 47 : 20, boss ? 35 : 20)) hurt(p, 'hull')
     }
     for (const r of rays) {
       r.x += r.dx
@@ -534,7 +561,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
       d.volley.fill(0)
     }
     escort.resolveHunters()
-    if (won) return end(true)
+    if (wreck) return settle()
     for (let j = parts.length - 1; j >= 0; j--) {
       const r = parts[j]
       r.x += r.dx
@@ -560,10 +587,14 @@ export function shoot(mode: Mode, setup: Setup): Game {
       }
       if (p || q.x < 0 || q.y > 360) pods.splice(j, 1)
     }
-    if (!game.result && (ticks > 5040 || crew.every((p) => p.hp <= 0))) end(false)
+    if (ticks > 5040 || crew.every((p) => p.hp <= 0)) settle()
   }
   const game: Game = {
     tick,
+    get shutter() {
+      if (!aftermath) return false
+      return aftermath.sealed.won ? aftermath.age >= 43 && aftermath.age < 59 : aftermath.age < 13
+    },
     draw(c, lang) {
       c.save()
       c.imageSmoothingEnabled = false
@@ -579,26 +610,41 @@ export function shoot(mode: Mode, setup: Setup): Game {
         c.fillText(str, x, y)
       }
       box(ink, 0, 0, 640, 360)
-      if (shake) c.translate(Math.sin(ticks * 6) * shake * 0.5, Math.cos(ticks * 3) * shake * 0.45)
+      const visualTick = ticks + (aftermath ? Math.max(0, aftermath.age - 6) : 0)
+      if (aftermath?.sealed.won) {
+        c.save()
+        aftermath.camera(c, vertical)
+      }
+      if (shake && !reduced) c.translate(Math.sin(ticks * 6) * shake * 0.5, Math.cos(ticks * 3) * shake * 0.45)
       if (bg?.naturalWidth) {
         if (vertical) {
-          const y = Math.floor(ticks * 1.7) % 1140
+          const y = Math.floor(visualTick * 1.7) % 1140
           c.drawImage(bg, 0, y - 1140, 640, 1140)
           c.drawImage(bg, 0, y, 640, 1140)
         } else {
-          const x = -Math.floor(ticks * 0.34) % 1280
-          c.drawImage(bg, x, 0, 640, 360)
-          c.save()
-          c.translate(x + 1280, 0)
-          c.scale(-1, 1)
-          c.drawImage(bg, 0, 0, 640, 360)
-          c.restore()
-          if (x < -640) c.drawImage(bg, x + 1280, 0, 640, 360)
+          // Only the near masts loop. A distant skyline takes the full
+          // crossing to travel one eighth of the frame, with one sun.
+          const x = -Math.min(96, Math.floor(visualTick * 0.019))
+          c.drawImage(bg, x, -12, 736, 414)
         }
       }
-      if (!bg?.naturalWidth) firstLight(c, vertical, ticks)
-      if (vertical) canalScene(c, ticks)
-      else railScene(c, ticks)
+      if (!bg?.naturalWidth) firstLight(c, vertical, visualTick)
+      if (vertical) canalScene(c, visualTick)
+      else
+        railScene(
+          c,
+          visualTick,
+          aftermath?.sealed.won ? Math.min(escort.saved.length, Math.floor(aftermath.age / 29)) : 0
+        )
+      if (aftermath?.sealed.won) {
+        aftermath.draw(c, escort, hero, pose, visualTick, (pos, display) => {
+          if (wreck) drawJammer({ ...wreck, ...pos, hit: 0 }, display)
+        })
+        c.restore()
+        aftermath.radio(c, lang)
+        c.restore()
+        return
+      }
       escortBehind(c, escort, lang)
       // The arrow points into the live gap. Using the same center as the
       // collision test keeps the moving shutters legible at the last second.
@@ -681,7 +727,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
         }
       // The Jammer is a pair of articulated broadcast arrays surrounding
       // a moving transmitter. The exposed eye is the center of its hitbox.
-      function drawJammer(d: Drone) {
+      function drawJammer(d: Drone, display?: Parameters<typeof bossRig>[8]) {
         const accent = [hot, '#d474ff', '#ffd368'][phase]
         const steel = '#544a79',
           edge = '#8e81b2'
@@ -689,12 +735,13 @@ export function shoot(mode: Mode, setup: Setup): Game {
         const flare = d.hit > 0 && !shield(d)
         const pulse = Math.round(3 * Math.sin(d.age * 0.25))
         const wing = Math.round(7 * Math.sin(d.age * 0.065))
-        bossRig(c, d, vertical, d.age, phase, accent, cycle % 208, shield(d))
+        bossRig(c, d, vertical, d.age, phase, accent, cycle % 208, shield(d), display)
         c.save()
         c.translate(Math.round(d.x), Math.round(d.y))
         for (const m of [-1, 1]) {
           c.save()
           c.scale(m, 1)
+          display?.wing(c, m)
           // Hinges, individual vanes and insulated feed lines.
           path(c, ink, 8, -21, 28, -33, 56, -17 + wing, 65, 8 + wing, 19, 15, 12, 35)
           path(c, steel, 16, -18, 28, -30, 49, -17 + wing, 53, 4 + wing, 17, 5)
@@ -730,11 +777,17 @@ export function shoot(mode: Mode, setup: Setup): Game {
           box(light, 71, 3, 5, 8)
           box(ink, 66, 15, 20, 9)
           box(edge, 66, 16, 19, 2)
-          path(c, accent + 'aa', 69, 22, 82, 22, 78, 33, 74, 45 + pulse, 72, 29)
-          path(c, light, 71, 22, 79, 22, 75, 35 + pulse)
+          if (!display) {
+            path(c, accent + 'aa', 69, 22, 82, 22, 78, 33, 74, 45 + pulse, 72, 29)
+            path(c, light, 71, 22, 79, 22, 75, 35 + pulse)
+          }
           box(ink, 42, 18, 14, 9)
           box(gold, 44, 20, 10, 3)
           c.restore()
+        }
+        if (display && !display.core) {
+          c.restore()
+          return
         }
         // Recessed core with a three-step signal meter.
         path(c, ink, -29, -14, -16, -30, 16, -30, 29, -14, 29, 13, 16, 29, -16, 29, -29, 13)
@@ -907,7 +960,8 @@ export function shoot(mode: Mode, setup: Setup): Game {
           c.stroke()
         }
       })
-      squadTags(c, escort, lang)
+      if (aftermath) aftermath.down(c, escort, hero, pose, visualTick)
+      else squadTags(c, escort, lang)
       for (const r of rays) {
         if (r.owner < 0) {
           const { x, y, dx, dy } = r
@@ -1009,6 +1063,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
         active || (escort.warning && !escort.warning.cancelled) ? gold : mission ? white : relay ? blue : light,
         14
       )
+      aftermath?.radio(c, lang)
       c.restore()
     },
   }

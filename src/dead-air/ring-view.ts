@@ -13,6 +13,9 @@ export interface Turn {
   lane: number
   shake: number
   stop: number
+  focus?: number
+  audience?: number
+  reduced?: boolean
 }
 let open: typeof openRing | undefined
 let waiting = false

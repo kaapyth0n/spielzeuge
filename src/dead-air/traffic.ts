@@ -26,21 +26,150 @@ export function motor() {
   return bike
 }
 
+// Harbour search drone. The shrouds, sloping hull and undercarriage
+// are one static mesh. Blades and navigation lights are shared by all scouts.
 export function flyer() {
-  const b = new Batch()
-  b.box(0, -0.055, 0, 0.66, 0.28, 0.59, dark)
-  b.box(0, 0.19, 0, 0.55, 0.09, 0.38, edge)
-  b.box(0, -0.14, 0.11, 0.33, 0.13, 0.35, iron)
-  b.box(0, 0.015, 0, 0.73, 0.079, 0.62, pink)
+  const b = new Batch(),
+    lights = new Batch(),
+    blades = new Batch()
+  const ivory = 0xb3a7af,
+    carbon = 0x171929,
+    paint = 0x825c52
+  b.box(0, -0.17, -0.035, 0.63, 0.36, 0.91, carbon)
+  b.box(0, 0.125, -0.025, 0.6, 0.096, 0.76, iron)
+  b.box(0, 0.166, -0.035, 0.45, 0.085, 0.38, ink)
+  for (let i = 0; i < 5; i++) b.box(0, 0.23, -0.16 + i * 0.064, 0.38, 0.034, 0.022, edge)
   for (const f of sides) {
-    b.beam([0, 0.04, 0], [0.82 * f, 0.17, 0], 0.07, iron)
-    b.drum(0.66 * f, 0.11, 0, 0.317, 0.14, ink)
-    b.drum(0.66 * f, 0.14, 0, 0.325, 0.035, pink)
-    b.drum(0.66 * f, 0.26, 0, 0.18, 0.032, edge)
-    b.beam([0.17 * f, 0.18, -0.21], [0.21 * f, 0.47, -0.36], 0.016, white)
-    b.box(0.2 * f, 0.034, 0.318, 0.142, 0.037, 0.04, white)
+    b.quad([f * 0.125, 0.26, -0.46], [f * 0.31, 0.22, -0.38], [f * 0.295, 0.25, 0.23], [f * 0.1, 0.275, 0.39], ivory)
+    b.quad([f * 0.32, 0.23, -0.43], [f * 0.43, 0.08, -0.28], [f * 0.406, 0.09, 0.295], [f * 0.29, 0.25, 0.23], paint)
+    b.quad(
+      [f * 0.43, 0.08, -0.28],
+      [f * 0.29, -0.175, -0.36],
+      [f * 0.265, -0.175, 0.32],
+      [f * 0.406, 0.09, 0.295],
+      dark
+    )
+    for (const z of [-0.25, 0.25]) {
+      b.beam([0.25 * f, 0.03, z], [0.78 * f, 0.155, z * 0.5], 0.097, iron, 6)
+      b.beam([0.25 * f, 0.09, z], [0.78 * f, 0.215, z * 0.5], 0.031, ivory)
+      b.beam([0.28 * f, -0.11, z], [0.39 * f, -0.34, z * 1.17], 0.026, edge)
+    }
+    b.beam([0.39 * f, -0.34, -0.36], [0.39 * f, -0.34, 0.4], 0.041, ink)
+    b.box(0.39 * f, -0.367, 0.29, 0.082, 0.054, 0.147, gold)
+    const x = 0.81 * f
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8,
+        t = a + Math.PI / 8
+      const u = Math.sin(a),
+        v = Math.cos(a),
+        r = Math.sin(t),
+        s = Math.cos(t)
+      const outer = i % 4 === 0 ? ivory : i % 4 === 1 ? iron : dark
+      b.quad(
+        [x + u * 0.44, 0.205, v * 0.44],
+        [x + r * 0.44, 0.205, s * 0.44],
+        [x + r * 0.44, 0.086, s * 0.44],
+        [x + u * 0.44, 0.086, v * 0.44],
+        outer
+      )
+      b.quad(
+        [x + u * 0.44, 0.205, v * 0.44],
+        [x + r * 0.44, 0.205, s * 0.44],
+        [x + r * 0.38, 0.24, s * 0.38],
+        [x + u * 0.38, 0.24, v * 0.38],
+        ivory
+      )
+      b.quad(
+        [x + u * 0.38, 0.24, v * 0.38],
+        [x + r * 0.38, 0.24, s * 0.38],
+        [x + r * 0.39, 0.081, s * 0.39],
+        [x + u * 0.39, 0.081, v * 0.39],
+        carbon
+      )
+      if (i % 4 !== 2)
+        lights.quad(
+          [x + u * 0.442, 0.107, v * 0.442],
+          [x + r * 0.442, 0.107, s * 0.442],
+          [x + r * 0.442, 0.143, s * 0.442],
+          [x + u * 0.442, 0.143, v * 0.442],
+          white
+        )
+    }
+    b.drum(x, 0.01, 0, 0.108, 0.27, iron)
+    b.drum(x, 0.27, 0, 0.082, 0.027, ivory)
+    b.beam([0.2 * f, 0.17, -0.38], [0.28 * f, 0.49, -0.56], 0.019, iron)
+    b.box(0.28 * f, 0.466, -0.56, 0.036, 0.058, 0.043, f < 0 ? pink : aqua)
+    b.front(0.218 * f, 0.004, 0.43, 0.128, 0.097, ivory)
+    b.front(0.218 * f, 0.089, 0.435, 0.146, 0.019, carbon)
+    b.front(0.22 * f, -0.098, 0.431, 0.091, 0.073, iron)
+    for (let i = 0; i < 3; i++) b.front(0.22 * f, -0.092 + i * 0.022, 0.434, 0.084, 0.013, ink)
+    b.beam([0.25 * f, 0.11, 0.44], [0.195 * f, 0.209, 0.357], 0.014, edge)
+    b.beam([0.17 * f, -0.174, 0.193], [0.302 * f, -0.263, 0.118], 0.018, paint)
+    b.beam([0.28 * f, -0.263, 0.117], [0.835 * f, 0.05, -0.067], 0.015, paint)
+    b.beam([0.81 * f, 0.04, -0.04], [1.18 * f, 0.13, -0.12], 0.019, iron)
+    b.beam([0.79 * f, 0.05, 0.06], [0.77 * f, 0.13, 0.42], 0.016, iron)
+    for (let j = 0; j < 4; j++) {
+      const left = 0.49 + j * 0.055
+      b.quad(
+        [left * f, 0.095, 0.105],
+        [(left + 0.029) * f, 0.098, 0.105],
+        [(left + 0.062) * f, 0.19, 0.113],
+        [(left + 0.028) * f, 0.19, 0.113],
+        gold
+      )
+    }
+    lights.front(0.218 * f, 0.024, 0.434, 0.084, 0.052, white)
+    for (let i = 0; i < 3; i++) b.front(0.18 * f, -0.015 + i * 0.049, -0.494, 0.154, 0.021, gold)
   }
-  return model(b)
+  for (let i = 0; i < 5; i++) {
+    const a = (2 * Math.PI * i) / 5
+    blades.origin({ x: 0, z: 0, yaw: a })
+    blades.quad([-0.025, 0, 0.07], [0.021, 0.009, 0.073], [0.091, 0.02, 0.371], [0.025, -0.006, 0.37], edge)
+    blades.quad([0.018, -0.003, 0.323], [0.078, 0.026, 0.325], [0.091, 0.023, 0.37], [0.026, -0.004, 0.37], ivory)
+  }
+  // Forward optical drum and radial iris.
+  for (const [z, r, c] of [
+    [0.422, 0.163, iron],
+    [0.452, 0.133, dark],
+    [0.484, 0.109, carbon],
+    [0.505, 0.079, white],
+  ]) {
+    const lens = c === white ? lights : b
+    lens.beam([0, -0.078, z - 0.1], [0, -0.078, z], r, c, 12)
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI) / 6,
+        k = a + Math.PI / 6
+      lens.quad(
+        [0, -0.078, z],
+        [r * Math.cos(a), -0.078 + r * Math.sin(a), z],
+        [r * Math.cos(k), -0.078 + r * Math.sin(k), z],
+        [0, -0.078, z],
+        c
+      )
+    }
+  }
+  // Small offset highlights keep the lens legible as a glass eye.
+  b.front(-0.021, -0.078, 0.511, 0.034, 0.029, white)
+  b.front(0.038, -0.121, 0.51, 0.017, 0.013, ivory)
+  for (let i = 0; i < 12; i++) {
+    const a = (2 * Math.PI * i) / 12
+    b.front(Math.sin(a) * 0.147, -0.085 + Math.cos(a) * 0.147, 0.448, 0.015, 0.013, i % 3 === 0 ? gold : edge)
+  }
+  b.front(0, 0.098, 0.427, 0.25, 0.015, iron)
+  b.front(0, 0.127, 0.427, 0.24, 0.012, ink)
+  for (let i = -1; i <= 1; i++) b.front(0.048 * i, 0.14, 0.428, 0.03, 0.021, i === 1 ? aqua : edge)
+  const shell = model(b),
+    lamp = model(lights),
+    fan = model(blades)
+  shell.name = 'Harbour search drone'
+  lamp.name = 'Beacon'
+  shell.add(lamp)
+  for (const side of sides) {
+    const rotor = fan.clone()
+    rotor.position.set(0.81 * side, 0.185, 0)
+    shell.add(rotor)
+  }
+  return shell
 }
 // The old evacuation coach was rebuilt with parts from the port ferry.
 export function van() {

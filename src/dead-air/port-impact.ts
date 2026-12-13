@@ -1,6 +1,24 @@
 import type { Tide } from './tide'
 import { tone, bus } from './synth'
 import { clamp } from './port'
+import type { Fx } from './engine'
+import { release } from './quay-types'
+
+const heard = new WeakSet<object>()
+// Cues use simulation timestamps, never wall-clock timers. This also drains
+// events on muted devices so that unmuting can't replay a stale impact.
+export function endMix(g: Tide, fx: (id: Fx) => void, duck: (seconds: number) => void) {
+  for (const e of g.events) {
+    if (g.p.clock - e.time > 0.2 || heard.has(e)) continue
+    heard.add(e)
+    if (e.kind === 'win' || e.kind === 'fail') {
+      fx('knockout')
+      if (e.kind === 'fail') duck(release.rescue)
+      else if (e.pack === 3) duck(release.blast)
+    } else if (e.kind === 'clatter') fx('slag')
+    else if (e.kind === 'rupture' || e.kind === 'reactor' || e.kind === 'splash') fx(e.kind)
+  }
+}
 
 export function yard(out: AudioNode, texture: AudioBuffer) {
   const ctx = out.context
@@ -45,7 +63,17 @@ export function yard(out: AudioNode, texture: AudioBuffer) {
       if (p.clock - e.time > 0.13 || seen.has(e)) continue
       seen.add(e)
       const pan = clamp(((e.x - p.x) * Math.cos(p.bearing) + (e.z - p.z) * Math.sin(p.bearing)) / 4, -0.78, 0.78)
-      if (e.kind === 'slam' || e.kind === 'wave') {
+      if (b.outcome && (e.kind === 'hit' || e.kind === 'hurt')) continue
+      if (e.kind === 'splash') {
+        // A pair of descending lock relays, then the motor settles in tune.
+        for (const [i, f] of [392, 294, 196].entries())
+          tone(out, t + 0.21 + i * 0.108, f, 0.41, 0.054, {
+            wave: 'triangle',
+            to: f * 1.012,
+            pan: i === 0 ? -0.44 : 0.32,
+          })
+        tone(out, t + 0.29, 58, 0.93, 0.079, { wave: 'sawtooth', to: 98, attack: 0.083, cut: 170, endCut: 340 })
+      } else if (e.kind === 'slam' || e.kind === 'wave') {
         rush(t, 0.67, 0.67, pan, 2211, 144)
         tone(out, t, 116, 0.68, 0.217, { to: 31, glide: 0.17, hold: 0.084, wave: 'triangle', pan })
         for (const [i, f] of [332, 558, 816].entries()) tone(out, t + i * 0.033, f, 0.5, 0.045, { to: f * 0.77, pan })

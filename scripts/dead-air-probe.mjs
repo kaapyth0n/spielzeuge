@@ -263,11 +263,16 @@ for (let mask = 0; mask < 8; mask++) {
   assert(auto(892))
 }
 {
-  const { g, p, wait } = start(0, 1)
+  const { g, p, wait, move } = start(0, 1)
   p.radio.bus = 1
   g.escort(0)
   Object.assign(g.guards[0], { x: 1, z: 57, stun: 0 })
   wait(1)
+  assert.equal(p.radio.nextCover, 0, 'cover is not wasted at home')
+  move(-18, 44)
+  p.van = [pt(-18, 44)]
+  Object.assign(g.guards[0], { x: -20, z: 44, stun: 0 })
+  wait(2)
   assert(g.guards[0].stun > 3)
   assert(p.radio.nextCover > 18)
 }

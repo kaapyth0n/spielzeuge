@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { release } from './quay-types'
+import { fallout } from './dredger-fallout'
+import { relay } from './dredger-relay'
 import { arm, station, type PodState } from './dredger-arms'
 import { Forge, sides, TAU } from './dredger-forge'
 import { hullArt } from './dredger-hull'
@@ -24,8 +27,10 @@ export function dredger(scene: T.Scene) {
   const { hull, head, wheel, rotor, lens, iris, latches, shutters } = main
   const arms = sides.map((side) => arm(f, hull, side))
   const pods = sides.map((side) => station(f, side))
+  const transmitter = relay(f, main)
   const shell = bodywork(scene, f)
   const spray = undertow(scene, main, arms)
+  const plume = fallout(scene, transmitter.fragments)
   const previous = arms.map(() => new T.Vector3())
   let before = '',
     lastTime = -1,
@@ -66,12 +71,22 @@ export function dredger(scene: T.Scene) {
     const wake = p === 'wake' ? sin(q * Math.PI) : 0
     const stun = p === 'stun' ? s(q, 0, 0.14) * (1 - s(q, 0.765, 1)) : 0
     const hit = p === 'recover' ? 1 - s(q, 0, 0.213) : 0
-    const peaceful = p === 'rest' ? 1 : p === 'down' ? s(q, 0.136, 0.92) : 0
-    const collapse = p === 'down' ? sin(q * Math.PI) ** 2 : 0
+    const age = p === 'down' ? q * release.clear : -1
+    const peaceful = p === 'rest' ? 1 : s(age, release.water - 0.19, release.service + 0.3)
+    const pressure = s(age, release.crack, release.blast) * (1 - s(age, release.blast, release.blast + 0.44))
+    const bright =
+      (reduced ? 0.31 : 1) *
+      (s(age, release.blast - 0.08, release.blast + 0.04) * (1 - s(age, release.blast + 0.04, release.blast + 0.59)))
+    const outage = s(age, release.blast + 0.08, release.blast + 0.55) * (1 - peaceful)
+    const collapse = s(age, release.blast - 0.04, 2.1) * (1 - s(age, 2.67, 3.8))
+    const recoil = reduced ? 0 : pressure * 0.066 * Math.sin(age * 36)
+    u.fracture.value.set(pressure, bright, outage, s(age, 2.7, 3.1) * (1 - s(age, 3.47, 3.75)))
+    u.hero.value.set(player.x, 1.036, player.z)
+
     const shock = reduced ? 0 : Math.max(hit, splash)
-    const kick = shock * 0.553 + stun * 0.64 + collapse * 1.268
+    const kick = shock * 0.553 + stun * 0.64 + collapse * 1.468 + recoil - pressure * 0.43
     const fight = p !== 'idle' && p !== 'down' && p !== 'rest'
-    const speed = fight ? 1.64 + (1 - hp) * 1.6 : 1
+    const speed = fight ? 1.64 + (1 - hp) * 1.6 : 1 + pressure * 3 - outage * 0.96
     const yaw = clamp(Math.atan2(dx, Math.max(3, player.z)), -1.02, 1.02)
     const want = mix(
       sin(t * 0.347) * 0.611,
@@ -118,6 +133,7 @@ export function dredger(scene: T.Scene) {
       latches[i].rotation.z = d * (0.049 + wake * 0.334 + stun * 0.346 + charge * 0.559 + peaceful * 0.433)
     }
     hull.updateMatrixWorld()
+    transmitter.update(age, p === 'rest', reduced)
     u.signal.value.set(charge, peaceful, stun, reduced ? 0 : Math.max(shock, a.flash || 0))
     const chargeSide = u.hands.value
     const serves = u.stations.value
@@ -182,30 +198,38 @@ export function dredger(scene: T.Scene) {
           jam = p === 'recover' ? 1 - s(q, 0.785, 0.847) : s(q, 0.12, 0.178) * (1 - s(q, 0.828, 0.88))
         }
       } else if (p === 'down' || p === 'stun') {
-        const settle = s(q, 0, p === 'down' ? 0.58 : 0.31)
+        const settle = p === 'down' ? s(age, 0.19, 1.08) : s(q, 0, 0.31)
         const old = previous[i]
         if (!discontinuity) {
+          if (p === 'down' && chosen) {
+            grip *= settle
+            yaw *= settle
+            roll *= settle
+            jam = 1 - s(age, 0.22, 0.47)
+          }
           x = mix(old.x, x, settle)
           y = mix(old.y, y, settle) + sin(settle * Math.PI) * 1.85
           z = mix(old.z, z, settle)
         }
       }
-      if (a.vulnerable === false) jam = 0
+      if (a.vulnerable === false && p !== 'down') jam = 0
       arm.pose(x, y, z, roll, yaw, grip, jam)
       const open = chosen && a.vulnerable ? 1 : jam
       chargeSide.setComponent(i * 2, open)
       chargeSide.setComponent(i * 2 + 1, chosen || wave ? charge : 0)
       const pod = stations?.find((v) => v.side === d)
-      pods[i](pod)
+      pods[i](pod, p === 'rest' ? 1 : s(age, release.breaker, release.blast))
       serves.setComponent(i * 2, Math.max(peaceful, Number(!!pod?.active && pod.open)))
       serves.setComponent(i * 2 + 1, reduced ? 0 : pod?.flash || 0)
     }
     shell.update(t, night, distance, low, clock)
+    plume.update(age, transmitter.aim, arms[side === 1 ? 1 : 0].hand.position, low, reduced)
     spray.update(t, night, distance, charge, peaceful, splash, hit, a, low, reduced)
   }
   return {
     update,
     dispose() {
+      plume.dispose()
       spray.dispose()
       shell.dispose()
     },

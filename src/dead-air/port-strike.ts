@@ -2,7 +2,7 @@ import { loftLink } from './loft-ui'
 import { arrived, berth } from './port-reunion'
 import { packs } from './quay'
 import { buoy, gaps, pontoon } from './port-leap'
-import { dist, turn, type Point } from './port'
+import { clamp, dist, turn, type Point } from './port'
 import { t, $, btn, lang, activate, say } from './ui'
 import { bit, countBits, type Tide } from './tide'
 import { optional } from './port-path'
@@ -91,7 +91,11 @@ export function autoLook(g: Tide, dt: number) {
   if (!b.active || g.cameraFree > 0) return
   let look: Point | undefined
   if (b.pack === 3) {
-    look = b.boss.vulnerable ? b.boss : { x: -22, z: 0 }
+    // At arm's length the free hand can cross the player's shoulder.
+    // Keep the machine in view while the fighter tracks the fist separately.
+    const wrist = b.boss
+    const weight = wrist.vulnerable ? 0.74 * clamp((dist(p, wrist) - 1.65) / 3.8, 0, 1) : 0
+    look = { x: -22 + (wrist.x + 22) * weight, z: wrist.z * weight }
   } else look = b.enemies.find((e) => e.key === b.target)
   if (!look || dist(p, look) < 0.76) return
   const dx = look.x - p.x,
@@ -238,6 +242,8 @@ export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
     !g.loft.active && bit(p.cleared, 10) && l.air && !l.kicked && l.flight > 0.15 && g.stamina >= 18
   )
   root.classList.toggle('pr-combat', b.active)
+  root.classList.toggle('pr-release', !!b.outcome)
+  root.classList.toggle('pr-service', b.boss.phase === 'rest' && onFoot && !g.loft.active && dist(p, packs[3]) < 14)
   root.classList.toggle('pr-ready', close)
   root.classList.toggle('pr-ferry', water >= 0)
   $('.pr-acts').hidden = !onFoot || p.radio.on

@@ -1,9 +1,10 @@
+import { collapse } from './ring-cast-impact'
 import { Quaternion, Vector3 } from 'three'
 import { clamp, empty, ramp, mix, read, skeleton, towards, rad, type Frame } from './actors-pose'
 import { sample } from './actors-moves'
 import type { Body } from './actors-motion'
 import type { Fighter } from './street-fight'
-import { aider, clearCue, defeated, juggle, stance, strike, tossedBy, winPose, type Cue } from './ring-cast-moves'
+import { aider, clearCue, juggle, stance, strike, tossedBy, winPose, type Cue } from './ring-cast-moves'
 
 // Seed a plant in world space at touchdown. Only the free foot is permitted
 // to move to the next position; the other boot is solved back to the plant
@@ -126,7 +127,7 @@ const xAxis = new Vector3(1, 0, 0)
 // Contact with the ground for a backward roll passes from heel to hip, back,
 // shoulders and lastly onto the hands. Sample the live bent chain instead of
 // forcing the same pivot elevation throughout this rotation.
-function rollFloor(r: Body) {
+function rollFloor(r: Body, liftOnly = false) {
   r.root.updateMatrixWorld(true)
   const y = (b: { matrixWorld: { elements: ArrayLike<number> } }) => b.matrixWorld.elements[13]
   const k = r.root.scale.x * r.pelvis.parent!.scale.y
@@ -140,7 +141,7 @@ function rollFloor(r: Body) {
       y(arm.shoulder) - 10 * k,
       y(arm.elbow) - 7 * k
     )
-  r.pelvis.position.y -= low / k
+  if (!liftOnly || low < 0) r.pelvis.position.y -= low / k
 }
 
 export function performance(r: Body, f: Fighter, duel: boolean) {
@@ -186,7 +187,14 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     const help = f.touched && !duel && !!f.hp ? field.find((g) => !g.hp && g.helper === f.index) : undefined
     const side = help ? (help.x < f.x ? -1 : 1) : f.dir
     const mirror = -side
-    const win = f === victor && transition > 0
+    const win =
+      !!victor &&
+      (f === victor || (!duel && !f.ai && !victor.ai)) &&
+      !dead &&
+      !f.z &&
+      !f.stun &&
+      !f.swing &&
+      t - landing >= 6
     const lostHp = !reset && lastHp > f.hp
     if (reset) {
       released = hurtAt = healedAt = -99
@@ -205,9 +213,8 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     }
     if (!reset && lastHp < f.hp) healedAt = t
     if (!f.z && lastZ > 0) landing = t
-    const victimInAir = dead ? Math.max(0, f.z + f.vz * f.death - 0.325 * f.death * f.death) : f.z
-    root.position.set((f.x - 320) / u, victimInAir / (u * cos), (f.y - floor) / (u * sin))
-    root.visible = duel || !dead || (!f.ai && !f.saved) || f.death < 39
+    root.position.set((f.x - 320) / u, f.z / (u * cos), (f.y - floor) / (u * sin))
+    root.visible = f.x > -135 && f.x < 775
     const aim = f.swing?.hit.values().next().value ?? nearest(f, field, duel)
     const ahead = aim ? (side * (aim.x - f.x)) / u : 5
     const distance = !aim || Math.abs(f.y - aim.y) > 28 || ahead < -0.12 ? 500 : (ahead * 100) / root.scale.x
@@ -217,17 +224,12 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     stance(ready, f, t)
     read(frame, ready)
     const timer = t - hurtAt
-    const defeatedInAir = dead && f.z > 0 && victimInAir > 0
     let name = 'ready',
       flat = 0
     const guard = f.guard && f.hp && !f.stun && !s
     if (dead) {
       name = 'death'
-      flat = defeated(frame, f, duel)
-      if (defeatedInAir) frame[5][1] += 9
-    } else if (win && s && transition > 72) {
-      name = f.skill ?? s.move
-      strike(frame, cue, f, distance, rise, 82 - transition)
+      flat = collapse(frame, f, cue)
     } else if (win) {
       name = 'win'
       winPose(frame, f, transition)
@@ -258,7 +260,7 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
       name = 'help'
       aider(frame, t)
       cue.charge = 0.44 + 0.28 * Math.sin(t * 0.38)
-    } else if (s && !transition) {
+    } else if (s) {
       name = f.skill ?? s.move
       strike(frame, cue, f, distance, rise)
     } else if (deflect) {
@@ -288,7 +290,11 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     const home = id === 4 ? 1.13 : id === 5 ? 1.17 : 1.036
     const turn = cue.turn
     const aimYaw = side * (mix(home, 1.52, turn) + 0.094 * Math.sin(t * 0.041 + id) * (1 - turn))
-    const yaw = win ? mix(aimYaw, side * 0.77, ramp(8, 41, 82 - transition)) : aimYaw
+    const yaw = dead
+      ? side * mix(home, 1.31 + f.id * 0.045, ramp(1, 19, f.death))
+      : win
+      ? mix(aimYaw, side * 0.77, ramp(8, 41, 82 - transition))
+      : aimYaw
     root.rotation.y =
       lastDir !== side || reset ? yaw : mix(root.rotation.y, yaw, Math.max(turn, 1 - Math.exp(-dt * 0.41)))
     step(frame, mirror, f.run, dt, reset, name === 'ready' || name === 'guard')
@@ -333,18 +339,19 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     tilt = mix(tilt, lean, reset ? 1 : 1 - Math.exp(-dt * 0.18))
     const drag = clamp(tilt - lean, -0.65, 0.66)
     const torque = reset ? 0 : clamp(twistDelta, -0.82, 0.82)
-    const air = !!f.z || name === 'roll' || name === 'thrown'
+    const air = (!!f.z && !(dead && flat > 0.9)) || name === 'roll' || name === 'thrown'
     apply(frame, mirror, air, flat)
     if (cue.spin) {
       pivot.setFromAxisAngle(xAxis, cue.spin * rad)
       pelvis.quaternion.premultiply(pivot)
       if (name === 'roll' && cue.spin < 0 && cue.spin > -360) rollFloor(r)
     }
+    if (dead) rollFloor(r, true)
     const flare = cue.flare
     const flow = clamp((f.run ? 0.3 : 0) + cue.charge * 0.7 + (air ? 0.46 : 0))
     const wave = Math.sin(t * 0.181 + id)
     locks.rotation.set(
-      0.15 + flow * 0.51 + drag * 0.48 + 0.11 * wave - 0.71 * flat,
+      0.15 + flow * 0.51 + drag * 0.48 + 0.11 * wave + (id === 0 ? 1.24 : -0.71) * flat,
       0.19 * torque * mirror,
       0.31 * torque * mirror
     )

@@ -1,5 +1,4 @@
 import { furniture } from './port-indoors'
-import { dist } from './port'
 import { contacts, line, type Text } from './story'
 import type { Tide } from './tide'
 import { fieldObjects, stage, type RadioSave } from './port-probe-state'
@@ -525,12 +524,7 @@ function resetBand(r: RadioSave) {
   r.on = true
 }
 function alarm(g: Tide) {
-  if (g.active(6)) return
-  for (const guard of g.guards)
-    if (!guard.stun && dist(g.p, guard) < 24) {
-      guard.pursuit = 3.5
-      guard.alert = 1
-    }
+  g.patrol.broadcast(g, 24, 3.5)
 }
 
 function atPhone(g: Tide, key: string): RadioTalk {

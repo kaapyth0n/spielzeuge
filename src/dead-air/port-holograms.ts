@@ -121,41 +121,6 @@ export function beacon(id: number) {
   }
 }
 
-export function sector() {
-  const time = { value: 0 },
-    lock = { value: 0 }
-  const ring = new T.Mesh(
-    new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
-    new T.ShaderMaterial({
-      uniforms: { time, lock },
-      vertexShader,
-      fragmentShader: `varying vec2 v;uniform float time;uniform float lock;
-      void main(){
-        vec2 pos=v*2.-1.;
-        float r=length(pos);
-        float angle=atan(pos.x,-pos.y);
-        float sector=1.-smoothstep(.84,.86,abs(angle));
-        float edge=smoothstep(.949,.99,r)*sector;
-        float sweep=1.-smoothstep(.001,.17,abs(angle-sin(time*3.)*.84));
-        float grid=step(.92,fract(r*9.-time))*.07;
-        float a=sector*(.12+lock*.18+grid+sweep*.21)+edge*.45;
-        gl_FragColor=vec4(mix(vec3(1.,.026,.092),vec3(1.,.37,.042),sweep),a*(1.-smoothstep(.993,1.,r)));
-        #include <colorspace_fragment>
-      }`,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    })
-  )
-  return {
-    ring,
-    set(t: number, alert: number) {
-      time.value = t
-      lock.value = alert
-    },
-  }
-}
-
 // Anchor the guidance chevrons to the pavement. Depth testing hides a
 // route that goes behind the player, a vehicle or the corner of a building.
 export function guideLights() {

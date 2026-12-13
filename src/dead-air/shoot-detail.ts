@@ -43,12 +43,12 @@ function wheel(c: Ctx, x: number, y: number, t: number, r: number, col: string, 
   box(c, col, x - 2, y - 2, 5, 5)
   box(c, white, x - 1, y - 1, 2, 2)
 }
-function windowBay(c: Ctx, x: number, k: number, t: number, lit: boolean) {
+function windowBay(c: Ctx, x: number, k: number, t: number, lit: boolean, wave = false) {
   const u = x + 10
   // Different silhouettes and sleeping passengers seen through uneven glass.
   box(c, dark, x, 13, 35, 23)
   box(c, lit ? '#b2526a' : '#2e5e79', x + 2, 15, 31, 18)
-  box(c, lit ? '#f9a876' : '#6dc8cf', x + 2, 16, 31, 11)
+  box(c, wave ? '#ffdc85' : lit ? '#f9a876' : '#6dc8cf', x + 2, 16, 31, 11)
   box(c, lit ? '#ffe9a8' : '#a9eeff', x + 5, 16, 24, 1)
   for (let j = 0; j < 2; j++) {
     const q = (j + k) % 4
@@ -60,7 +60,12 @@ function windowBay(c: Ctx, x: number, k: number, t: number, lit: boolean) {
     box(c, coat, px - 3, py, 7, 3)
     path(c, coat, px - 6, py + 5, px - 2, py + 3, px + 2, py + 3, px + 5, py + 6, px + 6, 33, px - 6, 33)
     if (q === 1) box(c, coat, px - 4, py + 1, 3, 7)
-    if (q === 2) {
+    if (wave && j === 1) {
+      const palm = px + 3 + Math.sin(k * 7 + t * 0.24) * 3.8
+      line(c, coat, 2, px + 2, py + 5, px + 4, py + 0.5)
+      line(c, coat, 2, px + 4, py + 0.5, palm, py - 4)
+      box(c, coat, palm - 1, py - 6, 3, 3)
+    } else if (q === 2) {
       line(c, coat, 2, px + 3, py + 6, px + 5, py - 4)
       box(c, coat, px + 4, py - 6, 2, 3)
     }
@@ -69,7 +74,7 @@ function windowBay(c: Ctx, x: number, k: number, t: number, lit: boolean) {
   path(c, '#f8f6ee45', x + 21, 15, x + 28, 15, x + 18, 33, x + 12, 33)
   box(c, steel, x, 36, 35, 1)
 }
-function carriage(c: Ctx, x: number, k: number, t: number) {
+function carriage(c: Ctx, x: number, k: number, t: number, lit = false) {
   c.save()
   c.translate(x, 283)
   const hue = ['#843955', '#345378', '#763e65'][k]
@@ -105,7 +110,7 @@ function carriage(c: Ctx, x: number, k: number, t: number) {
     }
     box(c, signal, u + 6, 12, 13, 2)
   }
-  if (k === 2) {
+  if (k === 2 && !lit) {
     box(c, plum, 42, 12, 161, 29)
     for (let i = 0; i < 5; i++) {
       const u = 43 + i * 32
@@ -120,7 +125,7 @@ function carriage(c: Ctx, x: number, k: number, t: number) {
       line(c, sand, 2, a + 3, 11, a + 18, 39)
     }
   } else {
-    for (let i = 0; i < 4; i++) windowBay(c, 42 + 42 * i, k * 2 + i, t, k === 0)
+    for (let i = 0; i < 4; i++) windowBay(c, 42 + 42 * i, k * 2 + i, t, k === 0 || lit, lit)
   }
   box(c, dark, 9, 38, 227, 3)
   for (let j = 0; j < 11; j++) box(c, j === 0 || j === 10 ? signal : edge, 12 + 20 * j, 39, 14, 1)
@@ -158,7 +163,7 @@ function support(c: Ctx, x: number, t: number, k: number) {
   c.restore()
 }
 
-export function railScene(c: Ctx, t: number) {
+export function railScene(c: Ctx, t: number, lit = 0) {
   const k = Math.min(3, Math.floor(t / 570))
   if (k) box(c, ['', '#070e2f26', '#22064649', '#41091a42'][k], 0, 0, 640, 283)
   const mast = 556 - ((t * 1.65) % 643)
@@ -203,7 +208,7 @@ export function railScene(c: Ctx, t: number) {
   }
   box(c, '#130d28', 0, 283, 640, 70)
   const dx = (t * 2) % 750
-  for (let i = 0; i < 6; i++) carriage(c, i * 250 - dx, i % 3, t)
+  for (let i = 0; i < 6; i++) carriage(c, i * 250 - dx, i % 3, t, i % 3 < lit)
   box(c, dark, 0, 281, 640, 3)
   box(c, '#ffb180', 0, 282, 640, 2)
   for (let x = -((t * 2) % 29); x < 640; x += 29) box(c, panel, x, 282, 3, 2)
@@ -370,7 +375,8 @@ export function bossRig(
   phase: number,
   accent: string,
   beat: number,
-  shield: boolean
+  shield: boolean,
+  disassembly?: { core: boolean; wing: (c: Ctx, side: number) => void }
 ) {
   c.save()
   c.translate(Math.round(d.x), Math.round(d.y))
@@ -381,6 +387,7 @@ export function bossRig(
     for (const s of mirror) {
       c.save()
       c.scale(s, 1)
+      disassembly?.wing(c, s)
       const u = 89 + 6 * phase + lift,
         v = -16 + lift
       path(c, dark, 8, -20, 19, -48, 42, -55, u + 3, v - 8, u + 12, 8, 35, 12)
@@ -398,21 +405,32 @@ export function bossRig(
       path(c, accent + '8c', u - 7, v + 47, u + 8, v + 47, u + 4, v + 53, u, v + 58 + lift)
       c.restore()
     }
+    if (disassembly && !disassembly.core) {
+      c.restore()
+      return
+    }
     box(c, dark, -8, -57, 16, 37)
     for (let j = 0; j < 3; j++) box(c, accent, -5, -51 + j * 7, 10, 4)
   } else {
     const h = lift + 1
     // A counterweighted undercarriage rides behind the core.
-    path(c, dark, -46, 8, 41, 8, 65, 38 + h, 36, 49 + h, -40, 49 + h, -61, 32 + h)
-    path(c, steel, -42, 10, 38, 12, 57, 35 + h, 32, 46 + h, -38, 46 + h, -56, 31 + h)
+    if (!disassembly || disassembly.core) {
+      path(c, dark, -46, 8, 41, 8, 65, 38 + h, 36, 49 + h, -40, 49 + h, -61, 32 + h)
+      path(c, steel, -42, 10, 38, 12, 57, 35 + h, 32, 46 + h, -38, 46 + h, -56, 31 + h)
+    }
     for (const s of mirror) {
       c.save()
       c.scale(s, 1)
-      wheel(c, 25, 37 + h, s * t, 18, accent, true)
+      if (!disassembly || disassembly.core) wheel(c, 25, 37 + h, s * t, 18, accent, true)
+      disassembly?.wing(c, s)
       path(c, dark, 31, -13, 24, -33, 38, -55 - lift, 53, -44 - lift, 52, -15)
       path(c, steel, 34, -13, 29, -32, 39, -51 - lift, 48, -42 - lift, 49, -14)
       for (let j = 0; j < 3; j++) box(c, accent, 35, -39 + j * 6, 10, 2)
       c.restore()
+    }
+    if (disassembly && !disassembly.core) {
+      c.restore()
+      return
     }
     box(c, dark, -3, -57, 7, 36)
     box(c, shine, -1, -55, 2, 27)
@@ -425,10 +443,11 @@ export function bossRig(
     for (let j = 0; j < 4; j++) box(c, accent, -99 + j * 4, -1 - j * 2, 3, 9 + j * 2)
     box(c, armed ? white : accent, -108, 6, 13, 2)
     if (beat > 37 && beat < 60) oval(c, '#ffddac84', -103, 5, 4 + (beat - 38) * 0.33, 4 + (beat - 38) * 0.33)
-    for (let j = 0; j < 7; j++) {
-      const l = (t * 3 + j * 13) % 86
-      box(c, accent + '87', 75 + l, j * 4 - 7, 8, 2)
-    }
+    if (!disassembly)
+      for (let j = 0; j < 7; j++) {
+        const l = (t * 3 + j * 13) % 86
+        box(c, accent + '87', 75 + l, j * 4 - 7, 8, 2)
+      }
   }
   if (shield) {
     for (let j = 0; j < 6; j++) {
