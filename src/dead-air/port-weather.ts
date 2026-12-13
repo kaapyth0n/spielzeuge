@@ -32,7 +32,7 @@ export function squall(scene: T.Scene) {
         vec3 span=vec3(29.,9.,29.);
         vec3 flow=rain?vec3(1.7,-10.-6.*seed.w,1.4):vec3(.27,-.23,.38);
         vec3 centre=cameraPosition;
-        centre.y=4.5;
+        centre.y=max(4.5,cameraPosition.y-1.6);
         vec3 world=centre+mod(span*seed.xyz+time*flow-centre,span)-span*.5;
         if(!rain)world.y+=.31*sin(world.x+time*1.52+seed.x*100.);
         float range=length(cameraPosition-world);

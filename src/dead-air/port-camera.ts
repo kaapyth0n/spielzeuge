@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three'
 import { buoy } from './port-leap'
+import { loftCamera } from './loft-view-camera'
 import { blocks, clamp, mix, obstacles, props, tunnel } from './port'
 import type { Tide } from './tide'
 
@@ -20,6 +21,7 @@ function clear(x: number, z: number, below: boolean) {
   return true
 }
 export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
+  const altitude = loftCamera(camera, reduced)
   let zoom = 4.2,
     last = -5,
     x = 0,
@@ -53,7 +55,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const wake = boss && main.boss.phase === 'wake'
     const skyline = !p.below && p.z >= 8 && p.z <= 29 && Math.abs(p.x + 22) < 12 && Math.cos(p.bearing) > 0.7
     giant = damp(giant, boss ? (wake ? 1 : 0.72) : skyline ? 0.78 : 0, 3.8)
-    flight = damp(flight, Math.max(0, airborne.y), airborne.air ? 6.6 : 11.2)
+    flight = damp(flight, game.loft.active ? 0 : Math.max(0, airborne.y), airborne.air ? 6.6 : 11.2)
     crossing = damp(crossing, nearWater ? 1 : 0, 4)
     const blow = game.events.at(-1)
     const shake =
@@ -62,10 +64,10 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
           (blow.kind === 'slam'
             ? 0.18
             : blow.kind === 'hurt'
-            ? 0.09
-            : blow.kind === 'parry' || blow.kind === 'hit'
-            ? 0.042
-            : 0)
+              ? 0.09
+              : blow.kind === 'parry' || blow.kind === 'hit'
+                ? 0.042
+                : 0)
         : 0
     stagger = damp(stagger, shake, 44)
     const sprint = game.sprint && !reduced
@@ -135,7 +137,11 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       (awning(x, z) || awning(x - s * zoom + c * side, z + c * zoom + s * side))
     )
       y = Math.min(y, 2.77)
-    camera.position.set(x - s * zoom + c * side, clamp(y + kick, 1.04, p.below ? 4.23 : 9.5), z + c * zoom + s * side)
+    camera.position.set(
+      x - s * zoom + c * side,
+      clamp(y + kick, 1.04, p.below ? 4.23 : 9.5),
+      z + c * zoom + s * side
+    )
     const interest = 0.87 + brawl * 0.68 + 1.23 * crossing
     camera.lookAt(
       x + s * interest + c * side * 1.22,
@@ -150,5 +156,6 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       z - c * interest + s * side * 1.22
     )
     camera.rotateZ(roll + stagger * Math.cos(p.clock * 83) * 0.113)
+    altitude(game, pitch, dt, reset)
   }
 }

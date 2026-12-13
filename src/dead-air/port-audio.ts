@@ -5,7 +5,7 @@ import { rng } from './engine'
 import { clamp } from './port'
 import { bus, tone } from './synth'
 import { night, type Tide } from './tide'
-import { sound } from './ui'
+import { externalRadio, sound } from './ui'
 
 // One short stereo texture per unlocked context. The same recording supplies
 // rain on the street, low wash by the canal and short scuffs underfoot.
@@ -92,11 +92,47 @@ function layer(output: AudioNode) {
     foot.start(t, t % 2.8, 0.1)
   }
 
+  // The missing reel on the Orion roof plays in three. The melody is
+  // attached to the projector, so walking past it changes the stereo image.
+  const waltz = [
+    [45, 64, 69, 72],
+    [40, 64, 71, 68],
+    [41, 65, 69, 72],
+    [36, 64, 67, 76],
+    [38, 65, 69, 74],
+    [45, 64, 69, 72],
+    [40, 64, 68, 71],
+    [33, 60, 64, 69],
+  ]
+  let beat = 0,
+    stroke = 0
+  function projector(game: Tide, t: number) {
+    const p = game.p
+    if (game.loft?.roof !== 3 || p.loft.quests !== 15 || externalRadio()) {
+      beat = stroke = 0
+      return
+    }
+    if (t < beat) return
+    const chord = waltz[Math.floor(stroke / 3) % waltz.length]
+    const note = (i: number) => 440 * 2 ** ((chord[i] - 69) / 12)
+    const pan = 0.38 * Math.cos(p.bearing)
+    if (stroke % 3 === 0) {
+      tone(mix, t, note(0), 0.97, 0.115, { wave: 'triangle', cut: 490, attack: 0.034 })
+      tone(mix, t, note(3), 1.23, 0.094, { wave: 'triangle', cut: 1280, pan, attack: 0.016 })
+    } else {
+      tone(mix, t, note(1), 0.47, 0.066, { attack: 0.014, pan: -pan * 0.56 })
+      tone(mix, t + 0.024, note(2), 0.49, 0.064, { attack: 0.02, pan: -pan * 0.56 })
+      tone(mix, t + 0.075, note(stroke % 3 === 1 ? 2 : 1) * 2, 0.36, 0.025, { pan })
+    }
+    stroke++
+    beat = Math.max(beat, t - 0.06) + 60 / 104
+  }
   let landed: Landing | undefined
   function update(game: Tide, cars: Passing[], foot?: Landing) {
     const t = ctx.currentTime
     const { p, speed, sprint, scan } = game
     const room = p.room
+    projector(game, t)
     if (!room && !p.below) fight(game, t)
     if (t >= updateAt) {
       // Low-pass the higher layer until the engine is under load. Limit

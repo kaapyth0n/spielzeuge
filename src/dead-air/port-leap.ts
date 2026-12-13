@@ -86,6 +86,12 @@ export class Leap {
   saved(p: Port) {
     return this.elevated || this.lane >= 0 ? { ...p, x: this.safeX, z: this.safeZ } : p
   }
+  anchor(x: number, z: number, held = false) {
+    this.reset()
+    this.safeX = x
+    this.safeZ = z
+    this.pressed = held
+  }
   reset() {
     this.y = this.vy = this.landing = this.flight = this.grace = this.queued = this.origin = this.crossed = 0
     this.air = this.pressed = this.kicked = false

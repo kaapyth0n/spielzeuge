@@ -100,7 +100,11 @@ export function crewMap(g: Tide) {
       : ''
   }
   ${btn('crate', icon('cassette') + t('Вагон 07', 'Wagen 07', 'Car 07') + '　' + num + '/12', 'pr-wave-log')}
-  ${g.p.course >= 10 ? btn('untrack', t('Убрать маршрут к звуку', 'Tonroute löschen', 'Clear sound route')) : ''}
+  ${
+    g.p.course >= 10 && g.p.course < 22
+      ? btn('untrack', t('Убрать маршрут к звуку', 'Tonroute löschen', 'Clear sound route'))
+      : ''
+  }
   ${tapeShelf()}</div>`
 }
 
@@ -125,7 +129,15 @@ export function switchScore(id: number) {
 export function tapeTrack(g: Tide) {
   const q = s.scenes[playing]
   const output = sound.output
-  if (!q || !output || g.battle.active || g.p.radio.on || externalRadio() || document.hidden) {
+  if (
+    !q ||
+    !output ||
+    g.battle.active ||
+    (g.loft?.roof === 3 && g.p.loft.quests === 15) ||
+    g.p.radio.on ||
+    externalRadio() ||
+    document.hidden
+  ) {
     if (deck.playing) deck.stop()
     return false
   }

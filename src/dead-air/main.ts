@@ -61,6 +61,9 @@ import {
   toggleRadio,
 } from './ui'
 
+import { Frequency } from './frequency'
+import { MenuPad } from './menu-pad'
+
 type Screen =
   | 'carriage'
   | 'crate'
@@ -204,23 +207,10 @@ function controls(n: number) {
     )
     .join('')}</div>`
 }
+const frequency = new Frequency()
+const menuPad = new MenuPad(frequency)
 function home() {
-  const item = (act: string, img: Parameters<typeof icon>[0], label: string, number: string) =>
-    btn(act, `${icon(img)}<span>${label}</span><b>${number}</b>`, 'menuitem')
-  return `<section class="title-screen">
-    <img class="logo" src="/dead-air/art/logo.svg" alt="DEAD AIR 89.9">
-    <nav class="menu">
-      ${item('world', 'radio', t('Порт Аврора', 'Hafen Aurora', 'Port Aurora'), '1P')}
-      ${item('arcade', 'pad', t('Аркада', 'Arcade', 'Arcade'), '1–3P')}
-      ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P')}
-      ${item('story', 'cassette', t('Архив', 'Archiv', 'Archive'), '1P')}
-    </nav>
-    ${btn(
-      'crate',
-      '<span></span> 00:07　/　' + t('Вагон 07', 'Wagen 07', 'Car 07') + '　' + icon('heart'),
-      'home-meta'
-    )}
-  </section>`
+  return frequency.html()
 }
 function group() {
   return `<div class="statusline"><span>${rankName()}　${tape.xp} XP</span><strong>${tape.cash} ₡</strong></div>`
@@ -421,14 +411,7 @@ function mods() {
     ${kitPanel()}
     ${kicker(t('Боец', 'Kämpfer', 'Fighter'))}
     <div class="fighters">${[0, 1, 2]
-      .map((i) =>
-        btn(
-          'hero' + i,
-          portrait(i) + who(i),
-          active(tape.hero === i),
-          session === 'field' && partner() === i ? 'disabled' : ''
-        )
-      )
+      .map((i) => btn('hero' + i, portrait(i) + who(i), active(tape.hero === i), partner() === i ? 'disabled' : ''))
       .join('')}</div>
     <div class="choices">${labels
       .map((n, i) => {
@@ -798,6 +781,7 @@ function make(mode: Mode, setup: Setup) {
 }
 function bar() {
   chrome(screen, screen === 'carriage' && lounge.mixing ? 'off' : scene(), online(), paused)
+  if (screen === 'home') frequency.tools()
 }
 function render(reset = false) {
   const offset = reset ? 0 : stage.scrollTop
@@ -810,6 +794,7 @@ function render(reset = false) {
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
   bar()
   stage.innerHTML = views[screen]()
+  if (screen === 'home') frequency.mount()
   const selector = $<HTMLSelectElement>('#match-selector')
   if (selector)
     selector.onchange = () => {
@@ -871,6 +856,7 @@ function depart(exit: Exit, i = 0) {
   }
 }
 function go(next: Screen, words = '') {
+  if (screen === 'home' && next !== 'home') frequency.close()
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'world' && next !== 'world') quitPort()
   if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
@@ -1015,6 +1001,8 @@ let lastFrame = 0,
 function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
+  menuPad.step(screen, inGame(), !!game?.dojo, back, pause)
+  if (screen === 'home') frequency.frame(elapsed / 1000)
   if (film.active) film.show(elapsed)
   else if (screen === 'world') runPort(elapsed)
   else if (screen === 'carriage') lounge.frame(elapsed / 1000)
@@ -1160,6 +1148,14 @@ function back() {
   else go('home', 'Dead Air')
 }
 
+function practice() {
+  film.unload()
+  game?.dispose?.()
+  game = streets('duel', { count: 1, level: 0, seed: 899, power: 0, hero: fighter, fx, practice: true })
+  time = countdown = 0
+  go('play')
+  practiceNotice(true)
+}
 function action(el: HTMLElement) {
   const raw = el.dataset.action!
   const act = raw.replace(/\d+$/, '')
@@ -1167,6 +1163,7 @@ function action(el: HTMLElement) {
   const label = el.innerText
   if (act !== 'mute') activate()
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
+  if (screen === 'home' && frequency.action(act, i, render)) return
   if (film.active && film.action(act)) return
   if (screen === 'world' && portAction(raw, label)) return
   if (screen === 'carriage') {
@@ -1250,6 +1247,23 @@ function action(el: HTMLElement) {
           )
         )
       break
+    case 'intercept': {
+      const path = el.dataset.route
+      if (path === 'evacuate' || path === 'gym') {
+        session = 'local'
+        selected = path === 'gym' ? 'duel' : 'surge'
+        fromBus = false
+        if (path === 'gym') {
+          fighter = tape.hero
+          practice()
+        } else go('arcade', track()[0][lang] + '. ' + subtitle())
+      } else {
+        session = 'field'
+        go('world')
+        if (path && path !== 'resume') portAction(path, '')
+      }
+      break
+    }
     case 'world':
       session = 'field'
       go('world')
@@ -1326,12 +1340,7 @@ function action(el: HTMLElement) {
       say(who(fighter))
       break
     case 'gym':
-      film.unload()
-      game?.dispose?.()
-      game = streets('duel', { count: 1, level: 0, seed: 899, power: 0, hero: fighter, fx, practice: true })
-      time = countdown = 0
-      go('play')
-      practiceNotice(true)
+      practice()
       break
     case 'drillBack':
     case 'drillNext':
@@ -1510,14 +1519,7 @@ window.addEventListener('keydown', (e) => {
     else back()
   }
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
-  if (screen === 'home' && !e.repeat) {
-    const choices = [...document.querySelectorAll<HTMLButtonElement>('.menuitem')]
-    const idx = choices.indexOf(document.activeElement as HTMLButtonElement)
-    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
-      e.preventDefault()
-      choices[idx < 0 ? 0 : (idx + (e.code === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length].focus()
-    } else if (e.code === 'Enter' && document.activeElement === document.body) choices[0].click()
-  }
+  if (screen === 'home' && (!$('#player iframe') || $('#player').hidden)) frequency.key(e)
 })
 bindControls(inGame, publish)
 window.addEventListener('blur', () => {
@@ -1538,6 +1540,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', () => {
+  frequency.close()
   lounge.dispose()
   feed.close()
   film.stop()

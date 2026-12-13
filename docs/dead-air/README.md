@@ -4,7 +4,17 @@
 
 Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. Start in **Port Aurora** for the free-roaming, single-player story. Explore a coastal city and a flooded underground railway in third person. The earlier eight chapters, depot cat, three radio puzzles and six illustrated dates remain available in **Archive**. Arcade and Online are separate multiplayer modes.
 
+## Title and radio intercepts
+
+The port keeps your character, place, time of day and number of evacuees. Use left and right on the title to switch between Vega's faster bike, Ruslan's armour and Kira's extended pulse. The character walking with you stays in the city. Up and down select a channel, Enter opens it. On a controller use the D-pad and A, B to return. The cover control switches to the painted sleeve, even when WebGL is available.
+
+**Intercepts** carries five short films recorded from the game. Change the channel with the arrows. Set a route for the glider, the radio case, a street fight or a ferry, or recruit a team for the last bus. An active escort, job, date or journey takes priority over a new route. Reduced motion uses a still for each film. Clips are silent and self-hosted. The radio plays a different two-note signature on each frequency.
+
 ## Port Aurora
+
+- Open **Sky mail** from the street map. Go to one of four updrafts on foot and press **C**. Move forward through the ring, let go above the roof and land. **E** talks to a courier. **M** marks a destination in the air or chooses a launch point on the ground.
+- Walk off an edge or use **C** to launch, then **C** to fold or reopen the wing. Hold **Shift** or push the touch stick past the rim to trade height for speed. Enter another updraft, fly through a ring, or use **Space** once per flight after delivering the first letter.
+- Twelve roofs, twelve rings and four letters share the streets and the save. Choose a rooftop beacon or the larger payment. Touching ground forfeits the sealed delivery bonus. A mid-flight reload returns to the last solid launch. Complete both collections for two cells, then visit the Orion roof at night.
 
 On a controller, move and look with the two sticks, interact with A and back out with B. Hold the right bumper to sprint. X calls the bike or leaves a room. Y switches on FM. The D-pad tunes left and right, up records a bearing and down requests the range. Use the D-pad and A in conversations. The right stick scrolls the log.
 
@@ -112,6 +122,8 @@ The three original synth arrangements and the sound effects run locally in Web A
 - The [moodboard](moodboard.html) opens locally with internet access for the linked previews. Source references are separate from the game's original images, animated sprites and 3D meshes.
 
 ## Development
+
+- `npm run test:dead-air-fm` checks title interaction, intercepts and the first delivery in a browser. Use `ENGINE=webkit` to repeat with WebKit. `node scripts/dead-air-loft.mjs` checks four deliveries, twelve roofs, ring chaining and saves. `node scripts/dead-air-loft-view.mjs` tests cameras.
 
 Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run dev:radio` in separate terminals. Vite proxies WebSockets and health requests to localhost port 8789. All local play works without the relay.
 

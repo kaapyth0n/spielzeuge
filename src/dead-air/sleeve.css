@@ -1,12 +1,3 @@
-button.home-meta {
-  padding: 0.52em 1em;
-  color: var(--paper);
-  border-color: #f6a0bd70;
-  background: #1a102beb;
-}
-.home-meta svg {
-  color: #ff95ae;
-}
 .nt-roster {
   margin: 8px 0;
 }
@@ -521,35 +512,6 @@ button.home-meta {
   }
 }
 
-@media (orientation: portrait) {
-  button.home-meta {
-    margin-inline: auto;
-  }
-}
-@media (orientation: landscape) and (max-height: 570px) {
-  .title-screen {
-    position: relative;
-  }
-  #shell button.home-meta {
-    display: flex;
-    position: absolute;
-    bottom: 0;
-    left: 79%;
-    width: max-content;
-    margin: 0;
-    height: 10vh;
-    gap: 0.45em;
-    letter-spacing: 0.04em;
-  }
-  @media (min-width: 1001px) {
-    #shell button.home-meta {
-      left: 65%;
-    }
-  }
-  #shell .home-meta span {
-    display: none;
-  }
-}
 @media (max-width: 370px) {
   .mx-board button {
     font-size: 11px;

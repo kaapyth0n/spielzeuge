@@ -1,3 +1,9 @@
+import { pickRoof } from './loft-chart'
+import { airMap, loftLink, loftStatus, postCard, postLog, skyPlan } from './loft-ui'
+import { post, routeHints, type Receipt } from './loft-mail'
+import { launch, roofs } from './loft-plan'
+import { residentAt } from './loft-wing'
+import './loft.css'
 import {
   switchScore,
   tapeTrack,
@@ -66,7 +72,8 @@ import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
 export type Exit = 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
-type Page = 'sound' | 'field' | 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
+let receipt: Receipt
+type Page = 'post' | 'postlog' | 'sound' | 'field' | 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
 let enabled = false,
   ready = false,
   loading = false
@@ -143,6 +150,14 @@ const game = new Tide(readPort(), tape, (n) => {
   say(n.message[lang])
 })
 const p = game.p
+export const portStatus = () => ({
+  district: p.room ? sites[p.room].name[lang] : p.below ? subwayLabel() : names[district(p)][lang],
+  clock: p.clock,
+  victory: p.victory,
+  ferries: p.ferries,
+  radio: p.radio,
+  saved: rescued(p),
+})
 const things = propsFor(game)
 let leave: (exit: Exit, i?: number) => void
 export function checkpoint() {
@@ -189,7 +204,7 @@ function resetInput() {
   stick = pt(0, 0)
   const knob = $('#pr-stick i')
   if (knob) knob.style.transform = ''
-  game.vx = game.vz = 0
+  if (!game.loft.active || game.loft.roof >= 0) game.vx = game.vz = 0
 }
 function button(act: string, key: string, label: string, attrs = '') {
   return `<button type="button" class="pr-control" data-port="${act}" ${attrs}><kbd>${key}</kbd><span>${label}</span></button>`
@@ -260,6 +275,13 @@ function message() {
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
+  padButtons = 0
+  try {
+    const active = Array.from(navigator.getGamepads()).find(Boolean)
+    if (active) padButtons = active.buttons.reduce((m, b, i) => (b.pressed ? m | (1 << i) : m), 0)
+  } catch {
+    // The browser may not expose controllers to this frame.
+  }
   leave = onExit
   resetInput()
   const root = $('#port')
@@ -267,7 +289,7 @@ export function mountPort(onExit: typeof leave) {
   root.addEventListener('pointerdown', drag)
   const frequency = $<HTMLInputElement>('#pr-frequency')
   frequency.oninput = () => {
-    if (scene || p.room || p.below) return
+    if (scene || p.room || p.below || game.loft.active) return
     activate()
     tune(game, Number(frequency.value) - p.radio.freq)
     dial(game)
@@ -408,6 +430,7 @@ function expressLinks() {
 }
 function mapHtml() {
   if (p.room) return floorGuide(game)
+  if (game.loft.active) return airMap(game)
   return `<div class="pr-atlas"><div class="pr-map">
  <h2>${mapLabel()}　/　89.9</h2>${stats(game)}
  <canvas id="pr-big" width="804" height="700"></canvas>
@@ -425,6 +448,7 @@ function mapHtml() {
  ${expressLinks()}
  ${crewMap(game)}
  ${btn('field', fieldLabel(), 'pr-wave-log')}
+ ${!p.below ? loftLink(game) : ''}
  <button type="button" class="pr-wave-log" data-action="manual"><span>FM　89.9 <b>${
    radioObjective(p.radio)[lang]
  }</b></span></button>
@@ -449,7 +473,11 @@ function modal(next: Page, speak = true) {
         'pr-close',
         'aria-label="' + closeLabel() + '"'
       )}${
-        scene === 'sound'
+        scene === 'post'
+          ? postCard(game, receipt)
+          : scene === 'postlog'
+          ? postLog(game)
+          : scene === 'sound'
           ? objectCard()
           : scene === 'field'
           ? fieldBook(game)
@@ -478,6 +506,13 @@ function modal(next: Page, speak = true) {
           ((e.clientX - r.left) / r.width - 0.5) * size,
           (((e.clientY - r.top) / r.height - 0.5) * size * 700) / 804
         )
+      if (game.loft.active) {
+        const roof = pickRoof(at)
+        if (roof) command('roof' + roof.id)
+        return
+      }
+      const shaft = !p.below && launch.find((a) => dist(a, at) < 2.9)
+      if (shaft && available(game)) return command('vent' + shaft.id)
       const i = sites.findIndex((s, i) => game.visible(i) && dist(s, at) < 6)
       if (i >= 0) command('way' + i)
     }
@@ -540,6 +575,13 @@ export function portAction(raw: string, label: string) {
   if (
     [
       'closeport',
+      'postlog',
+      'carrymail',
+      'giveback',
+      'beacon',
+      'pay',
+      'another',
+      'sky',
       'crate',
       'crewcall',
       'lastbus',
@@ -564,7 +606,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(raw)
+    /^(vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(raw)
   ) {
     command(raw, label)
     return true
@@ -576,6 +618,45 @@ function command(raw: string, label = '') {
     i = Number(raw.slice(act.length))
   if (act !== 'sprint') fx('select')
   switch (act) {
+    case 'sky':
+    case 'vent':
+      if (!skyPlan(game, act === 'sky' ? undefined : i)) return
+      modal('', false)
+      refresh()
+      say($('#pr-hint').innerText + '. ' + $('#pr-tip').innerText)
+      return
+    case 'roof':
+      if (!game.loft.active || !roofs[i]) return
+      game.loft.selected = i
+      modal('', false)
+      refresh()
+      say(roofs[i].name[lang])
+      return
+    case 'postlog':
+      modal('postlog')
+      return
+    case 'another':
+      receipt = undefined
+      modal('post')
+      return
+    case 'carrymail':
+    case 'giveback':
+    case 'beacon':
+    case 'pay':
+      if (scene !== 'post') return
+      receipt = post(game, act === 'carrymail' ? 'accept' : act === 'giveback' ? 'return' : act)
+      if (!receipt) return
+      game.loft.selected = -1
+      if (receipt.type === 'delivered') {
+        fx('coin')
+        modal('post')
+      } else {
+        modal('', false)
+        refresh()
+        if (receipt.type === 'accepted') game.inform({ message: routeHints[receipt.id], fx: 'coin' })
+        else say(t('Письмо возвращено', 'Brief zurückgegeben', 'Letter returned'))
+      }
+      return
     case 'trackscore':
       switchScore(i)
       modal('', false)
@@ -646,18 +727,18 @@ function command(raw: string, label = '') {
       return
     case 'receiver':
       if (game.battle.active) return
-      if (p.below || p.room) return
+      if (p.below || p.room || game.loft.active) return
       radioToggle(game)
       break
     case 'dialdown':
     case 'dialup':
-      if (p.below || p.room) return
+      if (p.below || p.room || game.loft.active) return
       tune(game, act === 'dialup' ? 1 : -1)
       say(readout(p.radio))
       break
     case 'measure':
     case 'ping':
-      if (p.below || p.room) return
+      if (p.below || p.room || game.loft.active) return
       if (!p.radio.on) radioToggle(game)
       else listen(game, act === 'ping')
       break
@@ -691,6 +772,10 @@ function command(raw: string, label = '') {
       return
     case 'pguide':
     case 'guide':
+      if (game.loft.active) {
+        modal(scene === 'postlog' ? '' : 'postlog')
+        return
+      }
       modal(scene === 'guide' ? '' : 'guide')
       return
     case 'mount':
@@ -710,6 +795,13 @@ function command(raw: string, label = '') {
       game.pulse()
       break
     case 'interact':
+      if (game.loft.active) {
+        if (residentAt(game)) {
+          receipt = undefined
+          modal('post')
+        } else modal('map')
+        return
+      }
       if (game.battle.active) {
         modal('field')
         return
@@ -1004,7 +1096,7 @@ function refresh() {
   goal.style.color = tone(game.destination)
   $('.pr-goal').style.setProperty('--goal', tone(game.destination))
   const d = dist(destination(game), p)
-  const ahead = directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? destination(game)
+  const ahead = game.loft.active ? p : directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? destination(game)
   const angle = Math.atan2(ahead.x - p.x, p.z - ahead.z) - p.bearing
   $('#pr-next svg').style.transform = 'rotate(' + angle + 'rad)'
   set('#pr-hint', mapTitle(game) + '  /  ' + Math.round(d) + t(' м', ' m', ' m'))
@@ -1067,7 +1159,7 @@ function refresh() {
   $('[data-port=mount]').hidden = p.below && p.escort < 0
   near = game.nearest()
   const prop = game.leap.elevated || game.battle.active ? undefined : things.nearby()
-  const sample = nearestSong(game)
+  const sample = !game.loft.active && nearestSong(game)
   $('.pr-use').hidden = !sample && !prop && near < 0
   if (sample) set('.pr-use span', sample)
   else if (prop) set('.pr-use span', prop.label)
@@ -1079,9 +1171,10 @@ function refresh() {
     p.room ? t('Эфир', 'Funk', 'Radio') : cooling ? game.cooldown.toFixed(1) + ' s' : pulse()
   )
   const pulseButton = $('[data-port=pulse]')
+  pulseButton.hidden = false
   pulseButton.classList.toggle('cooling', cooling)
   pulseButton.style.setProperty('--charge', Math.max(0, 100 - (game.cooldown * 100) / game.pulsePeriod) + '%')
-  const threat = !p.below && !p.room && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
+  const threat = !game.loft.active && !p.below && !p.room && game.guards.some((g) => g.pursuit > 0 || g.alert > 0.3)
   const msg =
     expires > p.clock && notice
       ? notice.message[lang]
@@ -1095,8 +1188,9 @@ function refresh() {
   set('.pr-alert', msg)
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
-  fieldMusic(game.battle.active, !!p.room || p.below, tapeTrack(game))
+  fieldMusic(game.battle.active, !!p.room || p.below, tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15))
   streetStatus(game, set)
   kitUpdate(game)
+  loftStatus(game, set)
   air()
 }

@@ -1,0 +1,47 @@
+#port.pr-loft :is(.pr-open, [data-port='mount'], #pr-air) {
+  display: none;
+}
+#port.pr-loft .pr-goal {
+  border-color: #5effe5;
+}
+#port.pr-loft [data-skill='jump'] {
+  background: #0e353bf2;
+  color: #85ffee;
+  border-color: #70f9e3;
+}
+#port.pr-loft [data-port='pulse'] {
+  background: #593357;
+  color: #ffe092;
+}
+.loft-card small {
+  font: 600 13px var(--mono);
+  letter-spacing: 0.08em;
+  color: #69ffef;
+}
+.loft-card h2 {
+  color: #ffd47d;
+}
+.loft-card p[data-voice] {
+  padding: 14px 0;
+  border-block: 1px dashed #b68b985e;
+  font-size: clamp(16px, 2.4vw, 20px);
+  line-height: 1.55;
+}
+.loft-card button {
+  margin: 4px 6px 4px 0;
+}
+.loft-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font: 600 13px var(--mono);
+}
+.loft-counts b {
+  border-bottom: 2px solid #ffc660;
+  padding: 5px 0;
+}
+.loft-book .pr-courses button {
+  white-space: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

@@ -16,6 +16,9 @@ export const sides = [-1, 1]
 // Bake vertices directly into shared buffers, including local-to-world transforms
 // and sky/rim shading. No intermediate Object3D or draw call per window or pipe.
 export class Batch {
+  // When a load-bearing deck replaces a decorative roof, suppress the
+  // static equipment above it while retaining the facade below.
+  ceiling = Infinity
   private xyz: number[] = []
   private uv: number[] = []
   private colors: number[] = []
@@ -49,6 +52,7 @@ export class Batch {
     return geo
   }
   quad(a: Vec, b: Vec, c: Vec, d: Vec, tint: Tint, tile: Tile = plain, gain = 1, opacity = 1) {
+    if (this.ceiling < Infinity && Math.max(a[1], b[1], c[1], d[1]) > this.ceiling) return
     const first = this.xyz.length / 3
     const [u, v, w, h] = tile
     const left = (u + 2) / size,

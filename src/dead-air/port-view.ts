@@ -20,6 +20,7 @@ import { skyline } from './port-train'
 import { metro } from './port-metro'
 import * as T from 'three'
 import { buildArchitecture } from './architecture'
+import { loftView, terraces } from './loft-view'
 import { createActor, type Gesture } from './actors'
 import { horizon } from './horizon'
 import { canal, flyer, motor, van } from './traffic'
@@ -90,7 +91,8 @@ export function createView(canvas: HTMLCanvasElement) {
   const equipment = probeArt(scene)
   const records = flyingRecords(scene)
   const rail = skyline(scene)
-  const city = buildArchitecture(scene, blocks, props)
+  const city = buildArchitecture(scene, blocks, props, terraces)
+  const heights = loftView(scene, city.group, reduced)
   const port = canal(),
     bus = van(),
     bike = motor(),
@@ -167,7 +169,7 @@ export function createView(canvas: HTMLCanvasElement) {
       equipment.update(game)
       records.update(game)
       pontoons(game, reduced)
-      skirmish.update(game, dt, reduced, !!take)
+      skirmish.update(game, dt, reduced, !!take || game.loft.active)
       sentinel.update(t, dark, p, game.battle.boss, reduced, low, game.battle.pods)
       rail.update(t, dark)
       city.update(t, dark, p)
@@ -187,23 +189,31 @@ export function createView(canvas: HTMLCanvasElement) {
       stage.resume()
       follow(game, pitch, dt)
     }
-    arrowPath(game, set, reduced, game.battle.active || game.leap.lane >= 0 || !!take || (!p.below && p.radio.on))
-    light[crew.hero](t, dark, p.below || !!take)
+    arrowPath(
+      game,
+      set,
+      reduced,
+      game.loft.active || game.battle.active || game.leap.lane >= 0 || !!take || (!p.below && p.radio.on)
+    )
+    light[crew.hero](t, dark, p.below || game.loft.active || !!take)
     const pose: Pose = p.ride
       ? 'ride'
       : game.flash > 0.22
-      ? 'hurt'
-      : game.scan > 0.46
-      ? 'guard'
-      : game.speed < 0.25
-      ? 'idle'
-      : game.speed > 3
-      ? 'run'
-      : 'walk'
+        ? 'hurt'
+        : game.scan > 0.46
+          ? 'guard'
+          : game.speed < 0.25
+            ? 'idle'
+            : game.speed > 3
+              ? 'run'
+              : 'walk'
     const near = markers.find(
       ({ npc }, i) => npc && sites[i].actor !== crew.hero && sites[i].actor !== p.out && dist(sites[i], p) < 4.8
     )
-    const look = near && !p.ride && !p.below ? { x: near.group.position.x, z: near.group.position.z } : undefined
+    const look =
+      near && !game.loft.active && !p.ride && !p.below
+        ? { x: near.group.position.x, z: near.group.position.z }
+        : undefined
     const acrobatics =
       !speaking && !p.ride && !p.below && !take && (game.battle.active || game.leap.air || game.leap.landing > 0)
     if (acrobatics) skirmish.pose(game, hero, dt, reduced)
@@ -218,6 +228,7 @@ export function createView(canvas: HTMLCanvasElement) {
     bike.position.set(p.x, 0.02, p.z)
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
     if (!speaking) hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')
+    if (!p.below) heights.update(game, hero, dt, dark, low)
 
     spring.visible = game.leap.flare > 0 && !p.ride
     if (spring.visible) {
@@ -333,7 +344,7 @@ export function createView(canvas: HTMLCanvasElement) {
       hero.root.visible = false
     }
     landing = game.leap.air ? undefined : hero.root.userData.step
-    weather(game, dark, low, reduced || p.below, landing, take?.elapsed)
+    weather(game, dark, low, reduced || p.below, game.loft.active ? undefined : landing, take?.elapsed)
     if (!p.below) sky.reflect(game, dark, low)
     film.expose(set, camera, p.below ? 1 : dark, reduced ? 0 : game.scan, low)
   }
@@ -358,6 +369,7 @@ export function createView(canvas: HTMLCanvasElement) {
       records.dispose()
       people.dispose()
       for (const m of markers) m.dispose()
+      heights.dispose()
       city.dispose()
       sky.dispose()
       film.dispose()

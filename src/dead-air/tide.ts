@@ -1,6 +1,8 @@
 import { berth } from './port-reunion'
 import { StreetKit } from './kit-control'
 import { Leap } from './port-leap'
+import { readLoft } from './loft-state'
+import { Loft } from './loft-wing'
 import { Quay, packs, type QuayEvent } from './quay'
 import { radioTick } from './port-probe-scan'
 import { roomStep, type InteriorId } from './port-indoors'
@@ -78,6 +80,7 @@ export const fresh = () => ({
   victory: 0,
   ferries: 0,
   radio: readRadioSave(undefined),
+  loft: readLoft(),
 })
 export type Port = ReturnType<typeof fresh>
 export type Crew = { hero: number; gear: number[]; relations: number[]; cash: number; xp: number; kit?: number }
@@ -86,12 +89,13 @@ export function readPort(): Port {
   try {
     const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
     obj.radio = readRadioSave(obj.radio)
-    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 21 || obj.course === 8) obj.course = 0
+    obj.loft = readLoft(obj.loft)
+    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 25 || obj.course === 8) obj.course = 0
     if (!Number.isInteger(obj.berth) || obj.berth < 0 || obj.berth > 2 || !obj.radio.vera || !(obj.victory & 8))
       obj.berth = 0
     if (
       !Object.entries(p).every(([key, v]) =>
-        key === 'radio'
+        key === 'radio' || key === 'loft'
           ? true
           : Array.isArray(v)
           ? Array.isArray(obj[key]) &&
@@ -212,6 +216,7 @@ export class Tide {
   crew: Crew
   inform: (note: Notice) => void
   leap = new Leap()
+  loft = new Loft()
   kit = new StreetKit()
   battle = new Quay((e) => this.record(e))
   events: (QuayEvent & { time: number })[] = []
@@ -227,7 +232,7 @@ export class Tide {
   sprint = false
   lean = 0
   bank = 0
-  companionTide=0
+  companionTide = 0
   overdrive = 0
   impact = 0
   cameraFree = 0
@@ -246,6 +251,7 @@ export class Tide {
     this.crew = crew
     this.inform = inform
     this.kit.sync(this)
+    this.loft.restore(this)
     for (const g of this.guards) Object.assign(g, patrol(g.id, p.clock))
     if ((p.escort >= 0 || p.out >= 0) && !p.van.length) p.van.push(pt(p.x, p.z))
   }
@@ -695,6 +701,7 @@ export class Tide {
   }
   pulse() {
     if (this.p.room) return
+    if (this.loft.active) return this.loft.pulse(this)
     this.kit.sync(this)
     if (this.cooldown > 0 && !this.kit.second(this, night(this.p))) return
     this.cooldown = this.pulsePeriod
@@ -730,6 +737,12 @@ export class Tide {
     if (p.room) {
       this.bursting = false
       roomStep(this, dt, input)
+      return
+    }
+    if (this.loft.tick(this, dt, input)) {
+      this.bursting = false
+      this.damage = Math.max(0, this.damage - dt)
+      for (const g of this.guards) this.watch(g, dt)
       return
     }
     this.leap.start(this, dt, !!input.jump && (!this.battle.active || this.battle.speed > 0.1))
@@ -915,8 +928,11 @@ export class Tide {
       return
     }
     const tail = this.tail
-    const hidden = this.kit.phase > 0
-    const group = p.escort >= 0 && tail && (!this.waiting || dist(tail, g) < 5) &&
+    const hidden = this.kit.phase > 0 || this.loft.active
+    const group =
+      p.escort >= 0 &&
+      tail &&
+      (!this.waiting || dist(tail, g) < 5) &&
       (hidden ? !this.kit.linked(this) : dist(tail, g) < dist(p, g))
     const q = group ? tail : p
     if (this.kit.distract(this, g, q, dt)) return
@@ -924,7 +940,11 @@ export class Tide {
     const angle = Math.atan2(q.x - g.x, q.z - g.z)
     const noise = p.ride ? 10 : this.sprint ? 6 : 2.6
     if (hidden && !group) g.pursuit = g.alert = 0
-    const spot = (!hidden || group) && (g.pursuit || d < noise || Math.cos(g.yaw - angle) > 0.65) && d < reach(g) && lineOfSight(g, q)
+    const spot =
+      (!hidden || group) &&
+      (g.pursuit || d < noise || Math.cos(g.yaw - angle) > 0.65) &&
+      d < reach(g) &&
+      lineOfSight(g, q)
     const jam = this.active(6)
     g.alert = clamp(g.alert + dt * (spot ? (jam ? 0.65 : 1.55) : -1.1), 0, 1)
     if (g.alert >= 1) g.pursuit = 3.2

@@ -254,7 +254,7 @@ function shrine({ solid: s, lights: l }: Street, { w, h, d }: Block) {
   s.box(0, 5.81, d * 0.5, w * 0.86, 0.31, 0.97, ink)
 }
 
-function industrial(city: Street, b: Block) {
+function industrial(city: Street, b: Block, flightPath: boolean) {
   const { solid: s, lights: l } = city
   const { kind, w, h, d, seed } = b
   const z = d / 2
@@ -265,7 +265,9 @@ function industrial(city: Street, b: Block) {
     for (const dir of sides) {
       const x = dir * w * 0.31,
         y = h + 0.34
-      const height = kind === 'pump' ? 9 + dir * 2 : 2.81
+      // The fourth gate passes over the west ventilation plant. In the
+      // playable port the exhaust stacks are short baffled silencers.
+      const height = kind === 'pump' ? (flightPath ? 2.967 + dir * 0.59 : 9 + dir * 2) : 2.81
       s.drum(x, y, 0, 0.83, height, iron, 10)
       s.drum(x, y + height - 1.07, 0, 0.835, 0.56, 0xbe4849, 10)
       s.drum(x, y + height - 0.23, 0, 0.92, 0.3, dark, 10)
@@ -313,7 +315,42 @@ function powerLines({ solid: s }: Street, a: Block, b: Block) {
   }
 }
 
-function roof(city: Street, art: Batch, b: Block) {
+// The club is identifiable on the aerial route by an enormous record.
+// The interrupted rings are pressed grooves, not a landing marker.
+function roofRecord(s: Batch, b: Block) {
+  const y = b.h + 1.714
+  const diameter = Math.min(b.w, b.d) * 0.646
+  const radius = diameter * 0.5
+  const bars = signs[b.kind][1]
+  s.top(0, y, 0, b.w * 0.839, b.d * 0.844, 0x523259, metal)
+  for (const d of sides) {
+    const x = b.w * 0.362 * d
+    s.box(x, y + 0.017, 0, 0.853, 0.128, b.d * 0.739, dark)
+    for (let i = 0; i < 30; i++) {
+      const z = (i - 14.5) * b.d * 0.0242
+      const w = 0.207 + 0.52 * Math.abs(Math.sin(i * 0.47) * Math.cos(i * 0.129))
+      s.top(x, y + 0.162, z, w, 0.16, i % 7 === 1 ? aqua : bars)
+    }
+  }
+  s.drum(0, y + 0.024, 0, radius, 0.089, ink, 40)
+  s.drum(0, y + 0.116, 0, radius * 0.395, 0.041, bars, 24)
+  s.drum(0, y + 0.161, 0, radius * 0.347, 0.04, dark, 24)
+  s.top(0, y + 0.208, 0, radius * 0.548, radius * 0.191, white, logo(b.kind))
+  for (let i = 0; i < 48; i++) {
+    const u = (i * Math.PI) / 24
+    const at = (a: number, r: number): Vec => [Math.cos(a) * r * radius, y + 0.134, Math.sin(a) * r * radius]
+    for (const r of [0.49, 0.652, 0.794, 0.947]) {
+      const gleam = Math.cos((u - 0.73) * 2) > 0.72
+      s.quad(at(u, r), at(u + 0.131, r), at(u + 0.131, r + 0.011), at(u, r + 0.011), gleam ? edge : iron)
+      if (r === 0.947 && i % 2 === 0)
+        s.quad(at(u, 0.914), at(u + 0.061, 0.914), at(u + 0.061, 0.947), at(u, 0.947), bars)
+    }
+  }
+  s.beam([radius * 1.14, y + 0.25, -radius * 0.91], [radius * 0.452, y + 0.241, -radius * 0.468], 0.099, edge)
+  s.beam([radius * 0.477, y + 0.246, -radius * 0.489], [radius * 0.407, y + 0.287, -radius * 0.349], 0.188, gold)
+}
+
+function roof(city: Street, art: Batch, b: Block, flightPath: boolean) {
   const { solid: s, lights: l } = city
   const { kind, w, h, d, seed } = b
   const random = rng(seed * 257)
@@ -354,12 +391,13 @@ function roof(city: Street, art: Batch, b: Block) {
     }
   }
   if (['club', 'arcade', 'tower', 'apartments', 'hotel'].includes(kind)) residences(city, art, b)
-  if (['garage', 'depot', 'warehouse', 'pump'].includes(kind)) industrial(city, b)
+  if (flightPath && kind === 'club') roofRecord(s, b)
+  if (['garage', 'depot', 'warehouse', 'pump'].includes(kind)) industrial(city, b, flightPath)
   if (['market', 'cafe', 'clinic'].includes(kind)) antenna(city, w * 0.29, h + 0.4, -d * 0.3, 3.3)
 }
 
 // Spatial batching keeps the back half of the city out of most street views.
-export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) {
+export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[], decks?: ReadonlyMap<Block, number>) {
   const group = new Group()
   const map = new CanvasTexture(cityAtlas())
   map.colorSpace = SRGBColorSpace
@@ -450,9 +488,12 @@ export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) 
     for (const batch of [c.solid, c.art, c.lights, c.shade]) ranges.set(batch, { shared: batch.count, far: 0 })
   for (const b of blocks) {
     const city = at(b)
+    const height = decks?.get(b)
+    if (height !== undefined) city.solid.ceiling = city.lights.ceiling = city.art.ceiling = height - 0.11
     shell(city, city.art, b)
-    roof(city, city.art, b)
+    roof(city, city.art, b, !!decks)
     roofs(city, b)
+    if (height !== undefined) city.solid.ceiling = city.lights.ceiling = city.art.ceiling = Infinity
     const next = blocks.find((other) => other.z === b.z && other.x > b.x + 23 && other.x < b.x + 29)
     // Keep an unobstructed view of the setting sun on the central avenue.
     if (next && b.seed % 3 !== 0 && !(b.x < 0 && next.x > 0)) powerLines(city, b, next)
@@ -488,6 +529,7 @@ export function buildArchitecture(scene: Scene, blocks: Block[], props: Prop[]) 
   cells.clear()
   scene.add(group)
   return {
+    group,
     update(seconds: number, night: number, position?: { x: number; z: number }) {
       wind.value = seconds
       for (const row of levels) {

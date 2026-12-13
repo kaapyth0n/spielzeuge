@@ -1,3 +1,4 @@
+import { launch } from './loft-plan'
 import { listens } from './sleeve-locations'
 import { arrived, berth } from './port-reunion'
 import { gaps, pontoon } from './port-leap'
@@ -18,6 +19,13 @@ export function optional(g: Tide) {
           : line('Третье убежище', 'Dritte Zuflucht', 'Third refuge'),
     }
   if (p.escort >= 0) return
+  const vent = launch[p.course - 22]
+  if (vent)
+    return {
+      ...vent,
+      name: line('Восходящий поток', 'Aufwind', 'Updraft'),
+      skill: p.ride ? line('Слезь с байка', 'Steig ab', 'Dismount') : line('Взлёт · C', 'Abheben · C', 'Take off · C'),
+    }
   if (p.course >= 10 && p.course < 10 + listens.length)
     return {
       ...listens[p.course - 10],

@@ -1,3 +1,4 @@
+import { loftLink } from './loft-ui'
 import { arrived, berth } from './port-reunion'
 import { packs } from './quay'
 import { buoy, gaps, pontoon } from './port-leap'
@@ -17,7 +18,7 @@ export function shortcuts() {
   const controls = buttons()
     .map(
       ([skill, key, label]) =>
-        `<button class="pr-control" type="button" data-skill="${skill}" aria-keyshortcuts="${key}"><kbd>${key}</kbd>${label}</button>`
+        `<button class="pr-control" type="button" data-skill="${skill}" aria-keyshortcuts="${key}"><kbd>${key}</kbd><span>${label}</span></button>`
     )
     .join('')
   return `<div class="pr-acts">${controls}</div>
@@ -194,6 +195,7 @@ export function fieldBook(g: Tide) {
    'Gamepad · LB Sprung, RT Schlag, X im Kampf starker Schlag, LT Deckung.',
    'Gamepad · LB jump, RT strike, X heavy in combat, LT guard.'
  )}</p>
+ ${loftLink(g)}
  ${p.course ? btn('path7', t('Снять метку', 'Markierung löschen', 'Clear route')) : ''}
  ${btn('closeport', t('Дальше', 'Weiter', 'Continue'), 'hot')}
  </article>`
@@ -228,10 +230,13 @@ function strategy(g: Tide) {
 export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
   const { p, battle: b, leap: l } = g
   const onFoot = !p.room && !p.below && !p.ride
-  const close = b.active || (onFoot && b.near >= 0 && !p.radio.on)
-  const water = onFoot && pontoon(p) ? buoy(p) : -1
+  const close = !g.loft.active && (b.active || (onFoot && b.near >= 0 && !p.radio.on))
+  const water = !g.loft.active && onFoot && pontoon(p) ? buoy(p) : -1
   const root = $('#port')
-  root.classList.toggle('pr-spring', bit(p.cleared, 10) && l.air && !l.kicked && l.flight > 0.15 && g.stamina >= 18)
+  root.classList.toggle(
+    'pr-spring',
+    !g.loft.active && bit(p.cleared, 10) && l.air && !l.kicked && l.flight > 0.15 && g.stamina >= 18
+  )
   root.classList.toggle('pr-combat', b.active)
   root.classList.toggle('pr-ready', close)
   root.classList.toggle('pr-ferry', water >= 0)

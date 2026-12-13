@@ -51,6 +51,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
+  // Let the browser negotiate byte ranges when streaming a film.
+  // Cache.put rejects 206 responses and a cached full body loses seeking.
+  if (event.request.headers.has('range')) return
   const url = new URL(event.request.url)
   if (url.origin !== location.origin || url.pathname === '/dead-air/health') return
   const isDocument =

@@ -1,5 +1,6 @@
-import {listens,onMap} from './sleeve-locations'
-import {tape} from './profile'
+import { heights, wingGlass } from './loft-chart'
+import { listens, onMap } from './sleeve-locations'
+import { tape } from './profile'
 import { streets, duelHud } from './port-strike-map'
 import { kitMap, kitGlass } from './kit-glass'
 import { layout, localOverlay } from './port-room-map'
@@ -90,7 +91,8 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.lineJoin = 'round'
   c.beginPath()
   c.moveTo(p.x, p.z)
-  if (!g.battle.active && g.leap.lane < 0 && (!p.radio.on || p.below)) for (const q of directions(g)) c.lineTo(q.x, q.z)
+  if (!g.loft.active && !g.battle.active && g.leap.lane < 0 && (!p.radio.on || p.below))
+    for (const q of directions(g)) c.lineTo(q.x, q.z)
   c.stroke()
   c.strokeStyle = '#ffcb54'
   c.lineWidth = hud ? 0.81 : 0.61
@@ -111,7 +113,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.fillStyle = color
     c.fill()
   }
-  if (!p.below)
+  if (!g.loft.active && !p.below)
     for (const d of g.guards) {
       if (d.stun) continue
       c.fillStyle = d.pursuit ? '#ff285388' : '#ff396447'
@@ -129,46 +131,56 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.arc(p.x, p.z, g.radius * (1 - g.scan / 0.75), 0, Math.PI * 2)
     c.stroke()
   }
-  streets(c, g, style)
-  aerials(c, g, city)
-  if(!p.below&&!p.room){
-    for(const [id,q]of listens.entries()){
-      if(!onMap(p,q,p.course,g.scan,id,tape.sleeve.found))continue
-      const size=city?2.36:hud?1.18:1.55
-      c.save()
-      c.translate(q.x,q.z)
-      c.rotate(a)
-      c.fillStyle=p.course===10+id?'#66fff0':'#ffbb64'
-      c.strokeStyle='#100926'
-      c.lineWidth=size*.35
-      c.fillRect(-size,-size*.7,size*2,size*1.4)
-      c.strokeRect(-size,-size*.7,size*2,size*1.4)
-      c.fillStyle='#160c34'
-      for(const n of [-1,1])c.fillRect((n*.42-.23)*size,-.31*size,.46*size,.51*size)
-      c.restore()
+  if (!g.loft.active) {
+    streets(c, g, style)
+    aerials(c, g, city)
+    if (!p.below && !p.room) {
+      for (const [id, q] of listens.entries()) {
+        if (!onMap(p, q, p.course, g.scan, id, tape.sleeve.found)) continue
+        const size = city ? 2.36 : hud ? 1.18 : 1.55
+        c.save()
+        c.translate(q.x, q.z)
+        c.rotate(a)
+        c.fillStyle = p.course === 10 + id ? '#66fff0' : '#ffbb64'
+        c.strokeStyle = '#100926'
+        c.lineWidth = size * 0.35
+        c.fillRect(-size, -size * 0.7, size * 2, size * 1.4)
+        c.strokeRect(-size, -size * 0.7, size * 2, size * 1.4)
+        c.fillStyle = '#160c34'
+        for (const n of [-1, 1]) c.fillRect((n * 0.42 - 0.23) * size, -0.31 * size, 0.46 * size, 0.51 * size)
+        c.restore()
+      }
     }
+    sites.forEach((s, i) => {
+      if (!g.visible(i) || (s.secret && bit(p.found, i))) return
+      const target = !g.p.course && g.destination === i,
+        safe = (i < 3 && bit(p.saved, i)) || g.active(i)
+      const r = city ? 3.5 : hud ? 1.9 : 1.55
+      const color = safe ? '#63ffad' : tone(i)
+      if (target) dot(s, r + 1.1, '#fff')
+      dot(s, r, color)
+      c.save()
+      c.translate(s.x, s.z)
+      c.rotate(a)
+      c.fillStyle = '#100926'
+      c.font = 'bold ' + r * 1.35 + 'px sans-serif'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(safe ? '✓' : s.glyph, 0, 0.2)
+      c.restore()
+    })
+    kitMap(c, g, style)
+    for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
   }
-  sites.forEach((s, i) => {
-    if (!g.visible(i) || (s.secret && bit(p.found, i))) return
-    const target = !g.p.course && g.destination === i,
-      safe = (i < 3 && bit(p.saved, i)) || g.active(i)
-    const r = city ? 3.5 : hud ? 1.9 : 1.55
-    const color = safe ? '#63ffad' : tone(i)
-    if (target) dot(s, r + 1.1, '#fff')
-    dot(s, r, color)
-    c.save()
-    c.translate(s.x, s.z)
-    c.rotate(a)
-    c.fillStyle = '#100926'
-    c.font = 'bold ' + r * 1.35 + 'px sans-serif'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.fillText(safe ? '✓' : s.glyph, 0, 0.2)
-    c.restore()
-  })
-  kitMap(c, g, style)
-  for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
-  arrow(c, '#fff', p.x, p.z, city ? 3.1 : hud ? 2.36 : 1.36, p.bearing)
+  heights(c, g, style)
+  arrow(
+    c,
+    '#fff',
+    p.x,
+    p.z,
+    city ? 3.1 : hud ? 2.36 : 1.36,
+    g.loft.gliding && !city && style === 'flat' ? Math.PI - p.yaw : p.bearing
+  )
   c.restore()
   if (hud) {
     c.save()
@@ -193,6 +205,7 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
     return
   }
   c.clearRect(0, 0, w, h)
+  if (game.loft.active) return wingGlass(c, game, view, w, h)
   if (p.room) return localOverlay(c, game, view, w, h)
   kitGlass(c, game, view, w, h)
   duelHud(c, game, view, w, h)

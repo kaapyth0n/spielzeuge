@@ -29,7 +29,7 @@ function panorama() {
       }
     }
     for (let level = 0; level < 3; level++) {
-      for (let x = 0; x < 4096; ) {
+      for (let x = 0; x < 4096;) {
         const w = 9 + r() * 31,
           h = (10 + r() ** 2 * 240) * (1 - 0.2 * level) * Math.min(1, 0.17 + Math.abs(x - 2048) / 245),
           y = 1024 - h
@@ -150,6 +150,7 @@ uniform float time;
 uniform float night;
 uniform float day;
 uniform float dawn;
+uniform vec3 fogCol;
 ${air}
 void main(){
  vec3 d=normalize(ray);
@@ -189,8 +190,14 @@ void main(){
  vec3 body=mix(vec3(.49,.15,.45),vec3(.61,.72,.95),day);
  vec3 tint=mix(trim,body,smoothstep(.55,.65,cloud));
  sky=mix(sky,mix(tint,vec3(.11,.12,.32),night),cover*.75);
- vec4 a=texture2D(city,vec2(angle,asin(min(h,1.))*.637));
- sky=mix(sky,a.rgb*(1.-night*.43)+vec3(.12,.28,.26)*day,a.a);
+ // In flight the distant waterfront has a visible waterline. Project it
+ // onto the horizon at the same distance where the sea fades into mist.
+ float altitude=smoothstep(5.,16.,abs(cameraPosition.y));
+ float coast=d.y+cameraPosition.y*.00318*altitude;
+ vec4 a=texture2D(city,vec2(angle,asin(clamp(coast,0.,1.))*.637));
+ vec3 towers=a.rgb*(1.-night*.43)+vec3(.12,.28,.26)*day;
+ sky=mix(sky,mix(towers,fogCol,.36*altitude),a.a);
+ sky=mix(sky,fogCol,altitude*(1.-smoothstep(-.017,.063,coast)));
  gl_FragColor=sRGBTransferEOTF(vec4(sky,1.));
  #include <colorspace_fragment>
 }`
@@ -246,6 +253,7 @@ void main(){
  vec2 f=xz-runner.xy;
  if(runner.z>0.)rgb+=vec3(.72,.013,.21)*runner.z*exp(-dot(f,f)*.54);
  rgb=mix(rgb,fogCol,smoothstep(8.,128.,d)*.8);
+ rgb=mix(rgb,fogCol,smoothstep(5.,16.,cameraPosition.y)*smoothstep(127.,195.,d));
  gl_FragColor=sRGBTransferEOTF(vec4(max(rgb,vec3(0.)),1.));
  #include <colorspace_fragment>
 }`
@@ -271,12 +279,12 @@ export function horizon(scene: T.Scene, renderer: T.WebGLRenderer, camera: T.Per
       fragmentShader: skyFrag,
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { time, night, day, dawn, city: { value: city } },
+      uniforms: { time, night, day, dawn, fogCol, city: { value: city } },
     })
   )
   sky.renderOrder = -9999
   const floor = new T.Mesh(
-    new T.PlaneGeometry(390, 390).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(660, 660).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
       uniforms: {
         streets: { value: streets },
@@ -319,6 +327,7 @@ export function horizon(scene: T.Scene, renderer: T.WebGLRenderer, camera: T.Per
       night.value = dark
       span.value = Number(game.bridge)
       fog.color.copy(a).lerp(dawnFog, dawn.value).lerp(dayFog, day.value).lerp(b, dark)
+      fog.density = 0.0135 - 0.0049 * T.MathUtils.smoothstep(camera.position.y, 6, 26)
       c.copy(fog.color).convertLinearToSRGB()
       fogCol.value.set(c.r, c.g, c.b)
       sky.position.copy(camera.position)
@@ -332,6 +341,9 @@ export function horizon(scene: T.Scene, renderer: T.WebGLRenderer, camera: T.Per
         reflected.position.y *= -1
         camera.getWorldDirection(dir)
         dir.y *= -1
+        reflected.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
+        reflected.up.x *= -1
+        reflected.up.z *= -1
         reflected.lookAt(dir.add(reflected.position))
         sky.position.copy(reflected.position)
         floor.visible = false

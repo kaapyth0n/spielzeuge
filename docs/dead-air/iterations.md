@@ -74,6 +74,16 @@ One player could complete a rescue for three people while the others stood still
 - Relay racing keeps the original free-for-all. Passes, intercepts, shared dangers, carrying the tape, branch rewards and help after crossing are measured separately. The room toggle belongs to the host. Relay and rescue both use the same compact input stream. Only Last service adds a seventh bit for a shared beacon.
 - Three browser contexts in three languages completed two real-time sessions on the local relay. One rescue returned 11,186 / 7,924 / 5,206 on every screen. The next race registered all three riders, three passes and three avoided interruptions at 59.05 s. Checked the room reset, a trip on the newly unlocked bus line and persistence on reload. Separate Chrome and WebKit audio renders placed the bus and warning cue on opposite sides and returned silence with no audio output. Measurements of 58–60 fps in the development environment are specific to those sampled views.
 
+## 08 · Above the signal
+
+**Review.** Reading the journal was a poor way to choose the first outing. A skyline that ended at a row of unreachable parapets also promised a city the street camera could never deliver.
+
+**Change.** Six live title options, three selectable protagonists with individual performances, moving rooftop trains and a saved illustrated cover mode. Five voiced intercepts show clips captured from this game and lead into the active city. A wing turns twelve buildings into navigable terraces. Four couriers offer a linked chain of letters, an optional dry delivery bonus and a choice between money and a beacon. Wind, diving and folding the wing affect landing position. The Orion projector and a waltz reward a visit after the fourth letter.
+
+**Second pass.** A jump right after a conversation used to send the courier back across the same roof. Adjusted the launch, spotted a chimney intersecting the second crossing, moved it, repaired the horizon and lifted the rain volume. The first portrait layout put the logo on top of the menu. A short German landscape screen clipped the last broadcast button. Both were corrected. A held A button no longer opens the city map on entry.
+
+**Evidence.** A pilot reached every roof in ten winds, linked all twelve rings and delivered all four letters without touching the street in 51.95 seconds. Inputs spaced 267 ms apart reached 80 of 80 addresses, and 317 ms reached 79. These are controller simulations. Chrome and WebKit visited all five channels, switched characters, checked saves, controller edges, context loss, a software map, reduced motion and a carried companion. The campaign, room, audio, rooftop, network and street suites cover separate slices of the game.
+
 ## What to challenge next
 
 | Area | Failure to look for |
