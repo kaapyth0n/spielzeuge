@@ -23,6 +23,16 @@ Studio 89.9 used to end at the door. A call from a missing woman introduced the 
 - Simulation covered 176 save round trips, eight branches, 822 direction fixes and 84 masked readings. A 558 m walk via both rooms and three devices finished in 35 of 36 runs. A patrol intercepted one run. Chromium and WebKit audio buffers put successive taps 320 ms apart and the echo 380 ms later.
 - Browser tests walk inside the studio, change checkpoints between locations, and operate the actual controls for the keepsake, four bearings and the three devices. Both engines covered Russian desktop 3D, German touch 3D and English touch with a 2D map. A separate simulation walks the whole route continuously.
 
+## 03 · The waterfront
+
+On the street the only answer to a threat was a pulse or an escape. The more expressive moves lived behind a separate arcade screen. The flood was a wall with a few openings. Even after finding the missing woman, you couldn't see her.
+
+- Added three skirmishes on the streets, a two-phase industrial machine at the canal, a free jump, crossings on moving platforms and a moored barge. The controllers, hero, patrols, traffic and health stay in the field. Leaving the block disengages. Defeating a group permanently changes its patrol. Victory on the water unlocks an encounter with Vera if you have found her frequency.
+- Tested the first market street from under an awning. It blocked both fighters when the camera climbed. A separate footprint for overhangs keeps the raised camera on the pavement side. Drivers now brake for an active combatant and the Warden’s hand. The first drone waits ten seconds. The machine interferes with its own local patrol. The jump warning follows the distance to the incoming wave.
+- Six types of attack warnings share timing with the collision simulation. The three gang encounters test approach, shields, flankers and a sweep. The Warden accepts different tactics. Draw the fist towards a pod to open it, pulse the lock, or spend longer fighting the hand alone. The second phase adds paired attacks.
+- Held light attack failed all four encounters. In a separate simulation with 180–260 ms delay, an 18° aiming error and reduced starting health, the pilot won 81/81, 81/81, 66/81 and 81/81. It knows what the warning means. The test does not measure comprehension or human difficulty. The first two ferry routes completed 20/20 in each direction with corrected movement, the sinking one 13/20. The scripted crossing never waits for a favourable tide.
+- The first version of closing the case left Vera as a radio line. She now has a character rig, a home, a meeting with Nika and a choice with a field consequence. Browser checks use prepared checkpoints to isolate the fight UI, the two barge outcomes and the new evacuation point.
+
 ## What to challenge next
 
 | Area | Failure to look for |

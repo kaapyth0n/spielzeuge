@@ -175,3 +175,8 @@ export function toggleRadio() {
   if (external) $('#player').hidden = !$('#player').hidden
   else radio(true)
 }
+
+// Keep an explicitly selected external station playing through combat.
+export function fieldMusic(fight: boolean, interior: boolean) {
+  if (!external) sound.music(fight ? 'battle' : interior ? 'night' : 'cruise')
+}

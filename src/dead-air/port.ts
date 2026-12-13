@@ -51,7 +51,7 @@ for (const [row, z] of [-60, -29, 29, 60].entries()) {
 }
 for (const f of [-1, 1]) {
   for (const x of [-83, -71, -59, -31, -18, -8, 8, 18, 31, 59, 71, 83]) {
-    add('palm', x, f * 8.5)
+    add('palm', f === 1 && (x === -18 || x === -31) ? x + (x === -18 ? 6 : -2) : x, f * 8.5)
     if (x % 2 === 1) add('bench', x + 3, f * 8.8, f === 1 ? Math.PI : 0)
   }
   for (const x of [-81, -50, -15, 21, 54, 76]) add('lamp', x, f * 80, f === 1 ? Math.PI : 0)

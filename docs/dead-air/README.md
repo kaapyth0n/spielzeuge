@@ -8,6 +8,9 @@ Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on
 
 On a controller, move and look with the two sticks, interact with A and back out with B. Hold the right bumper to sprint. X calls the bike or leaves a room. Y switches on FM. The D-pad tunes left and right, up records a bearing and down requests the range. Use the D-pad and A in conversations. The right stick scrolls the log.
 
+- Open **Quays and crossings** from the map to mark the street fights or moving ferries. Challenge a gang on foot or pass by at a distance. Charging up next to a shield, parrying on contact and jumping a sweep have different openings. A directional guard dodges. Leaving a block breaks off the fight. Each defeated group recalls a patrol. Clear all three to challenge the Warden on the south bank. A pulse opens the pods. You can also bait a slam into one or wait to counter the exposed fist. Watch for double strikes after half health.
+- Cross on all three generator platforms in one trip to earn a cell, once per lane. Jump along the route, correcting in the air. A red light warns of submersion on the third route. Falling or loading midair returns you to solid ground. A walk, delivery or escort needs a street route. On touchscreens drag the stick beyond the rim to sprint and use the other thumb for a jump.
+- Finishing the radio case and freeing the waterfront in either order brings a repair barge to the west pier. Meet Vera there. The generator powers either a third evacuation destination or a four-metre extension to your pulse. The sleeping quarters, antenna and deck change with earlier decisions.
 - Follow Nika’s first radio call or mark Studio 89.9 on the map. Visit the studio and Salt diner on foot, talk to their residents, use the equipment and look for the three old photographs. Finish or cancel the current walk, escort or delivery before entering. The receiver notebook keeps evidence and decisions. The case and the evacuation can be played in either order. The studio wall controls relays previously switched on site.
 - Tune FM by dragging the scale or moving one tenth at a time. Stop and turn until the cyan trace holds steady. The pink trace is a delayed echo. Take two bearings at least 12 m apart, or record a clean reading near the source. A ranging ping borrows a cell for 14 seconds and may draw patrols. The hydrophone accepts the same rhythm through the keyboard, buttons or controller. All clues have a text equivalent.
 - Rescue three groups of 11, 14 and 17 residents in any order. Escort them to bus 7 or restore power to the northern clinic. Bring at least 25 people to safety to broadcast from the studio. The third broadcast requires all 42 and three voice recordings. The shrine gives clues. You can stay in the city after a broadcast.
@@ -27,6 +30,9 @@ On a controller, move and look with the two sticks, interact with A and back out
 | Receiver notebook | ? on the dial or FM in the map |
 | Answer or use an instrument | Number keys 1–9 or choice buttons |
 | Leave a room | B or go to its door |
+| Jump on foot | C or LB |
+| Start a series, use a heavy strike | J, K or RT, X in combat |
+| Block, parry or dodge while moving | L or LT |
 | Sprint or boost | Shift |
 | Summon or park bike | B |
 | Steer bike, accelerate, brake or reverse | A/D, W, S |
@@ -68,6 +74,7 @@ Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run
 
 - `npm test` and `npm run build` cover project checks and bundling.
 - `npm run test:dead-air-depth` compares responsive pilots with repetitive inputs. `npm run test:dead-air-port` checks the field and the browser UI. See the [iteration log](field-notes.md) for risks, results and the playtest cycle.
+- `npm run test:dead-air-yard` covers the moving ferries, reaction-time and repetition tests for melee and the Warden, a mobile street fight and the linked ending at the west pier.
 - `npm run test:dead-air-investigation` runs radio logic, field navigation and responsive browser tests across the two interiors and three outdoor instruments.
 - `node scripts/dead-air-actors.mjs --proof` renders the skinned 3D models and checks poses. Omit the flag to bake the six WebP animation sheets used by the street games and the horizontal shooter.
 - `npm run test:dead-air` starts temporary Vite instances for deterministic simulations and a full campaign using a virtual frame clock. Use `MOBILE=1 ENGINE=webkit node scripts/dead-air-campaign.mjs` to check touch controls on WebKit.

@@ -1,6 +1,7 @@
+import { streets, duelHud } from './port-strike-map'
 import { layout, localOverlay } from './port-room-map'
 import { aerials } from './port-receiver'
-import { directions } from './port-path'
+import { directions, destination } from './port-path'
 import { parking } from './port-parking'
 import { blocks, roadsX, roadsZ, axes, spans, clearView, dist, sites, tone, pt, type Point } from './port'
 import { bit, reach, type Tide } from './tide'
@@ -86,7 +87,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.lineJoin = 'round'
   c.beginPath()
   c.moveTo(p.x, p.z)
-  if (!p.radio.on || p.below) for (const q of directions(g)) c.lineTo(q.x, q.z)
+  if (!g.battle.active && g.leap.lane < 0 && (!p.radio.on || p.below)) for (const q of directions(g)) c.lineTo(q.x, q.z)
   c.stroke()
   c.strokeStyle = '#ffcb54'
   c.lineWidth = hud ? 0.81 : 0.61
@@ -125,10 +126,11 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.arc(p.x, p.z, g.radius * (1 - g.scan / 0.75), 0, Math.PI * 2)
     c.stroke()
   }
+  streets(c, g, style)
   aerials(c, g, city)
   sites.forEach((s, i) => {
     if (!g.visible(i) || (s.secret && bit(p.found, i))) return
-    const target = g.destination === i,
+    const target = !g.p.course && g.destination === i,
       safe = (i < 3 && bit(p.saved, i)) || g.active(i)
     const r = city ? 3.5 : hud ? 1.9 : 1.55
     const color = safe ? '#63ffad' : tone(i)
@@ -171,11 +173,21 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
   }
   c.clearRect(0, 0, w, h)
   if (p.room) return localOverlay(c, game, view, w, h)
+  duelHud(c, game, view, w, h)
   const target = game.destination
   const q = sites[target],
     d = dist(q, p)
   const pos = view.project(q, 3.3)
-  if ((!p.radio.on || p.below) && pos && d > 3.5 && pos.y > 0.16 && pos.y < 0.85 && clearView(q, p, p.below)) {
+  if (
+    !game.battle.active &&
+    !p.course &&
+    (!p.radio.on || p.below) &&
+    pos &&
+    d > 3.5 &&
+    pos.y > 0.16 &&
+    pos.y < 0.85 &&
+    clearView(q, p, p.below)
+  ) {
     c.fillStyle = '#100722da'
     c.font = 'bold 13px monospace'
     c.textAlign = 'center'
@@ -224,5 +236,5 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
   }
 }
 export function mapTitle(g: Tide) {
-  return sites[g.destination].name[lang]
+  return destination(g).name[lang]
 }

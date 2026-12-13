@@ -1,3 +1,4 @@
+import { fieldLabel } from './port-strike'
 import { controls } from './port-machine'
 import { admission } from './port-indoors'
 import type { Cue } from './port-relics'
@@ -366,6 +367,7 @@ export function briefing(g: Tide) {
   return `<article class="port-talk"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(
     g
   )}<div data-voice>${voices()[7]}</div>
+ ${btn('field', fieldLabel())}
  ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}
  ${desc(
    t(

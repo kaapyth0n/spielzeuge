@@ -1,3 +1,4 @@
+import { arrived, ashore, berth, rendezvous } from './port-reunion'
 import { actionSound } from './port-probe-audio'
 import type { Take } from './port-stage'
 import { $, lang } from './ui'
@@ -17,6 +18,7 @@ export function propsFor(g: Tide) {
       const q = furniture(g)
       return q && { id: q.id, label: roomName(g, q.id) }
     }
+    if (ashore(g)) return { id: 'vera', label: berth.name[lang] }
     const key = radioNear(g)
     const item = key && radioObjects(g).find((q) => q.id === key)
     return item && { id: item.id, label: item.name[lang] }
@@ -29,14 +31,21 @@ export function propsFor(g: Tide) {
       changeRoom(g, 0)
       return 'outside'
     }
-    cue = isDetail(id) ? detail(g, id) : radioTalk(g, id)
+    cue = id === 'vera' ? rendezvous(g) : isDetail(id) ? detail(g, id) : radioTalk(g, id)
     actionSound(g, id)
     return 'inspect'
   }
   function choose(i: number) {
     const option = cue?.choices[i]
     if (!option || nearby()?.id !== id) return false
-    cue = isDetail(id) ? detail(g, id, option.key) : radioChoose(g, id, option.key)
+    const moored = arrived(g.p)
+    cue =
+      id === 'vera'
+        ? rendezvous(g, option.key)
+        : isDetail(id)
+        ? detail(g, id, option.key)
+        : radioChoose(g, id, option.key)
+    if (!moored && arrived(g.p)) g.p.course = 9
     actionSound(g, id, option.key)
     return true
   }
@@ -56,7 +65,9 @@ export function propsFor(g: Tide) {
       duration: Math.min(14, Math.max(1.7, 0.45 + text.length / (lang === 'de' ? 14 : 15))),
       dt: 1 / 60,
       mood:
-        number < 0
+        object === 'vera'
+          ? 'warm'
+          : number < 0
           ? 'calm'
           : g.p.radio.vera && number === 5
           ? 'warm'

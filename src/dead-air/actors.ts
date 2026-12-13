@@ -6,6 +6,9 @@ import { cast, sculptHead, isGuard } from './actors-head'
 import { Pattern, celMaterial, sides, tau } from './actors-mesh'
 import type { Pose } from './street-sprites'
 import { performanceRig, type ActorMotion } from './actors-motion'
+import { streetPerformance, type ActionMotion } from './actors-fighting'
+import { kit } from './actors-fighters'
+export type { ActionMove, ActionMotion } from './actors-fighting'
 export type { ActorMotion } from './actors-motion'
 export type { ActorMood, ActorPerformance } from './actors-performance'
 
@@ -69,14 +72,24 @@ export function createActor(id: number) {
   return humanoid(cast[id] ? id : 0)
 }
 
+// Keep the taller, more detailed street opponents separate from the
+// orthographic arcade profiles and their tightly packed atlas.
+export function createFighter(id: number) {
+  return humanoid(isGuard(id) ? id : 3, undefined, true)
+}
+
+export function actionPose(actor: ReturnType<typeof createActor>, ticks: number, state: ActionMotion) {
+  actor.action(ticks, state)
+}
+
 export function createResident(look: number) {
   return humanoid(uniforms[look % uniforms.length][0], look % uniforms.length)
 }
 
 export type Gesture = Pose | 'talk' | 'hail' | 'listen'
 
-function humanoid(id: number, look?: number) {
-  const key = look === undefined ? id : 9 + look
+function humanoid(id: number, look?: number, street = false) {
+  const key = street ? 32 + id : look === undefined ? id : 10 + look
   const big = cast[id][7]
   const root = new Group()
   const bones: Bone[] = []
@@ -101,6 +114,7 @@ function humanoid(id: number, look?: number) {
     const shoulder = joint(chest, s * (19.8 + big * 5), 30, 0)
     const elbow = joint(shoulder, 0, -28, 0)
     const wrist = joint(elbow, 0, -23.2, 0)
+    wrist.name = s < 0 ? 'Left wrist' : 'Right wrist'
     const fingers = joint(wrist, 0, -6.68, 0)
     const hand = face ? handJoints(s, wrist, fingers, big ? 1.14 : 1, joint) : undefined
     const hip = joint(pelvis, s * (9 + big * 1.2), -2, 0)
@@ -111,6 +125,7 @@ function humanoid(id: number, look?: number) {
   })
 
   head.name = 'Gaze'
+  const body = { root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs, face }
   pelvis.updateMatrixWorld(true)
   let geometry = models.get(key)
   if (!geometry) {
@@ -163,6 +178,7 @@ function humanoid(id: number, look?: number) {
       g.bindSeam(knee, ankle, (y) => (-y - 34) * 0.049)
       g.bindSeam(ankle, knee, (y) => y * 0.051)
     }
+    if (street) kit(g, id, body)
     g.bindSeam(chest, pelvis, (y) => (12 - y) * 0.043)
     g.bindSeam(locks, ends, (y) => (-y - 6) / 15)
     g.bindSeam(pelvis, ribbon, (y, x, z) => (x < -10 && z < -13.1 ? -y / 9 : 0))
@@ -176,20 +192,35 @@ function humanoid(id: number, look?: number) {
   if (face) face.lashes.scale.y = 0.001
   mesh.boundingSphere = new Sphere(new Vector3(0, 93, 0), 158)
   mesh.scale.setScalar(0.01)
+  if (street && id === 4) mesh.scale.set(0.0134, 0.0111, 0.0118)
+  if (street && id === 3) mesh.scale.set(0.0097, 0.0099, 0.0099)
   root.add(mesh)
 
-  const live = performanceRig({ root, pelvis, chest, head, eyes, pupils, locks, ends, ribbon, limbs, face }, id, !!big)
+  const live = performanceRig(body, id, !!big)
+  let actionRig: ReturnType<typeof streetPerformance> | undefined
+  let walkingAt = -Infinity
+  function action(ticks: number, state: ActionMotion) {
+    actionRig ??= streetPerformance(body, id, bones, live)
+    actionRig.play(ticks, state, walkingAt)
+    walkingAt = -Infinity
+  }
   function animate(pose: Gesture, time: number, motion?: ActorMotion) {
+    walkingAt = -Infinity
     if (motion?.performance && face) {
+      actionRig?.exit()
       live('idle', time, motion)
       return
     }
     // The live locomotion owns all of these joints. Avoid running the arcade
     // pose sampler as well on the most common frames in the city.
     if (motion && (pose === 'walk' || pose === 'run' || pose === 'idle')) {
+      walkingAt = time
+      if (actionRig?.resume(pose, time, motion)) return
+      actionRig?.exit()
       live(pose, time, motion)
       return
     }
+    actionRig?.exit()
     if (!motion) live.exit()
     pelvis.rotation.set(0, 0, 0)
     ribbon.rotation.set(0, 0, 0)
@@ -450,5 +481,13 @@ function humanoid(id: number, look?: number) {
   }
 
   animate('idle', 0)
-  return { root, animate, dispose: () => mesh.skeleton.dispose() }
+  return {
+    root,
+    animate,
+    action,
+    dispose: () => {
+      actionRig?.dispose()
+      mesh.skeleton.dispose()
+    },
+  }
 }

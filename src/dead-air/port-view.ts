@@ -1,3 +1,8 @@
+import { barge } from './dredger-barge'
+import { arrived, berth } from './port-reunion'
+import { dredger } from './dredger'
+import { encounter } from './port-duel'
+import { ferries } from './port-ferry'
 import { probeArt } from './port-probe-art'
 import { fieldObjects } from './port-probe-state'
 import { interiors, performances, type Take } from './port-stage'
@@ -41,6 +46,7 @@ function unit(id: number) {
   const rig = createActor(id)
   const shadow = contact(1.37, 1.04)
   rig.root.add(shadow)
+  rig.root.userData.shadow = shadow
   return rig
 }
 function stand(
@@ -76,6 +82,9 @@ export function createView(canvas: HTMLCanvasElement) {
   let sub: ReturnType<typeof metro> | undefined
   const people = crowd(scene)
   const traffic = motors(scene)
+  const sentinel = dredger(scene)
+  const skirmish = encounter(scene)
+  const pontoons = ferries(scene)
   const equipment = probeArt(scene)
   const rail = skyline(scene)
   const city = buildArchitecture(scene, blocks, props)
@@ -88,6 +97,8 @@ export function createView(canvas: HTMLCanvasElement) {
   scene.add(port.fixed, port.closed, port.moving, bus, bike, pulse)
   bus.position.set(13, 0.02, 36.5)
   bus.rotation.y = -Math.PI * 0.5
+  let vera: ReturnType<typeof unit> | undefined
+  let ferry: ReturnType<typeof barge> | undefined
   const heroes = [0, 1, 2].map(unit)
   for (const h of heroes) scene.add(h.root)
   const light = heroes.map((h) => castLight(h.root))
@@ -133,6 +144,7 @@ export function createView(canvas: HTMLCanvasElement) {
     const hero = heroes[crew.hero]
     for (const h of heroes) h.root.visible = h === hero
     if (p.room) {
+      hero.root.userData.shadow.visible = true
       light[crew.hero](t, dark, true)
       const inside = rooms.draw(game, p.room, hero, take?.dt ?? dt, dark, pitch, take)
       landing = hero.root.userData.step
@@ -148,23 +160,28 @@ export function createView(canvas: HTMLCanvasElement) {
       people.update(game)
       traffic.update(game)
       equipment.update(game)
+      pontoons(game, reduced)
+      skirmish.update(game, dt, reduced, !!take)
+      sentinel.update(t, dark, p, game.battle.boss, reduced, low, game.battle.pods)
       rail.update(t, dark)
       city.update(t, dark, p)
     }
     if (pulse.parent !== set) {
       set.add(pulse, ...heroes.map((h) => h.root), ...followers.map((h) => h.root), ...markers.map((m) => m.group))
     }
+    const returning = take?.object === 'vera' && arrived(p)
     const speaking =
-      take &&
-      markers[take.site]?.npc &&
-      !p.below &&
-      sites[take.site].actor !== crew.hero &&
-      sites[take.site].actor !== p.out
+      returning ||
+      (take &&
+        markers[take.site]?.npc &&
+        !p.below &&
+        sites[take.site].actor !== crew.hero &&
+        sites[take.site].actor !== p.out)
     if (!speaking) {
       stage.resume()
       follow(game, pitch, dt)
     }
-    arrowPath(game, set, reduced, !!take || (!p.below && p.radio.on))
+    arrowPath(game, set, reduced, game.battle.active || game.leap.lane >= 0 || !!take || (!p.below && p.radio.on))
     light[crew.hero](t, dark, p.below || !!take)
     const pose: Pose = p.ride
       ? 'ride'
@@ -181,14 +198,22 @@ export function createView(canvas: HTMLCanvasElement) {
       ({ npc }, i) => npc && sites[i].actor !== crew.hero && sites[i].actor !== p.out && dist(sites[i], p) < 4.8
     )
     const look = near && !p.ride && !p.below ? { x: near.group.position.x, z: near.group.position.z } : undefined
-    if (!speaking) stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed)
+    const acrobatics =
+      !speaking && !p.ride && !p.below && !take && (game.battle.active || game.leap.air || game.leap.landing > 0)
+    if (acrobatics) skirmish.pose(game, hero, dt, reduced)
+    else if (!speaking) {
+      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed)
+      hero.root.position.y += game.leap.y
+    }
+    const contact = hero.root.userData.shadow as T.Mesh
+    contact.visible = !game.leap.air
     bike.visible = p.ride && !take
     bike.position.set(p.x, 0.02, p.z)
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
     if (!speaking) hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')
 
     pulse.visible = game.scan > 0
-    pulse.position.set(p.x, 0.13, p.z)
+    pulse.position.set(p.x, Math.max(0.13, game.leap.y + 0.13), p.z)
     pulse.scale.setScalar((game.radius * (0.751 - game.scan)) / 0.75)
     pulse.material.opacity = game.scan
     port.moving.visible = game.bridge
@@ -259,6 +284,29 @@ export function createView(canvas: HTMLCanvasElement) {
       mark.position.set(g.x, 0.1, g.z)
       mark.scale.setScalar(1 + g.alert * 1.7)
     })
+    if (arrived(p) && !p.below) {
+      ferry ??= barge(scene)
+      ferry.update(t, dark, p.berth, p.keepsakes)
+      if (!vera) {
+        vera = unit(9)
+        scene.add(vera.root)
+      }
+      vera.root.visible = dist(p, berth) < 49
+      if (vera.root.visible) {
+        vera.root.position.set(berth.x, 0.045, berth.z)
+        if (returning && take) stage.exchange(vera, berth, hero, p, take, p.clock, dialogueSight)
+        else
+          stand(
+            vera,
+            berth,
+            dist(p, berth) < 6 ? Math.atan2(p.x - berth.x, p.z - berth.z) : 0.35,
+            'idle',
+            t * 60,
+            dt,
+            p
+          )
+      }
+    }
     const device = take?.object ? fieldObjects.find((q) => q.id === take.object) : undefined
     if (device && take) {
       const large = device.id === 'relay'
@@ -271,7 +319,7 @@ export function createView(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix()
       hero.root.visible = false
     }
-    landing = hero.root.userData.step
+    landing = game.leap.air ? undefined : hero.root.userData.step
     weather(game, dark, low, reduced || p.below, landing, take?.elapsed)
     if (!p.below) sky.reflect(game, dark, low)
     film.expose(set, camera, p.below ? 1 : dark, reduced ? 0 : game.scan, low)
@@ -291,6 +339,8 @@ export function createView(canvas: HTMLCanvasElement) {
       rooms.dispose()
       sub?.dispose()
       traffic.dispose()
+      ferry?.dispose()
+      sentinel.dispose()
       equipment.dispose()
       people.dispose()
       for (const m of markers) m.dispose()

@@ -251,6 +251,7 @@ export function iris(g: Pattern, id: number, s: number, point: (x: number, y: nu
     6: [0x142063, 0x1d7de1, 0x62fbff],
     7: [0x222033, 0x846153, 0xffba57],
     8: [0x300e31, 0x75245e, 0xe68c7f],
+    9: [0x183c4d, 0x257777, 0x80e5cf],
   }
   const [deep, base, flame] = colors[id]
   const rx = big ? 1.06 : id === 2 ? 1.18 : 1.26

@@ -1,3 +1,6 @@
+import { berth } from './port-reunion'
+import { Leap } from './port-leap'
+import { Quay, packs, type QuayEvent } from './quay'
 import { radioTick } from './port-probe-scan'
 import { roomStep, type InteriorId } from './port-indoors'
 import { roomOpen } from './room-plan'
@@ -68,6 +71,10 @@ export const fresh = () => ({
   entered: 0,
   wired: 0,
   keepsakes: 0,
+  berth: 0,
+  course: 0,
+  victory: 0,
+  ferries: 0,
   radio: readRadioSave(undefined),
 })
 export type Port = ReturnType<typeof fresh>
@@ -77,6 +84,9 @@ export function readPort(): Port {
   try {
     const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
     obj.radio = readRadioSave(obj.radio)
+    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 9 || obj.course === 8) obj.course = 0
+    if (!Number.isInteger(obj.berth) || obj.berth < 0 || obj.berth > 2 || !obj.radio.vera || !(obj.victory & 8))
+      obj.berth = 0
     if (
       !Object.entries(p).every(([key, v]) =>
         key === 'radio'
@@ -154,7 +164,15 @@ export const jobs = [
 export const extra = (p: Port) => Math.min(3, countBits(p.saved))
 export const report = (ru: string, de: string, en: string, fx: Fx = 'coin') => ({ message: line(ru, de, en), fx })
 export type Notice = { message: Text; fx: Fx }
-export type DriverInput = { x: number; z: number; sprint: boolean }
+export type DriverInput = {
+  x: number
+  z: number
+  sprint: boolean
+  jump?: boolean
+  attack?: boolean
+  heavy?: boolean
+  guard?: boolean
+}
 const patrols = [
   [-44, 44, 0, 44],
   [44, 14, 44, -14],
@@ -191,6 +209,10 @@ export class Tide {
   p: Port
   crew: Crew
   inform: (note: Notice) => void
+  leap = new Leap()
+  battle = new Quay((e) => this.record(e))
+  events: (QuayEvent & { time: number })[] = []
+  private bursting = false
   guards = patrols.map((_, i) => guard(i))
   stamina = 100
   cooldown = 0
@@ -220,6 +242,90 @@ export class Tide {
     for (const g of this.guards) Object.assign(g, patrol(g.id, p.clock))
     if ((p.escort >= 0 || p.out >= 0) && !p.van.length) p.van.push(pt(p.x, p.z))
   }
+  private record(e: QuayEvent) {
+    const p = this.p
+    this.events.push({ ...e, time: p.clock })
+    if (this.events.length > 52) this.events.shift()
+    if (e.kind === 'start') {
+      p.radio.on = false
+      this.inform({
+        message:
+          e.pack === 3
+            ? line(
+                'Помехи Смотрителя заглушили местный дрон.',
+                'Der Wächter stört die Drohne am Kai.',
+                'The Warden is jamming the local drone.'
+              )
+            : packs[e.pack].name,
+        fx: 'boost',
+      })
+    } else if (e.kind === 'rage') {
+      this.inform(
+        report(
+          'Двойной удар! Бей второй кулак. Две волны — два прыжка.',
+          'Doppelschlag! Triff die zweite Faust. Zweimal springen.',
+          'Double strike! Punish the second fist. Jump both waves.',
+          'boom'
+        )
+      )
+    } else if (e.kind === 'fail') {
+      this.recover()
+      this.inform(
+        report(
+          'Тебя вытащили. Сменишь тактику?',
+          'Du bist in Sicherheit. Andere Taktik?',
+          'They pulled you out. Try another approach?',
+          'boom'
+        )
+      )
+    } else if (e.kind === 'flee') {
+      this.inform(report('Погоня сорвалась', 'Verfolger abgeschüttelt', 'You shook them off', 'select'))
+    } else if (e.kind === 'win') {
+      if (p.course === 1 + e.pack) p.course = 0
+      p.victory |= 1 << e.pack
+      this.gain(e.pack === 3 ? 720 : 230, e.pack === 3 ? 410 : 140)
+      if (e.pack === 3) {
+        if (p.radio.vera) p.course = 9
+        this.inform(
+          report(
+            'Смотритель чистит канал. Восточный и западный мосты свободны.',
+            'Der Wächter räumt den Kanal. Beide Außenbrücken sind frei.',
+            'The Warden dredges the canal. East and west crossings are clear.'
+          )
+        )
+      } else if (p.victory === 7) {
+        this.inform(
+          report(
+            'Три передатчика молчат. Смотритель ждёт у канала.',
+            'Drei Sender sind still. Der Wächter wartet am Kanal.',
+            'Three transmitters are silent. The Warden awaits by the canal.'
+          )
+        )
+      } else
+        this.inform(
+          report(
+            'Передатчик заглушён. Патруль ушёл. +140 ₡',
+            'Sender still. Patrouille abgezogen. +140 ₡',
+            'Transmitter down. Patrol recalled. +140 ₡'
+          )
+        )
+    }
+  }
+  private recover() {
+    const p = this.p,
+      refuge = this.active(4) && p.z < 0 ? sites[4] : pt(0, 58)
+    this.abandon()
+    this.leap.reset()
+    this.grace = 6
+    p.ride = false
+    p.x = refuge.x
+    p.z = refuge.z
+    p.integrity = 100
+    p.bearing = 0
+    p.yaw = Math.PI
+    p.target = this.goal()
+    this.vx = this.vz = 0
+  }
   get crossingBridge() {
     return [this.p, ...this.p.van].some((a) => Math.abs(a.z) < 8 && Math.abs(a.x) < 5)
   }
@@ -227,7 +333,7 @@ export class Tide {
     return bit(this.p.power, 5)
   }
   get radius() {
-    return 9 + this.crew.gear[1] + Number(this.crew.hero === 2) * 2
+    return 9 + (this.p.berth === 2 ? 4 : 0) + this.crew.gear[1] + Number(this.crew.hero === 2) * 2
   }
   get destination() {
     const p = this.p
@@ -389,7 +495,7 @@ export class Tide {
     return !sites[id].secret || bit(this.p.known, id) || dist(this.p, sites[id]) < 8
   }
   nearest() {
-    if (this.p.room) return -1
+    if (this.p.room || this.battle.active || this.leap.elevated) return -1
     let best = 3.45,
       index = -1
     sites.forEach((s, i) => {
@@ -415,7 +521,7 @@ export class Tide {
     this.crew.xp += xp
   }
   ride() {
-    if (this.p.room) return
+    if (this.p.room || this.battle.active || !this.leap.canRide) return
     if (this.p.escort >= 0 || this.p.out >= 0) {
       this.waiting = !this.waiting
       this.inform(
@@ -462,6 +568,8 @@ export class Tide {
     if (id > 2 || id < 0 || p.out >= 0 || p.escort >= 0 || p.job >= 0 || bit(p.saved, id) || !cells(p)) return
     p.ride = false
     p.escort = id
+    p.course = 0
+    if (p.berth === 1 && dist(berth, p) < dist(sites[this.goal()], p)) p.course = 9
     p.van = [pt(p.x, p.z)]
     this.waiting = false
     p.target = this.goal()
@@ -477,8 +585,15 @@ export class Tide {
   }
   deposit(id: number) {
     const p = this.p
-    if (p.escort < 0 || !(id === 3 || (id === 4 && this.active(4))) || !this.tail || dist(sites[id], this.tail) > 10)
+    const dock = id === -1 && p.berth === 1 && dist(berth, p) < 3.05
+    if (
+      p.escort < 0 ||
+      !(dock || id === 3 || (id === 4 && this.active(4))) ||
+      !this.tail ||
+      dist(dock ? berth : sites[id], this.tail) > 10
+    )
       return
+    p.course = 0
     p.saved |= 1 << p.escort
     this.gain(240, 150)
     p.escort = -1
@@ -551,6 +666,7 @@ export class Tide {
     const p = this.p
     p.van = []
     p.out = -1
+    if (p.escort >= 0 && p.course === 9) p.course = 0
     p.escort = -1
     p.train = -1
     p.job = -1
@@ -566,6 +682,7 @@ export class Tide {
     if (this.cooldown > 0) return
     this.cooldown = this.pulsePeriod
     this.scan = 0.75
+    this.bursting = true
     let n = 0
     if (!this.p.below)
       for (const g of this.guards)
@@ -590,10 +707,13 @@ export class Tide {
     this.scan = Math.max(0, this.scan - dt)
     this.flash = Math.max(0, this.flash - dt)
     this.grace = Math.max(0, this.grace - dt)
+    if (this.events.length && p.clock - this.events[0].time > 1.3) this.events.shift()
     if (p.room) {
+      this.bursting = false
       roomStep(this, dt, input)
       return
     }
+    this.leap.start(this, dt, !!input.jump && (!this.battle.active || this.battle.speed > 0.1))
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
     if (this.sprint) {
@@ -609,8 +729,8 @@ export class Tide {
       ? 7.2
       : 4.65
     const a = p.bearing,
-      k = 1 - Math.exp(-dt * 15),
-      scale = speed / Math.max(1, len)
+      k = 1 - Math.exp(-dt * (this.leap.air ? (len < 0.02 ? 1.95 : 10.4) : 15)),
+      scale = (speed * this.battle.speed) / Math.max(1, len)
     if (p.ride) {
       const steer = clamp(input.x, -1, 1)
       const throttle = clamp(-input.z, -1, 1)
@@ -639,7 +759,7 @@ export class Tide {
     let yielded = false
     const free = (x: number, z: number) => {
       if (p.below) return tunnel(x, z)
-      if (!open(x, z, this.bridge)) return false
+      if (!this.leap.free(this, x, z)) return false
       if (!this.trafficFree || this.trafficFree(x, z)) return true
       yielded = true
       return false
@@ -661,6 +781,18 @@ export class Tide {
       )
     }
     if (!p.ride && this.speed > 0.1) p.yaw = turn(p.yaw, Math.atan2(this.vx, this.vz), k)
+    this.leap.end(this)
+    const size = Math.max(1, len)
+    this.battle.step(this, dt, {
+      x: (input.x * Math.cos(a) - input.z * Math.sin(a)) / size,
+      z: (input.z * Math.cos(a) + input.x * Math.sin(a)) / size,
+      jump: !!input.jump,
+      attack: !!input.attack,
+      heavy: !!input.heavy,
+      guard: !!input.guard,
+      pulse: this.bursting,
+    })
+    this.bursting = false
     this.walk += this.speed * dt
     if (p.escort >= 0 || p.out >= 0) this.follow(dt)
     if (p.job >= 0) {
@@ -686,7 +818,7 @@ export class Tide {
     }
     if (!p.below) for (let i = 14; i < 19; i++) if (dist(sites[i], p) < (this.scan > 0 ? 24 : 7)) p.known |= 1 << i
     this.damage = Math.max(0, this.damage - dt)
-    if (!this.damage) p.integrity = Math.min(100, p.integrity + dt * (p.escort >= 0 ? 1 : 3))
+    if (!this.damage && !this.battle.active) p.integrity = Math.min(100, p.integrity + dt * (p.escort >= 0 ? 1 : 3))
     radioTick(this, dt)
     if (p.below) this.underground(dt)
     else for (const g of this.guards) this.watch(g, dt)
@@ -725,6 +857,13 @@ export class Tide {
       (p.ending === 1 && night(p) > 0.56) ||
       (g.id >= 10 && extra(p) < 2) ||
       (local >= 0 && bit(p.cleared, local)) ||
+      (g.id === 0 && this.battle.active && this.battle.pack === 0 && this.battle.elapsed < 10) ||
+      (bit(p.victory, 3) && dist(p, berth) < 9 && dist(g, berth) < 17) ||
+      (g.id === 6 && ((this.battle.active && this.battle.pack === 3) || bit(p.victory, 3))) ||
+      (g.id === 0 && bit(p.victory, 0)) ||
+      (g.id === 1 && bit(p.victory, 1)) ||
+      (g.id === 3 && bit(p.victory, 2)) ||
+      ((g.id === 1 || g.id === 2 || g.id === 0) && bit(p.victory, 3)) ||
       (g.id === 9 && !p.saved) ||
       (g.id === 2 && crew.relations[4] === 3)
     g.stun = safe ? 1 : Math.max(0, g.stun - dt)
@@ -758,22 +897,14 @@ export class Tide {
       p.integrity -= Math.round(
         (group ? 41 : p.escort < 0 && p.job < 0 ? 22 : 35) -
           (p.escort === 0 && !p.saved ? 8 : 0) -
+          (g.id === 0 && this.battle.active && this.battle.pack === 0 ? 11 : 0) -
           crew.gear[2] * 3 -
           (crew.hero === 1 ? 4 : 0)
       )
       if (p.integrity <= 0) {
         const escort = p.escort >= 0
-        const refuge = this.active(4) && p.z < 0 ? sites[4] : pt(0, 58)
-        this.abandon()
-        this.grace = 6
-        p.ride = false
-        p.x = refuge.x
-        p.z = refuge.z
-        p.integrity = 100
-        p.bearing = 0
-        p.yaw = Math.PI
-        p.target = this.goal()
-        this.vx = this.vz = 0
+        this.battle.reset()
+        this.recover()
         this.inform(
           escort
             ? report(

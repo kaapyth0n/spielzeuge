@@ -1,15 +1,44 @@
+import { arrived, berth } from './port-reunion'
+import { gaps, pontoon } from './port-leap'
+import { packs } from './quay-types'
+import { line } from './story'
 import { dist, sites, route, pt, type Point } from './port'
 import type { Tide } from './tide'
 
+export function optional(g: Tide) {
+  const p = g.p
+  if (!p.course || p.below || p.room || p.out >= 0 || p.job >= 0 || g.battle.active) return
+  if (p.course === 9 && arrived(p) && (p.escort < 0 || p.berth === 1))
+    return {
+      ...berth,
+      skill:
+        p.escort < 0
+          ? line('Ищи красный зонт', 'Suche den roten Schirm', 'Look for a red umbrella')
+          : line('Третье убежище', 'Dritte Zuflucht', 'Third refuge'),
+    }
+  if (p.escort >= 0) return
+  const i = p.course - 1
+  const book = i < 4 ? packs[i] : gaps[i - 4]
+  if (!book) return
+  const z = i < 4 ? book.z : 9.78 * (g.leap.origin || Math.sign(p.z) || 1)
+  const skill = !pontoon(p)
+    ? line('Подойди пешком', 'Zu Fuß hingehen', 'Approach on foot')
+    : i < 4
+    ? line('Вызов · J / K', 'Angreifen · J / K', 'Challenge · J / K')
+    : line('Прыжок · C', 'Sprung · C', 'Jump · C')
+  return { ...book, z, skill }
+}
+export const destination = (g: Tide) => optional(g) ?? sites[g.destination]
 let path: Point[] = [],
   last = '',
   sample = pt(400, 400)
 export function directions(g: Tide) {
-  const key = g.destination + '/' + g.bridge + '/' + g.p.below
+  const goal = destination(g)
+  const key = goal.x + ':' + goal.z + '/' + g.bridge + '/' + g.p.below
   if (key !== last || dist(sample, g.p) > 1.3) {
     sample = pt(g.p.x, g.p.z)
     last = key
-    path = route(g.p, sites[g.destination], g.bridge, g.p.below)
+    path = route(g.p, goal, g.bridge, g.p.below)
   }
   return path
 }

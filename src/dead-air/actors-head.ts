@@ -1,4 +1,5 @@
 import { lips, shades, glassZ, whiskers, iris, type Features } from './actors-expression'
+import { seawater } from './actors-vera'
 import { crewCut, mane, studioCut } from './actors-hair'
 import type { Bone } from 'three'
 import { Pattern, black, ink, pearl, sides, silver, steel, tau, type V } from './actors-mesh'
@@ -14,6 +15,7 @@ export const cast = [
   [0xa65841, 0x67312a, 0xd4c8f1, 0xfff6dc, 0x354da4, 0x769cff, 0x63c6ff, 0],
   [0xc77a56, 0x75382e, 0x817381, 0xd5c6bb, 0xd7611a, 0xffbb39, 0xffb94c, 1],
   [0xffbe9b, 0xbc5547, 0x1f1735, 0x564071, 0x292845, 0xbf98ae, 0xff3051, 0],
+  [0xf6a57b, 0xac4936, 0x151930, 0x424e7f, 0x229497, 0x9bded6, 0xffcf6a, 0],
 ]
 export const isGuard = (id: number) => id >= 3 && id <= 5
 
@@ -21,7 +23,7 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone, pupils: Bone, f?: 
   const [skin, shade, , , , , glow, large] = cast[id]
   const w = large ? 1.05 : 1
   g.rim = large ? -2 : -1
-  const jaw = large ? 2.45 : id === 2 ? 0.24 : 0
+  const jaw = large ? 2.45 : id === 2 ? 0.24 : id === 9 ? 0.36 : 0
   g.loft(
     skin,
     [
@@ -49,7 +51,7 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone, pupils: Bone, f?: 
         loop.push([s * (12.2 + Math.sin((tau * a) / 12) * 1.5), 6.3 + Math.cos((tau * a) / 12) * 3.2, 1])
       }
       if (f) g.at(f.earrings[s < 0 ? 0 : 1], head)
-      g.line(pearl, loop, 0.24, [0, 0, 1], 1, 4)
+      g.line(id === 9 ? 0xffbe57 : pearl, loop, id === 9 ? 0.35 : 0.24, [0, 0, 1], 1, 4)
       g.gem(glow, [s * 12.6, 9.5, 0.9], 0.62)
       g.at(head)
     }
@@ -77,7 +79,12 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone, pupils: Bone, f?: 
         ]
       }
       g.rim = 0.018
-      g.patch(s > 0 ? [0xf4a47f, 0xc87754, 0xf4a58c, 0, 0, 0, 0x964536, 0xb3624b, 0xebb293][id] : skin, 5, 7, ridge)
+      g.patch(
+        s > 0 ? [0xf4a47f, 0xc87754, 0xf4a58c, 0, 0, 0, 0x964536, 0xb3624b, 0xebb293, 0xde8b6a][id] : skin,
+        5,
+        7,
+        ridge
+      )
       g.patch(skin, 5, 2, (u, v) => bulb(u, v * 0.51))
       g.patch(shade, 5, 3, (u, v) => bulb(u, 0.51 + v * 0.49))
       if (large)
@@ -352,7 +359,7 @@ function face(g: Pattern, id: number, head: Bone, lids: Bone, pupils: Bone, f?: 
     // scaling only the eye joint about the lash line, keeping the brows still.
     const point = (x: number, y: number, bias = 0): V => [
       s * x * w,
-      y * (large ? 0.71 : id === 2 ? 0.99 : 1.13) + (id === 2 ? (x - 5) * 0.11 : 0),
+      y * (large ? 0.71 : id === 9 ? 1.03 : id === 2 ? 0.99 : 1.13) + (id === 2 ? (x - 5) * 0.11 : 0),
       (visor ? glassZ(x) : 0.64 + Math.sqrt(136 - x * x)) + bias,
     ]
     for (const [a, u, v, b, j, k] of [
@@ -645,5 +652,6 @@ export function sculptHead(g: Pattern, id: number, head: Bone, hair: Bone, eyes:
   if (g.civilian) return
   if (id === 0 || id === 2) return mane(g, id, hair)
   if (id === 1) return crewCut(g)
+  if (id === 9) return seawater(g, head, hair, f!)
   studioCut(g, id, hair)
 }

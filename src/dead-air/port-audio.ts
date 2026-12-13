@@ -1,3 +1,4 @@
+import { yard } from './port-impact'
 import { clearAction, receiverAudio } from './port-probe-audio'
 import { passBy, type Landing, type Passing } from './port-passby'
 import { rng } from './engine'
@@ -50,6 +51,7 @@ function layer(output: AudioNode) {
   rasp.frequency.value = 109
   bass.connect(motor)
   rasp.connect(bus(motor, 0.34))
+  const fight = yard(mix, noise.buffer!)
   const receiver = receiverAudio(mix, noise)
   const outside = bus(mix, 0)
   const traffic = passBy(outside, noise, false)
@@ -95,6 +97,7 @@ function layer(output: AudioNode) {
     const t = ctx.currentTime
     const { p, speed, sprint, scan } = game
     const room = p.room
+    if (!room && !p.below) fight(game, t)
     if (t >= updateAt) {
       // Low-pass the higher layer until the engine is under load. Limit
       // parameter events to 25 Hz even on 120 Hz displays.
@@ -147,7 +150,7 @@ function layer(output: AudioNode) {
     // estimate cadence from distance, even if a device drops animation frames.
     const step = Math.floor(game.walk / (speed > 3 ? 1.44 : 0.82))
     const landedNow = foot ? foot !== landed : step !== lastStep
-    if (!p.ride && speed > 0.6 && !game.flash && !scan && landedNow && t >= nextStep) {
+    if (!game.leap.air && !p.ride && speed > 0.6 && !game.flash && !scan && landedNow && t >= nextStep) {
       footstep(t, foot?.side ?? (step % 2 ? 1 : -1), sprint)
       if (p.below) tone(mix, t + 0.093, 116, 0.19, 0.023, { to: 59, pan: step % 2 ? -0.46 : 0.46 })
       nextStep = t + 0.118

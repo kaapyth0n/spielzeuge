@@ -1,3 +1,18 @@
+import { arrived, berth } from './port-reunion'
+import { fieldMusic } from './ui'
+import { buoy } from './port-leap'
+import {
+  actuate,
+  resetAction,
+  attachMoves,
+  autoLook,
+  shortcuts,
+  fieldLabel,
+  fieldBook,
+  streetStatus,
+  strikeInput,
+} from './port-strike'
+import './port-strike.css'
 import { memoryPhoto } from './port-machine'
 import { changeRoom, labels } from './port-indoors'
 import { propsFor } from './port-theatre'
@@ -30,12 +45,12 @@ import {
   walkLabel,
   echoCount,
 } from './port-radio'
-import { directions } from './port-path'
+import { directions, destination } from './port-path'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
 export type Exit = 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
-type Page = 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
+type Page = 'field' | 'inspect' | 'manual' | 'map' | 'guide' | 'talk' | 'broadcast' | ''
 let enabled = false,
   ready = false,
   loading = false
@@ -58,6 +73,10 @@ function air() {
   const now = p.clock
   if (
     p.room ||
+    game.battle.active ||
+    game.battle.near >= 0 ||
+    game.leap.elevated ||
+    (!p.below && buoy(p) >= 0) ||
     (!p.below && p.radio.on) ||
     things.nearby() ||
     expires > now ||
@@ -113,7 +132,7 @@ let leave: (exit: Exit, i?: number) => void
 export function checkpoint() {
   if (!enabled) return
   try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(p))
+    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
   } catch {
     /* Session lives in memory */
   }
@@ -134,12 +153,13 @@ export function fieldWin() {
   if (site >= 0) {
     game.win(site)
     try {
-      localStorage.setItem(PORT_SAVE, JSON.stringify(p))
+      localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
     } catch {}
   }
 }
 function resetInput() {
   pressed.clear()
+  resetAction()
   stick = pt(0, 0)
   const knob = $('#pr-stick i')
   if (knob) knob.style.transform = ''
@@ -190,6 +210,7 @@ export function portMarkup() {
  <div class="pr-use" hidden>${button('interact', 'E', '')}</div>
  <div id="pr-speed" hidden><i id="pr-velocity"></i> <small>${t('км/ч', 'km/h', 'km/h')}</small></div>
  <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
+ ${shortcuts()}
  <div class="pr-keys">
  ${button('guide', 'H', guide())}
  ${button('mount', 'B', mount())}
@@ -215,6 +236,7 @@ export function mountPort(onExit: typeof leave) {
   leave = onExit
   resetInput()
   const root = $('#port')
+  attachMoves(root)
   root.addEventListener('pointerdown', drag)
   const frequency = $<HTMLInputElement>('#pr-frequency')
   frequency.oninput = () => {
@@ -311,6 +333,8 @@ function drag(e: PointerEvent) {
         dz = ev.clientY - bounds.top - r
       const factor = Math.max(r * 0.58, Math.hypot(dx, dz))
       stick = pt(dx / factor, dz / factor)
+      if (Math.hypot(dx, dz) > r * 1.14) pressed.add('outer')
+      else pressed.delete('outer')
       $('#pr-stick i').style.transform = 'translate(' + stick.x * r * 0.57 + 'px,' + stick.z * r * 0.57 + 'px)'
     } else if (!action) {
       game.cameraFree = 0.9
@@ -326,6 +350,7 @@ function drag(e: PointerEvent) {
     target!.removeEventListener('pointermove', move)
     target!.removeEventListener('lostpointercapture', end)
     if (joy) {
+      pressed.delete('outer')
       stick = pt(0, 0)
       if ($('#pr-stick i')) $('#pr-stick i').style.transform = ''
     }
@@ -350,6 +375,8 @@ function mapHtml() {
      ? btn('pcancel', t('Прервать задание', 'Auftrag abbrechen', 'Abort job'))
      : ''
  }
+ ${arrived(p) && (!p.berth || (p.berth === 1 && p.escort >= 0)) ? btn('path8', berth.name[lang], 'hot') : ''}
+ ${btn('field', fieldLabel(), 'pr-wave-log')}
  <button type="button" class="pr-wave-log" data-action="manual"><span>FM　89.9 <b>${
    radioObjective(p.radio)[lang]
  }</b></span></button>
@@ -374,7 +401,9 @@ function modal(next: Page, speak = true) {
         'pr-close',
         'aria-label="' + closeLabel() + '"'
       )}${
-        scene === 'map'
+        scene === 'field'
+          ? fieldBook(game)
+          : scene === 'map'
           ? mapHtml()
           : scene === 'manual'
           ? handBook(game)
@@ -410,6 +439,17 @@ function modal(next: Page, speak = true) {
   if ($('#pr-dialog [data-script]')) {
     $('#port').classList.add('pr-take')
     take = things.script(site, scene === 'inspect')
+    if (take?.object === 'vera' && $('[data-script]').dataset.script === '-2') {
+      const photo = document.createElement('img')
+      photo.src = '/dead-air/art/reunion.webp'
+      photo.className = 'pr-souvenir pr-harbour'
+      photo.alt = t(
+        'Ника и Вера обнимаются под красным зонтом.',
+        'Nika und Vera umarmen sich unter dem roten Schirm.',
+        'Nika and Vera embrace beneath the red umbrella.'
+      )
+      el.prepend(photo)
+    }
     if (take?.object === 'picture' && !(p.keepsakes & 1)) el.prepend(memoryPhoto())
     if (view && take) repaint()
   }
@@ -447,6 +487,7 @@ export function portAction(raw: string, label: string) {
     [
       'closeport',
       'manual',
+      'field',
       'outside',
       'inside',
       'trace',
@@ -464,7 +505,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(pick|date|way|job|cast|train|memory)\d+$/.test(raw)
+    /^(pick|path|date|way|job|cast|train|memory)\d+$/.test(raw)
   ) {
     command(raw, label)
     return true
@@ -476,7 +517,19 @@ function command(raw: string, label = '') {
     i = Number(raw.slice(act.length))
   if (act !== 'sprint') fx('select')
   switch (act) {
+    case 'path':
+      if (i === 8 && arrived(p)) p.course = 9
+      else if (i === 7) p.course = 0
+      else if (i >= 0 && i < 7 && !game.battle.active) p.course = i + 1
+      modal('', false)
+      refresh()
+      say($('#pr-hint').innerText)
+      return
+    case 'field':
+      modal('field')
+      return
     case 'trace':
+      p.course = 0
       if (p.room || p.out >= 0 || p.job >= 0 || p.escort >= 0 || p.train >= 0) return
       cueUntil = 0
       p.target = p.radio.bus && !p.radio.relay ? 9 : 7
@@ -488,6 +541,7 @@ function command(raw: string, label = '') {
       modal('manual')
       return
     case 'receiver':
+      if (game.battle.active) return
       if (p.below || p.room) return
       radioToggle(game)
       break
@@ -525,6 +579,10 @@ function command(raw: string, label = '') {
       say(p.room ? t('Отойти', 'Zurücktreten', 'Step back') : closeLabel())
       return
     case 'map':
+      if (game.battle.active) {
+        modal(scene ? '' : 'field')
+        return
+      }
       modal(scene === 'map' ? '' : 'map')
       return
     case 'pguide':
@@ -548,6 +606,11 @@ function command(raw: string, label = '') {
       game.pulse()
       break
     case 'interact':
+      if (game.battle.active) {
+        modal('field')
+        return
+      }
+      if (game.leap.elevated) return
       interact()
       return
     case 'date':
@@ -562,6 +625,7 @@ function command(raw: string, label = '') {
       leave(sites[site].mode!)
       return
     case 'way':
+      p.course = 0
       if (p.job < 0) p.target = i
       modal('')
       return
@@ -656,6 +720,10 @@ function key(e: KeyboardEvent) {
     return
   }
   if (scene && code !== 'KeyM' && code !== 'KeyH' && code !== 'KeyE') return
+  if (!scene && actuate(code, e.type === 'keydown', e.repeat)) {
+    e.preventDefault()
+    return
+  }
   if (!bindings[code] && !/^(Key[WASDQR]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(code)) return
   e.preventDefault()
   if (e.type === 'keyup') pressed.delete(code)
@@ -723,17 +791,24 @@ function pad() {
             ? 'interact'
             : now & 2
             ? 'pulse'
-            : now & 4
+            : now & 4 && !game.battle.active && game.battle.near < 0
             ? 'mount'
             : now & 512
             ? 'map'
             : ''
         if (act) command(act)
       }
-      return { x: axis(0), z: axis(1), turn: axis(2), look: axis(3), sprint: !!(keys & 32) }
+      return {
+        skills: game.battle.active || game.battle.near >= 0 ? keys : keys & ~4,
+        x: axis(0),
+        z: axis(1),
+        turn: axis(2),
+        look: axis(3),
+        sprint: !!(keys & 32),
+      }
     }
   } catch {}
-  return { x: 0, z: 0, turn: 0, look: 0, sprint: false }
+  return { skills: 0, x: 0, z: 0, turn: 0, look: 0, sprint: false }
 }
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
@@ -749,13 +824,15 @@ export function runPort(elapsed: number) {
   }
   const held = (...keys: string[]) => keys.some((k) => pressed.has(k))
   const input = {
+    ...strikeInput(controller.skills),
     x: Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')) + stick.x + controller.x,
     z: Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')) + stick.z + controller.z,
-    sprint: held('ShiftLeft', 'ShiftRight', 'sprint') || controller.sprint,
+    sprint: held('ShiftLeft', 'ShiftRight', 'sprint') || controller.sprint || (!p.ride && held('outer')),
   }
   if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
   pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
   const angle = (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
+  autoLook(game, elapsed / 1000)
   if (p.room) p.ra += angle
   else p.bearing += angle
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
@@ -813,11 +890,12 @@ function refresh() {
   }
   $('#pr-life').style.width = p.integrity + '%'
   $('#pr-gas').style.width = game.stamina + '%'
+  $('#pr-stick').classList.toggle('pr-fast', !p.ride && pressed.has('outer'))
   const goal = $('#pr-hint')
   goal.style.color = tone(game.destination)
   $('.pr-goal').style.setProperty('--goal', tone(game.destination))
-  const d = dist(sites[game.destination], p)
-  const ahead = directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? sites[game.destination]
+  const d = dist(destination(game), p)
+  const ahead = directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? destination(game)
   const angle = Math.atan2(ahead.x - p.x, p.z - ahead.z) - p.bearing
   $('#pr-next svg').style.transform = 'rotate(' + angle + 'rad)'
   set('#pr-hint', mapTitle(game) + '  /  ' + Math.round(d) + t(' м', ' m', ' m'))
@@ -873,7 +951,7 @@ function refresh() {
   set('#pr-tip', tip)
   $('[data-port=mount]').hidden = p.below && p.escort < 0
   near = game.nearest()
-  const prop = things.nearby()
+  const prop = game.leap.elevated || game.battle.active ? undefined : things.nearby()
   $('.pr-use').hidden = !prop && near < 0
   if (prop) set('.pr-use span', prop.label)
   else if (near >= 0) set('.pr-use span', sites[near].name[lang])
@@ -900,5 +978,7 @@ function refresh() {
   set('.pr-alert', msg)
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
+  fieldMusic(game.battle.active, !!p.room || p.below)
+  streetStatus(game, set)
   air()
 }

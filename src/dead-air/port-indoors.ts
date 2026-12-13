@@ -40,6 +40,8 @@ export function admission(g: Tide, id: number) {
   return (
     (id === 7 || id === 9) &&
     !p.room &&
+    !g.battle.active &&
+    !g.leap.elevated &&
     !p.below &&
     p.escort < 0 &&
     p.job < 0 &&

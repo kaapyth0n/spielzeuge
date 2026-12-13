@@ -176,7 +176,7 @@ export function canal() {
     moving = new Batch()
   for (const f of sides) {
     for (let x = -93; x <= 93; x += 2) {
-      if (spans.some((s) => Math.abs(s - x) < 5.4)) continue
+      if (spans.some((s) => Math.abs(s - x) < 5.4) || [22, 65, -65].some((a) => Math.abs(a - x) < 2.4)) continue
       fixed.box(x, 0, f * 7.58, 2, 0.19, 0.26, iron)
       fixed.box(x, 0.12, f * 7.58, 0.06, 0.65, 0.065, dark)
       fixed.box(x, 0.76, f * 7.58, 2, 0.065, 0.09, edge)

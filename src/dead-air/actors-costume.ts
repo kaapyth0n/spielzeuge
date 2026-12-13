@@ -1,6 +1,7 @@
 import type { HandJoints } from './actors-expression'
 import type { Bone } from 'three'
 import { insigniaBack, tailoredSleeve } from './actors-studio'
+import { receiver } from './actors-vera'
 import { cast, isGuard } from './actors-head'
 import { Pattern, black, ink, pearl, sides, silver, steel, type V } from './actors-mesh'
 
@@ -29,7 +30,7 @@ export function costume(g: Pattern, id: number) {
     20
   )
   g.rim = 0.17
-  if (!big && id !== 2 && id !== 6) {
+  if (!big && id !== 2 && id !== 6 && id !== 9) {
     const chrome = id === 8
     g.loft(
       chrome ? steel : ink,
@@ -139,7 +140,7 @@ export function costume(g: Pattern, id: number) {
       0.34
     )
   }
-  const hem = id === 2 ? 15 : big ? -1 : id === 8 ? 2 : 7
+  const hem = id === 2 ? 15 : big ? -1 : id === 9 ? -2 : id === 8 ? 2 : 7
   // Continuous back panel with a separate rolled hem and three-piece yoke.
   g.loft(
     coat,
@@ -272,6 +273,7 @@ export function costume(g: Pattern, id: number) {
     )
     g.line(glow, [p(s * 11, 25.3, -12.63), p(s * 6, 22.7, -14.12)], [0.15, 0.86])
   }
+  if (id === 9) receiver(g)
   if (id < 3) insigniaBack(g, id)
   else {
     g.gem(ink, p(0, 27, -13.41), 3.9, 3.9, 0.75)
@@ -622,7 +624,7 @@ export function glove(g: Pattern, id: number, s: number, wrist: Bone, fingers: B
   }
   const bare = !!hand && !big
   const skin = cast[id][0]
-  const polish = id === 0 ? 0x40b7ca : id === 2 ? 0xa21541 : id === 6 ? 0xffdda2 : 0xb11f38
+  const polish = id === 0 ? 0x40b7ca : id === 2 ? 0xa21541 : id === 6 ? 0xffdda2 : id === 9 ? 0x287a80 : 0xb11f38
   g.lock(
     black,
     [
