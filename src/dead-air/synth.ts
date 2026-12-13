@@ -432,6 +432,7 @@ const gap: Record<Fx, number> = {
   whistle: 1.65,
   china: 0.65,
   cable: 0.74,
+  chequer: 0.36,
   clang: 0.074,
   rush: 0.142,
   heavy: 0.083,
@@ -479,6 +480,10 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
         for (const f of [889, 1363, 2471]) {
           tone(out, t + dt, f, 0.29, 0.032 * (889 / f), { attack: 0.002, pan: dt * 1.4 - 0.2 })
         }
+      break
+    case 'chequer':
+      for (const [i, hz] of [440, 659, 880].entries())
+        tone(out, t + i * 0.084, hz, 0.32, 0.034, { attack: 0.009, hold: 0.06, pan: (i - 1) * 0.34 })
       break
     case 'cable':
       for (const n of [1, 2, 3, 4, 5])

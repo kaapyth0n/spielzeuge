@@ -1,7 +1,8 @@
+import { paint, sprintCue, scoreboard, racingCall } from './race-photo'
 import { relayBoard } from './relay-race-hud'
 import type { Lang } from './engine'
 import { A, B } from './engine'
-import { line, poly, playerColors, type Ctx } from './race-art'
+import { line, poly, type Ctx } from './race-art'
 import { clamp, nextGate, bendAt, type Race, type Driver } from './races'
 import { centre, forkNear, forks, target } from './race-switch'
 import { gear } from './race-motor'
@@ -112,7 +113,13 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
         : p.key & B
         ? 'brake'
         : undefined)
-  const note = n ? notices[n][lang] : ''
+  const note =
+    sprintCue(race, p, lang) ||
+    (p.ventUntil > race.t && !p.hit && !p.lock
+      ? { ru: 'ПАРОВОЙ РЫВОК', de: 'DAMPFSCHUB', en: 'STEAM BOOST' }[lang]
+      : n
+      ? notices[n][lang]
+      : '')
   if (!note && !p.chain) return
   const shade = p.hit || p.lock ? pink : p.drift || n === 'ring' ? gold : ice
   const label =
@@ -128,7 +135,7 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   const narrow = w < 335
   const width = clamp(label.length * 7 + 21, 42, narrow ? 125 : 164)
   const u = w / 2 - width / 2,
-    v = narrow ? 82 : 324
+    v = narrow ? 111 : 324
   plate(c, u, v, width, 16, ink + 'ce')
   line(c, shade, 1.3, u + 1, v + 16, u + width - 4, v + 16)
   write(c, label, w / 2, v + 8.8, narrow ? 9 : 10.5, shade, 'center', width - 9)
@@ -208,7 +215,7 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
 }
 function order(c: Ctx, lang: Lang, p: Driver, race: Race, w: number, trace?: Mirage) {
   const compact = w < 460
-  const color = playerColors[p.id]
+  const color = paint(p)
   write(c, String(p.place), 12, 24, compact ? 24 : 29)
   write(c, '/ ' + String(race.cars.length), compact ? 33 : 39, 29, compact ? 10 : 13, '#cfc6de')
   write(c, 'P' + (p.id + 1), compact ? 43 : 53, 14, 10, color, 'center')
@@ -230,7 +237,7 @@ function order(c: Ctx, lang: Lang, p: Driver, race: Race, w: number, trace?: Mir
   for (const o of race.cars) {
     if (o === p) continue
     const u = px(o.s)
-    line(c, playerColors[o.id], 2.65, u, y - 3, u, y + 3)
+    line(c, paint(o), 2.65, u, y - 3, u, y + 3)
   }
   const cursor = px(p.s)
   poly(c, paper, cursor - 3.5, y - 5.3, cursor + 5, y, cursor - 3.5, y + 5.3)
@@ -260,7 +267,7 @@ function order(c: Ctx, lang: Lang, p: Driver, race: Race, w: number, trace?: Mir
       if (!other) continue
       const u = dir < 0 ? 8 : w - 8,
         v = 222 + (p.s - other.s) * 2
-      poly(c, playerColors[other.id], u, v, u - dir * 6, v + 11, u - dir * 2, v + 26)
+      poly(c, paint(other), u, v, u - dir * 6, v + 11, u - dir * 2, v + 26)
     }
   }
 }
@@ -298,7 +305,7 @@ export function dashboard(c: Ctx, race: Race, views: Driver[], lang: Lang, count
       }
       c.shadowBlur = 2
       c.shadowColor = ink
-      write(c, 'P' + (p.id + 1) + '   /   ' + String(n), w / 2, 71, 16, playerColors[p.id], 'center')
+      write(c, 'P' + (p.id + 1) + '   /   ' + String(n), w / 2, 71, 16, paint(p), 'center')
       if (w > 360)
         write(
           c,
@@ -316,11 +323,12 @@ export function dashboard(c: Ctx, race: Race, views: Driver[], lang: Lang, count
         nav(c, lang, vehicle, race, w)
         if (w >= 335) call(c, lang, vehicle, race, w)
         tach(c, w, vehicle, lang)
-      } else {
+      } else if (!scoreboard(c, race, p, lang, w, 360)) {
         order(c, lang, p, race, w, trace)
         nav(c, lang, p, race, w)
         call(c, lang, p, race, w)
         tach(c, w, p, lang)
+        racingCall(c, race, p, lang, w, 360)
       }
     }
     c.restore()

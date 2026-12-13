@@ -154,11 +154,13 @@ function run(mode, seed, choice, period = 4) {
     } else if (t % period === 0) key = follow(game, 0, t, choice)
     game.tick([key])
     assert(p.charge >= 0 && p.charge <= 100 && p.heat >= 0 && p.heat <= 100)
-    assert(Number.isFinite(p.v) && p.v > 0)
+    assert(Number.isFinite(p.v))
+    if (p.arrived !== undefined && r.t - Math.ceil(p.arrived) > 120) assert.equal(p.v, 0)
+    else assert(p.v > 0)
     if (b.lane >= 0) assert(p.s >= r.branches[b.lane].s && p.s < r.branches[b.lane].end)
   }
   assert(game.result)
-  return { time: r.t, place: p.place, won: game.result.won, b }
+  return { time: Math.ceil(p.arrived ?? r.deadline ?? r.t), place: p.place, won: game.result.won, b }
 }
 function verifyViews(mode, count) {
   const views = [undefined, ...Array.from({ length: count }, (_, i) => i)]

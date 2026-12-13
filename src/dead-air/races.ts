@@ -1,3 +1,8 @@
+import { lockOn, type Hunt } from './race-cup'
+import { lineUp, Stripe } from './race-flag'
+import { scoreboard, racingCall } from './race-photo'
+import { sprint, type SportRival } from './race-sport'
+import { RivalField } from './race-sport-driver'
 import { relayRaster } from './relay-race-hud'
 import { Relay } from './relay-race'
 import { roadWorks, driverPlan, launchLane, paintTrade } from './race-switch'
@@ -21,6 +26,11 @@ import {
 } from './race-branches'
 
 export interface Driver {
+  arrived?: number
+  rival?: SportRival
+  kick: number
+  kickGrace: number
+  kickUntil: number
   branch?: Rider
   flight: number
   pitch: number
@@ -31,6 +41,9 @@ export interface Driver {
   passes: number
   rings: number
   cooling: number
+  hotChannel: boolean
+  ventUntil: number
+  vents: number
   chassis: number
   call?: { type: 'ring' | 'miss' | 'jump' | 'ice' | 'duel' | 'contact' | 'tow'; until: number }
   id: number
@@ -68,6 +81,10 @@ export interface Gate {
   phase?: number
 }
 export interface Race {
+  hunt?: Hunt
+  closing?: number
+  deadline?: number
+  league?: boolean
   relay?: Relay
   branches?: Branch[]
   gates: Gate[]
@@ -150,12 +167,16 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   const rand = rng(seed)
   const relay = !!setup.team && count >= 2 && count <= 3 && (side || drive || mode === 'top')
   const track = circuit(mode, level, rand, relay)
-  const { finish, gates, course } = track
-  const pace = side ? [1.064, 1.021, 0.993] : drive ? [1.096, 1.079, 1.071] : [1.065, 1.039, 1.017]
+  const { gates, course } = track
+  const grid = (Math.imul(seed, 0x9e3779b1) >>> 16) % 3
+  const slot = (id: number) => (id - count + grid) % 3
   const cars = Array.from(
     { length: count + 3 },
     (_, id): Driver => ({
       id,
+      kick: 0,
+      kickGrace: 0,
+      kickUntil: 0,
       flight: 0,
       pitch: 0,
       jumpLine: 0,
@@ -165,10 +186,13 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       passes: 0,
       rings: 0,
       cooling: 0,
-      chassis: count === 1 && id < 3 && setup.hero >= 0 && setup.hero < 3 ? (id + setup.hero) % 3 : id,
+      hotChannel: false,
+      ventUntil: 0,
+      vents: 0,
+      chassis: id >= count ? 3 + id - count : count === 1 && setup.hero >= 0 && setup.hero < 3 ? setup.hero : id,
       human: id < count,
-      s: id < count ? 0 : [23, 12, -13][id - count],
-      x: [0, -0.62, 0.62][id < count ? id : (id - count + 1) % 3],
+      s: id < count ? 0 : relay ? [23, 12, -13][id - count] : [9.5, 5.8, -8][slot(id)],
+      x: [0, -0.62, 0.62][id < count ? id : ((relay ? id - count : slot(id)) + 1) % 3],
       vx: 0,
       v: 0.42,
       boost: false,
@@ -178,7 +202,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       jump: 0,
       duck: false,
       key: 0,
-      pace: id < count ? 1 + power * 0.005 : pace[id - count] + 0.004 * level,
+      pace: id < count ? 1 + power * 0.005 : 1,
       place: 1,
       heat: 0,
       lock: 0,
@@ -193,18 +217,24 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       event: 'charge',
     })
   )
-  const race: Race = { ...track, mode, cars, t: 0 }
+  const race: Race = { ...track, mode, cars, t: 0, league: !!setup.league && !relay }
+  if (!relay && setup.league && count === 1 && setup.pick !== undefined && setup.pick >= 0 && setup.pick < 3)
+    race.hunt = { pick: setup.pick, ticks: 0, read: false, flashed: -1 }
   if (relay) race.relay = new Relay(count, seed)
   if (drive) roadWorks(race)
   else branches(race)
+  const rivals = new RivalField(race, seed)
 
   function incident(p: Driver) {
     if (p.hit > 0 || race.relay?.incident(race, p, fx)) return
     p.hit = 42
+    p.kick = p.kickGrace = 0
+    if (p.kickUntil > race.t) p.kickUntil = race.t
     p.v *= (side ? 0.36 : 0.37) + (p.human ? 0.021 * power : 0)
     p.charge = Math.max(0, p.charge - 12)
     p.boost = p.stunt = false
     p.burst = p.drift = p.chain = p.flip = 0
+    if (p.branch) p.branch.mix = 0
     p.event = 'crash'
     p.flash = 31
     if (p.human) fx('hit')
@@ -225,9 +255,10 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     p.v = Math.max(p.v, 1.14)
   }
 
-  // Three personalities choose different braking points and launch windows.
-  // They see the same course and move using the very same controls.
+  // On relay nights the train and tape set the pace. The street crew
+  // keeps to its original lines instead of fighting the delivery team.
   function opponent(p: Driver) {
+    if (!race.relay) return rivals.buttons[p.id]
     const rank = p.id - count
     let mask = 0
     const next = nextGate(race, p.s)
@@ -255,7 +286,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       trick(race, p, input & (U | L | R))
       if (!p.jump && p.stunt) {
         if (p.flip) incident(p)
-        else land(p, bonus)
+        else land(p, bonus, race.t)
         p.stunt = false
       }
     }
@@ -292,6 +323,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     }
   }
   function step(p: Driver, input: number) {
+    if (p.arrived !== undefined) return stripe.coast(race, p)
     if (race.relay?.crew[p.id]?.docked) {
       p.key = input
       p.boost = p.draft = false
@@ -306,7 +338,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     const { s, human } = p
     const brake = !side && !!(input & B)
     const boost = !brake && !p.lock && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 14)
-    if (boost && !p.boost && human) fx('boost')
+    const ignition = boost && !p.boost
     p.boost = boost
     const recharge = (side ? 0.054 : 0.04) + (human ? 0.005 * power : 0)
     p.charge = clamp(p.charge + (boost ? -0.51 : brake ? 0.17 : recharge) + (p.draft ? 0.25 : 0), 0, 100)
@@ -314,23 +346,31 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     if (p.heat >= 100) {
       p.boost = false
       p.lock = 100
+      if (p.kickUntil > race.t) p.kickUntil = race.t
       p.event = 'burn'
       p.flash = 46
       p.charge = Math.max(0, p.charge - 16)
       if (human) fx('boom')
     }
-    const cruise = p.pace + (!human ? 0.023 * Math.sin(race.t / 69 + p.id * 3) : 0)
+    const launch = !race.relay && sprint(race, p, input)
+    if (ignition && human) fx(launch ? 'slipstream' : 'boost')
+    const cruise = p.pace
     const aim = brake
       ? drive
         ? 0.72
         : 0.62
-      : cruise + (p.boost ? 0.38 : 0) + (p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0) - (p.lock ? 0.16 : 0)
+      : cruise +
+        (p.boost ? 0.38 : 0) +
+        (p.kickUntil > race.t ? 0.56 : p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0) -
+        (p.lock ? 0.16 : 0)
     const pull = race.relay?.crew[p.id]?.pull ?? 0
     p.v += (aim + pull - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
     if (side) ride(p, input)
     else steer(p, input, brake)
     p.key = input
     p.s += p.v
+    // Record the entry temperature before the near-miss cooling award.
+    const hot = p.heat >= 60 || p.lock > 0
 
     for (const g of gates) {
       if (s >= g.s || p.s < g.s) continue
@@ -347,21 +387,40 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       } else if (miss < 0.264) incident(p)
       else if (miss < 0.36 && !p.hit) bonus(p, 'close', 8)
     }
-    if (drive) launchLane(race, p, s, fx)
+    if (drive) launchLane(race, p, s, fx, hot)
   }
   function rank() {
-    for (const p of cars) p.place = 1 + cars.filter((o) => o.s > p.s).length
+    lineUp(cars)
   }
   rank()
 
+  const stripe = new Stripe(cars, fx, setup.view)
   const game: Game & { race: Race } = {
+    get photoTime() {
+      return stripe.photo
+    },
+    get shutter() {
+      const at = stripe.photo
+      if (at === undefined) return false
+      return race.t - at >= 47 && race.t - at < 59
+    },
     race,
     tick(keys) {
       if (game.result) return
       race.t++
+      if (!race.relay) {
+        stripe.capture(race)
+        if (stripe.frozen(race)) {
+          for (const p of cars) stripe.coast(race, p)
+          game.result = stripe.step(race)
+          return
+        }
+      }
       for (const p of cars) {
+        if (p.arrived !== undefined) continue
         const wake = cars.some(
           (o) =>
+            o.arrived === undefined &&
             !race.relay?.crew[o.id]?.docked &&
             o.s - p.s > 4 &&
             o.s - p.s < 26 &&
@@ -375,8 +434,10 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         }
         p.draft = wake
       }
+      if (race.hunt && lockOn(race)) fx('taps')
       race.relay?.prepare(race, keys, fx)
       if (!drive) branchStart(race)
+      if (!race.relay) rivals.plan(race)
       for (const p of cars) step(p, p.human ? keys[p.id] ?? 0 : opponent(p))
       if (drive) paintTrade(race, fx)
       else branchFinish(race, bonus, advance)
@@ -385,20 +446,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         game.result = race.relay.step(race, fx)
         return
       }
-      const team = cars.slice(0, count)
-      if (team.some((p) => p.s >= finish) || race.t >= 90 * 60) {
-        game.result = {
-          won: team.some((p) => p.s >= finish && p.place <= 3),
-          scores: team.map(
-            (p) =>
-              Math.round(p.s * 3) +
-              Math.max(0, 4 - p.place) * 100 +
-              Math.max(0, finish + 360 - race.t) +
-              p.best * 6 +
-              p.clean * 4
-          ),
-        }
-      }
+      game.result = stripe.step(race)
     },
     draw(c, lang) {
       const views = setup.view === undefined ? cars.slice(0, count) : [cars[setup.view]]
@@ -424,7 +472,10 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         c.restore()
         const speed = drive ? 244 : side ? 178 : 135
         if (race.relay) relayRaster(c, race, p, lang, w, h, speed)
-        else drawHud(c, lang, race, p, w, h, count, speed)
+        else if (!scoreboard(c, race, p, lang, w, h)) {
+          drawHud(c, lang, race, p, w, h, count, speed)
+          racingCall(c, race, p, lang, w, h)
+        }
         if (index > 0) panel(c, 0, 0, side ? 640 : 2, side ? 2 : 360, '#050316')
         c.restore()
       }

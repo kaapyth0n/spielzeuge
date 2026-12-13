@@ -77,6 +77,7 @@ export class MenuPad {
     if (screen === 'play') {
       if (pressed & 512) return pause()
       if (playing) {
+        if (pressed & 32) $('[data-action=drivercam]')?.click()
         if (practice && pressed & 48) $(pressed & 16 ? '[data-action=drillBack]' : '[data-action=drillNext]')?.click()
         return
       }

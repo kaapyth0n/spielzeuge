@@ -1,7 +1,8 @@
+import { paint as paintCar } from './race-photo'
 import { tapeFlight } from './relay-race-pixels'
 import { centre, forks, lip, target, grade } from './race-switch'
 import type { Mirage } from './race-lap'
-import { bitmap, grad, halo, line, panel, playerColors, poly, sunset, type Ctx, type Ink } from './race-art'
+import { bitmap, grad, halo, line, panel, poly, sunset, type Ctx, type Ink } from './race-art'
 import { bendAt, type Driver, type Race } from './races'
 
 type Point = [number, number, number]
@@ -13,7 +14,7 @@ const height = (s: number) => 2.4 * Math.sin(s / 67) + 1.8 * Math.sin(s / 135)
 // A low wedge, rear window louvers, box flares, full-width spoiler and afterburners.
 // Model coordinates in metres, origin at the rear axle, forward is +Z.
 function coupe(m: Model, face: Face, p: Driver, t: number) {
-  const paint = playerColors[p.id]
+  const paint = paintCar(p)
   const ink = '#100a29'
   const metal = '#35305c'
   const rect = (color: Ink, x: number, y: number, z: number, w: number, h: number) =>

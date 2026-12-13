@@ -1,6 +1,7 @@
+import type { WetRoad } from './viaduct-mirror'
 import * as T from 'three'
 import { rng } from './engine'
-import type { Race } from './races'
+import type { Race, Driver } from './races'
 import { roadFrame } from './viaduct-course'
 import type { Day } from './viaduct-sky'
 
@@ -44,10 +45,12 @@ function asphalt(low: boolean) {
 const vertexShader = `
 varying vec2 road;
 varying vec3 world;
+varying vec4 lens;
 varying vec3 normalW;
 void main(){
  road=uv;world=position;normalW=normal;
  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+ lens=gl_Position;
 }`
 const fragmentShader = `
 uniform float station;
@@ -58,8 +61,17 @@ uniform vec3 fog;
 uniform vec4 light;
 uniform vec3 sun;
 uniform sampler2D gravel;
+uniform float Rain;
+uniform vec4 beam;
+#ifndef COMPACT
+uniform sampler2D pool;
+uniform float mirrored;
+#else
+uniform mat4 lamps[3];
+#endif
 varying vec2 road;
 varying vec3 world;
+varying vec4 lens;
 varying vec3 normalW;
 float mask(float v,float width,float blur){
  return 1.-smoothstep(max(.0,width-blur),width+blur,abs(v));
@@ -88,6 +100,14 @@ void main(){
  float wet=smoothstep(.35,.746,a);
  float gritLine=(grit-.5)*.064;
  float glass=.38+.61*wet;
+ // Water tracks from the tyre line into the expansion grooves. A few wet
+ // patches persist after the car dives under the eastern breakwater.
+ float storm=box(1264.,2447.,s,88.);
+ float film=max(Rain,storm*.82);
+ float puddle=smoothstep(.35,.693,seed.g+.085*film);
+ float flow=texture2D(gravel,p*vec2(.748,.252)-vec2(.09,.062)*time).b-.5;
+ float wave=(seed.b-.5)*.84+flow*.69*film+gritLine*8.6;
+
  float worn=mix(.62,1.,smoothstep(.064,.63,seed.r));
  // Scuffed bitumen, worn tyre tracks and small transverse expansion joints.
  vec3 tar=mix(vec3(.096,.065,.187),vec3(.069,.048,.137),night);
@@ -104,10 +124,58 @@ void main(){
  float dxSun=reflected.x-sun.x+.044*(seed.b-.5)+gritLine;
  float crest=exp(-abs(dxSun)*(6.68+grit*6.44));
  float glitter=crest*smoothstep(.013,.19,reflected.y)*(1.-smoothstep(.14,.42,reflected.y));
- vec3 warm=mix(vec3(1.,.303,.079),vec3(.85,.13,.51),night);
+ vec3 warm=mix(vec3(1.,.303,.079),vec3(.155,.79,1.),night);
  warm=mix(warm,vec3(1.,.524,.13),morn);
  float shimmer=smoothstep(.51,.91,seed.b)*smoothstep(.22,.31,grit);
  tar+=warm*(crest*.194+glitter*(.62+shimmer*.61))*glass*(1.-tube*.86);
+ tar*=1.-film*.22;
+ #ifndef COMPACT
+ if(mirrored>.5){
+   vec2 glassUV=lens.xy/lens.w*.5+.5;
+   vec2 warp=vec2(.007*(grit-.5),.026*wave)*(.62+1.4*(1.-puddle));
+   vec4 mirror=texture2D(pool,glassUV+warp);
+   vec4 glow=texture2D(pool,glassUV+vec2(-warp.x,warp.y*2.7+.012));
+   vec3 tint=(.77*mirror.rgb+glow.rgb*.43)*vec3(.92,.94,1.);
+   float strength=mix(.26,.64,puddle)+film*.21;
+   float maskView=1.-smoothstep(20.,59.,abs(depth));
+   float fresnel=(.7+.3*smoothstep(-.4,.4,reflected.y))*(1.-tube*.37);
+   tar=mix(tar,tint,maskView*strength*fresnel*mirror.a);
+   tar+=glow.rgb*glow.a*maskView*strength*.227;
+ }
+ #else
+ // Tiny displays avoid the mirror target. Intersect the reflected view ray
+ // with each nearby pair of lamps, still following bank, yaw and pitch.
+ if(abs(depth)<34.){
+   for(int i=0;i<3;i++){
+     if(lamps[i][3].w<.5)break;
+     vec3 local=(world-lamps[i][3].xyz)*mat3(lamps[i]);
+     if(abs(local.z)>7.1||abs(local.x)>4.)continue;
+     vec3 cam=(cameraPosition-lamps[i][3].xyz)*mat3(lamps[i]);
+     bool tail=cam.z>0.;
+     float height=tail?.731:.59;
+     vec2 ray=(cam.xz-local.xz)/max(.468,cam.y-local.y);
+     vec2 p=local.xz-ray*(height-local.y);
+     float lane=abs(abs(p.x)-.738);
+     float line=p.y-(tail?.721:-3.174);
+     float hit=exp(-6.48*lane-abs(line-wave*.62));
+     float power=box(.0,.57,lane,.23)*box(-.467,.467,line+wave*.61,.82);
+     vec3 boost=tail?vec3(1.,.026,.146):vec3(.417,.821,1.);
+     tar+=boost*(hit*.56+power*.273)*(.174+.791*glass)*(.71+.34*film);
+   }
+ }
+ #endif
+ // Individual pressure rings, anchored in the tarmac rather than on the screen.
+ if(Rain>.02&&abs(depth)<17.){
+   vec2 cell=p*vec2(1.61,1.683);
+   vec2 centre=fract(cell)-.5;
+   vec2 id=floor(cell);
+   float phi=fract(dot(fract(id*vec2(.1031,.0793)),fract(id.yx*.2237+2.10))*75.29);
+   centre+=.48*vec2(fract(phi*3.23)-.5,fract(phi*17.54)-.5);
+   float ripple=fract(phi+time*1.67);
+   float edge=abs(length(centre)-ripple*.259);
+   float rippleLight=(1.-smoothstep(.002,.021,edge))*(1.-ripple);
+   tar+=vec3(.177,.311,.38)*rippleLight*step(.23,fract(phi*13.535))*Rain*(.21+.79*puddle)*(1.-smoothstep(3.,16.,abs(depth)));
+ }
  float stream=sin(s*.418+seed.b*.35+gritLine);
  float drift=.5+.5*stream;
  float w=x+(seed.b-.5)*.33+gritLine*1.53;
@@ -115,8 +183,8 @@ void main(){
  float bars=pow(max(0.,cos(s*1.047+seed.b*.471)),11.)*tube;
  float wall=exp(-abs(5.897-w)*1.148);
  float rails=exp(-abs(w-5.06)*3.76);
- vec3 accent=mix(vec3(1.,.103,.426),vec3(.07,.701,1.),tubeB);
- tar+=accent*(wall*.82+rails*.39+tube*bars*.43+lamp*.42)*glass;
+ vec3 accent=mix(vec3(1.,.103,.426),vec3(.07,.701,1.),max(tubeB,night*step(0.,road.x)));
+ tar+=accent*(wall*.65+rails*.25+tube*bars*.38+lamp*.42)*glass;
  tar+=vec3(.1,.51,1.)*glass*(lamp*.69+.479*exp(-abs(w-5.56)*3.83));
  tar+=mix(vec3(.412,.116,.75),vec3(.031,.672,.77),tubeB)*tube*mask(w-3.31,.062,.27)*glass*.76;
  // Pool of light projected ahead of the follow camera.
@@ -124,6 +192,8 @@ void main(){
  float ahead=max(.0,depth);
  float headlights=exp(-abs(abs(lightX)-.863)*.386)*box(1.63,19.,ahead,6.42);
  tar+=vec3(.069,.073,.092)*headlights;
+ float search=min(distance(world.xz,beam.xy),distance(world.xz,beam.zw));
+ tar+=vec3(.143,.379,.486)*(1.-smoothstep(.2,4.87,search))*(.47+.53*glass);
  // White lane dashes remain legible even when the circuit is banked.
  float dash=box(2.4,6.58,mod(s+3.,10.),dz);
  float fade=1.-smoothstep(.032,.16,dx);
@@ -152,7 +222,7 @@ void main(){
  gl_FragColor=vec4(mix(rgb,fog,mist*.73),1.);
  #include <colorspace_fragment>
 }`
-export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean) {
+export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?: WetRoad) {
   const floor = asphalt(low),
     pos: number[] = [],
     normals: number[] = [],
@@ -171,6 +241,8 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean) {
     }
     if (i > 0) indices.push(i - 2, i - 1, i + 1, i - 2, i + 1, i)
   }
+  const lamps = Array.from({ length: 3 }, () => new T.Matrix4())
+  const turn = new T.Matrix4()
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
@@ -179,7 +251,14 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean) {
   const surface = new T.Mesh(
     geo,
     new T.ShaderMaterial({
-      uniforms: { ...day.uniforms, gravel: { value: floor }, goal: { value: race.finish } },
+      defines: wet ? {} : { COMPACT: 1 },
+      uniforms: {
+        ...day.uniforms,
+        ...wet?.asphalt,
+        lamps: { value: lamps },
+        gravel: { value: floor },
+        goal: { value: race.finish },
+      },
       vertexShader,
       fragmentShader,
     })
@@ -188,7 +267,24 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean) {
   surface.frustumCulled = false
   scene.add(surface)
   return {
-    update(s: number, reverse = false) {
+    update(s: number, reverse = false, pilot?: Driver) {
+      if (low) {
+        let count = 0
+        function add(p: Driver) {
+          const m = lamps[count++].makeTranslation(p.x * 6.3, p.flight, 0)
+          m.multiply(turn.makeRotationY(-p.vx * 4.85 - p.swing - (p.drift ? p.vx * 4.7 : 0)))
+          m.multiply(turn.makeRotationX(p.pitch))
+          m.premultiply(roadFrame(race, p.s))
+        }
+        if (pilot) add(pilot)
+        for (const p of race.cars) {
+          if (p === pilot || race.relay?.crew[p.id]?.docked || Math.abs(p.s - s) > 34) continue
+          if ((p.s - s) * (reverse ? -1 : 1) < 0.25) continue
+          add(p)
+          if (count === 3) break
+        }
+        if (count < 3) lamps[count].elements[15] = 0
+      }
       const first = Math.max(0, Math.floor((s - start - 48 - (reverse ? day.uniforms.far.value : 0)) / step))
       geo.setDrawRange(first * 6, Math.ceil((day.uniforms.far.value + 102) / step) * 6)
     },

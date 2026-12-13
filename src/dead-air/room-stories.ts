@@ -5,6 +5,8 @@ import type { Cue } from './port-relics'
 
 // Both exchanges are on the same copper pair. The two high bits remember
 // a partly dialled number even when the player leaves or changes handsets.
+// Visual flag only. The series lives in its own save and never consumes a garage choice.
+export const goldCup = 1 << 13
 export const prop = {
   key: 1,
   car: 2,
@@ -62,16 +64,16 @@ const end = (n: number) =>
           '“Marta here. Dad sounds the ferry horn on the film. Someone on the other end plays it right back on the old coupe. Only my brother can do that.”'
         )
     : n & faces
-      ? line(
-          '«Я Марта. Видела свой портрет. Наконец смогла зарядить телефон. Можно я сама позвоню брату? Спасибо, что оставили линию свободной».',
-          '„Ich bin Marta. Ich habe mein Bild gesehen. Endlich konnte ich mein Telefon laden. Darf ich meinen Bruder selbst anrufen? Danke, dass ihr die Leitung freihaltet.“',
-          '“I’m Marta. Saw my picture. Finally got my phone charged. Can I call my brother myself? Thanks for keeping the line open.”'
-        )
-      : line(
-          '«Это Марта. Смотрю на паром в кино. В трубке поют мои соседи. Все собрались у зарядной станции. Брат, слышишь нас?»',
-          '„Hier ist Marta. Ich sehe die Fähre im Kino. Am anderen Ende singen die Nachbarn mit. Alle sind an der Ladestation. Hörst du uns, Bruder?“',
-          '“It’s Marta. I can see the ferry on the screen. Half the block’s at the charging station, singing down the line. Can you hear us, brother?”'
-        )
+    ? line(
+        '«Я Марта. Видела свой портрет. Наконец смогла зарядить телефон. Можно я сама позвоню брату? Спасибо, что оставили линию свободной».',
+        '„Ich bin Marta. Ich habe mein Bild gesehen. Endlich konnte ich mein Telefon laden. Darf ich meinen Bruder selbst anrufen? Danke, dass ihr die Leitung freihaltet.“',
+        '“I’m Marta. Saw my picture. Finally got my phone charged. Can I call my brother myself? Thanks for keeping the line open.”'
+      )
+    : line(
+        '«Это Марта. Смотрю на паром в кино. В трубке поют мои соседи. Все собрались у зарядной станции. Брат, слышишь нас?»',
+        '„Hier ist Marta. Ich sehe die Fähre im Kino. Am anderen Ende singen die Nachbarn mit. Alle sind an der Ladestation. Hörst du uns, Bruder?“',
+        '“It’s Marta. I can see the ferry on the screen. Half the block’s at the charging station, singing down the line. Can you hear us, brother?”'
+      )
 
 function handset(p: Port, g: Tide, action: string, choices: Cue['choices']) {
   const n = p.props
@@ -276,6 +278,15 @@ export function venueCue(g: Tide, id: string, action = ''): Cue {
         )
       )
     }
+    if (g.gold && action === 'sunset')
+      return tell(
+        line(
+          'На основании кубка выбит номер 7. Рута узнала в нём старый автобусный звонок. «Сколько раз я слышала его, а пассажиров ни разу не видела. Всё смотрела в дорогу».',
+          'Auf dem Sockel steht eine 7. Ruta hat ihre alte Busglocke erkannt. „So oft hab ich sie gehört. Wer geklingelt hat, hab ich nie gesehen. Ich hatte die Augen immer auf der Straße.“',
+          'A seven is stamped on the base. Ruta recognised her old bus bell. “I heard it a thousand times. Never saw who rang it. I always had my eyes on the road.”'
+        )
+      )
+    if (g.gold) option('sunset', line('Рассмотреть кубок', 'Pokal ansehen', 'Examine the trophy'))
     if (!(n & key)) option('lift', line('Взять ключ', 'Schlüssel nehmen', 'Take key'))
     return tell(
       line(
@@ -411,10 +422,7 @@ export function venueCue(g: Tide, id: string, action = ''): Cue {
           ? line('Лица · 220 XP', 'Gesichter · 220 XP', 'Faces · 220 XP')
           : line('Лица · Гром +1 ♥ · 220 XP', 'Gesichter · Grom +1 ♥ · 220 XP', 'Faces · Grom +1 ♥ · 220 XP')
       )
-      option(
-        'film',
-        line('Хроника · +240 ₡ · 120 XP', 'Wochenschau · +240 ₡ · 120 XP', 'Newsreel · +240 ₡ · 120 XP')
-      )
+      option('film', line('Хроника · +240 ₡ · 120 XP', 'Wochenschau · +240 ₡ · 120 XP', 'Newsreel · +240 ₡ · 120 XP'))
       return tell(
         line(
           'Лампа в патроне. Можно посмотреть по кадру с каждой плёнки, а сеанс провести только один.',

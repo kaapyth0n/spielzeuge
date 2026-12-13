@@ -326,6 +326,25 @@ def ring():
         s.save(name,.78)
 
 
+def flag():
+    # The rush between the barriers widens to the outside of the finish stand.
+    s = Stage(1.43)
+    for i in range(12):
+        k = i / 11
+        s.wind(i*.015, .27, 128+438*k, 1055+1200*k, .017, .094, k*1.78-.89, 42)
+    s.thump(.025,.43,169,68,.018,.12)
+    for j,f in enumerate((220,329.63,440)):
+        v=axis(.99)
+        t=.076+j*.087
+        for harmonic in (1,2,3,4):
+            decay=.237/(harmonic**.44)
+            x=np.sin(TAU*f*harmonic*v + .36*np.sin(TAU*v*2*f)*np.exp(-17*v))
+            s.put(t, .37*x*env(v,.004,decay)/(harmonic**1.25), (j-1)*.36)
+        s.plate(t,.064,474,.088,(1-j)*.22)
+    s.room(.257,.37)
+    s.save('chequer', .79)
+
+
 if __name__ == "__main__":
     seam()
     detonation()
@@ -347,3 +366,4 @@ if __name__ == "__main__":
     taps.save("taps")
     neighbours()
     ring()
+    flag()

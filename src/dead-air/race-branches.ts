@@ -20,6 +20,8 @@ export type Rider = {
   entered: number
   clears: number
   prizes: number
+  slipUntil: number
+  slips: number
   target: number
   draft: number
   immune: number
@@ -37,6 +39,9 @@ export type Rider = {
   carves: number
   trick: number
   duration: number
+  mix: number
+  mixes: number
+  mixUntil: number
   flips: number
   diversity: number
   cleared: boolean
@@ -52,6 +57,8 @@ function rider(): Rider {
     entered: 0,
     clears: 0,
     prizes: 0,
+    slipUntil: 0,
+    slips: 0,
     target: -1,
     draft: 0,
     immune: 0,
@@ -69,6 +76,9 @@ function rider(): Rider {
     carves: 0,
     trick: 0,
     duration: 25,
+    mix: 0,
+    mixes: 0,
+    mixUntil: 0,
     flips: 0,
     diversity: 0,
     cleared: false,
@@ -143,11 +153,27 @@ export function lineX(q: Branch, s: number) {
   return a.x + (c.x - a.x) * t + 4 * t * (1 - t) * (b.x - (a.x + c.x) / 2)
 }
 
+// The dock has one ground lane. Two bikes level throughout this tick
+// share the oncoming wake. An invisible grid X or controller slot cannot
+// decide who receives the warning, wins a block or loses speed to spray.
+function abreast(race: Race, o: Driver) {
+  if (race.mode !== 'side' || race.relay) return [o]
+  return race.cars.filter(
+    (a) =>
+      a.arrived === undefined &&
+      !a.hit &&
+      a.s === o.s &&
+      a.branch!.from === o.branch!.from &&
+      a.branch!.lane === o.branch!.lane
+  )
+}
+
 export function branchStart(race: Race) {
   const side = race.mode === 'side'
   for (const p of race.cars) {
     const b = p.branch!
     b.from = p.s
+    if (p.arrived !== undefined) continue
     if (!side && race.t % 4 === 0) {
       b.track.unshift({ s: p.s, x: p.x })
       if (b.track.length > 11) b.track.pop()
@@ -167,7 +193,11 @@ export function branchStart(race: Race) {
     const target = race.cars.find((o) => o.id === b.target)
     if (
       b.target >= 0 &&
-      (!target || target.s - p.s > 31 || target.s < p.s || Math.abs(p.x - target.x) > (side ? 2 : 0.71))
+      (!target ||
+        target.arrived !== undefined ||
+        target.s - p.s > 31 ||
+        target.s < p.s ||
+        Math.abs(p.x - target.x) > (side ? 2 : 0.71))
     ) {
       b.target = -1
       b.draft = 0
@@ -178,9 +208,14 @@ export function branchStart(race: Race) {
     }
     let leader: Driver | undefined
     for (const a of race.cars) {
-      if (a.s - p.s <= 4 || a.s - p.s >= 26 || a.hit || a.branch!.lane >= 0) continue
+      if (a.arrived !== undefined || a.s - p.s <= 4 || a.s - p.s >= 26 || a.hit || a.branch!.lane >= 0) continue
       if (side ? a.jump || a.duck !== p.duck : Math.abs(a.x - p.x) > 0.22) continue
-      if (!leader || a.s < leader.s || (a.s === leader.s && Math.abs(a.x - p.x) < Math.abs(leader.x - p.x))) leader = a
+      if (
+        !leader ||
+        a.s < leader.s ||
+        ((!side || race.relay) && a.s === leader.s && Math.abs(a.x - p.x) < Math.abs(leader.x - p.x))
+      )
+        leader = a
     }
     if (!leader) continue
     if (leader.id !== b.target) {
@@ -191,9 +226,10 @@ export function branchStart(race: Race) {
   }
   for (const p of race.cars) {
     const b = p.branch!
-    if (b.target < 0 || b.draft < 10 || b.immune) continue
+    if (p.arrived !== undefined || b.target < 0 || b.draft < 10 || b.immune) continue
     const target = race.cars.find((a) => a.id === b.target)!
-    if (!target.branch!.immune && target.s - p.s < 13 && target.v < p.v - 0.045) target.branch!.warning = true
+    if (target.s - p.s < 13 && target.v < p.v - 0.045)
+      for (const a of abreast(race, target)) if (!a.branch!.immune) a.branch!.warning = true
   }
 }
 
@@ -219,11 +255,13 @@ export function trick(race: Race, p: Driver, input: number) {
   p.stunt = true
   p.flip = b.duration
 }
-export function land(p: Driver, bonus: Bonus) {
+export function land(p: Driver, bonus: Bonus, t: number) {
   const b = p.branch!
   if (!b.cleared) return
   b.flips++
-  b.diversity |= 1 << (1 + b.trick)
+  const bit = 1 << (1 + b.trick)
+  b.diversity |= bit
+  b.mix |= bit
   if (b.trick === 1) {
     // Fast forward roll has a short commit window but costs cooling.
     bonus(p, 'stunt', 6, 35)
@@ -234,6 +272,17 @@ export function land(p: Driver, bonus: Bonus) {
     p.heat = Math.max(0, p.heat - 21)
     signal(p, 'reverse')
   } else bonus(p, 'stunt', 18, 21)
+  // Ordinary road stunts are an alternative to the high rail. Each
+  // completed set requires all three landings, in any order.
+  if (b.mix === 7) {
+    b.mix = 0
+    b.mixes++
+    b.mixUntil = t + 48
+    p.charge = Math.min(100, p.charge + 18)
+    p.heat = Math.max(0, p.heat - 15)
+    p.v = Math.max(p.v, 1.59)
+    p.burst = Math.max(p.burst, 52)
+  }
 }
 
 // Brake into a turn, then release to throw a jet off the moving stern.
@@ -282,7 +331,7 @@ function crossed(p: Driver, s: number) {
 function qualifies(race: Race, q: Branch, k: number, p: Driver) {
   const point = q.marks[k],
     b = p.branch!
-  if (p.hit || !crossed(p, point.s)) return false
+  if (p.arrived !== undefined || p.hit || !crossed(p, point.s)) return false
   if (race.mode === 'side') {
     if (!k) return !!(p.key & R) && height(p) >= 0.56 && (!p.stunt || !p.flip)
     return b.lane === q.id && !!(p.key & point.key) && !(p.key & (point.key === U ? D : U))
@@ -301,10 +350,31 @@ function take(race: Race, q: Branch, k: number, p: Driver, first: boolean, bonus
     b.draft = 0
     b.target = -1
     if (side) {
+      b.mix = 0
       p.jump = p.flip = 0
       p.stunt = false
       p.duck = false
     }
+  }
+  // The leader keeps the reservation. A close follower can reuse some of
+  // its wake only by actually making every marker on the same line.
+  const slip =
+    !race.relay &&
+    !first &&
+    k > 0 &&
+    b.hits === k &&
+    race.cars.some(
+      (leader) =>
+        !!(q.marks[k].claim & (1 << leader.id)) &&
+        leader.arrived === undefined &&
+        !leader.hit &&
+        leader.s >= p.s &&
+        leader.s - p.s <= 26 &&
+        (leader.branch!.lane === q.id || leader.s >= q.end)
+    )
+  if (slip) {
+    b.slipUntil = race.t + 38
+    b.slips++
   }
   b.hits++
   b.marks |= 1 << k
@@ -313,14 +383,15 @@ function take(race: Race, q: Branch, k: number, p: Driver, first: boolean, bonus
   if (clear) {
     b.clears++
     advance(p)
-    p.v = Math.max(p.v, first ? 1.66 : 1.59)
-    p.burst = Math.max(p.burst, first ? 44 : 36)
+    p.v = Math.max(p.v, first ? 1.66 : slip ? 1.64 : 1.59)
+    p.burst = Math.max(p.burst, first ? 44 : slip ? 42 : 36)
     signal(p, 'clear', 52)
   } else {
     if (first && side && !k) {
       p.charge = Math.min(100, p.charge + 6)
       p.burst = Math.max(p.burst, 10)
     } else if (first) bonus(p, 'charge', 6, k === 0 ? 10 : 17)
+    else if (slip) bonus(p, 'draft', 4, 13)
     else p.charge = Math.min(100, p.charge + 3)
     signal(p, !k ? (side ? 'wire' : 'wake') : 'gate', 29)
   }
@@ -338,6 +409,7 @@ function collect(race: Race, q: Branch, k: number, bonus: Bonus, advance: Advanc
   }
   for (const p of race.cars) {
     const b = p.branch!
+    if (p.arrived !== undefined) continue
     if (eligible.includes(p)) take(race, q, k, p, !!(m.claim & (1 << p.id)), bonus, advance)
     else if (k && b.lane === q.id && crossed(p, m.s)) {
       signal(p, 'miss', 24)
@@ -354,28 +426,30 @@ function overtakes(race: Race, bonus: Bonus) {
   const passes = new Set<Driver>()
   const defended = new Set<Driver>()
   for (const p of race.cars) {
+    if (p.arrived !== undefined) continue
     const b = p.branch!
     b.guard = (side ? p.duck : !!(p.key & B)) ? 11 : Math.max(0, b.guard - 1)
   }
   for (const p of race.cars) {
     const b = p.branch!
-    if (b.target < 0 || b.draft < 10 || p.hit || b.immune || !(p.boost || p.burst)) continue
+    if (p.arrived !== undefined || b.target < 0 || b.draft < 10 || p.hit || b.immune || !(p.boost || p.burst)) continue
     const o = race.cars.find((v) => v.id === b.target)
-    if (!o || o.s >= p.s || o.branch!.from < b.from || o.branch!.immune || o.hit) continue
+    if (!o || o.arrived !== undefined || o.s >= p.s || o.branch!.from < b.from || o.branch!.immune || o.hit) continue
     if (side ? o.branch!.lane >= 0 || b.lane >= 0 : Math.abs(p.x - o.x) > 0.48) continue
-    const safe = o.branch!.guard > 0
     b.target = -1
     b.draft = 0
     if (race.relay && p.human && o.human) {
       race.relay.draft(race, p, o)
       continue
     }
-    if (safe) {
-      defended.add(o)
-      continue
+    for (const a of abreast(race, o)) {
+      if (a.branch!.immune) continue
+      if (a.branch!.guard > 0) defended.add(a)
+      else {
+        passes.add(p)
+        losses.add(a)
+      }
     }
-    passes.add(p)
-    losses.add(o)
   }
   for (const o of defended) {
     const b = o.branch!
@@ -404,16 +478,16 @@ function overtakes(race: Race, bonus: Bonus) {
 // applying it so a boat caught between two others is not biased by slot order.
 function bowWaves(race: Race) {
   const pushes = race.cars.map((p) => {
-    if (p.hit || p.branch!.lane >= 0 || p.key & B) return 0
+    if (p.arrived !== undefined || p.hit || p.branch!.lane >= 0 || p.key & B) return 0
     if (race.gates.some((g) => g.s - p.s < 28 && g.s - p.s > -6)) return 0
     let dx = 0
     for (const a of race.cars) {
-      if (p === a || a.hit || a.branch!.lane >= 0 || race.relay?.crew[a.id]?.docked) continue
+      if (a.arrived !== undefined || p === a || a.hit || a.branch!.lane >= 0 || race.relay?.crew[a.id]?.docked) continue
       const lateral = p.x - a.x,
         dz = p.s - a.s
       if (Math.abs(lateral) > 0.32 || Math.abs(dz) > 23) continue
       const pressure = (1 - Math.abs(lateral) / 0.32) * (1 - Math.abs(dz) / 23)
-      const dir = Math.sign(Math.abs(lateral) > 0.008 ? lateral : p.vx - a.vx)
+      const dir = Math.sign(Math.abs(lateral) > 0.008 ? lateral : p.vx - a.vx) || Math.sign(dz)
       dx += dir * pressure * (a.boost ? 0.009 : 0.006)
     }
     return clamp(dx, -0.01, 0.01)
@@ -436,7 +510,7 @@ export function branchFinish(race: Race, bonus: Bonus, advance: Advance) {
     }
     for (const p of race.cars) {
       const b = p.branch!
-      if (b.lane !== q.id || p.s < q.end) continue
+      if (p.arrived !== undefined || b.lane !== q.id || p.s < q.end) continue
       if (b.hits !== q.marks.length && race.mode === 'side') {
         p.chain = 0
         p.v *= 0.89

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, dist, mix, pt, type Point } from './port'
-import { prop } from './room-stories'
+import { goldCup, prop } from './room-stories'
 import { room } from './room-view'
 import { roomBoxes, roomSpots, type RoomId } from './room-plan'
 import { localPoint, resident, furnishings } from './port-indoors'
@@ -132,6 +132,16 @@ function insert(camera: T.PerspectiveCamera, item: string, bits: number, bottom:
     case 'waybill':
       return frame(-3.95, 2.1, 4.39, -4.22, 1.054, 3.64, 41)
     case 'helmet':
+      if (bits & goldCup)
+        return frame(
+          narrow ? 3.33 : 3.64,
+          narrow ? 1.83 : 1.72,
+          narrow ? 3.52 : 3.14,
+          4.145,
+          1.236,
+          2.045,
+          narrow ? 56 : 42
+        )
       return frame(3.66, 1.74, 3.13, 4.29, 1.26, 1.97, 44)
     case 'starter':
       if (bits & prop.car) return frame(-3.2, 2.56, 2.14, -0.26, 1.26, -2.2, 44, 1.45)
@@ -190,7 +200,7 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     const npc = host(id, resident(g))
     const person = roomSpots[id].host
     const time = p.clock + (take?.elapsed ?? 0)
-    const props = p.props | (take?.preview ?? 0)
+    const props = p.props | (take?.preview ?? 0) | (id === 8 && g.gold ? goldCup : 0)
     art.update(time, dark, p.power, p.keepsakes, props)
     if (hero.root.parent !== scene) scene.add(hero.root)
     hero.root.visible = true

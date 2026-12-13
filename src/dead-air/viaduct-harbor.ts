@@ -96,8 +96,7 @@ function crane(k: Kit, m: Kit, s: number, d: number, dist: number, h: number, lo
         k.box(u, y, 10.476, 5.177, 2.564, 5.32, paint[Math.floor(rand() * 5)])
         k.front(u, y + 2.412, 13.191, 5.157, 0.081, silver)
         k.front(u - 1.833, y + 1.539, 13.231, 0.842, 0.537, art(11))
-        if (!low)
-          for (let f = 0; f < 6; f++) k.front(u - 2.334 + f * 0.947, y + 0.14, 13.185, 0.14, 2.162, ink, 0.667)
+        if (!low) for (let f = 0; f < 6; f++) k.front(u - 2.334 + f * 0.947, y + 0.14, 13.185, 0.14, 2.162, ink, 0.667)
       }
     }
     for (const dir of sides) {
@@ -180,7 +179,10 @@ export function port(k: Kit, m: Kit, low: boolean) {
   express(k, m, 2040, -1, low)
   for (const s of [2950, 2971, 2992, 3013, 3034, 3055]) stands(k, m, s, 1, low)
   for (const s of [3136, 3157, 3178, 3199, 3220, 3241]) stands(k, m, s, -1, low)
-  for (const d of sides) for (let i = 0; i < 4; i++) stands(k, m, k.race.finish - 102 + i * 23, d, low)
+  for (const d of sides) {
+    for (let i = 0; i < 4; i++) stands(k, m, k.race.finish - 102 + i * 23, d, low)
+    for (let i = 0; i < 4; i++) stands(k, m, k.race.finish + 24.5 + i * 23, d, true)
+  }
 }
 
 // The wheel is one rotating truss. A cabin's attachment follows that same
@@ -191,11 +193,7 @@ function wheel(k: Kit, m: Kit, low: boolean) {
     y = 25,
     r = 31.5
   const bulbs = [pink, ruby, gold, snow, ice, cold, lilac, pink]
-  const radial = (i: number, r: number, z = 0): Vec => [
-    Math.cos((i * tau) / 48) * r,
-    Math.sin((i * tau) / 48) * r,
-    z,
-  ]
+  const radial = (i: number, r: number, z = 0): Vec => [Math.cos((i * tau) / 48) * r, Math.sin((i * tau) / 48) * r, z]
   const ring = (a: Kit, r: number, z: number, width: number, light: Tint | Tint[], n = 48) => {
     for (let i = 0; i < n; i++)
       a.quad(
@@ -346,7 +344,7 @@ function stands(k: Kit, m: Kit, s: number, d: number, low: boolean) {
   const jackets = [ink, ink, glaze, iron, steel, coral, smoke, white]
   const sticks = [pink, ice, snow, gold, lagoon, lilac]
   const rows = low ? 2 : 3,
-    n = low ? 10 : 17
+    n = low ? 14 : 18
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < n; j++) {
       if (rand() < 0.145) continue
@@ -357,16 +355,23 @@ function stands(k: Kit, m: Kit, s: number, d: number, low: boolean) {
       const glow = sticks[Math.floor(rand() * sticks.length)]
       m.at(u, 0.976 + i * 0.754, z, d * (-0.78 - rand() * 0.667), () =>
         m.spin(6, () => {
-          m.quad([-0.221, 0, 0], [0.215, 0, 0], [0.282, h - 0.326, 0], [-0.278, h - 0.326, 0], jacket)
-          m.front(0, h - 0.352, 0.01, 0.337, 0.344, rand() > 0.376 ? 0xc3787b : steel)
-          m.front(0, h - 0.176, 0.023, 0.386, 0.216, ink)
-          if (rand() < 0.313) m.front(0, h - 0.161, 0.038, 0.403, 0.072, glow)
-          const arm: Vec = [-0.232, h - 0.39, 0]
-          const hand: Vec = [-0.384 - rand() * 0.157, h + (rand() - 0.52) * 0.753, 0.094]
-          m.beam(arm, hand, 0.113, jacket, 0.081)
-          if (rand() < 0.772)
-            m.beam(hand, [hand[0] + rand() * 0.461 - 0.238, hand[1] + 0.541, 0.132], 0.078, glow, 0.093)
-          if (!low) m.beam([0.201, h - 0.376, 0], [0.46, h - 0.581 + rand() * 0.847, 0.051], 0.13, jacket, 0.087)
+          const patron = Math.floor(rand() * 6)
+          m.front(0, -0.013, 0.071, 0.717, h, art(patron + 20, 0xffffff, 4))
+          for (const d of sides) {
+            const shoulder: Vec = [d * 0.232, h * 0.58, 0]
+            const elbow: Vec = [d * (0.326 + rand() * 0.16), h * (0.543 + rand() * 0.28), 0.018]
+            const wrist: Vec = [
+              d * (0.323 + rand() * 0.18),
+              d === 1 ? h * (0.524 + 0.365 * rand()) : h * (0.794 + 0.431 * rand()),
+              0.094,
+            ]
+            m.beam(shoulder, elbow, 0.114, jacket, 0.092)
+            m.beam(elbow, wrist, 0.106, jacket, 0.074)
+            m.front(wrist[0], wrist[1] - 0.042, wrist[2] + 0.025, 0.115, 0.091, 0xd18c79)
+            if (d === -1 && rand() < 0.83) {
+              m.beam(wrist, [wrist[0] + rand() * 0.39 - 0.27, wrist[1] + 0.52, 0.113], 0.054, glow, 0.066)
+            }
+          }
         })
       )
     }
@@ -420,13 +425,7 @@ function express(k: Kit, m: Kit, s: number, d: number, low: boolean) {
         const end = q * 34.113
         const face = (u: number, v: number, z = 1.631): Vec => [end + q * u, v, z]
         m.quad(face(0, 0.614), face(5.396, 0.836, 1.04), face(5.34, 1.661, 1.04), face(0, 3.472), white)
-        m.quad(
-          face(0, 1.661, 1.644),
-          face(4.566, 1.672, 1.13),
-          face(3.783, 2.148, 1.187),
-          face(0, 3.144, 1.642),
-          glaze
-        )
+        m.quad(face(0, 1.661, 1.644), face(4.566, 1.672, 1.13), face(3.783, 2.148, 1.187), face(0, 3.144, 1.642), glaze)
         m.beam(face(0, 1.362, 1.686), face(5.02, 1.272, 1.136), 0.366, neon, 0.114)
         m.front(end + q * 4.927, 1.121, 1.721, 0.68, 0.362, q === d ? snow : ruby)
       }

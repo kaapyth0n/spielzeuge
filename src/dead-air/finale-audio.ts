@@ -16,6 +16,7 @@ export const cues = {
   whistle: 0.094,
   china: 0.164,
   cable: 0.32,
+  chequer: 0.4,
   brace: 0.147,
   slipstream: 0.36,
   catapult: 0.43,

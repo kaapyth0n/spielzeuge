@@ -33,11 +33,14 @@ export type Fx =
   | 'whistle'
   | 'china'
   | 'cable'
+  | 'chequer'
   | 'brace'
   | 'slipstream'
   | 'catapult'
   | 'swallow'
 export interface Setup {
+  league?: boolean
+  pick?: number
   team?: boolean
   practice?: boolean
   count: number
@@ -62,6 +65,7 @@ export interface Game {
   result?: Result
   /** A brief window for the presentation layer to keep a photo of the last action. */
   readonly shutter?: boolean
+  readonly photoTime?: number
   dispose?(): void
   dojo?: {
     lesson(lang: Lang): string

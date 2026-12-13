@@ -1,4 +1,6 @@
-import { disk, grad, halo, line, mod, panel, playerColors, poly, type Ctx } from './race-art'
+import { paint } from './race-photo'
+import { raceCraft } from './race-sport-craft'
+import { disk, grad, halo, line, mod, panel, poly, type Ctx } from './race-art'
 import { lineX } from './race-branches'
 import type { Driver, Race } from './races'
 
@@ -9,7 +11,7 @@ const dark = '#080822',
   pink = '#ee4a7b'
 
 export function wake(c: Ctx, p: Driver, t: number, xAt: PointAt, yAt: PointAt, half: number) {
-  const color = playerColors[p.id],
+  const color = paint(p),
     b = p.branch!
   const dx = (s: number, x: number) => xAt(s) + half * x
   const front = dx(p.s, p.x),
@@ -18,7 +20,11 @@ export function wake(c: Ctx, p: Driver, t: number, xAt: PointAt, yAt: PointAt, h
   const size = half / 115
   const points = [{ s: p.s, x: p.x }, ...b.track].map(({ s, x }) => [dx(s, x), yAt(s) + 10 * size])
   if (points.length < 3) return
-  const length = p.boost || p.burst ? points.length : Math.min(points.length, 8)
+  const length = p.rival
+    ? Math.min(points.length, p.boost ? 8 : 6)
+    : p.boost || p.burst
+    ? points.length
+    : Math.min(points.length, 8)
   const spread = b.turn ? 0.36 : 0.28
   for (let k = 1; k < length; k++) {
     const [x0, y0] = points[k - 1],
@@ -26,7 +32,7 @@ export function wake(c: Ctx, p: Driver, t: number, xAt: PointAt, yAt: PointAt, h
     const u = 1 - k / length
     const radius = (8 + k * 2.35) * size
     c.save()
-    c.globalAlpha = 0.75 * u
+    c.globalAlpha = (p.rival ? 0.46 : 0.75) * u
     poly(c, '#78f6ff77', x0 - radius, y0, x0 + radius, y0, x1 + radius + 2, y1, x1 - radius - 2, y1)
     for (const d of [-1, 1]) {
       const start = x0 + d * radius,
@@ -45,9 +51,10 @@ export function wake(c: Ctx, p: Driver, t: number, xAt: PointAt, yAt: PointAt, h
 }
 
 export function craft(c: Ctx, p: Driver, t: number) {
-  const color = playerColors[p.id],
+  const color = paint(p),
     b = p.branch!,
     style = p.chassis % 3
+  if (p.rival) return raceCraft(c, p, t, color)
   const frame = style === 0 ? '#523963' : style === 1 ? '#465681' : '#652b63'
   const beam = p.boost || p.burst ? 54 : 24
   const width = style === 0 ? 16 : style === 1 ? 19 : 15

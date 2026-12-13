@@ -24,11 +24,11 @@ const drawings = [
   [-2.64, 0.658, 0.894, -2.61, 0.26, -1.62, -0.69, 1.311, 0.738, 0.86],
   [-2.53, 0.75, 0.928, -2.36, 0.41, -1.48, -0.67, 1.419, 0.714, 0.884],
   [-2.71, 0.834, 0.873, -2.28, 0.085, -1.68, -0.46, 1.376, 0.797, 0.838],
-  [-2.66, 0.594, 0.867, -2.84, 0.19, -1.73, -0.84, 1.257, 0.684, 0.891],
-  [-2.68, 0.846, 0.969, -2.24, 0.43, -1.66, -0.251, 1.476, 0.798, 0.91],
-  [-2.57, 0.685, 0.91, -2.5, 0.225, -1.571, -0.589, 1.328, 0.716, 0.857],
+  [-2.66, 0.609, 0.867, -2.895, 0.19, -1.624, -0.84, 1.278, 0.573, 0.891],
+  [-2.68, 0.846, 0.969, -2.298, 0.48, -1.67, -0.165, 1.514, 0.82, 0.955],
+  [-2.57, 0.626, 0.897, -2.763, 0.389, -1.492, -0.615, 1.236, 0.723, 0.846],
 ]
-const accent = [0xff376e, 0x68f9fa, 0xff5727, 0xf1ff6a, 0xffdb66, 0xbb77ff]
+const accent = [0xff376e, 0x68f9fa, 0xff5727, 0xe3ccff, 0xffdb66, 0xb9ff55]
 export const front = -3.494,
   rear = 0.896,
   axle = 0.367,
@@ -38,9 +38,9 @@ type Station = { z: number; bottom: number }
 export function blueprint(id: number, color: string, low: boolean) {
   const [wheel, nose, tail, wind, hatch, rake, back, height, top, belt] = drawings[id]
   const hue = new Color(color)
-  const paint: Paint = [hue.getHex(), 2]
-  const dark: Paint = [hue.clone().multiplyScalar(0.36).getHex(), 2]
-  const edge: Paint = [hue.clone().lerp(new Color(0xfff9f0), 0.34).getHex(), 2]
+  const paint: Paint = [id === 5 ? 0x29233f : id === 3 ? 0x8c52fe : id === 4 ? 0xf45524 : hue.getHex(), 2]
+  const dark: Paint = [id === 5 ? 0x111225 : hue.clone().multiplyScalar(0.36).getHex(), 2]
+  const edge: Paint = [id === 5 ? 0x9bea42 : hue.clone().lerp(new Color(0xfff9f0), 0.34).getHex(), 2]
   const lamp = glow(hue.getHex())
   const flash = glow(accent[id])
   const round = id === 1 || id === 5,
@@ -245,9 +245,9 @@ function flare(g: Panels, p: Plan, s: number, a: number) {
 // as its surround, so reflections do not jump at the edges of the roof.
 export function greenhouse(g: Panels, p: Plan, glazing: Panels) {
   const { id, hatch, wind, rake, back, height, top, deck, round, square, paint, edge, low } = p
-  const yaw = round ? 0.147 : square ? 0.059 : 0.106
-  const crown = round ? 0.061 : square ? 0.024 : 0.036
-  const lowerW = square ? 0.87 : 0.899
+  const yaw = id === 3 ? 0.167 : round ? 0.147 : square ? 0.059 : 0.106
+  const crown = id === 3 ? 0.082 : round ? 0.061 : square ? 0.024 : 0.036
+  const lowerW = id === 3 ? 0.802 : square ? 0.87 : 0.899
   function canopy(front: boolean, u: number, v: number, h = 0): V {
     const z = mix(front ? wind : hatch, front ? rake : back, v)
     const q = front ? 1 : -1
@@ -426,6 +426,7 @@ export function cockpit(g: Panels, p: Plan) {
   }
   // Scalloped helmet shell and the curved visor. The ambient reflection
   // on the windscreen stays independent of the pilot's mirrored faceplate.
+  g.pivot = 16
   const profile = [
     [0.066, -0.153],
     [0.124, -0.109],
@@ -469,6 +470,24 @@ export function cockpit(g: Panels, p: Plan) {
       true
     )
   }
+  // Crown stripe, jaw grille and pivot locks follow the pilot's gaze.
+  if (!p.low) {
+    for (const s of sides) {
+      const visorArc = (u: number, v: number, h = 0): V => {
+        const angle = (u - 0.5) * Math.PI
+        const v0 = s * (0.038 + v * 0.025)
+        return [x + v0, y + Math.cos(angle) * (0.161 + h), z + Math.sin(angle) * (0.153 + h)]
+      }
+      g.grid(ink, 14, 1, (u, v) => visorArc(u, v, 0.001))
+      g.grid(p.edge, 14, 1, (u, v) => visorArc(u, v * 0.56, 0.002))
+      g.rod(chrome, [x + s * 0.149, y + 0.018, z], [x + s * 0.16, y + 0.018, z], 0.013, 8, true)
+      g.rod(carbon, [x + s * 0.137, y - 0.037, z], [x + s * 0.156, y - 0.037, z], 0.015, 7, true)
+      g.rod(metal, [x + s * 0.088, y - 0.044, z - 0.129], [x + s * 0.106, y - 0.071, z - 0.092], 0.012, 6)
+    }
+    g.lens(ink, x, y - 0.077, z - 0.125, 0.106, 0.039, -0.041, 0.009)
+    for (let i = -1; i < 2; i++) g.box(steel, x + i * 0.018, y - 0.077, z - 0.167, 0.005, 0.021, 0.005)
+  }
+  g.pivot = 32
   const hub: V = [x, Math.max(floor + 0.024, y - 0.117), z - 0.405]
   g.ring(
     carbon,
@@ -497,4 +516,5 @@ export function cockpit(g: Panels, p: Plan) {
       true
     )
   }
+  g.pivot = 0
 }

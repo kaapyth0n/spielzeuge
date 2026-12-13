@@ -1,5 +1,6 @@
+import { paint } from './race-photo'
 import { rng, U } from './engine'
-import { bitmap, disk, grad, halo, line, mod, panel, playerColors, poly, type Ctx } from './race-art'
+import { bitmap, disk, grad, halo, line, mod, panel, poly, type Ctx } from './race-art'
 import { railY } from './race-branches'
 import type { Driver, Race } from './races'
 
@@ -249,7 +250,7 @@ export function sideDeck(c: Ctx, race: Race, p: Driver, h: number, road: number,
     }
   }
   const x = 127
-  const accent = playerColors[p.id]
+  const accent = paint(p)
   halo(c, x, road + 2, 31, p.boost || p.burst ? accent + '8d' : accent + '40')
   if (h > 180) {
     for (let i = 0; i < 13; i++) {

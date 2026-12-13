@@ -22,6 +22,7 @@ import { insignia, aero, engineDeck } from './interceptor-kit'
 import { wheel } from './interceptor-wheel'
 import { halation, wake } from './interceptor-effects'
 import { distant } from './interceptor-distant'
+import { lights as exposure, spray, weather } from './interceptor-weather'
 
 function contact(drive: Vector4, color: string) {
   const plane = new PlaneGeometry(4.6, 10.8).rotateX(-Math.PI / 2)
@@ -70,14 +71,15 @@ function contact(drive: Vector4, color: string) {
   return mesh
 }
 
-export function interceptor(id: number, low: boolean, chassis = id) {
+export function interceptor(id: number, low: boolean, chassis = id, reduced = false) {
   const color = playerColors[id]
   const p = blueprint(chassis, color, low)
   const group = new Group(),
     sprung = new Group()
   const drive = new Vector4()
   const engine = new Vector2()
-  const material = coachwork(drive, engine, low)
+  const climate = weather()
+  const material = coachwork(drive, engine, low, false, climate)
   const panels = new Panels()
   shell(panels, p)
   const glazing = new Panels()
@@ -90,7 +92,7 @@ export function interceptor(id: number, low: boolean, chassis = id) {
   aero(panels, p)
   engineDeck(panels, p)
   const skin = new Mesh(panels.finish(), material)
-  const windows = new Mesh(glazing.finish(), coachwork(drive, engine, low, true))
+  const windows = new Mesh(glazing.finish(), coachwork(drive, engine, low, true, climate))
   const tires = new InstancedMesh(wheel(p), material, 4)
   tires.instanceMatrix.setUsage(DynamicDrawUsage)
   const shadow = contact(drive, color)
@@ -107,6 +109,7 @@ export function interceptor(id: number, low: boolean, chassis = id) {
   range.addLevel(small, low ? 24 : 36)
   group.add(shadow, range, lights)
   const fx = wake(group, p, color)
+  const rain = spray(group, color, low, reduced, id)
   let last = -Infinity,
     damped = 0,
     bank = 0,
@@ -115,7 +118,9 @@ export function interceptor(id: number, low: boolean, chassis = id) {
     boosting = 0,
     land = -200
 
-  function update(pilot: Driver, t: number) {
+  function update(pilot: Driver, t: number, cars?: Driver[]) {
+    const wet = exposure(climate, pilot, cars, t, reduced)
+    rain.update(pilot, t, wet)
     const flight = pilot.flight ?? 0
     const boosted = pilot.boost || pilot.burst > 0
     const brake = !!(pilot.key & B)
@@ -137,6 +142,7 @@ export function interceptor(id: number, low: boolean, chassis = id) {
     bank += (turn * 0.026 - bank) * ease
     drive.set(pilot.s, boosting, braking, impact ** 3 * (0.24 + 0.19 * Math.sin(t * 0.91)))
     engine.set(clamp(pilot.heat * 0.01), clamp(pilot.lock * 0.02))
+    climate.rig.value.set(-0.348, p.height - 0.269, (p.rake + p.back) / 2 - 0.051, turn)
     shadow.visible = flight < 0.15
     sprung.rotation.x = damped + impact * 0.032 * Math.cos(t * 0.32) - compress * 0.011
     sprung.rotation.z = bank + impact * 0.048 * Math.sin(t * 0.57) + skid * 0.26
@@ -171,6 +177,7 @@ export function interceptor(id: number, low: boolean, chassis = id) {
       lights.geometry.dispose()
       lights.material.dispose()
       fx.dispose()
+      rain.dispose()
       group.removeFromParent()
     },
   }

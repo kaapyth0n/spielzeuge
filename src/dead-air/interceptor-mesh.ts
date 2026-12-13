@@ -34,12 +34,15 @@ export class Panels {
   private pigment: number[] = []
   private faces: number[] = []
   private color = new Color()
+  // The driver shares the body draw. Batches marked 16 and 32 are
+  // articulated about the helmet and steering column in the vertex stage.
+  pivot = 0
 
   private point(style: Paint, [x, y, z]: V) {
     const code = typeof style === 'number' ? 1 : style[1]
     this.color.setHex(typeof style === 'number' ? style : style[0])
     this.xyz.push(x, y, z)
-    this.pigment.push(this.color.r, this.color.g, this.color.b, code)
+    this.pigment.push(this.color.r, this.color.g, this.color.b, code + this.pivot)
   }
   face(c: Paint, ...pts: V[]) {
     const start = this.xyz.length / 3

@@ -100,7 +100,7 @@ import { darkroom, photoName, help as photoHelp, photoLink } from './port-photo'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
-export type Exit = 'lost' | 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
+export type Exit = 'midnight' | 'lost' | 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
 let receipt: Receipt
 type Page =
   | 'photo'
@@ -260,6 +260,10 @@ export const portStatus = () => ({
 const things = propsFor(game)
 const speaker = new StreetTalk(game)
 let leave: (exit: Exit, i?: number) => void
+export function fitBike(tune: number, gold: boolean) {
+  game.tune = tune
+  game.gold = gold
+}
 export function checkpoint() {
   if (!enabled) return
   try {
@@ -813,6 +817,7 @@ export function portAction(raw: string, label: string) {
       'keep',
       'contest',
       'rest',
+      'midnight',
       'archive',
       'people',
       'mods',
@@ -1134,6 +1139,7 @@ function command(raw: string, label = '') {
     case 'date':
     case 'mods':
     case 'people':
+    case 'midnight':
     case 'archive':
       scene = ''
       leave(act, i)

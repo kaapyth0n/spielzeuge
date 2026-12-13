@@ -1,0 +1,441 @@
+[data-screen='cup'] #sky {
+  background-image: linear-gradient(112deg, #0d0519b8, #150b2b92), url(/dead-air/art/midnight.webp);
+  filter: blur(38px) brightness(0.42) saturate(1.7);
+  transform: scale(1.24);
+}
+[data-screen='cup'] #stage {
+  padding-block: 6px;
+}
+.night-cup {
+  width: min(1140px, 100%);
+  margin: auto;
+  color: #fff4ec;
+  --sheet: #110d24ed;
+  --stroke: #8777a55c;
+}
+.night-cup small,
+.grid-quote b,
+.grid-stake b,
+.grid-reward b,
+.cup-round,
+.grid-rules b {
+  font: 600 13px/1.26 var(--mono);
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+.cup-sign {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  gap: 14px;
+}
+.cup-sign h1 {
+  font-size: clamp(29px, 3.8vw, 52px);
+  margin: 2px 0 0;
+  font-style: italic;
+  letter-spacing: -0.02em;
+}
+.grid-board {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.grid-board span,
+.cup-times span {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  color: var(--metal);
+  font: 13px var(--face);
+  background: #161028ca;
+  border-top: 2px solid currentColor;
+  padding: 9px 13px;
+  flex: 1;
+}
+.grid-board span b,
+.cup-times b {
+  margin-left: auto;
+  color: white;
+  font: 600 16px var(--mono);
+}
+.grid-board i {
+  opacity: 0.7;
+  font: 11px var(--mono);
+}
+.cup-centre {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 14px;
+}
+.cup-centre article,
+.cup-centre aside {
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+  min-width: 0;
+}
+.cup-centre aside {
+  padding: clamp(14px, 1.9vw, 24px);
+  gap: 14px;
+  border: 1px solid var(--stroke);
+  border-top: 2px solid var(--metal);
+}
+.cup-centre h2 {
+  margin: 0;
+  font: 28px var(--face);
+}
+.grid-faces,
+.cup-roads {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.grid-faces {
+  flex: 1;
+  min-height: clamp(260px, 38vh, 375px);
+}
+.grid-faces button {
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+  display: block;
+  text-align: left;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  isolation: isolate;
+  color: #f1ddff;
+  background: #11091a;
+}
+.grid-faces button:before,
+.grid-faces button:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.grid-faces button:before {
+  background: url(/dead-air/art/midnight.webp) var(--pos) 30% / 300% auto no-repeat;
+  filter: saturate(0.62) brightness(0.67);
+  transition: filter 0.25s;
+}
+.grid-faces button:after {
+  background: linear-gradient(0deg, #0c071efc, transparent 37%, transparent 84%, #130b25df);
+}
+.grid-faces button:is(:hover, :focus-visible, .chosen):before {
+  filter: none;
+}
+.grid-faces button:is(:hover, :focus-visible, .chosen) {
+  color: var(--metal);
+  border-color: currentColor;
+}
+.grid-faces button.chosen {
+  box-shadow: inset 0 0 0 1px var(--metal);
+}
+.grid-faces button.used {
+  opacity: 0.75;
+}
+.grid-faces button.used:before {
+  filter: grayscale(0.83) brightness(0.64);
+}
+.grid-faces b,
+.grid-faces em {
+  position: absolute;
+  left: 8%;
+  text-transform: uppercase;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+}
+.grid-faces b {
+  font: italic clamp(18px, 2.4vw, 36px) var(--face);
+  bottom: 5%;
+  letter-spacing: -0.012em;
+}
+.grid-faces em {
+  top: 12px;
+  font: 600 13px var(--mono);
+  text-shadow: 1px 1px 5px #090118;
+}
+.grid-quote {
+  padding: 14px 20px;
+  min-height: 95px;
+  line-height: 1.56;
+  border-left: 3px solid var(--metal);
+}
+.grid-quote b {
+  color: var(--metal);
+}
+.grid-quote div b {
+  float: right;
+}
+.cup-centre p {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 0;
+}
+.cup-roads {
+  margin-top: -6px;
+}
+.cup-roads button,
+.cup-tools button {
+  padding: 9px 5px;
+  line-height: 1.15;
+  min-height: 44px;
+  font-size: 14px;
+}
+.cup-roads button {
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 0;
+}
+.cup-roads i {
+  font: 20px/1 var(--mono);
+}
+.cup-roads button.chosen,
+.cup-tools button.chosen {
+  background: #89ffff17;
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.grid-stake b,
+.grid-reward b {
+  color: var(--metal);
+  display: block;
+  margin-bottom: 3px;
+}
+.grid-reward b {
+  color: #ffd882;
+}
+.grid-start {
+  margin-top: auto;
+}
+.grid-start button {
+  min-height: 49px;
+}
+.cup-centre .cup-binding,
+.grid-rules {
+  font-size: 13px;
+  color: #dfd7f0;
+  line-height: 1.52;
+}
+.grid-rules {
+  display: flex;
+  gap: 15px;
+  margin-top: 12px;
+}
+.grid-rules b {
+  white-space: nowrap;
+  line-height: 1.5;
+  color: var(--cyan);
+}
+.cup-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--sheet);
+  margin-top: 8px;
+  gap: 6px;
+  padding: 9px 15px;
+}
+.cup-tools strong {
+  margin-right: 8px;
+}
+.cup-tools span {
+  font-size: 14px;
+  min-width: 190px;
+  flex: 1;
+  margin-left: 6px;
+}
+.cup-round .grid-board {
+  margin-top: 10px;
+}
+.cup-times,
+.cup-round .grid-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+.cup-times span {
+  padding: 5px 8px;
+}
+.cup-times b {
+  font-size: 13px;
+}
+button.cup-switch {
+  width: 100%;
+  margin-top: 10px;
+  border-color: #ffc5718f;
+  color: #ffdd92;
+  font-size: 15px;
+  background: linear-gradient(90deg, #0c091ed9 0%, #180d27f8 32%, #0d071ccc 72%, #0d071c08),
+    url(/dead-air/art/midnight.webp) 50% 31% / 100% auto;
+  justify-content: flex-start;
+}
+@media (min-width: 861px) and (max-height: 810px) {
+  .grid-faces {
+    min-height: 246px;
+  }
+  .cup-centre aside {
+    gap: 9px;
+    padding: 14px;
+  }
+  .cup-sign {
+    margin-bottom: 8px;
+  }
+  .cup-sign h1 {
+    font-size: 34px;
+  }
+  .cup-centre p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 860px) {
+  .cup-centre {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .cup-sign {
+    display: block;
+  }
+  .cup-sign h1 {
+    margin-bottom: 8px;
+  }
+  .grid-board span {
+    padding: 6px 5px;
+    font-size: 12px;
+  }
+  .grid-board i {
+    display: none;
+  }
+  .grid-board span b {
+    font-size: 13px;
+  }
+  .grid-faces {
+    min-height: clamp(148px, 45vw, 320px);
+  }
+  .grid-faces em {
+    font-size: 11px;
+    top: 7px;
+  }
+  .grid-quote {
+    padding: 9px 13px;
+    min-height: 74px;
+  }
+  .cup-centre p {
+    font-size: 14px;
+  }
+  .cup-centre aside {
+    padding: 12px;
+    gap: 10px;
+  }
+  .cup-roads button {
+    font-size: 13px;
+  }
+  .grid-rules {
+    display: block;
+  }
+  .grid-rules b {
+    display: block;
+  }
+  .cup-tools span {
+    margin: 0;
+  }
+}
+@media (max-height: 520px) and (min-width: 590px) {
+  .cup-centre {
+    grid-template-columns: 1fr 1.15fr;
+  }
+  .grid-faces {
+    min-height: 152px;
+  }
+  .grid-faces button:before {
+    background-size: 300% auto;
+    background-position: var(--pos) 10%;
+  }
+  .cup-centre aside {
+    gap: 9px;
+    padding: 11px;
+  }
+  .cup-centre p {
+    font-size: 13px;
+  }
+  .cup-sign {
+    display: flex;
+  }
+  .cup-sign h1 {
+    font-size: 24px;
+    margin: 0;
+  }
+  .grid-start {
+    order: 0;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 590px) {
+  [data-screen='cup'] #footer {
+    display: none;
+  }
+  .cup-centre aside {
+    gap: 7px;
+    padding: 9px;
+  }
+  .cup-centre .grid-stake b {
+    display: none;
+  }
+  .cup-centre .grid-stake {
+    font-style: italic;
+  }
+  .grid-faces {
+    flex: none;
+    height: clamp(136px, 19vw, 194px);
+  }
+  .cup-roads button {
+    min-height: 40px;
+    padding: 5px;
+    font-size: 12px;
+  }
+  .cup-roads button i {
+    display: none;
+  }
+  .cup-centre .grid-quote {
+    min-height: 60px;
+  }
+  .grid-start button {
+    min-height: 40px;
+    padding: 9px;
+  }
+  .grid-sign h1 {
+    font-size: 21px;
+  }
+  .grid-faces em {
+    font-size: 10px;
+  }
+  .cup-tools span {
+    min-width: 130px;
+  }
+  .grid-quote {
+    flex: 1;
+  }
+}
+@media (min-width: 861px) and (max-width: 1080px) {
+  .grid-faces {
+    max-height: 30vw;
+  }
+  .grid-quote {
+    flex: 1;
+  }
+  .cup-centre aside {
+    gap: 11px;
+  }
+  .cup-centre p {
+    font-size: 14px;
+  }
+  .cup-centre aside .cup-binding {
+    font-size: 12px;
+  }
+  .cup-roads button {
+    font-size: 13px;
+  }
+}

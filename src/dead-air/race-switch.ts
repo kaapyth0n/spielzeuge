@@ -29,7 +29,7 @@ function call(p: Driver, t: number, type: RadioCall, len = 46) {
   p.call = { type, until: t + len }
 }
 type Beep = (s: Fx) => void
-export function launchLane(race: Race, p: Driver, before: number, fx: Beep) {
+export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot = p.heat >= 60 || p.lock > 0) {
   if (p.scrape > 0) p.scrape--
   if (p.contact > 0) p.contact--
   p.swing *= 0.89
@@ -45,6 +45,7 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep) {
       if (p.human) fx('jump')
     } else if (p.x * sign < -0.264) {
       p.cooling = 1
+      p.hotChannel = hot && !p.hit
       call(p, race.t, 'ice')
       p.lock = 0
       p.heat = 0
@@ -58,7 +59,17 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep) {
       p.heat = Math.max(0, p.heat - 2.35)
       p.v += 0.0065
     } else {
-      if (p.cooling > 32) p.burst = Math.max(p.burst, 34)
+      // A full hot pass converts the temperature drop into a launch.
+      // Cutting the corner still lets you cool down, but loses that exit.
+      if (p.hotChannel && p.cooling > 32 && d >= 90 && p.x * sign < -0.25 && !p.hit) {
+        p.vents++
+        p.ventUntil = race.t + 48
+        p.burst = Math.max(p.burst, 109)
+        p.v = Math.max(p.v, 1.61)
+        call(p, race.t, 'ice', 48)
+        if (p.human) fx('splash')
+      } else if (p.cooling > 32) p.burst = Math.max(p.burst, 34)
+      p.hotChannel = false
       p.cooling = 0
     }
   }
@@ -97,6 +108,8 @@ export function paintTrade(race: Race, fx: Beep) {
     for (const b of race.cars) {
       if (
         b.id <= a.id ||
+        a.arrived !== undefined ||
+        b.arrived !== undefined ||
         race.relay?.crew[a.id]?.docked ||
         race.relay?.crew[b.id]?.docked ||
         Math.abs(a.s - b.s) > 4.47 ||
@@ -153,7 +166,9 @@ export function paintTrade(race: Race, fx: Beep) {
 
 export function driverPlan(race: Race, p: Driver, rank: number, mask: number) {
   const jump = forkNear(p.s)
-  const close = race.cars.find((o) => o !== p && o.s - p.s > 0 && o.s - p.s < 14 && Math.abs(o.x - p.x) < 0.32)
+  const close = race.cars.find(
+    (o) => o !== p && o.arrived === undefined && o.s - p.s > 0 && o.s - p.s < 14 && Math.abs(o.x - p.x) < 0.32
+  )
   let aim: number | undefined
   if (jump && p.s > jump.entry - 81) {
     const d = p.s - jump.entry

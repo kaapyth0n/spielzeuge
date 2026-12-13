@@ -263,6 +263,7 @@ export function atSite(g: Tide, id: number) {
     option('people', icon('heart') + t('Встретиться с командой', 'Crew treffen', 'Meet the crew'))
     option('archive', icon('cassette') + t('Архив • Восемь глав', 'Archiv • Acht Kapitel', 'Archive • Eight chapters'))
   }
+  if (id === 8 && !busy) option('midnight', '◆ ' + t('Ночная лига', 'Nachtliga', 'Midnight league'))
   if (id === 8) option('mods', heroLabel() + ' / ' + t('Прокачка', 'Upgrades', 'Upgrades'), true)
   if (id === 9 && !busy) {
     if (p.ending !== 2)

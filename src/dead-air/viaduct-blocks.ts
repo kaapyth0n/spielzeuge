@@ -250,7 +250,7 @@ export function quarter(k: Kit, low: boolean) {
         urban(s) ||
         (s > 1168 && s < 1429) ||
         (s > 2650 && s < 2895) ||
-        (s > race.finish - 122 && s < race.finish + 23)
+        (s > race.finish - 122 && s < race.finish + 121)
       )
         continue
       coastalPalm(k, s, d, rand, low)

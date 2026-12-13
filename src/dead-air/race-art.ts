@@ -1,3 +1,4 @@
+import { paint, sprintCue } from './race-photo'
 import { branchHud } from './race-side-hud'
 import { A, B, rng, type Lang } from './engine'
 import { gateX, nextGate, type Driver, type Race } from './races'
@@ -171,7 +172,7 @@ const release = { ru: 'ОТПУСТИ A', de: 'A LOSLASSEN', en: 'RELEASE A' }
 const brake = { ru: 'ТОРМОЗ', de: 'BREMSE', en: 'BRAKE' }
 
 export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h: number, count: number, speed: number) {
-  const color = playerColors[p.id]
+  const color = paint(p)
   if (p.hit > 22 || p.flash > 20) {
     const shade = p.hit > 22 || p.lock ? '#ff3257' : '#54ffea'
     panel(c, 0, 0, w, h, grad(c, 0, h, shade + '68', shade + '00', shade + '00', shade + '56'))
@@ -217,7 +218,7 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
   for (const o of race.cars) {
     const x = ox + Math.min(1, o.s / race.finish) * length
     if (p === o) continue
-    panel(c, x - 1, oy - 3, 3, 8, o.human ? playerColors[o.id] : '#ffe3b3')
+    panel(c, x - 1, oy - 3, 3, 8, paint(o))
   }
   const x = ox + Math.min(1, p.s / race.finish) * length
   poly(c, color, x - 5, oy - 7, x + 5, oy - 7, x, oy + 2)
@@ -240,7 +241,8 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
   }
 
   const side = race.mode === 'side'
-  const special = gateStrip(c, lang, race, p, w, h, my, compact, text)
+  const gate = gateStrip(c, lang, race, p, w, h, my, compact, text)
+  const special = sprintCue(race, p, lang) || gate
   const note =
     p.lock && p.key & A
       ? release[lang]

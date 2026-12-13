@@ -156,6 +156,29 @@ export function createView(canvas: HTMLCanvasElement) {
   const curve = lightTrail(scene)
   const bikeShadow = contact(1.33, 3.38, 0.95)
   bike.add(bikeShadow)
+  // Two diffused strips on the pavement, aligned with the bike but independent of its lean.
+  const skirt = new T.Mesh(
+    new T.PlaneGeometry(3.1, 4.6).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      uniforms: { part: { value: new T.Color() }, champ: { value: 0 }, amount: { value: 0 }, phase: { value: 0 } },
+      vertexShader: `varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 v;
+     uniform vec3 part;uniform float champ,amount,phase;
+     void main(){
+       float d=abs(v.x);
+       float outer=pow(max(0.,1.-abs(v.y)),1.6);
+       float sparkle=.78+.22*sin(phase+v.y*9.);
+       float core=exp(-19.*abs(d-.27))*.72+exp(-d*d*6.)*.45;
+       vec3 glow=part*core*amount+vec3(1.,.51,.06)*champ*exp(-11.*abs(d-.52))*sparkle;
+       gl_FragColor=vec4(glow,outer);
+     }`,
+    })
+  )
+  const paints = [0x9d80ff, 0xff6b3f, 0xb6ff59]
+  scene.add(skirt)
   scene.add(port.fixed, port.closed, port.moving, bus, bike, pulse, spring)
   bus.position.set(13, 0.02, 36.5)
   bus.rotation.y = -Math.PI * 0.5
@@ -335,6 +358,18 @@ export function createView(canvas: HTMLCanvasElement) {
     curve(game, bike.visible)
     bike.position.set(p.x, 0.02, p.z)
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
+    skirt.visible = bike.visible && (game.gold || game.tune >= 0)
+    if (skirt.visible) {
+      skirt.position.set(p.x, 0.056, p.z)
+      skirt.rotation.y = p.yaw
+      const u = skirt.material.uniforms
+      u.part.value.set(paints[game.tune] ?? 0)
+      u.champ.value = game.gold ? 1 : 0
+      u.phase.value = p.clock * 6
+      const active = game.takeOff > 0 || game.recharging || (game.straight >= 1 && game.sprint)
+      u.amount.value = active ? 2.75 : 1
+      skirt.scale.z = active ? 1.55 : 1
+    }
     if (!speaking) hero.root.rotation.set(0, p.yaw, game.lean, 'YXZ')
     if (!p.below) heights.update(game, hero, dt, dark, low)
 

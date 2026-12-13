@@ -1,5 +1,11 @@
+import { tunnels } from './viaduct-tunnels'
+import { searchlights } from './viaduct-search'
+import { harbourFlight } from './viaduct-salvage'
+import { gallery, streamers } from './viaduct-festival'
+import { squall } from './viaduct-squall'
+import { roadMirrors, wetRoad } from './viaduct-mirror'
 import * as T from 'three'
-import type { Race } from './races'
+import type { Race, Driver } from './races'
 import { daylight, seascape } from './viaduct-sky'
 import { ribbon } from './viaduct-surface'
 import { Kit } from './viaduct-kit'
@@ -17,20 +23,32 @@ export function viaduct(race: Race, scene: T.Scene, low: boolean) {
   scene.fog = atmosphere
   const day = daylight(race, low)
   const sky = seascape(scene, day, low)
-  const road = ribbon(scene, race, day, low)
+  const wet = wetRoad(race, low)
+  if (wet) roadMirrors.set(scene, wet)
+  const sweep = searchlights(scene, race, day)
+  const weather = squall(scene, race, day, low, wet)
+  const road = ribbon(scene, race, day, low, wet)
   const labels = signage(low)
   const structure = new Kit(race),
     moves = new Kit(race)
   deck(structure, moves, low)
-  const rail = district(scene, day, structure, labels, 'Aurora • viaduct')
+  tunnels(structure, moves, low)
+  gallery(structure, moves, low)
+  const finish = streamers(scene, race, low)
+  const rail = district(scene, day, structure, labels, 'Aurora • viaduct', false, wet)
   quarter(structure, low)
   port(structure, moves, low)
-  const blocks = district(scene, day, structure, labels, 'Aurora • east bank', !low)
-  const animation = district(scene, day, moves, labels, 'Aurora • tide', !low)
-  function update(s: number, t: number, reverse = false) {
+  harbourFlight(moves, low)
+  const blocks = district(scene, day, structure, labels, 'Aurora • east bank', !low, wet)
+  const animation = district(scene, day, moves, labels, 'Aurora • tide', !low, wet)
+  function update(s: number, t: number, reverse = false, pilot?: Driver) {
+    wet?.view(s, reverse)
     day.update(s, t)
+    sweep.update(s)
+    weather.update(s, reverse, pilot)
+    finish?.update(s, t, pilot)
     atmosphere.color.copy(day.uniforms.fog.value)
-    road.update(s, reverse)
+    road.update(s, reverse, pilot)
     rail.update(s, reverse)
     blocks.update(s, reverse)
     animation.update(s, reverse)
@@ -38,7 +56,16 @@ export function viaduct(race: Race, scene: T.Scene, low: boolean) {
   update(0, race.t)
   return {
     update,
+    wetGlass: weather.wetGlass,
+    reflect(renderer: T.WebGLRenderer, camera: T.Camera, garage?: T.Group[]) {
+      wet?.reflect(renderer, camera, garage)
+    },
     dispose() {
+      finish?.dispose()
+      sweep.dispose()
+      weather.dispose()
+      roadMirrors.delete(scene)
+      wet?.dispose()
       sky()
       road.dispose()
       rail.dispose()

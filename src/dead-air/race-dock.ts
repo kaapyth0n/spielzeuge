@@ -1,5 +1,7 @@
+import { paint } from './race-photo'
+import { raceBike, serviceRoad } from './race-sport-riders'
 import { express, tapeFlight } from './relay-race-pixels'
-import { bitmap, disk, grad, halo, line, mod, panel, playerColors, poly, sunset, type Ctx } from './race-art'
+import { bitmap, disk, grad, halo, line, mod, panel, poly, sunset, type Ctx } from './race-art'
 import { cables, sideCity, sideDeck } from './race-side-port'
 import { railY } from './race-branches'
 import { jumpHeight, type Driver, type Race } from './races'
@@ -47,8 +49,9 @@ function dockyard() {
 
 // Side-on sprite assembled in a local coordinate system, tyres rotate independently.
 function bike(c: Ctx, p: Driver, t: number) {
-  const accent = playerColors[p.id],
+  const accent = paint(p),
     dark = '#090725'
+  if (p.rival) return raceBike(c, p, t, accent)
   const light = '#ffefc3',
     shade = '#423361'
   const trim = p.chassis % 3
@@ -248,7 +251,7 @@ function bikePose(c: Ctx, p: Driver, race: Race, wireScale: number) {
   if (p.flip) {
     for (let i = 0; i < 3; i++) {
       c.beginPath()
-      c.strokeStyle = i === 1 ? '#fff5b9' : playerColors[p.id] + '9c'
+      c.strokeStyle = i === 1 ? '#fff5b9' : paint(p) + '9c'
       c.lineWidth = 1 + i * 0.7
       c.arc(0, 0, 42 + i * 3, angle + i * 2, angle + i * 2 + 1.6)
       c.stroke()
@@ -317,6 +320,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   line(c, '#ffefab', 1, bus + 55, bridge - 12, bus + 51, bridge - 6)
   halo(c, bus, bridge - 4, 9, '#ffe284')
   sideCity(c, race, p, h, road, scale)
+  serviceRoad(c, road, scale, p.s * speed)
   if (race.relay) express(c, race, p, road, scale)
   panel(c, -5, road, 650, h - road + 5, grad(c, road, h, '#6d1748', '#1d0f36', '#0a0624'))
   for (let x = -mod(p.s * 1.52, 220); x < 651; x += 220) {
@@ -342,18 +346,29 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
       panel(c, end + (j % 24 ? 12 : 0), j, 12, 12, '#fff4cd')
     }
   }
-  for (const o of race.cars) {
-    if (o === p || Math.abs(o.s - p.s) > 160 || race.relay?.crew[o.id]?.docked) continue
+  const depth = (o: Driver) => {
+    if (o === p) return 0
+    const base = scale * (o.rival ? [41, 25, 46][o.rival.index] : 11 + o.id * 8)
+    const lane = o.branch!.lane
+    if (lane >= 0) return base * Math.max(0, 1 - (race.branches![lane].end - o.s) / 27)
+    return base * (1 - jumpHeight(o) * 0.79)
+  }
+  const visitors = race.cars.filter((o) => o !== p && Math.abs(o.s - p.s) < 161 && !race.relay?.crew[o.id]?.docked)
+  for (const o of visitors.sort((a, b) => depth(b) - depth(a))) {
     c.save()
     const close = Math.max(0, 1 - Math.abs(o.s - p.s) / 29)
-    const lane = (o.id + 1) % 3
-    c.globalAlpha = 0.92 - close * 0.34
-    const lift = o.branch!.lane >= 0 ? 0 : scale * (8 + lane * 5 + close * 17)
+    const chasing = o.rival?.target === p.id && (o.rival.action === 'attack' || o.rival.action === 'guard')
+    c.globalAlpha = chasing ? 0.99 : o.rival ? 0.96 - close * 0.08 : 0.88 - close * 0.28
+    const lift = depth(o)
     c.translate(px + (o.s - p.s) * speed, road - lift)
     c.scale(scale * 0.79, scale * 0.79)
     if (!o.jump && o.branch!.lane < 0) {
+      c.fillStyle = '#080720a8'
+      c.beginPath()
+      c.ellipse(0, 1, 44, 4, 0, 0, Math.PI * 2)
+      c.fill()
       panel(c, -39, 1, 78, 2, '#1a0e37')
-      panel(c, -21, 2, 42, 1, playerColors[o.id])
+      panel(c, -21, 2, 42, 1, paint(o))
     }
     bikePose(c, o, race, wireScale / 0.79)
     c.restore()
@@ -385,13 +400,12 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
       c,
       race,
       (o) => {
-        const close = Math.max(0, 1 - Math.abs(o.s - p.s) / 29)
         const factor = o === p ? scale : scale * 0.79
         const lane = o.branch!.lane
         const lift =
           lane >= 0
-            ? railY(race.branches![lane], o.s) * scale * wireScale
-            : jumpHeight(o) * 66 * factor + (o === p ? 0 : scale * (8 + ((o.id + 1) % 3) * 5 + close * 17))
+            ? railY(race.branches![lane], o.s) * scale * wireScale + depth(o)
+            : jumpHeight(o) * 66 * factor + depth(o)
         return {
           x: px + (o.s - p.s) * speed - 34 * factor,
           y: road - lift - 23 * factor,

@@ -1,3 +1,4 @@
+import { rivalBody } from './interceptor-rivals'
 import {
   Panels,
   type Paint,
@@ -205,14 +206,15 @@ export function insignia(g: Panels, p: Plan) {
   }
 }
 
-export function aero(g: Panels, p: Plan) {
+export function aero(g: Panels, p: Plan, far = false) {
+  if (p.id >= 3) return rivalBody(g, p, far)
   const { id, paint, edge, tail, low } = p
-  const x = [1.205, 1.08, 1.012, 1.185, 1.117, 1.224][id]
-  const y = [1.226, 1.174, 1.026, 1.171, 1.396, 1.32][id]
-  const z = [0.693, 0.712, 0.772, 0.673, 0.726, 0.729][id]
-  const deep = [0.291, 0.241, 0.179, 0.366, 0.269, 0.318][id]
-  const support = [0.746, 0.86, 0.752, 0.925, 0.89, 0.553][id]
-  const fin = id === 0 || id === 3 || id === 4 || id === 5
+  const x = [1.205, 1.08, 1.012][id]
+  const y = [1.226, 1.174, 1.026][id]
+  const z = [0.693, 0.712, 0.772][id]
+  const deep = [0.291, 0.241, 0.179][id]
+  const support = [0.746, 0.86, 0.752][id]
+  const fin = id === 0
   const bow = id === 1 ? 0.087 : id === 2 ? 0.013 : 0.019
   const c = id === 1 || id === 2 ? paint : carbon
 
@@ -257,12 +259,12 @@ export function aero(g: Panels, p: Plan) {
         mix(z + 0.031, z + 0.074 - 0.095 * u * u, v),
       ])
     } else {
-      const wide = id === 1 || id === 4 ? 0.069 : 0.021
+      const wide = id === 1 ? 0.069 : 0.021
       g.face(id === 1 ? paint : carbon, ...leg(-wide))
       g.face(id === 1 ? paint : carbon, ...leg(wide))
       g.join(id === 1 ? paint : steel, leg(-wide), leg(wide))
       g.lens(chrome, s * (support - 0.051), tail + 0.019, z - 0.027, 0.142, 0.037, 0.107, 0.015)
-      if (id === 0 || id === 5)
+      if (id === 0)
         g.rod(
           metal,
           [s * (support - 0.32), tail - 0.036, z - 0.05],
@@ -301,24 +303,6 @@ export function aero(g: Panels, p: Plan) {
           g.rod(chrome, [u, y - bow + 0.012, z + d], [u + s * 0.014, y - bow + 0.012, z + d], 0.013, 5, true)
         }
     }
-    if (id === 3) {
-      // A pair of flying buttresses reaching up from the rear quarters.
-      const brace = (t: number): V[] => [
-        [s * (0.997 + t), tail - 0.054, 0.597],
-        [s * (0.906 + t), 1.15, 0.643],
-        [s * (0.799 + t), 1.169, -0.462],
-        [s * (0.863 + t), 0.867, -0.964],
-      ]
-      g.face(paint, ...brace(0.016))
-      g.face(p.dark, ...brace(-0.041))
-      g.join(edge, brace(-0.041), brace(0.016))
-    }
-  }
-  if (id === 4) {
-    g.grid(paint, 12, 2, (u, v) => at(1.48 * u - 0.74, v, -0.22))
-    const z1 = p.back - 0.74
-    g.lens(paint, 0, p.height + 0.037, z1, 0.49, 0.107, 0.344, 0.039, 0.037)
-    g.lens(ink, 0, p.height + 0.037, z1 - 0.005, 0.401, 0.067, 0.012, 0.021)
   }
 }
 

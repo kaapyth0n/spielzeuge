@@ -11,7 +11,7 @@ import { art, Kit, rgb, glow, shine, sides, type Paint, type Vec } from './room-
 import { bronze, bottle, chrome, cup, door, frame, grain, panel, switchBox, clockFace } from './room-fixtures'
 import { print } from './room-prints'
 import { placard } from './room-venue-print'
-import { prop } from './room-stories'
+import { goldCup, prop } from './room-stories'
 import { exchange } from './room-exchange'
 
 const { ink, cold, gold, brass, steel, red, black, lead, milk, pink, green, metal, orange, white } = rgb
@@ -291,8 +291,7 @@ function walls(s: Kit) {
       }
       for (const y of [2.78, 2.92, 3.058])
         s.tube([-w * 0.5, y, 0.096], [w * 0.5, y, 0.096], 0.048, y === 2.92 ? orange : steel)
-      for (let j = 0; j < 5; j++)
-        s.box(-w * 0.5 + 0.65 + (j * (w - 1.3)) / 4, 2.65, 0.133, 0.067, 0.526, 0.086, black)
+      for (let j = 0; j < 5; j++) s.box(-w * 0.5 + 0.65 + (j * (w - 1.3)) / 4, 2.65, 0.133, 0.067, 0.526, 0.086, black)
       for (const d of sides) {
         s.box(d * 3.177, 3.473, 0.11, 4.25, 0.211, 0.174, ink)
         s.front(d * 3.177, 3.51, 0.213, 4.04, 0.113, d === 1 ? glow(pink) : sky)
@@ -522,14 +521,14 @@ function helmet(s: Kit) {
       const tint = window
         ? visor
         : j === 0 || j === 3 || j === 6
-          ? ink
-          : j === 1 || j === 7
-            ? gold
-            : i === -1 || i === 0
-              ? red
-              : i === -2 || i === 1
-                ? milk
-                : teal
+        ? ink
+        : j === 1 || j === 7
+        ? gold
+        : i === -1 || i === 0
+        ? red
+        : i === -2 || i === 1
+        ? milk
+        : teal
       s.quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), tint)
     }
   }
@@ -541,6 +540,60 @@ function helmet(s: Kit) {
   for (let i = 0; i < 5; i++) s.front(-0.064 + i * 0.032, 0.054, 0.299, 0.019, 0.048, black)
   s.tube([-0.144, 0.26, 0.239], [-0.045, 0.279, 0.282], 0.007, glow(0xbacdff, 1.31), 6)
 }
+function trophy(s: Kit) {
+  // A retired route bell in a pair of sunrise uprights on a lacquered plinth.
+  const metal = shine(0xffac29, 0.95),
+    edge = glow(0xffdf8f, 1.05),
+    w = 0.19
+  s.drum(0, 0, 0, 0.139, 0.041, ink, 8, 0.112)
+  s.drum(0, 0.041, 0, 0.112, 0.009, metal, 8)
+  s.drum(0, 0.05, 0, 0.11, 0.053, black, 8, 0.091)
+  s.box(0, 0.051, 0.098, 0.13, 0.046, 0.006, brass, 0.003)
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 2; j++) {
+      if (i === 3 || i === 4) continue
+      s.front((i - 3.5) * 0.014, 0.06 + 0.014 * j, 0.103, 0.0142, 0.0142, (i + j) % 2 ? ink : milk)
+    }
+  s.front(0, 0.078, 0.106, 0.019, 0.004, black)
+  s.tube([0.008, 0.078, 0.106], [-0.004, 0.052, 0.106], 0.0023, black, 5)
+  for (const d of sides) {
+    s.wire(
+      [
+        [0, 0.095, 0],
+        [d * 0.081, 0.153, 0],
+        [d * w, 0.325, 0],
+        [d * 0.14, 0.25, 0],
+        [d * 0.068, 0.233, 0],
+      ],
+      0.011,
+      metal,
+      8
+    )
+    s.tube([d * 0.06, 0.162, 0], [d * 0.125, 0.288, 0], 0.004, edge, 5)
+  }
+  s.drum(0, 0.083, 0, 0.049, 0.05, metal, 24, 0.02)
+  s.drum(0, 0.115, 0, 0.021, 0.132, chrome, 15)
+  s.drum(0, 0.184, 0, 0.066, 0.028, metal, 18, 0.079)
+  s.drum(0, 0.212, 0, 0.079, 0.055, metal, 18, 0.097)
+  s.drum(0, 0.267, 0, 0.097, 0.022, brass, 18, 0.123)
+  s.drum(0, 0.289, 0, 0.123, 0.012, edge, 18)
+  s.drum(0, 0.301, 0, 0.121, 0.005, bronze, 18)
+  s.disc(0, 0.382, -0.03, 0.102, metal, 24, true, 0.095)
+  for (let i = -4; i <= 4; i++) {
+    const a = 1 - (i * i) / 25
+    s.box(
+      0,
+      0.379 + i * 0.018,
+      -0.028,
+      0.137 * Math.sqrt(a),
+      0.011 + 0.001 * i,
+      0.013,
+      glow(i < -1 ? 0xff3361 : i > 1 ? 0xffef87 : 0xff7c28, 1.32),
+      0.002
+    )
+  }
+  s.halo(0, 0.375, -0.052, 0.417, 0.401, orange, 0.15)
+}
 function benches(s: Kit) {
   s.at(4.29, 0, 1.97, 0, () => {
     slab(s, -0.866, 0.07, 0, 0.938, 5, cherry)
@@ -548,6 +601,10 @@ function benches(s: Kit) {
     s.box(0.046, 0.935, -0.019, 2.911, 0.109, 1.109, grain, 0.036)
     s.box(0.048, 0.929, 0.521, 2.898, 0.061, 0.043, steel)
     s.top(0.05, 1.048, 0.008, 0.844, 0.808, art(print.grate))
+    s.when(
+      (n) => !!(n & goldCup),
+      (w) => w.at(-0.444, 0.992, 0.136, -0.37, () => trophy(w))
+    )
     s.at(0.064, 1.054, -0.082, -0.407, () => helmet(s))
     s.when(
       (n) => !(n & prop.key),
@@ -560,8 +617,7 @@ function benches(s: Kit) {
         })
       }
     )
-    for (let i = 0; i < 3; i++)
-      bottle(s, 0.679 + i * 0.193, 1.048, -0.273, 0.274 + i * 0.073, i % 2 ? orange : steel)
+    for (let i = 0; i < 3; i++) bottle(s, 0.679 + i * 0.193, 1.048, -0.273, 0.274 + i * 0.073, i % 2 ? orange : steel)
     for (let i = 0; i < 4; i++) s.drum(0.71 + i * 0.146, 1.048, 0.176, 0.052, 0.118 - i * 0.016, chrome, 8)
     s.box(-0.933, 1.045, -0.226, 0.66, 0.423, 0.361, ink, 0.028)
     s.front(-0.933, 1.088, -0.03, 0.59, 0.274, glow(cold, 1.24, 1))
@@ -569,8 +625,7 @@ function benches(s: Kit) {
     cup(s, -1.092, 1.053, 0.22, milk, true)
   })
   s.at(-4.22, 0, 3.64, 0, () => {
-    for (const d of sides)
-      for (const k of sides) s.box(d * 1.126 - 0.161, 0.03, 0.441 * k, 0.071, 0.96, 0.071, bronze)
+    for (const d of sides) for (const k of sides) s.box(d * 1.126 - 0.161, 0.03, 0.441 * k, 0.071, 0.96, 0.071, bronze)
     s.box(-0.179, 0.939, 0, 2.734, 0.097, 1.097, grain, 0.022)
     s.at(0, 1.04, 0, 0.184, () => {
       s.box(0, 0, 0, 0.563, 0.027, 0.689, ink, 0.016)

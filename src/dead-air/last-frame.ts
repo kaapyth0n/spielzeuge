@@ -2,12 +2,14 @@ import type { Game, Mode } from './engine'
 import { $, btn, icon, lang, say, t } from './ui'
 import { tracks } from './story'
 import './last-frame.css'
+import { stamp } from './race-lap'
 
 /** One detached photo, never a capture of the user's screen or a replay input.
  * Keep the capture key on the visual side so it cannot change the run. */
 export class LastFrame {
   private photo?: HTMLCanvasElement
   private tick = 0
+  private clock?: number
   private moment = 0
   private mode?: Mode
   clear() {
@@ -26,11 +28,13 @@ export class LastFrame {
     const c = frame.getContext('2d')
     if (!c) return
     c.drawImage(src, 0, 0)
+    this.clock = game.photoTime
     this.moment = this.tick
     this.mode = mode
     this.photo = frame
   }
   get time() {
+    if (this.clock !== undefined) return stamp(this.clock)
     const n = this.moment
     const pad = (v: number) => String(Math.floor(v)).padStart(2, '0')
     return pad(n / 3600) + ':' + pad((n / 60) % 60) + ':' + pad(n % 60)

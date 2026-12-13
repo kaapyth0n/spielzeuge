@@ -10,6 +10,7 @@ const angle = () => [
   t('С борта', 'Seite', 'Quarter'),
   t('Сверху', 'Von oben', 'Overhead'),
   t('Передняя', 'Front', 'Front'),
+  t('Из салона', 'Cockpit', 'Cockpit'),
 ]
 const index = (i: number) => 'P' + (i + 1)
 const step = 3

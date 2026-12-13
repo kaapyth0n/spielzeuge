@@ -92,5 +92,14 @@ export function branchHud(
       text(value, 5, y + 8, 11, b.warning ? '#ffa989' : b.turn >= 8 || target ? gold : teal)
     }
   }
+  if (side && !race.relay && b.lane < 0 && h > 190 && (b.mix || b.mixUntil > race.t)) {
+    const x = w - 61,
+      y = h - 22
+    panel(c, x, y, 58, 18, bar)
+    for (let i = 0; i < 3; i++)
+      text('←↑→'[i], x + 6 + i * 17, y + 9, 13, b.mixUntil > race.t ? gold : b.mix & (1 << i) ? teal : '#746681')
+  }
+  if (b.mixUntil > race.t && !p.hit && !p.lock) return words('ТРИ ТРЮКА', 'DREI TRICKS', 'TRICK TRIO')[lang]
+  if ((b.slipUntil ?? 0) > race.t && !p.hit && !p.lock) return words('В СТРУЕ', 'IM SOG', 'SLIPSTREAM')[lang]
   return b.note && !p.hit && !p.lock ? notices[b.sign][lang] : ''
 }

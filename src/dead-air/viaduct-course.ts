@@ -7,8 +7,7 @@ export const bend = (race: Race, s: number) => (race.course(s + 6) + race.course
 export const rise = (s: number) =>
   3.14 * Math.sin(s / 143 + 0.921) + 1.594 * Math.sin(s / 204 - 0.421) + 1.181 * Math.sin(s / 98 - 1.612)
 export const tintTube = (s: number) => MathUtils.smoothstep(s, 869, 890) * (1 - MathUtils.smoothstep(s, 1187, 1214))
-export const blueTube = (s: number) =>
-  MathUtils.smoothstep(s, 2388, 2415) * (1 - MathUtils.smoothstep(s, 2653, 2679))
+export const blueTube = (s: number) => MathUtils.smoothstep(s, 2388, 2415) * (1 - MathUtils.smoothstep(s, 2653, 2679))
 export const jumping = (s: number) => (s >= 1440 && s <= 1780) || (s >= 2890 && s <= 3260)
 
 // Bank into the corner. X is the driver's right and local -Z follows
@@ -53,3 +52,12 @@ export function clearWidth(race: Race, s: number, d: number) {
   const near = half * (race.course(s - 48) + race.course(s + 48) - 2 * race.course(s))
   return 8.6 + MathUtils.clamp(d * near * 0.55 + 1.23, 0, 8.1)
 }
+
+// Station, not elapsed time, is the common clock for the changing light.
+// Split-screen drivers can be in three different weather systems at once.
+export const midnight = (s: number) => MathUtils.smoothstep(s, 967, 1117) * (1 - MathUtils.smoothstep(s, 2461, 2593))
+
+export const rainfall = (s: number) =>
+  (0.32 * MathUtils.smoothstep(s, 1214, 1253) + 0.68 * MathUtils.smoothstep(s, 1268, 1560)) *
+  (1 - 0.36 * MathUtils.smoothstep(s, 2150, 2374)) *
+  (1 - MathUtils.smoothstep(s, 2361, 2390))

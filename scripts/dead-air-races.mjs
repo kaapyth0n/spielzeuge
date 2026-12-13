@@ -19,7 +19,7 @@ async function practice() {
   }
 }
 
-function pilot({ race }, id) {
+export function pilot({ race }, id) {
   const p = race.cars[id]
   const g = race.gates.find((g) => g.s > p.s && g.s - p.s < 118 && g.type !== 'pad')
   let input = p.heat < (p.key & A ? 81 : 30) && p.charge > 7 && !p.burst ? A : 0

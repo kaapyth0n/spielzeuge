@@ -16,9 +16,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Шоссе на закат', 'Abendrot', 'Sunset freeway'),
     line('Гонка 3D', '3D-Rennen', '3D race'),
     line(
-      'Войди в тройку. ← → руль · A нитро и обгон, отпускай до перегрева · B занос в повороте. На развилке охлади мотор в воде или прыгни и доверни к кольцу.',
-      'Unter die ersten drei! ← → Lenken · A Nitro zum Überholen, rechtzeitig loslassen · B Driften. Kühl den Motor im Wasser oder springe und steuere zum Ring.',
-      'Finish top three. ← → steer · A nitro to pass, release before overheating · B drift on bends. Cool the engine in water or take the ramp and turn toward the ring.'
+      'Войди в тройку. ← → руль · A нитро и обгон, отпускай до перегрева · B занос в повороте. Охлади горячий мотор (60+) в жёлобе для рывка или прыгни к кольцу.',
+      'Unter die ersten drei! ← → Lenken · A Nitro zum Überholen, rechtzeitig loslassen · B Driften. Kühle den heißen Motor (60+) im Wasser für Schub oder spring zum Ring.',
+      'Finish top three. ← → steer · A nitro to pass, release before overheating · B drift on bends. Cool a hot engine (60+) in water for a burst or jump for the ring.'
     ),
   ],
   brawl: [
@@ -34,9 +34,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Красный причал', 'Roter Kai', 'Red docks'),
     line('Мотогонка сбоку', 'Motorrad · Seitenansicht', 'Side view · bikes'),
     line(
-      'Войди в тройку. A нитро, отпусти до перегрева. B прыжок, ↓ пригнись. Над барьером ↑ сальто, ← охлаждение, → рывок или рельс. На рельсе повторяй стрелки.',
-      'In die Top 3. A Nitro, vor Überhitzung loslassen. B Sprung, ↓ ducken. Über der Hürde ↑ Salto, ← kühlen, → Schub oder Schiene. Dort den Pfeilen folgen.',
-      'Finish top three. A nitro, release before overheating. B jump, ↓ duck. Over a barrier ↑ flip, ← cool, → dash or grind. Match the arrows on the rail.'
+      'Войди в тройку. A нитро, отпусти до перегрева. B прыжок, ↓ пригнись. Над барьером ↑ сальто, ← охлаждение, → рывок или рельс. На рельсе повторяй стрелки. На дороге собери все три трюка подряд в любом порядке.',
+      'In die Top 3. A Nitro, vor Überhitzung loslassen. B Sprung, ↓ ducken. Über der Hürde ↑ Salto, ← kühlen, → Schub oder Schiene. Dort den Pfeilen folgen. Auf der Straße alle drei Tricks in beliebiger Reihenfolge landen.',
+      'Finish top three. A nitro, release before overheating. B jump, ↓ duck. Over a barrier ↑ flip, ← cool, → dash or grind. Match the arrows on the rail. On the road, land all three tricks in any order.'
     ),
   ],
   fly: [

@@ -238,6 +238,12 @@ export class Tide {
   private bursting = false
   patrol = new Patrol()
   guards = patrols.map((_, i) => guard(i))
+  tune = -1
+  gold = false
+  takeOff = 0
+  flyingStart = 0
+  straight = 0
+  recharging = false
   stamina = 100
   // A walk to a moving person is temporary. Keep the saved itinerary.
   visiting = -1
@@ -865,9 +871,19 @@ export class Tide {
     this.leap.start(this, dt, !!input.jump && (!this.battle.active || this.battle.speed > 0.1))
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
+    // League parts only affect the city bike, never the spec motors on the grid.
+    this.flyingStart = Math.max(0, this.flyingStart - dt)
+    this.recharging = false
+    this.straight =
+      p.ride && this.tune === 2 && input.z < -0.6 && Math.abs(input.x) < 0.17 && !this.impact && this.speed > 8
+        ? this.straight + dt
+        : 0
     const towline = repair(p, 2) && !p.ride && !this.battle.active && (p.below || Math.abs(p.z) < 14)
     if (this.sprint && !towline && !(this.tea > 0 && !p.ride)) {
-      this.stamina = Math.max(0, this.stamina - dt * this.kit.cost(this) * (c.purr === 1 ? 0.78 : 1))
+      this.stamina = Math.max(
+        0,
+        this.stamina - dt * (this.straight >= 1 ? 0.5 : 1) * this.kit.cost(this) * (c.purr === 1 ? 0.78 : 1)
+      )
       if (this.stamina === 0) this.exhaustion = true
     } else {
       this.stamina = Math.min(100, this.stamina + dt * (13 + c.gear[2] * 2) * this.kit.regen)
@@ -905,10 +921,27 @@ export class Tide {
       } else this.overdrive = this.bank = 0
       const burst = this.overdrive ? 9 : this.kit.launch && this.sprint ? 7 : 0
       const target = throttle >= 0 ? (speed + burst) * throttle : 4.2 * throttle
-      const rate = throttle !== 0 && target * forward >= 0 ? 2.65 : 6.5
+      if (
+        this.tune === 0 &&
+        this.sprint &&
+        throttle > 0.6 &&
+        !this.impact &&
+        Math.abs(forward) < 0.8 &&
+        !this.flyingStart
+      ) {
+        this.flyingStart = 3.5
+        this.takeOff = 0.5
+      }
+      if (!this.sprint || this.impact || throttle <= 0 || this.tune !== 0) this.takeOff = 0
+      const rate = throttle !== 0 && target * forward >= 0 ? (this.takeOff > 0 ? 5.3 : 2.65) : 6.5
+      this.takeOff = Math.max(0, this.takeOff - dt)
       const velocity = this.kit.coast
         ? Math.hypot(this.vx, this.vz) * Math.exp(-dt * 0.24)
         : mix(forward, target, 1 - Math.exp(-dt * rate))
+      if (this.tune === 1 && !this.impact && throttle < -0.32 && forward > 6 && !this.kit.coast) {
+        this.stamina = Math.min(100, this.stamina + Math.max(0, forward - Math.max(6, velocity)) * 1.45)
+        this.recharging = true
+      }
       const turnRate = this.kit.coast ? 3.35 : 2.76 - clamp(Math.abs(velocity) / 16, 0, 1) * 0.86
       p.yaw -= steer * turnRate * dt
       this.lean = mix(this.lean, steer * clamp(velocity / 25, -0.13, 0.37), 1 - Math.exp(-dt * 7))
@@ -923,7 +956,7 @@ export class Tide {
       if (!this.cameraFree && (Math.abs(velocity) > 0.3 || Math.abs(steer) > 0.01))
         p.bearing = turn(a, Math.PI - p.yaw, 1 - Math.exp(-dt * 10))
     } else {
-      this.lean = this.bank = this.overdrive = 0
+      this.lean = this.bank = this.overdrive = this.takeOff = 0
 
       this.vx = mix(this.vx, (input.x * Math.cos(a) - input.z * Math.sin(a)) * scale, k)
       this.vz = mix(this.vz, (input.z * Math.cos(a) + input.x * Math.sin(a)) * scale, k)

@@ -1,9 +1,11 @@
+import type { WetRoad } from './viaduct-mirror'
 import * as T from 'three'
 import type { Kit } from './viaduct-kit'
 import type { Day } from './viaduct-sky'
 
 const vertexShader = `
 uniform float time;
+uniform float flood;
 attribute vec4 dye;
 varying vec4 ink;
 varying vec3 world;
@@ -36,6 +38,36 @@ void main(){
     p.y+=sin(time*1.748)*.43;
   }else if(code==10.){
     p.y+=min(1.,-v.y*.10417)*4.41*sin(time*.773+pivot.z);
+  }else if(code==11.||code==12.){
+    if(code==12.){
+      float a=time*(v.z<0.?-10.62:10.62);
+      float c=cos(a),s=sin(a);
+      p.xy=pivot.xy+mat2(c,s,-s,c)*v.xy;
+    }
+    p.x+=sin(time*.486-10.)*21.;
+    p.y+=1.29*sin(time*.95)+cos(time*.444)*.013*v.x;
+  }else if(code==13.){
+    float swell=time*1.481+pivot.z;
+    p.y+=.23*sin(swell)+v.x*.017*cos(swell)+v.z*.007*sin(swell*.65);
+    p.x-=v.y*.017*cos(swell);
+  }else if(code==14.){
+    float wing=abs(v.x);
+    float phase=time*2.61+v.z*.61+pivot.x*3.47;
+    p.y+=wing*.261*sin(phase)+sin(time*2.61+pivot.x*3.47)*.163;
+    p.z+=sin(time*.74+pivot.z)*1.881;
+    p.x+=.691*sin(time*.89+v.z*.62);
+  }else if(code==15.||code==16.){
+    float angle=time*(code==15.?1.141:-1.44);
+    vec3 shaft=normalize(vec3(.335,0.,code==15.?.942:-.942));
+    vec2 h=vec2(dot(v,shaft),v.y);
+    float c=cos(angle),s=sin(angle);
+    vec2 delta=mat2(c,s,-s,c)*h-h;
+    p+=delta.x*shaft+vec3(0.,delta.y,0.);
+  }else if(code==17.){
+    float phase=time*1.7+pivot.z;
+    p.y+=.439*sin(phase)+.113*v.y*cos(phase);
+    p.x+=.317*cos(phase+v.y*2.);
+    p.z+=1.392*sin(phase*.326);
   }else if(code==9.){
     float angle=time*.163;
     float c=cos(angle),s=sin(angle);
@@ -46,33 +78,46 @@ void main(){
   }
   #endif
   #ifdef MIRROR
-  p.y=-34.-p.y;
+  p.y=flood*2.-p.y;
   #endif
   world=p;
+  #ifdef ROAD_MIRROR
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+  #else
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  #endif
 }`
 const fragmentShader = `
 uniform sampler2D labels;
+#ifdef ROAD_MIRROR
+uniform vec4 grade;
+#endif
 uniform vec3 fog;
 uniform vec4 light;
 uniform float time;
+uniform float flood;
 uniform float far;
+uniform float Rain;
+uniform float thunder;
 varying vec4 ink;
 varying vec3 world;
 varying vec2 tile;
 void main(){
-  if(world.y< -17.){
+  #ifdef ROAD_MIRROR
+    if(dot(grade,vec4(world,1.))<.32)discard;
+  #endif
+  if(world.y<flood){
     #ifndef MIRROR
       discard;
     #endif
   }
   #ifdef MIRROR
-    if(world.y> -17.)discard;
-    vec2 sea=cameraPosition.xz+(world.xz-cameraPosition.xz)*((cameraPosition.y+17.)/(cameraPosition.y-world.y));
+    if(world.y>flood)discard;
+    vec2 sea=cameraPosition.xz+(world.xz-cameraPosition.xz)*((cameraPosition.y-flood)/(cameraPosition.y-world.y));
     float flow=.52*sin(sea.y*7.31+time*2.7+sin(sea.x*2.3+time)*1.12)
               +.32*sin(sea.y*19.113+time*4.141+sea.x*.981)
               +.22*cos(sea.x*3.47+sea.y*31.422-time*2.11);
-    float spread=smoothstep(.0,7.,-17.-world.y);
+    float spread=smoothstep(.0,7.,flood-world.y);
     if(flow<-.67+spread*.286)discard;
     vec2 uv=tile+vec2(.0006,.0023)*flow*spread;
     vec4 a=texture2D(labels,uv);
@@ -81,14 +126,11 @@ void main(){
   #endif
   float d=distance(world,cameraPosition);
   if(a.a<.391||d>far)discard;
-  if(d>far*.787){
-    float grain=fract(52.982*.01*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837)))*100.);
-    if(grain<smoothstep(far*.791,far,d))discard;
-  }
+  float opacity=1.-smoothstep(far*.735,far,d);
   vec3 hue=a.rgb*ink.rgb;
   float mode=ink.a*255.;
   float night=light.x,morn=light.y;
-  vec3 sunset=mix(vec3(1.,.876,1.),vec3(.76,.784,1.),night);
+  vec3 sunset=mix(vec3(1.,.876,1.),vec3(.588,.868,1.065),night);
   sunset=mix(sunset,vec3(.948,.984,1.),morn);
   vec3 color=hue;
   if(mode<.5){
@@ -101,34 +143,77 @@ void main(){
   }else if(mode<3.5){
     color*=1.04+.067*sin(time*6.71+world.y*16.);
   }else if(mode<4.5){
-    color*=mix(.911,1.128,night);
+    color*=mix(vec3(.924,.857,.972),vec3(.976,1.104,1.26),night);
     color+=smoothstep(.42,.91,hue.r+hue.b)*vec3(.062,.04,.074);
   }else if(mode<5.5){
     float rider=sin(world.z*.79+time*16.);
     color*=.677+.47*smoothstep(.0,.68,rider);
+  }else if(mode>8.5){
+    float wav=sin(world.z*.91+world.x*1.32+time*1.34+sin(world.y*.86+world.z*.57+time*.67));
+    float seam=sin(world.y*3.44+world.z*1.613+time*.718+sin(world.z+world.x));
+    color+=vec3(.11,.34,.31)*smoothstep(1.33,1.89,wav+seam);
+    color+=vec3(.0,.137,.214)*(.3+.23*wav);
+  }else if(mode>6.5){
+    float flash=smoothstep(.04,.77,sin(world.z*.21+time*7.84));
+    color=mix(hue*.42,mode<7.5?vec3(1.,.989,.89):vec3(1.,.192,.61),flash);
   }else if(mode<6.5){
     color*=mix(vec3(.497,.578,.743),vec3(.878,.599,.75),night);
   }
+  #ifdef ROAD_MIRROR
+  gl_FragColor=vec4(color,1.-smoothstep(27.,78.,d));
+  return;
+  #endif
+  float distanceFog=smoothstep(29.,far*.73,d);
+  float lower=1.-smoothstep(5.,54.,world.y);
+  float diff=night*lower*distanceFog;
+  color+=vec3(.045,.109,.183)*thunder*(.49+.51*distanceFog);
+  color+=vec3(.007,.124,.23)*Rain*(1.-smoothstep(.0,4.,world.y-flood));
   vec3 rgb=sRGBTransferEOTF(vec4(color,1.)).rgb;
-  float mist=(.48*smoothstep(19.,far*.78,d)+.47*smoothstep(.42*far,far,d));
+  float mist=.407*distanceFog+.37*smoothstep(.42*far,far,d);
+  mist*=.61+.39*lower;
+  mist+=.148*diff;
   if(mode>.5&&mode<4.5)mist*=.776;
-  rgb=mix(rgb,fog,mist);
+  vec3 haze=mix(fog,fog*vec3(.38,1.13,1.36),diff);
+  rgb=mix(rgb,haze,mist);
   #ifdef MIRROR
     rgb=mix(vec3(.033,.014,.078),rgb,clamp(.895-.49*spread+.197*flow,.08,.936));
-    rgb+=vec3(.049,.016,.063)*smoothstep(.41,.961,flow);
+    rgb+=mix(vec3(.049,.016,.063),vec3(.016,.039,.096),night)*smoothstep(.41,.961,flow);
   #endif
-  gl_FragColor=vec4(rgb,1.);
+  gl_FragColor=vec4(rgb,opacity);
   #include <colorspace_fragment>
 }`
-export function district(scene: T.Scene, day: Day, kit: Kit, labels: T.Texture, name: string, mirror = false) {
-  const { geo, select } = kit.finish()
+export function district(
+  scene: T.Scene,
+  day: Day,
+  kit: Kit,
+  labels: T.Texture,
+  name: string,
+  mirror = false,
+  rain?: WetRoad
+) {
+  const { geo, select, range } = kit.finish()
   const mat = new T.ShaderMaterial({
     uniforms: { ...day.uniforms, labels: { value: labels } },
     side: T.DoubleSide,
+    blending: T.CustomBlending,
+    blendSrc: T.SrcAlphaFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
     defines: geo.hasAttribute('pivot') ? { MOVING: 1 } : {},
     vertexShader,
     fragmentShader,
   })
+  if (rain)
+    rain.add(
+      geo,
+      range,
+      new T.ShaderMaterial({
+        side: T.DoubleSide,
+        uniforms: { ...mat.uniforms, grade: rain.plane },
+        defines: { ...mat.defines, ROAD_MIRROR: 1 },
+        vertexShader,
+        fragmentShader,
+      })
+    )
   const mesh = new T.Mesh(geo, mat)
   mesh.frustumCulled = false
   mesh.name = name
@@ -141,6 +226,9 @@ export function district(scene: T.Scene, day: Day, kit: Kit, labels: T.Texture, 
     const material = new T.ShaderMaterial({
       uniforms: mat.uniforms,
       side: T.DoubleSide,
+      blending: T.CustomBlending,
+      blendSrc: T.SrcAlphaFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
       defines: { ...mat.defines, MIRROR: 1 },
       vertexShader,
       fragmentShader,

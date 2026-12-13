@@ -92,6 +92,6 @@ export function distant(plan: Plan) {
   g.box(ink, 0, 0.283, front, 1.976, 0.293, 0.051)
   g.box(paint, 0, p.nose * 0.754, front + 0.059, 1.956, p.nose * 0.479, 0.13)
   tail(g, p)
-  aero(g, p)
+  aero(g, p, true)
   return g.finish()
 }

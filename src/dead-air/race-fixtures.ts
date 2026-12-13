@@ -1,3 +1,4 @@
+import { roadMirrors } from './viaduct-mirror'
 import * as T from 'three'
 import { roadFrame } from './viaduct-course'
 import { centre, forks, grade, lip, target } from './race-switch'
@@ -20,7 +21,7 @@ const amber = 0xffb747,
 export function fixtures(scene: T.Scene, race: Race) {
   const pos: number[] = [],
     col: number[] = [],
-    indices: number[] = [],
+    pages: number[][] = [],
     shine: number[] = [],
     colour = new T.Color(),
     local = new T.Vector3()
@@ -43,6 +44,8 @@ export function fixtures(scene: T.Scene, race: Race) {
   function quad(a: Point, b: Point, c: Point, d: Point, tint: number, gain = 1, glare = 0) {
     const j = pos.length / 3
     for (const v of [a, b, c, d]) vertex(...v, tint, gain, glare)
+    const page = Math.max(0, Math.floor((s + a[2]) / 24))
+    const indices = (pages[page] ??= [])
     indices.push(j, j + 1, j + 2, j, j + 2, j + 3)
   }
   function front(u: number, v: number, z: number, w: number, h: number, paint: number, glare = 0) {
@@ -74,10 +77,52 @@ export function fixtures(scene: T.Scene, race: Race) {
       )
     }
   }
+  // These signs are lit only on the approach. At racing speed the inlaid
+  // pad itself projects to less than one pixel in height at decision range.
+  function beacon(clear: boolean) {
+    const tint = clear ? ice : hot
+    const base = 2.29
+    front(0, base, 0, 2.52, 1.67, clear ? 0x0d3348 : 0x47122c, 3)
+    for (const d of [-1, 1]) {
+      front(d * 1.12, base + 0.09, -0.02, 0.21, 1.49, tint, 3)
+      if (clear) {
+        for (const y of [base + 0.13, base + 0.81]) {
+          quad([d * 0.77, y, -0.04], [0, y + 0.42, -0.04], [0, y + 0.83, -0.04], [d * 0.77, y + 0.41, -0.04], ice, 1, 3)
+        }
+      } else {
+        const a: Point = [d * 0.53, base + 0.175, -0.04],
+          b: Point = [-d * 0.53, base + 1.5, -0.04]
+        quad(
+          [a[0] - 0.219, a[1], a[2]],
+          [a[0] + 0.219, a[1], a[2]],
+          [b[0] + 0.219, b[1], b[2]],
+          [b[0] - 0.219, b[1], b[2]],
+          ivory,
+          1,
+          3
+        )
+      }
+    }
+  }
+  function hazard() {
+    // Centres of cars reaching beyond these scarlet studs can pass. The
+    // inward facing brackets follow the exact .264 normalised threshold.
+    const edge = 6.3 * 0.264
+    for (const d of [-1, 1]) {
+      const x = d * edge
+      for (let j = 0; j < 5; j++) {
+        const a = -1.24 - j * 2.84
+        stripe(x, x - 0.14 * d, a, a - 1.42, 0.046, 0.046, hot, 2)
+      }
+      const cross = (u: number, z: number): Point => [d * u, 0.051, z]
+      quad(cross(0.84, -8.1), cross(1.38, -8.1), cross(-0.84, -11.63), cross(-1.38, -11.63), hot, 1, 2)
+    }
+  }
   for (const gate of race.gates) {
     s = gate.s
     x = 6.3 * gate.x
     if (forks.some((f) => f.entry === s)) continue
+    beacon(gate.type === 'pad')
     if (gate.type === 'pad') {
       stripe(-1.61, 1.61, -4.8, 4.2, 0.039, 0.039, 0x236f88)
       for (const i of [-1, 1]) {
@@ -88,6 +133,7 @@ export function fixtures(scene: T.Scene, race: Race) {
       for (let j = -4; j <= 2; j += 2) arrows(1.34, j, 0.088, ice)
       continue
     }
+    hazard()
     // Rub rails, bolted legs, hazard striping and alternating amber strobes.
     box(0, 0.14, 0, 2.77, 0.98, 0.85, night)
     box(0, 0.18, -0.18, 2.68, 0.9, 0.68, 0x882236)
@@ -117,6 +163,7 @@ export function fixtures(scene: T.Scene, race: Race) {
   for (const f of forks) {
     s = f.entry
     x = 0
+    hazard()
     for (let i = 0; i < 6; i++) {
       const z = 4 * i
       box(0, 0, z, 2.76, 0.76, 3.98, steel)
@@ -181,36 +228,88 @@ export function fixtures(scene: T.Scene, race: Race) {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
   geo.setAttribute('lamp', new T.Float32BufferAttribute(shine, 1))
-  geo.setIndex(indices)
+  const offsets = [0]
+  const all: number[] = []
+  for (const page of pages) {
+    if (page) all.push(...page)
+    offsets.push(all.length)
+  }
+  geo.setIndex(all)
+  function range(a: number, b: number) {
+    const start = offsets[T.MathUtils.clamp(Math.floor(a / 24), 0, pages.length)]
+    const end = offsets[T.MathUtils.clamp(Math.ceil(b / 24), 0, pages.length)]
+    geo.setDrawRange(start, end - start)
+  }
   const time = { value: 0 }
   const material = new T.ShaderMaterial({
     vertexColors: true,
     side: T.DoubleSide,
-    uniforms: { time },
+    blending: T.CustomBlending,
+    blendSrc: T.SrcAlphaFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    uniforms: { time, fog: { value: scene.fog?.color ?? new T.Color(0xe65e97) } },
     vertexShader: `
     attribute float lamp;
     varying vec3 vColour;
     uniform float time;
     varying float depth;
+    varying float beacon;
     void main() {
       vec4 p=modelViewMatrix*vec4(position,1.);
       gl_Position=projectionMatrix*p;
-      float strobe=lamp==0.?1.:lamp==2.?.72+.28*cos(position.z*.76+time*.12):.63+.37*lamp*sin(time*.27);
+      beacon=step(2.5,lamp);
+      float strobe=(lamp==0.||beacon>.5)?1.:lamp==2.?.72+.28*cos(position.z*.76+time*.12):.63+.37*lamp*sin(time*.27);
       vColour=color*strobe;
       depth=-p.z;
     }`,
     fragmentShader: `
       varying vec3 vColour;
       varying float depth;
+    varying float beacon;
+      uniform vec3 fog;
       void main(){
         float fade=smoothstep(83.,245.,depth);
         if(depth>246.)discard;
-        gl_FragColor=vec4(mix(vColour,vec3(.39,.085,.23),fade),1.);
+        float amount=beacon>.5?smoothstep(19.,34.,depth)*(1.-smoothstep(102.,141.,depth)):1.;
+        if(amount<.01)discard;
+        gl_FragColor=vec4(mix(vColour,fog,fade),amount);
         #include <colorspace_fragment>
       }`,
   })
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
+  mesh.renderOrder = 1.1
+  const forward = new T.Vector3()
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    const s = -camera.position.z
+    const front = camera.getWorldDirection(forward).z < 0
+    range(s - (front ? 56 : 283), s + (front ? 283 : 56))
+  }
+  const wet = roadMirrors.get(scene)
+  if (wet)
+    wet.add(
+      geo,
+      range,
+      new T.ShaderMaterial({
+        side: T.DoubleSide,
+        vertexColors: true,
+        uniforms: { grade: wet.plane },
+        vertexShader: `
+    uniform vec4 grade;
+    attribute float lamp;
+    varying vec4 paint;
+    void main(){
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      paint=vec4(sqrt(color),lamp>2.5?-.1:dot(grade,vec4(position,1.)));
+    }`,
+        fragmentShader: `
+    varying vec4 paint;
+    void main(){
+      if(paint.a<.139)discard;
+      gl_FragColor=vec4(paint.rgb,1.);
+    }`,
+      })
+    )
   scene.add(mesh)
   return {
     update(t: number) {

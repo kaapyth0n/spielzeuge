@@ -239,7 +239,7 @@ export function tail(g: Panels, p: Plan) {
           n
         )
       }
-    } else {
+    } else if (id !== 3) {
       g.lens(chrome, x, 0.245, 0.938, 0.352, 0.167, 0.087, 0.046, 0.009)
       g.lens(ink, x, 0.245, 1.024, 0.298, 0.117, 0.006, 0.022, 0.002)
       g.lens([0xff511b, 11], x, 0.243, 1.031, 0.247, 0.043, 0.004, 0.014, 0.001)
@@ -349,7 +349,75 @@ export function prow(g: Panels, p: Plan) {
   crest(g, p, band, front - 0.078, 0.057)
 }
 
+// Cowl fasteners, sealed hinge and manufacturer marks are readable in
+// the bonnet camera. Each surface follows the relevant movable lid.
+function hoodTrim(g: Panels, p: Plan) {
+  const { id, deck, lamp, flash, low } = p
+  if (id > 2) return
+  const screw = (q: V) => {
+    const [x, y, z] = q
+    g.rod(ink, q, [x, y + 0.006, z], 0.021, 8, true)
+    g.rod(chrome, [x, y + 0.006, z], [x, y + 0.01, z], 0.012, 8, true)
+  }
+  for (const s of sides) {
+    if (id === 0) {
+      const cover = (u: number, v: number, h = 0): V => [
+        s * (0.394 + 0.556 * u),
+        0.923 - 0.127 * v + h,
+        -3.386 + 0.441 * v,
+      ]
+      g.grid(metal, 3, 1, (u, v) => cover(0.036 + u * 0.932, 0.887 + v * 0.112, 0.003))
+      g.grid(carbon, 3, 1, (u, v) => cover(0.041 + u * 0.921, 0.906 + v * 0.061, 0.005))
+      g.grid(lamp, 3, 1, (u, v) => cover(0.056 + u * 0.89, 0.906 + v * 0.013, 0.006))
+      g.grid(ink, 1, 3, (u, v) => cover(0.071 + 0.029 * u, v * 0.906, 0.003))
+      g.grid(flash, 1, 3, (u, v) => cover(0.103 + 0.015 * u, v * 0.906, 0.003))
+      if (!low)
+        for (const u of [0.159, 0.878]) {
+          screw(cover(u, 0.779, 0.004))
+          g.grid(steel, 1, 1, (a, b) => cover(u - 0.026 + 0.052 * a, 0.924 + 0.051 * b, 0.008))
+        }
+      const lid = (u: number, v: number, h = 0): V => deck(-3.487 + 0.856 * v, s * u, h)
+      g.grid(carbon, 2, 9, (u, v) => lid(u * 0.062, v, 0.018))
+      g.grid(lamp, 1, 9, (u, v) => lid(0.062 + u * 0.011, v, 0.018))
+      const q = deck(-3.268, 0.963 * s, 0.023)
+      screw(q)
+    } else if (id === 1) {
+      // Embossed elongated star with a double comet trail.
+      const star = (x: number, z: number, h = 0.021) => deck(z, s * x, h)
+      for (const sign of sides) {
+        g.grid(sign > 0 ? porcelain : p.flash, 6, 5, (u, v) =>
+          star(0.019 * u * (1 - v) + 0.146 * v, -3.223 + (1 - v) * (u * 0.184 + 0.058) * sign)
+        )
+        g.grid(steel, 4, 1, (u, v) => star(0.058 + 0.142 * u, -3.042 + 0.011 * v - 0.084 * u))
+      }
+      g.grid(ink, 1, 11, (u, v) => star(0.352 + 0.014 * u + 0.127 * v, -3.442 + 0.921 * v, 0.014))
+      g.grid(lamp, 2, 11, (u, v) => star(0.365 + 0.021 * u + 0.127 * v, -3.442 + 0.921 * v, 0.016))
+      for (const z of [-3.34, -2.945]) screw(star(0.659, z))
+    } else {
+      const cover = (u: number, v: number, h = 0): V => {
+        const w = 0.379
+        return [
+          s * w * (1 - 0.109 * v) * u,
+          mix(p.topY(-3.198) + 0.114, p.topY(p.wind) - 0.026, v) + h,
+          -3.198 + v * (p.wind + 3.198),
+        ]
+      }
+      g.grid(steel, 4, 2, (u, v) => cover(0.083 + 0.776 * u, 0.09 + 0.48 * v, 0.003))
+      g.grid(ink, 4, 2, (u, v) => cover(0.107 + 0.73 * u, 0.118 + 0.427 * v, 0.006))
+      for (let j = 0; j < 4; j++) {
+        g.grid(j === 3 ? p.dark : metal, 4, 1, (u, v) =>
+          cover(0.124 + 0.699 * u, 0.136 + 0.093 * j + 0.059 * v, 0.009 + 0.011 * (1 - v))
+        )
+        g.grid(j === 0 ? flash : chrome, 4, 1, (u, v) => cover(0.124 + 0.699 * u, 0.136 + 0.093 * j + 0.009 * v, 0.021))
+      }
+      g.grid(porcelain, 1, 3, (u, v) => cover(0.918 + 0.036 * u, v * 0.711, 0.005))
+      if (!low) screw(cover(0.887, 0.621, 0.009))
+    }
+  }
+}
+
 export function bonnet(g: Panels, p: Plan) {
+  hoodTrim(g, p)
   const { id, paint, deck, wind, edge } = p
   const z1 = wind + 0.02
   const straights = id === 2 || id === 4

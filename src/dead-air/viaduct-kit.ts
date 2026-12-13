@@ -86,16 +86,27 @@ export class Kit {
       blue = Math.min(255, (rgb & 255) * gain)
     // Tile zero has four smaller portrait slots in its corners. Plain
     // colours sample a single point in the white gutter between them.
+    const crop = tile === 14 ? 0 : tile >= 20 ? tile - 19 : -1
     const extra = tile >= 16,
       solid = tile === 0
-    const tx = solid ? 8192 : extra ? (tile % 2) * 8704 : (tile % 4) * 16384
-    const ty = solid ? 57344 : extra ? 49152 + (tile < 18 ? 8704 : 0) : (3 - (tile >> 2)) * 16384
-    const span = solid ? 0 : extra ? 7679 : 16383,
+    const tx = crop >= 0 ? 32768 + (crop % 4) * 4096 : solid ? 8192 : extra ? (tile % 2) * 8704 : (tile % 4) * 16384
+    const ty =
+      crop >= 0
+        ? crop < 4
+          ? 8192
+          : 0
+        : solid
+        ? 57344
+        : extra
+        ? 49152 + (tile < 18 ? 8704 : 0)
+        : (3 - (tile >> 2)) * 16384
+    const span = crop >= 0 ? 4095 : solid ? 0 : extra ? 7679 : 16383,
+      tall = crop >= 0 ? 8191 : span,
       edge = solid ? 0 : 90
     const x0 = tx + edge,
-      y0 = ty + edge + (span - edge * 2) * band,
+      y0 = ty + edge + (tall - edge * 2) * band,
       x1 = tx + span - edge,
-      y1 = ty + edge + (span - edge * 2) * cut
+      y1 = ty + edge + (tall - edge * 2) * cut
     for (const v of [a, b, c, d]) {
       const p = this.point.set(...v).applyMatrix4(this.transform)
       this.pos.push(p.x, p.y, p.z)
@@ -196,6 +207,10 @@ export class Kit {
     const at = (s: number) => offset[T.MathUtils.clamp(Math.floor(s / interval) + leading, 0, offset.length - 1)]
     return {
       geo,
+      range(start: number, end: number) {
+        const first = at(start)
+        geo.setDrawRange(first, at(end + interval) - first)
+      },
       select(s: number, far: number, reverse = false) {
         const first = at(s - (reverse ? far + 82 : 78))
         geo.setDrawRange(first, at(s + (reverse ? 78 : far + 82)) - first)

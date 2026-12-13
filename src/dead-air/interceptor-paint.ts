@@ -1,10 +1,11 @@
+import { reflections, weather } from './interceptor-weather'
 import { DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils, Vector4, type Vector2 } from 'three'
 
 // One physical body, one pass. Lighting is evaluated per pixel to keep
 // highlights moving across the shoulder, roof and wheel as the view rotates.
 // The reflected skyline is analytic, so a second scene/cube render isn't
 // required for any of the split-screen cameras.
-export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshield = false) {
+export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshield = false, environment = weather()) {
   const mat = new ShaderMaterial({
     side: DoubleSide,
     lights: true,
@@ -13,6 +14,7 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
     defines: low ? { COMPACT: 1 } : {},
     uniforms: {
       ...UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]),
+      ...environment,
       drive: { value: drive },
       engine: { value: engine },
       transmission: { value: windshield ? 0.47 : 0 },
@@ -23,7 +25,7 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
     attribute vec4 enamel;
     varying vec4 pigment;
     varying vec3 local, eye, normalView;
-    uniform vec4 drive;
+    uniform vec4 drive,rig;
     void main(){
       local=position;
       pigment=enamel;
@@ -33,6 +35,25 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
         p=instanceMatrix*p;
         n=mat3(instanceMatrix)*n;
       #else
+        // A weighted turn at the neck and wrists. The driver leans
+        // in advance of the chassis, following the front wheel input.
+        if(enamel.a>15.5){
+          vec3 q=p.xyz-rig.xyz;
+          bool helmet=enamel.a<31.5;
+          pigment.a-=helmet?16.:32.;
+          float a=rig.w*(helmet?.28:-.44*smoothstep(.15,.37,-q.z));
+          mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+          if(helmet){
+            q.xz=turn*q.xz;
+            q.x+=rig.w*.016;
+            q.z-=drive.z*.037;
+            n.xz=turn*n.xz;
+          }else{
+            q.xy=turn*(q.xy+vec2(0.,.108))-vec2(0.,.108);
+            n.xy=turn*n.xy;
+          }
+          p.xyz=q+rig.xyz;
+        }
         // Retractable lift and rake above the fixed spoiler pedestals.
         float wing=smoothstep(.954,1.114,p.y)*smoothstep(.15,.487,p.z);
         p.y+=wing*(.022*drive.y+(.068+.17*(p.z-.66))*drive.z);
@@ -59,31 +80,7 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
      struct HemisphereLight {vec3 direction;vec3 skyColor;vec3 groundColor;};
      uniform HemisphereLight hemisphereLights[NUM_HEMI_LIGHTS];
     #endif
-    vec3 mirrored(vec3 ray){
-      float y=ray.y;
-      float warm=.48-.42*ray.x;
-      vec3 sky=mix(vec3(.048,.22,.52),vec3(.69,.09,.26),warm);
-      sky=mix(sky,vec3(.12,.06,.37),smoothstep(.05,.81,y));
-      sky+=vec3(.96,.41,.19)*(1.-smoothstep(.021,.34,abs(y-.15)));
-      float east=ray.x*2.7+ray.z*3.1;
-      float phase=east+drive.x*.06;
-      // Dark towers cut the luminous sky at the horizon. Narrow fixtures
-      // run overhead and paint moving ribbons of light on the windscreen.
-      #ifndef COMPACT
-        float bin=floor(phase*3.3);
-        float h=fract(bin*.45+bin*bin*.031);
-        vec3 city=vec3(.021,.012,.057);
-        city+=step(.88,fract(phase*16.5))*vec3(.43,.066,.23);
-        sky=mix(city,sky,smoothstep(.15*h,.03+.15*h,y));
-        float bar=abs(fract(phase*.44+ray.y*.24)-.5);
-        sky+=mix(vec3(.89,.069,.29),vec3(.31,.77,1.),smoothstep(-.4,.4,ray.x))*
-          smoothstep(.44,.49,bar)*smoothstep(.07,.17,y)*.52;
-      #endif
-      vec3 pavement=vec3(.017,.011,.061);
-      float stripe=abs(y+.16+.036*ray.z);
-      pavement+=mix(vec3(.4,.014,.089),vec3(.017,.29,.48),warm)*(1.-smoothstep(.008,.045,stripe));
-      return mix(pavement,sky,smoothstep(-.1,.07,y));
-    }
+${reflections}
     void main(){
       float mode=floor(pigment.a+.5);
       vec3 albedo=pigment.rgb;
@@ -129,7 +126,9 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
         float up=clamp(N.y*.62+.48,0.,1.);
         vec3 toner=mix(vec3(.54,.36,.83),vec3(1.09,1.,1.03),up);
         float clear=windowPane?.34:bright?.51:paint?.082:carbon?.046:mode==0.?.006:.026;
-        vec3 env=mirrored(R);
+        vec3 ray=inverseTransformDirection(r,modelViewMatrix);
+        vec3 objectN=inverseTransformDirection(n,modelViewMatrix);
+        vec3 env=mirrored(ray,R);
         if(carbon){
          #ifndef COMPACT
            vec2 weave=(local.xz+local.yy)*69.;
@@ -137,11 +136,24 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
          #endif
         }
         col=albedo*diff*toner*(paint?.86:windowPane?.52:.94);
-        if(paint)col+=env*albedo*(.371+.21*up);
-        col+=env*(clear+graze*(mode==0.?.055:.32));
+        if(paint)col+=env*albedo*(.487+.31*up);
+        float wet=district.y;
+        clear+=(paint?.061:windowPane?.245:bright?.18:carbon?.037:.004)*(.92+wet);
+        if(mode>0.)col+=spill(objectN,ray)*(paint?.58:windowPane?.89:.39);
+        col+=vec3(.39,.61,1.)*motion.w*smoothstep(.21,.98,up)*.18;
+        #ifndef COMPACT
+          #ifndef USE_INSTANCING
+            if(wet>.01&&(windowPane||paint)&&length(eye)<8.6){
+              float water=beads(objectN)*wet*(1.-smoothstep(4.6,8.6,length(eye)));
+              col+=water*(vec3(.31,.65,1.)*.14+env*.24);
+            }
+          #endif
+        #endif
+        col+=env*(clear+graze*(mode==0.?.055:.36));
         col+=spec*(bright?.79:paint?.42:windowPane?.39:carbon?.053:mode==0.?.012:.073);
         if(mode>0.)col+=graze*vec3(.12,.12,.19);
-        if(windowPane)col+=vec3(.029,.012,.11)*up;
+        if(windowPane)col+=vec3(.018,.012,.084)*up;
+        if(carbon)col*=.65;
         #ifndef USE_INSTANCING
           float rear=smoothstep(.02,.74,local.z);
           float quarter=smoothstep(.58,.93,abs(local.x));
@@ -156,7 +168,9 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
             col*=1.-.38*quarter*smoothstep(-.21,-.019,ridge)*(1.-smoothstep(-.033,.0,ridge));
           }
         #else
-          col*=.78;
+          float ratio=length(local.yz);
+          float blur=smoothstep(.23,.82,motion.y)*smoothstep(.082,.124,ratio)*(1.-smoothstep(.224,.276,ratio));
+          col=mix(col,vec3(.086,.08,.134)+env*.068,blur*.69)*.78;
         #endif
         if(!windowPane&&mode>0.){
           col+=max(0.,.5-local.y)*max(0.,local.z)*drive.y*vec3(.026,.29,.62);

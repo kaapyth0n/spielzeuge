@@ -25,6 +25,7 @@ function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], riva
 // A restored tab, a preview and an online view must all read the same race.
 // Loading WebGL, losing a context or discarding a preview never blocks a tick.
 export class Feed {
+  driving = 0
   lap = new Timelapse()
   private sound = new MotorMix()
   private pilot?: Driver
@@ -87,7 +88,7 @@ export class Feed {
             this.stage = Feed.view(race, preview)
             if (!this.stage) this.failed = true
           }
-          ok = this.stage?.draw(c, cameras, cd, rival, reel?.shot) ?? false
+          ok = this.stage?.draw(c, cameras, cd, rival, reel?.shot, reel || preview ? undefined : this.driving) ?? false
         } catch {
           this.failed = true
         }

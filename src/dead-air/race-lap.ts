@@ -29,7 +29,7 @@ function restore(): Tape | undefined {
     const tape = JSON.parse(localStorage.getItem(personal) || 'null')
     if (
       !tape ||
-      !Number.isInteger(tape.time) ||
+      !Number.isFinite(tape.time) ||
       tape.time < 1200 ||
       tape.time > 5400 ||
       !Array.isArray(tape.frames) ||
@@ -75,6 +75,10 @@ export class Timelapse {
     if (!this.active) return
     const { t, cars, finish } = race
     const p = cars[0]
+    if (p.arrived !== undefined && t > Math.ceil(p.arrived)) {
+      this.rival = undefined
+      return
+    }
     const end = p.s >= finish
     if (t % interval === 0 || end) this.take.push(frame(p))
     if (this.best && t < this.best.time) {
@@ -95,9 +99,13 @@ export class Timelapse {
         pitch: at(f, g, part, 4) * 0.001,
         delta: (t - cross) / 60,
       }
+    } else if (this.best && !end) {
+      const f = this.best.frames.at(-1)!
+      this.rival = { s: finish, x: f[1] / 1000, vx: 0, flight: 0, pitch: 0, delta: (t - this.best.time) / 60 }
     } else this.rival = undefined
-    if (end && (!this.best || t < this.best.time)) {
-      this.best = { time: t, frames: this.take }
+    const crossed = p.arrived ?? t
+    if (end && (!this.best || crossed < this.best.time)) {
+      this.best = { time: crossed, frames: this.take.slice() }
       this.record = true
       try {
         localStorage.setItem(personal, JSON.stringify(this.best))

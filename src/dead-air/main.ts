@@ -8,6 +8,23 @@ import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-mono/cyrillic-600.css'
 import '@fontsource-variable/manrope'
 import './style.css'
+import { Midnight, courses } from './race-cup'
+import {
+  finishTrick,
+  cupView,
+  leagueName,
+  answer,
+  fitName,
+  fitHelp,
+  cupRound,
+  flagLabel,
+  finalTimes,
+} from './race-meet'
+import { fitBike } from './world'
+const midnight = new Midnight()
+let inCup = false,
+  fromGarage = false
+fitBike(midnight.tune, midnight.wins > 0)
 import { NightBooth, album } from './sleeve-booth'
 import { listens } from './sleeve-locations'
 import { nights } from './sleeve-stories'
@@ -35,6 +52,7 @@ import { A, B, R, type Game, type Mode, type Result, type Setup } from './engine
 import { bindControls, clearKeys, releaseMenu, keys } from './controls'
 import { streets } from './streets'
 import { races, type Race } from './races'
+import { loadRoster } from './race-photo'
 import { Feed } from './race-feed'
 import { Cassette } from './race-vhs'
 import { FilmRoom } from './ring-player'
@@ -73,6 +91,7 @@ import { MenuPad } from './menu-pad'
 import { studioPanel } from './studio-player'
 
 type Screen =
+  | 'cup'
   | 'carriage'
   | 'crate'
   | 'world'
@@ -100,6 +119,16 @@ let onlineError: Text | undefined,
 const wire = new Wire()
 const stage = $('#stage')
 const feed = new Feed()
+const driveCam = () =>
+  [
+    t('Погоня', 'Verfolgung', 'Chase'),
+    t('Низкая камера', 'Tiefe Kamera', 'Low chase'),
+    t('Из салона', 'Cockpit', 'Cockpit'),
+    t('С капота', 'Motorhaube', 'Hood'),
+  ][feed.driving]
+try {
+  feed.driving = (Number(localStorage.getItem('dead-air.cockpit')) | 0) & 3
+} catch {}
 const film = new Cassette()
 const still = new LastFrame()
 const bout = new FilmRoom(() => render())
@@ -198,7 +227,7 @@ const hint = (str: string) => `<p class="hint">${str}</p>`
 const track = () => tracks[selected]
 const inGame = () => screen === 'play' && !paused
 const online = () => session === 'net' && !!wire.room
-const help = () => hint(subtitle())
+const help = () => hint(subtitle() + (pvp() && !team() ? ' ' + finishTrick() : ''))
 const rankName = () => t('Ур.', 'Stufe', 'Lv.') + ' ' + two(rank())
 const runAt = () => chapters[tape.chapter]
 const count = () => (session === 'story' || session === 'field' ? 1 : online() ? wire.room!.count : players)
@@ -556,6 +585,11 @@ function card(button: string, n: number) {
         }</div>`
       : ''
   }${button}
+  ${
+    screen === 'arcade' && n === 1 && courses.some((m) => m === selected)
+      ? btn('midnight', '◆ ' + leagueName() + '　' + midnight.round + '/3', 'cup-switch')
+      : ''
+  }
   </article>`
 }
 function join() {
@@ -701,7 +735,7 @@ function report() {
       : ''
   const personal = race.mode === 'drive' && feed.lap.active
   return `<div class="stopwatch">
-    <strong>${grade}　${result}　${stamp(race.t)}</strong>
+    <strong>${grade}　${result}　${stamp(driver.arrived ?? race.deadline ?? race.t)}</strong>
     ${
       race.mode === 'drive' && session === 'field' && score.won
         ? `<span>${t(
@@ -754,12 +788,15 @@ function report() {
 function results() {
   if (bout.active) return bout.markup()
   if (film.active) return film.markup()
+  const race = lastRace && !lastRace.relay ? lastRace : undefined
   const win = score.won
   const best = Math.max(...score.scores)
   return still.markup(`<section class="panel middle result">
     ${kicker(track()[0][lang])}
     <h1 data-voice>${
-      score.champion !== undefined && score.scores.length > 1
+      race
+        ? flagLabel(race)
+        : score.champion !== undefined && score.scores.length > 1
         ? t(
             'Победа P' + (1 + score.champion),
             'P' + (1 + score.champion) + ' gewinnt',
@@ -769,7 +806,8 @@ function results() {
         ? t('Победа', 'Gewonnen', 'Victory')
         : t('Сбой сигнала', 'Signalverlust', 'Signal lost')
     }</h1>
-    ${report()}
+    ${report()}${race ? finalTimes(race) : ''}
+    ${inCup ? cupRound(midnight) : ''}
     ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
     ${
       selected === 'surge' && win && !online()
@@ -791,7 +829,15 @@ function results() {
       .map(
         (n, i) =>
           `<div class="score ${
-            (score.champion === undefined ? n === best : score.champion === i) ? 'high' : ''
+            (
+              race
+                ? race.cars[i].place === 1 && race.cars[i].arrived !== undefined
+                : score.champion === undefined
+                ? n === best
+                : score.champion === i
+            )
+              ? 'high'
+              : ''
           }"><span>P${i + 1} ${online() && wire.room!.slot === i ? '◀' : ''}</span>${
             score.highlights?.[i] ? `<small>${score.highlights[i][lang]}</small>` : ''
           }<b>${n}</b></div>`
@@ -799,7 +845,9 @@ function results() {
       .join('')}
     ${hint('+' + bonus + ' XP　 /　 +' + Math.round(bonus * 0.75) + ' ₡')}
     ${
-      session === 'field'
+      inCup
+        ? pla('nextcup', leagueName() + '　›')
+        : session === 'field'
         ? pla('world', t('В город', 'Zur Stadt', 'Back to town')) +
           (!win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : '')
         : session === 'story'
@@ -821,6 +869,7 @@ function results() {
   </section>`)
 }
 const views: Record<Screen, () => string> = {
+  cup: () => cupView(midnight),
   crate: album,
   carriage: () => lounge.markup(),
   world: portMarkup,
@@ -848,6 +897,18 @@ function make(mode: Mode, setup: Setup) {
 function bar() {
   chrome(screen, screen === 'carriage' && lounge.quiet ? 'off' : scene(), online(), paused)
   if (screen === 'home') frequency.tools()
+  if (screen === 'play' && selected === 'drive') {
+    const title = t('Камера', 'Kamera', 'Camera') + ' · V / RB · ' + driveCam()
+    $('#bar .utilities').insertAdjacentHTML(
+      'beforebegin',
+      btn(
+        'drivercam',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="21" height="21" aria-hidden="true"><path d="M3 7h5l2-3h5l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>',
+        'tool',
+        `title="${title}" aria-label="${title}"`
+      )
+    )
+  }
 }
 function render(reset = false) {
   const offset = reset ? 0 : stage.scrollTop
@@ -897,7 +958,15 @@ function launchNight(i: number, mix = false) {
   lounge.open(i, meetStatus(), mix)
   go('carriage')
 }
+function openCup(garage = false) {
+  fromGarage = garage
+  inCup = true
+  session = 'local'
+  players = 1
+  go('cup')
+}
 function depart(exit: Exit, i = 0) {
+  if (exit === 'midnight') return openCup(true)
   if (exit === 'lost') {
     clue()
     return go('quest')
@@ -930,6 +999,7 @@ function depart(exit: Exit, i = 0) {
 }
 function go(next: Screen, words = '') {
   hideStereo()
+  if (inCup && !['cup', 'play', 'result'].includes(next)) inCup = fromGarage = false
   if (screen === 'home' && next !== 'home') frequency.close()
   if (next !== 'result') still.clear()
   if (next !== 'result' && next !== 'play') bout.unload()
@@ -948,19 +1018,22 @@ function go(next: Screen, words = '') {
 }
 function launch(seed = Math.floor(Math.random() * 1e8)) {
   const story = session === 'story' || session === 'field'
-  const personal = session === 'local' && count() === 1 && selected === 'drive' && clubTrack
+  const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && clubTrack
   if (personal) seed = club
   game?.dispose?.()
   const config = {
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
-    hero: story ? tape.hero : session === 'local' && isRing() ? fighter : 0,
+    league: inCup,
+    pick: inCup ? midnight.pick : undefined,
+    hero: story || inCup ? tape.hero : session === 'local' && isRing() ? fighter : 0,
     view: wire.room?.slot,
     team: team(),
     seed,
     fx,
   }
+  if (['drive', 'side', 'top'].includes(selected)) loadRoster()
   game = make(selected, config)
   bout.unload()
   if (isRing()) bout.load(game, selected === 'duel', config)
@@ -975,6 +1048,10 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
 }
 function finish(result: Result) {
   lastRace = game && 'race' in game ? (game.race as Race) : undefined
+  if (inCup && lastRace && midnight.finish(lastRace)) {
+    result.transmission = answer(midnight)
+    fitBike(midnight.tune, midnight.wins > 0)
+  }
   if (session === 'field' && result.won) fieldWin()
   if (result.lifted && result.won && selected === 'brawl') rememberHand()
   if (bout.tape && isRing() && !result.won) {
@@ -1067,6 +1144,9 @@ function paint() {
     ctx.save()
     ctx.scale(2, 2)
     feed.draw(ctx, game, lang, countdown, inGame() ? sound.output : undefined)
+    still.capture(game, selected, ctx.canvas)
+    const camera = $('[data-action=drivercam]')
+    if (camera) camera.hidden = ctx.canvas.dataset.layer !== 'webgl'
     ctx.restore()
     return
   }
@@ -1235,6 +1315,16 @@ function back() {
     pause()
     return
   }
+  if (inCup) {
+    if (screen !== 'cup') return go('cup')
+    inCup = false
+    if (fromGarage) {
+      session = 'field'
+      fromGarage = false
+      return go('world')
+    }
+    return go('arcade')
+  }
   if (screen === 'room' || (screen === 'play' && online()) || (screen === 'result' && online())) {
     wire.close()
     joining = false
@@ -1275,6 +1365,31 @@ function action(el: HTMLElement) {
   if (stereo && !['lang', 'mute', 'full', 'radio', 'stop'].includes(act)) hideStereo()
   if (act !== 'mute') activate()
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
+  if (screen === 'arcade' && act === 'midnight') return openCup()
+  if (inCup && screen === 'result' && act === 'nextcup') return go('cup')
+  if (screen === 'cup') {
+    if (act === 'rival' || act === 'asphalt') {
+      midnight.choose(act === 'asphalt' ? i : midnight.course, act === 'rival' ? i : midnight.pick)
+      render()
+      say(act === 'rival' ? $('[data-reception]').innerText : tracks[midnight.mode][0][lang])
+      return
+    }
+    if (act === 'equipcup') {
+      midnight.fit(i - 1)
+      fitBike(midnight.tune, midnight.wins > 0)
+      render()
+      say(fitName(midnight.tune) + '. ' + fitHelp(midnight.tune))
+      return
+    }
+    if (act === 'newcup' && midnight.end) {
+      midnight.newRun()
+      return go('cup')
+    }
+    if (act === 'gridgo' && !midnight.end) {
+      selected = midnight.mode
+      return launch(midnight.seed)
+    }
+  }
   if (screen === 'home' && frequency.action(act, i, render)) return
   if (film.active && film.action(act)) return
   if (screen === 'result' && act === 'reviewbout') {
@@ -1295,6 +1410,16 @@ function action(el: HTMLElement) {
     if (['mute', 'radio'].includes(act)) lounge.suspend()
   }
   switch (act) {
+    case 'drivercam':
+      if (screen === 'play' && selected === 'drive') {
+        feed.driving = (feed.driving + 1) % 4
+        try {
+          localStorage.setItem('dead-air.cockpit', String(feed.driving))
+        } catch {}
+        bar()
+        say(driveCam())
+      }
+      return
     case 'back':
     case 'exit':
       back()
@@ -1675,6 +1800,22 @@ window.addEventListener('keydown', (e) => {
   ) {
     e.preventDefault()
     return $('[data-action=radio]')?.click()
+  }
+  if (
+    screen === 'play' &&
+    selected === 'drive' &&
+    e.code === 'KeyV' &&
+    !e.repeat &&
+    !e.altKey &&
+    !e.ctrlKey &&
+    !e.metaKey
+  ) {
+    const camera = $('[data-action=drivercam]')
+    if (camera && !camera.hidden) {
+      e.preventDefault()
+      camera.click()
+    }
+    return
   }
   if (bout.active) bout.key(e)
   if (e.code === 'Escape') back()

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { rng } from './engine'
 import type { Race } from './races'
-import { blueTube, heading, tintTube } from './viaduct-course'
+import { blueTube, heading, tintTube, rainfall } from './viaduct-course'
 
 export type Day = ReturnType<typeof daylight>
 export function daylight(race: Race, low: boolean) {
@@ -10,24 +10,35 @@ export function daylight(race: Race, low: boolean) {
     fog = { value: new T.Color() },
     time = { value: 0 },
     far = { value: low ? 268 : 392 },
-    station = { value: 0 }
-  const colors = [new T.Color(0xe65e97), new T.Color(0x513b94), new T.Color(0xed8463)]
+    station = { value: 0 },
+    Rain = { value: 0 },
+    flood = { value: -17 },
+    thunder = { value: 0 },
+    beam = { value: new T.Vector4(0, 512, 0, 512) }
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const colors = [new T.Color(0xcb4a87), new T.Color(0x2d4d9b), new T.Color(0xe27764)]
   const { smoothstep: s, lerp } = T.MathUtils
   // Each covered leg is a cut in time from sunset to midnight, then dawn.
   const west = Math.atan(heading(race, 25)) - 0.04
   const east = Math.atan(heading(race, race.finish - 189)) + 0.096
   const midnight = 0.037
   return {
-    uniforms: { sun, light, fog, time, far, station },
+    uniforms: { sun, light, fog, time, far, station, Rain, flood, thunder, beam },
     update(pos: number, ticks: number) {
       const dark = s(pos, 967, 1117)
       const dawn = s(pos, 2461, 2593)
       const bearing = lerp(lerp(west, midnight, dark), east, dawn)
-      sun.value.set(Math.sin(bearing), 0.187 + 0.024 * dark - 0.018 * dawn, -Math.cos(bearing)).normalize()
+      sun.value.set(Math.sin(bearing), 0.147 + 0.056 * dark - 0.045 * dawn, -Math.cos(bearing)).normalize()
       light.value.set(dark * (1 - dawn), dawn, tintTube(pos), blueTube(pos))
       fog.value.copy(colors[0]).lerp(colors[1], dark).lerp(colors[2], dawn)
       time.value = ticks / 60
       station.value = pos
+      Rain.value = rainfall(pos)
+      // Water is high at the freight docks. Even at high tide the shallowest
+      // part of the eastern causeway stays just clear of breaking waves.
+      flood.value = -17 + light.value.x * 10.32
+      const pulse = s((time.value + 1.36) % 8.71, 0, 0.24) * (1 - s((time.value + 1.36) % 8.71, 0.24, 1.21))
+      thunder.value = reduced ? 0 : Rain.value * pulse
     },
   }
 }
@@ -52,9 +63,7 @@ function coast(low: boolean) {
     const count = 82 + ridge * 37
     const heights = Array.from({ length: count }, (_, i) => {
       const a = (i / count) * Math.PI * 2
-      return (
-        19 + Math.sin(a * 7 + ridge * 3) ** 2 * 26 + Math.sin(a * 14.23 + 0.6) ** 4 * 17 + rand() * 35 - ridge * 8
-      )
+      return 19 + Math.sin(a * 7 + ridge * 3) ** 2 * 26 + Math.sin(a * 14.23 + 0.6) ** 4 * 17 + rand() * 35 - ridge * 8
     })
     for (let i = 0; i < count; i++) {
       const left = (w * i) / count,
@@ -64,12 +73,11 @@ function coast(low: boolean) {
       const tint = ['#aa4266', '#5b305f', '#2a174c'][ridge]
       path(tint, left - 1, h, left - 1, a, right + 1, b, right + 1, h)
       if (b < a) path(['#d5586a', '#853664', '#502257'][ridge], left, a, right, b, right - rand() * 54, h)
-      if (i % 3 === 0)
-        path(['#742665', '#35164e', '#1a1547'][ridge], right, b, right + rand() * 38, h, right - 14, h)
+      if (i % 3 === 0) path(['#742665', '#35164e', '#1a1547'][ridge], right, b, right + rand() * 38, h, right - 14, h)
     }
   }
   // The abandoned lower floors are lost beneath the waterline.
-  for (let x = 0; x < w;) {
+  for (let x = 0; x < w; ) {
     const width = 6 + rand() * 32
     const tall = rand() > 0.931
     const height = 8 + rand() * 32 + (tall ? rand() * 61 : 0)
@@ -105,6 +113,9 @@ uniform sampler2D hills;
 uniform vec3 sun;
 uniform vec4 light;
 uniform float time;
+uniform float Rain;
+uniform float flood;
+uniform float thunder;
 float hash(vec2 p){
   vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
   p3+=dot(p3,p3.yzx+33.33);
@@ -123,39 +134,43 @@ void main(){
   float flow=0.;
   vec2 sea=vec2(0.);
   if(water){
-    sea=cameraPosition.xz+dir.xz*((cameraPosition.y+17.)/max(-dir.y,.002));
+    sea=cameraPosition.xz+dir.xz*((cameraPosition.y-flood)/max(-dir.y,.002));
     flow=noise(sea*vec2(.31,2.1)+time*vec2(.3,1.2));
     dir.y=abs(dir.y);
     dir.x+=.014*(flow-.5);
-    dir.y+=.087*(flow-.5)*smoothstep(.0,.034,dir.y);
+    dir.y+=(.087+.049*Rain)*(flow-.5)*smoothstep(.0,.034,dir.y);
   }
   float h=max(.0,dir.y);
   float d=distance(sun,dir);
-  vec3 high=mix(vec3(.146,.044,.369),vec3(.055,.056,.241),night);
-  high=mix(high,vec3(.087,.245,.509),morn);
-  vec3 mid=mix(vec3(.753,.109,.533),vec3(.334,.112,.583),night);
-  mid=mix(mid,vec3(.825,.237,.56),morn);
-  vec3 low=mix(vec3(1.,.492,.318),vec3(.99,.165,.526),night);
+  vec3 high=mix(vec3(.146,.044,.369),vec3(.014,.028,.147),night);
+  high=mix(high,vec3(.143,.379,.648),morn);
+  vec3 mid=mix(vec3(.753,.109,.533),vec3(.073,.123,.347),night);
+  mid=mix(mid,vec3(.724,.273,.609),morn);
+  vec3 low=mix(vec3(1.,.492,.318),vec3(.124,.512,.809),night);
   low=mix(low,vec3(1.,.686,.326),morn);
   vec3 sky=mix(low,mid,smoothstep(.044,.27,h));
   sky=mix(sky,high,smoothstep(.143,.418,h));
   sky=mix(sky,vec3(.032,.016,.132),smoothstep(.43,.92,h)*.79);
   float glow=exp(-d*5.4);
-  sky+=mix(vec3(.49,.24,.055),vec3(.132,.12,.43),night)*glow;
+  sky+=mix(vec3(.54,.257,.069),vec3(.293,.559,.686),night)*glow;
   // Long bands of vapour lit from underneath.
-  vec2 q=vec2(az*3.47+time*.019,h*38.+time*.017);
+  vec2 q=vec2(az*3.47+time*(.019+.061*night),h*38.+time*.017);
   float n=noise(q)*.592+noise(q*1.94+time*.011)*.286+noise(q*4.11)*.122;
   float cover=smoothstep(.498,.659,n)*smoothstep(.008,.113,h);
   vec3 cirrus=mix(vec3(1.,.527,.414),vec3(.392,.183,.501),night);
   cirrus=mix(cirrus,vec3(.29,.094,.395),smoothstep(.588,.718,n));
-  sky=mix(sky,cirrus,cover*(.256+.1*morn));
+  float cloudRim=smoothstep(.415,.599,n)*(1.-smoothstep(.555,.637,n));
+  sky+=mix(vec3(.288,.194,.04),vec3(.054,.271,.42),night)*cloudRim*smoothstep(.04,.163,h);
+  sky=mix(sky,cirrus,cover*(.448+.12*morn));
+  float dawnRay=exp(-abs(dir.y-sun.y)*243.)*glow;
+  sky+=vec3(.64,.36,.15)*dawnRay*(1.-night);
   vec2 cell=vec2(az,h)*91.;
   float star=hash(floor(cell));
   float point=length(fract(cell)-.5);
   sky+=smoothstep(.148,.438,h)*step(.97,star)*(1.-smoothstep(.013,.109,point))*(.48+.38*night);
   // A cut vinyl sun. The bands grow thinner at the crown rather than
   // aliasing into a solid disk on the smaller split-screen viewports.
-  float radius=mix(.162,.143,night);
+  float radius=mix(.169,.146,night);
   float slice=(dir.y-sun.y)/radius;
   float phase=fract((slice+1.)*6.96);
   float gap=clamp(.211-slice*.563,0.,.78);
@@ -164,10 +179,41 @@ void main(){
   orb=mix(orb,vec3(1.,1.,.732),smoothstep(-.031,.821,slice));
   orb=mix(orb,mix(vec3(.96,.078,.396),vec3(1.,.751,.986),smoothstep(-.769,.966,slice)),night);
   float face=1.-smoothstep(radius-.00083,radius+.00091,d);
-  sky=mix(sky,mix(sky*.66,orb,strip),face);
+  vec3 disc=mix(sky*.66,orb,strip);
+  if(night>.001){
+    // Full moon, maria, bounced blue light on the limb and an ice halo.
+    float unit=d/radius;
+    float moonRim=smoothstep(.919,1.006,unit);
+    if(unit<1.012) {
+      vec2 m=(dir.xy-sun.xy)/radius;
+      float sphere=sqrt(1.-min(1.,dot(m,m)));
+      vec2 q=m*3.63+sphere*.54;
+      float maria=noise(q+1.2)*.603+noise(q*3.47)*.207+noise(q*13.4)*.123+noise(q*38.1)*.067;
+      float sea=smoothstep(.55,.66,maria);
+      float clear=.52+.43*sphere+.179*m.y-.167*m.x;
+      vec3 moon=mix(vec3(.242,.655,.96),vec3(1.,1.,.925),clear);
+      moon-=vec3(.347,.219,.119)*(sea+maria*.38);
+      moon+=vec3(.64,.49,.35)*moonRim;
+      disc=mix(disc,moon,night);
+    }
+    sky+=vec3(.067,.186,.315)*night*(.69*exp(-abs(1.-unit)*6.13)+exp(-abs(1.133-unit)*163.));
+  }
+  sky=mix(sky,disc,face);
+  if(night>.001){
+    // Two bands drift in front of the moon. A slow pulse lights the shelf
+    // of storm cloud from the open harbour side, never the whole frame.
+    float bank=noise(q*.47+vec2(time*.013,0.))*.65+n*.35;
+    float haze=smoothstep(.504,.68,bank)*smoothstep(.026,.153,h);
+    vec3 heavy=mix(vec3(.226,.168,.463),vec3(.061,.053,.228),smoothstep(.556,.735,bank));
+    heavy+=vec3(.114,.27,.25)*glow;
+    heavy+=vec3(.43,.58,.77)*thunder*smoothstep(.12,.79,dir.x);
+    sky=mix(sky,heavy,haze*(.41+.36*Rain)*night);
+    float ray=1.-smoothstep(0.,.07,abs(h-.18+.078*dir.x));
+    sky+=vec3(.22,.47,.72)*thunder*ray*smoothstep(.17,.95,dir.x);
+  }
   vec4 cliff=texture2D(hills,vec2(.5+az/3.14159265,clamp(h*1.247,.0,1.)));
-  vec3 skyline=mix(cliff.rgb,cliff.rgb*vec3(.56,.75,1.),night);
-  skyline+=vec3(.26,.066,.059)*glow;
+  vec3 skyline=mix(cliff.rgb,cliff.rgb*vec3(.27,.747,1.044),night);
+  skyline+=mix(vec3(.26,.066,.059),vec3(.036,.104,.197),night)*glow;
   sky=mix(sky,skyline,cliff.a);
   if(water){
      vec2 gridPoint=sea*.103;
@@ -175,7 +221,8 @@ void main(){
      float grid=(1.-min(1.,min(line.x,line.y)))*smoothstep(.041,.201,h);
      float streak=exp(-abs(dir.x-sun.x)*12.)*pow(max(flow,.01),1.6);
      sky=mix(vec3(.047,.031,.17),sky,.47+flow*.37);
-     sky+=vec3(.253,.087,.33)*grid+vec3(.46,.19,.107)*streak;
+     sky+=vec3(.253,.087,.33)*grid*(1.-night)+mix(vec3(.46,.19,.107),vec3(.024,.55,.73),night)*streak;
+     sky+=vec3(.044,.103,.15)*Rain*smoothstep(.63,.91,flow);
   }
   gl_FragColor=sRGBTransferEOTF(vec4(sky,1.));
   #include <colorspace_fragment>
@@ -194,7 +241,7 @@ export function seascape(scene: T.Scene, day: Day, low: boolean) {
   )
   sky.name = 'Aurora • last light'
   sky.frustumCulled = false
-  sky.renderOrder = 999
+  sky.renderOrder = 0.9
   scene.add(sky)
   return () => {
     sky.removeFromParent()

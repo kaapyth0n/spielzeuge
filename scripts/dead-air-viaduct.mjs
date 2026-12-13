@@ -53,7 +53,8 @@ function play(seed, policy, delay = 11, n = 1, view, record = false) {
         assert.ok(Math.abs(tracker.rival.s - p.s) < 1.9)
       }
     }
-    assert.ok(p.s > last)
+    if (p.arrived === undefined) assert.ok(p.s > last)
+    else assert.ok(p.s >= last && race.t - Math.ceil(p.arrived) <= (n > 1 ? 372 : 132))
     last = p.s
     if (p.hit === 42) hit++
     if (p.contact === 27) contact++
@@ -64,7 +65,7 @@ function play(seed, policy, delay = 11, n = 1, view, record = false) {
   assert.ok(game.result)
   return {
     ai: Math.min(...race.cars.slice(1).map((o) => o.s - p.s)),
-    time: race.t,
+    time: p.arrived ?? race.deadline ?? race.t,
     win: Number(game.result.won),
     first: Number(p.place === 1),
     flight,

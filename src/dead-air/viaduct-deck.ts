@@ -58,7 +58,7 @@ function edging(k: Kit, low: boolean) {
       const water = tunnel && blue
       const module = water ? surf : iron
       const bright = water ? ice : pink
-      const bay = water ? art(10, 0xffffff, 3) : art(9)
+      const bay = water ? art(10, 0xffffff, 9) : art(9)
       const surface = (x: number, y: number, u: number, v: number, p: Tint) => k.rail(a, b, d * x, y, d * u, v, p)
       surface(6.671, 0.061, 15.92, 0.061, night)
       surface(7.091, 0.073, 7.196, 0.073, bright)
@@ -70,7 +70,7 @@ function edging(k: Kit, low: boolean) {
       surface(15.831, 5.372, 12.328, 8.132, water ? bay : module)
       surface(12.305, 8.107, 11.741, 8.404, bright)
       surface(11.781, 8.446, 7.972, 9.936, bay)
-      surface(8, 9.919, 0, 10.577, water ? 0x0d3156 : 0x170e2f)
+      surface(8, 9.919, 0, 10.577, water ? art(10, 0x82c9ed, 9) : 0x170e2f)
       surface(5.96, 9.999, 5.619, 10.081, water ? ice : lilac)
       surface(2.711, 10.241, 2.553, 10.298, bright)
       if (j % 4 === 0) {
@@ -211,15 +211,10 @@ function arch(k: Kit, s: number, finish = false) {
     k.beam([x + 0.166 * d, 4.76, 0.324], [x - d * 3.064, 7.37, 0.324], 0.074, finish ? pink : ice)
     if (finish) {
       k.box(x, 8.501, 0, 1.349, 4.186, 1.317, ink)
-      k.front(x, 8.971, 0.703, 1.208, 3.343, art(14))
+      k.front(x, 8.971, 0.703, 1.208, 3.343, art(26, 0xffffff, 4))
       k.box(x, 12.508, 0, 0.483, 1.41, 0.647, amber)
       for (let j = 0; j < 4; j++)
-        k.beam(
-          [x, 3.24 + j * 0.549, 0],
-          [x + d * (2.589 + 0.641 * j), 5.734 + j * 1.076, 0],
-          0.19,
-          j % 2 ? ice : pink
-        )
+        k.beam([x, 3.24 + j * 0.549, 0], [x + d * (2.589 + 0.641 * j), 5.734 + j * 1.076, 0], 0.19, j % 2 ? ice : pink)
     }
   }
   k.box(0, 6.811, 0.23, span * 2, 2.058, 1.329, night)
@@ -269,6 +264,7 @@ export function deck(k: Kit, moving: Kit, low: boolean) {
   for (let s = 11, j = 0; s < k.race.finish + 280; s += 12, j++) {
     const curve = bend(k.race, s)
     k.place(s)
+    if (s > k.race.finish - 6 && s < k.race.finish + 119) continue
     for (const d of sides) {
       if (Math.abs(curve) > 0.000398 && curve * d < 0 && !jumping(s) && Math.abs(s - k.race.finish) > 17) {
         bendBoards(k, d)
@@ -277,13 +273,7 @@ export function deck(k: Kit, moving: Kit, low: boolean) {
         k.box(x, 0.179, 0, 0.316, 0.257, 0.261, ink)
         k.front(x, 0.334, 0.156, 0.247, 0.086, covered(s) ? lilac : snow)
       }
-      if (
-        !covered(s) &&
-        !jumping(s) &&
-        s > 137 &&
-        Math.abs(s - k.race.finish) > 123 &&
-        j % (urban(s) ? 3 : 5) === 1
-      ) {
+      if (!covered(s) && !jumping(s) && s > 137 && Math.abs(s - k.race.finish) > 123 && j % (urban(s) ? 3 : 5) === 1) {
         streetLamp(k, s, d)
       }
     }
