@@ -1,0 +1,220 @@
+import { bitmap, disk, grad, halo, line, mod, panel, playerColors, poly, sunset, type Ctx } from './race-art'
+import { jumpHeight, type Driver, type Race } from './races'
+
+let cranes: HTMLCanvasElement
+function dockyard() {
+  cranes ??= bitmap(840, 220, (c) => {
+    const steel = '#301031',
+      pink = '#df4663'
+    // Flooded gantry cranes and a derelict suspension span.
+    for (const x of [70, 260, 727]) {
+      const y = x === 260 ? 76 : 37
+      poly(c, steel, x - 11, 220, x + 5, y, x + 18, y, x + 33, 220)
+      panel(c, x + 12, y - 22, 3, 26, steel)
+      panel(c, x - 85, y, 144, 8, steel)
+      panel(c, x - 84, y, 141, 1, pink)
+      panel(c, x + 31, y - 8, 21, 17, steel)
+      panel(c, x - 21, y + 6, 18, 12, steel)
+      panel(c, x - 18, y + 8, 8, 3, '#ffbe6e')
+      for (const j of [-85, -35, 44]) line(c, steel, 2, x + j, y, x + 14, y - 22)
+      line(c, steel, 1, x - 66, y, x - 66, y + 54, x - 70, y + 60, x - 61, y + 60, x - 66, y + 54)
+      panel(c, x + 12, y - 22, 2, 2, '#fff3a7')
+      for (let j = 0; j < 9; j++) panel(c, x + 5, y + 17 + j * 10, 4, 4, '#c2354e')
+    }
+    for (let x = 340; x < 640; x += 174) {
+      panel(c, x, 18, 12, 202, steel)
+      panel(c, x + 8, 17, 1, 202, pink)
+      panel(c, x + 4, 9, 2, 12, steel)
+      panel(c, x + 4, 8, 2, 2, '#ffb172')
+      for (let j = 0; j < 8; j++) {
+        const d = j % 2 ? 1 : -1
+        line(c, steel, 1, x + 7, 28 + j * 9, x + 7 + d * (72 - j * 7), 122)
+      }
+    }
+    panel(c, 0, 120, 840, 11, steel)
+    panel(c, 0, 121, 840, 1, pink)
+    for (let x = 0; x < 840; x += 42) {
+      panel(c, x, 116, 5, 6, steel)
+      panel(c, x, 118, 2, 2, '#fb9b6b')
+      if (x % 3 === 0) panel(c, x, 131, 7, 89, steel)
+    }
+  })
+  return cranes
+}
+
+// Side-on sprite assembled in a local coordinate system, tyres rotate independently.
+function bike(c: Ctx, p: Driver, t: number) {
+  const accent = playerColors[p.id],
+    dark = '#090725'
+  const light = '#ffefc3',
+    shade = '#423361'
+  const f = p.duck ? 10 : 0
+  if (p.boost) {
+    for (let i = 0; i < 6; i++) {
+      const length = 20 + mod(i * 35 + t * 9, 76)
+      panel(c, -31 - length, -22 + i * 2, length, 2, accent + 'c0')
+    }
+  }
+  for (const x of [-30, 30]) {
+    disk(c, x, -12, 13, dark)
+    disk(c, x, -12, 10, accent)
+    disk(c, x, -12, 8, shade)
+    disk(c, x, -12, 6.2, dark)
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + p.s * 0.21
+      line(c, accent, 1, x, -12, x + Math.cos(a) * 7, -12 + Math.sin(a) * 7)
+    }
+    disk(c, x, -12, 3, light)
+  }
+  line(c, dark, 6, -33, -13, -2, -15, 17, -30, 31, -13)
+  line(c, '#bd93c5', 2, -33, -13, -2, -15, 17, -30, 31, -13)
+  poly(c, dark, -44, -30, -15, -29, -10, -26, 18, -32, 29, -25, 16, -6, -13, -6)
+  poly(c, accent, 10, -28, 25, -33, 39, -22, 28, -21, 16, -9, -9, -9, -5, -15)
+  poly(c, shade, 0, -16, 20, -23, 16, -13, -3, -9)
+  poly(c, accent, -40, -29, -18, -28, -10, -24, -23, -22)
+  panel(c, -41, -28, 7, 4, '#ff3150')
+  halo(c, -38, -26, 9, '#ff3752')
+  poly(c, '#fff5a2', 30, -25, 36, -25, 39, -22, 32, -22)
+  poly(c, '#fff29722', 37, -25, 117, -25, 118, 0, 37, -22)
+  halo(c, 37, -23, 12, '#ffe380')
+  // Rider
+  poly(c, dark, -18, -25, -8, -39 + f / 2, 5 + f, -44 + f, 13 + f, -35 + f, -6, -22, 5, -18, -9, -10, -15, -11, -7, -17)
+  line(c, '#db507f', 3, -15, -30, -4, -38 + f / 2, 5 + f, -41 + f)
+  line(c, dark, 5, 3 + f, -38 + f, 11, -30, 20, -32)
+  line(c, '#8e79b9', 1.8, 4 + f, -39 + f, 11, -31, 20, -33)
+  disk(c, 10 + f, -45 + f, 8.6, dark)
+  poly(c, accent, 4 + f, -49 + f, 9 + f, -53 + f, 14 + f, -52 + f, 18 + f, -47 + f)
+  panel(c, 11 + f, -46 + f, 8, 3, light)
+  panel(c, 14 + f, -44 + f, 5, 2, accent)
+  line(
+    c,
+    '#fe3a68',
+    3,
+    6 + f,
+    -40 + f,
+    -11,
+    -42 + f,
+    -21,
+    -40 + Math.sin(t * 0.4) * 3 + f,
+    -42,
+    -44 + Math.cos(t * 0.33) * 3 + f
+  )
+  if (p.hit > 22) {
+    for (let i = 0; i < 8; i++) {
+      const x = 33 - mod(i * 59 + t * 13, 118)
+      line(c, '#ffbe43', 2, x, -4 - i * 4, x + 8, -i * 4)
+    }
+  }
+}
+
+function drone(c: Ctx, t: number) {
+  const dark = '#150b2a'
+  const y = Math.round(Math.sin(t * 0.23) * 2)
+  panel(c, -14, -61 + y, 28, 18, dark)
+  for (const d of [-1, 1]) {
+    const x = d * 17 - 7
+    panel(c, x, -66 + y, 14, 14, dark)
+    panel(c, x + 2, -53 + y, 10, 2, '#ffc553')
+    panel(c, x - 2, -65 + y, 18, 2, '#ff6f56')
+    panel(c, x + 4, -50 + y, 6, 8, '#ff996a62')
+  }
+  panel(c, -7, -55 + y, 14, 4, '#ff3157')
+  halo(c, 0, -53 + y, 22, '#ff6941')
+  for (let i = 0; i < 2; i++) {
+    const q = -37 + 8 * i
+    line(c, '#3c1538', 6, -8, q, 0, q + 5, 8, q)
+    line(c, '#ffee99', 3, -8, q, 0, q + 5, 8, q)
+  }
+}
+
+function block(c: Ctx, t: number) {
+  panel(c, -13, -23, 26, 23, '#160b2c')
+  panel(c, -10, -19, 20, 17, '#e32a42')
+  for (const y of [-17, -9]) {
+    line(c, '#fff4bd', 3, -8, y + 5, 0, y, 8, y + 5)
+  }
+  panel(c, -5, -26, 10, 4, '#ff932e')
+  if (t % 23 < 14) halo(c, 0, -24, 21, '#ff6133')
+}
+
+export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
+  const scale = h === 360 ? 1.42 : h === 180 ? 1 : 0.72
+  const road = h - (h === 360 ? 66 : h === 180 ? 33 : 23)
+  const speed = h === 360 ? 4.25 : 4.67
+  c.imageSmoothingEnabled = false
+  c.drawImage(sunset(true), -315 + Math.floor(Math.sin(p.s / 993) * 85), 0, 1120, road * 1.92)
+  const horizon = road * 0.816
+  for (let i = 0; i < 5; i++) {
+    const x = mod(761 + i * 15 - race.t * 0.37 - p.s * 0.09, 740) - 25
+    const y = horizon * 0.28 + i * 3
+    line(c, '#401039', 1, x - 4, y - Math.sin(i + race.t / 9) * 3, x, y, x + 4, y - Math.sin(i + race.t / 9) * 3)
+  }
+  for (let x = -mod(p.s * 0.45, 840); x < 640; x += 840) {
+    c.drawImage(dockyard(), Math.floor(x), road - scale * 165, 840, scale * 165)
+  }
+  // The missing bus on route seven periodically crosses the distant causeway.
+  const bus = Math.floor(mod(570 - race.t * 0.61 - p.s * 0.45, 1070)) - 110
+  const bridge = Math.floor(road - scale * 75)
+  panel(c, bus, bridge - 15, 58, 14, '#301131')
+  panel(c, bus, bridge - 16, 58, 2, '#ec4461')
+  panel(c, bus + 1, bridge - 5, 57, 2, '#d8365b')
+  for (let i = 0; i < 6; i++) panel(c, bus + 2 + i * 8, bridge - 12, 6, 6, i % 3 ? '#ffc06a' : '#892342')
+  panel(c, bus + 50, bridge - 12, 5, 1, '#ffefab')
+  line(c, '#ffefab', 1, bus + 55, bridge - 12, bus + 51, bridge - 6)
+  halo(c, bus, bridge - 4, 9, '#ffe284')
+  panel(c, -5, road, 650, h - road + 5, grad(c, road, h, '#6d1748', '#1d0f36', '#0a0624'))
+  for (let x = -mod(p.s * 1.52, 220); x < 651; x += 220) {
+    panel(c, x, road - 16, 5, 19, '#1e0a2c')
+    panel(c, x, road - 16, 5, 3, '#ffeb98')
+    panel(c, x, road - 6, 220, 4, '#260d31')
+    panel(c, x, road - 5, 220, 1, '#e6396a')
+  }
+  for (let x = -mod(p.s * speed, 120); x < 652; x += 120) {
+    panel(c, x, road - 1, 118, 2, '#ff6191')
+    panel(c, x, road + 6, 64, 3, '#ffd9a3')
+    line(c, '#110729', 1, x, road + 1, x - 35, h)
+    for (let i = 0; i < 9; i++) panel(c, x + i * 13, road + 14, 7, 2, '#ff228c')
+  }
+
+  const px = 127
+  const end = px + (race.finish - p.s) * speed
+  if (end < 683) {
+    panel(c, end, 0, 36, road, '#150c34')
+    for (let j = 0; j < road; j += 12) {
+      panel(c, end + (j % 24 ? 12 : 0), j, 12, 12, '#fff4cd')
+    }
+  }
+  for (const o of race.cars) {
+    if (o === p || Math.abs(o.s - p.s) > 160) continue
+    c.save()
+    c.globalAlpha = 0.48
+    c.translate(px + (o.s - p.s) * speed, road - 7 * scale)
+    c.scale(scale * 0.72, scale * 0.72)
+    c.translate(0, -jumpHeight(o) * 66)
+    bike(c, o, race.t)
+    c.restore()
+  }
+  for (const g of race.gates) {
+    const x = px + (g.s - p.s) * speed
+    if (x < -40 || x > 680) continue
+    c.save()
+    c.translate(x, road)
+    c.scale(scale, scale)
+    if (g.type === 'drone') drone(c, race.t)
+    else if (g.type === 'block') block(c, race.t)
+    else if (p.s < g.s || !p.flash) {
+      halo(c, 0, -82, 24, '#55ffeb')
+      poly(c, '#14a9bf', -11, -82, 0, -94, 11, -82, 0, -70)
+      for (const dx of [-5, 1]) line(c, '#cbffff', 2, dx, -87, dx + 5, -82, dx, -77)
+    }
+    c.restore()
+  }
+  c.save()
+  c.translate(px, road)
+  c.scale(scale, scale)
+  panel(c, -40, 0, 80, 3, '#0f0629')
+  c.translate(0, -jumpHeight(p) * 66)
+  c.rotate(p.jump ? (24 - p.jump) * 0.009 : 0)
+  bike(c, p, race.t)
+  c.restore()
+}

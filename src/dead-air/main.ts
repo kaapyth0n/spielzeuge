@@ -1,0 +1,997 @@
+import '@fontsource/russo-one/latin-400.css'
+import '@fontsource/russo-one/cyrillic-400.css'
+import '@fontsource/ibm-plex-mono/latin-600.css'
+import '@fontsource/ibm-plex-mono/cyrillic-600.css'
+import '@fontsource-variable/manrope'
+import './style.css'
+import { LANG_LABEL } from '../languages'
+import { A, B, R, type Game, type Mode, type Result, type Setup } from './engine'
+import { bindControls, clearKeys, keys } from './controls'
+import { streets } from './streets'
+import { races } from './races'
+import { shoot } from './shoot'
+import { quest, inspect, clue } from './quest'
+import { Wire } from './wire'
+import { tape, rank, power, bonded, save } from './profile'
+import { chapters, tracks, modes, contacts, places, endings, line, type Text } from './story'
+import {
+  $,
+  icon,
+  portrait,
+  t,
+  btn,
+  chrome,
+  lang,
+  say,
+  activate,
+  stop,
+  fx,
+  changeLanguage,
+  mute,
+  radio,
+  toggleRadio,
+} from './ui'
+
+type Screen =
+  | 'quest'
+  | 'home'
+  | 'story'
+  | 'dial'
+  | 'people'
+  | 'date'
+  | 'mods'
+  | 'end'
+  | 'arcade'
+  | 'online'
+  | 'room'
+  | 'play'
+  | 'result'
+let screen: Screen = 'home'
+let session: 'story' | 'local' | 'net' = 'local'
+let players = 1,
+  selected: Mode = 'drive',
+  contact = 0,
+  reply: Text | undefined
+let onlineError: Text | undefined,
+  joining = false
+const wire = new Wire()
+const stage = $('#stage')
+const shell = $('#shell')
+let game: Game | undefined,
+  preview: Game | undefined,
+  paused = false,
+  countdown = 0,
+  time = 0,
+  bonus = 0,
+  score: Result
+let dial = [7, 0, 1],
+  solved = false
+const invite = new URL(location.href).searchParams.get('room')?.toUpperCase() || ''
+let code = /^[A-Z2-9]{5}$/.test(invite) ? invite : ''
+const two = (n: number) => String(n).padStart(2, '0')
+const who = (i: number) => contacts[i][0][lang]
+const title = (text: string) => `<h1>${text}</h1>`
+const kicker = (text: string) => `<small>${text}</small>`
+const pla = (act: string, text: string, extra = '') => btn(act, icon('play') + text, 'hot', extra)
+const active = (value: boolean) => (value ? 'chosen' : '')
+const hint = (str: string) => `<p class="hint">${str}</p>`
+const track = () => tracks[selected]
+const inGame = () => screen === 'play' && !paused
+const online = () => session === 'net' && !!wire.room
+const help = () => hint(track()[2][lang])
+const rankName = () => t('Ур.', 'Stufe', 'Lv.') + ' ' + two(rank())
+const runAt = () => chapters[tape.chapter]
+const count = () => (session === 'story' ? 1 : online() ? wire.room!.count : players)
+const scene = () =>
+  ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end'].includes(screen)
+    ? 'night'
+    : screen === 'play' && !['side', 'drive', 'top'].includes(selected)
+    ? 'battle'
+    : 'cruise'
+function controls(n: number) {
+  return `<div class="bindings">${['←↑↓→　A=Z B=X', 'WASD　A=F B=G', 'IJKL　A=O B=P']
+    .slice(0, n)
+    .map((s, i) => `<span><b>P${online() ? wire.room!.slot + 1 : i + 1}</b> ${s}</span>`)
+    .join('')}</div>`
+}
+function home() {
+  const item = (act: string, img: Parameters<typeof icon>[0], label: string, number: string) =>
+    btn(act, `${icon(img)}<span>${label}</span><b>${number}</b>`, 'menuitem')
+  return `<section class="title-screen">
+    <img class="logo" src="/dead-air/art/logo.svg" alt="DEAD AIR 89.9">
+    <nav class="menu">
+      ${item(
+        'story',
+        'cassette',
+        tape.chapter ? t('Продолжить', 'Fortsetzen', 'Continue') : t('Кампания', 'Kampagne', 'Campaign'),
+        '1P'
+      )}
+      ${item('arcade', 'pad', t('Аркада', 'Arcade', 'Arcade'), '1–3P')}
+      ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P')}
+    </nav>
+    <div class="home-meta"><span></span> ${t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')}　/　2089</div>
+  </section>`
+}
+function group() {
+  return `<div class="statusline"><span>${rankName()}　${tape.xp} XP</span><strong>${tape.cash} ₡</strong></div>`
+}
+function story() {
+  const ch = runAt()
+  const actor = ch?.voice ?? 5
+  const mission = ch ? track()[0][lang] : t('Последний эфир', 'Letzte Sendung', 'Final broadcast')
+  const call =
+    ch?.story[lang] ??
+    t(
+      'Выбирай. Тока хватит на один передатчик или на насосы.',
+      'Der Strom reicht für den Sender oder die Pumpen. Entscheide dich.',
+      'We have power for the transmitter or the pumps. Your call.'
+    )
+  const need = ch && [0, 3, 7].includes(tape.chapter) && tape.unlocked <= tape.chapter
+  return `<section class="hub">
+    <div class="station">${kicker(t('Пиратское радио', 'Piratensender', 'Pirate radio') + ' / 89.9')}
+    ${group()}<div class="tabs">
+    ${btn('people', icon('heart') + t('Свидания', 'Dates', 'Dates'))}
+    ${btn('mods', icon('disc') + t('Прокачка', 'Upgrades', 'Upgrades'))}
+    </div>
+    ${btn(
+      'quest',
+      icon('radio') + t('Квест · Рыжий', 'Suche · Kater', 'Quest · Ginger') + '　' + tape.clue + '/5',
+      'side-quest'
+    )}</div>
+    <article class="panel transmission">
+    <div class="progress">${chapters
+      .map((_, i) => `<i class="${i < tape.chapter ? 'done' : i === tape.chapter ? 'here' : ''}"></i>`)
+      .join('')}</div>
+    ${kicker(ch ? two(tape.chapter + 1) + ' / 08　' + track()[1][lang] : t('Финал', 'Finale', 'Finale'))}${title(
+    mission
+  )}
+    <div class="speech">${portrait(actor)}<div><strong>${who(actor)}</strong><p data-voice>${call}</p></div></div>
+    ${
+      tape.attempts
+        ? hint(
+            t(
+              'Слышу тебя снова. Опыт с прошлой попытки сохранился.',
+              'Du bist wieder da. Deine Erfahrung bleibt.',
+              'You’re back. You kept the experience from last time.'
+            )
+          )
+        : ''
+    }
+    ${ch && !need ? help() + controls(1) : ''}
+    ${
+      ch
+        ? need
+          ? pla('dial', t('Поймать сигнал', 'Signal suchen', 'Find the signal'))
+          : pla('launch', t('На задание', 'Mission starten', 'Start mission'))
+        : pla(
+            'end',
+            tape.ending < 0
+              ? t('Сделать выбор', 'Entscheiden', 'Choose')
+              : t('Посмотреть финал', 'Ende ansehen', 'View ending')
+          )
+    }
+    </article>
+  </section>`
+}
+function tuning() {
+  const freq = tape.chapter === 0 ? '899' : tape.chapter === 3 ? '742' : '107'
+  solved = dial.join('') === freq
+  const clue =
+    tape.chapter === 0
+      ? t(
+          'У Веги на кассете три цифры. Две петли, а за ними две девятки.',
+          'Vegas Band trägt drei Ziffern. Zwei Schlaufen, dann zweimal die Neun.',
+          'Three digits on Vega’s tape. A double loop followed by two nines.'
+        )
+      : tape.chapter === 3
+      ? t(
+          'Номер автобуса и число голосов на перекличке. В журнале — рейс 7 и 42 пассажира.',
+          'Busnummer und Anzahl der Stimmen. Im Logbuch stehen Linie 7 und 42 Fahrgäste.',
+          'Bus number and voices on the roll call. The log reads route 7, 42 riders.'
+        )
+      : t(
+          'Кто-то выцарапал «Сто семь» на ручке шлюза.',
+          'Jemand hat „Hundertsieben“ ins Rad geritzt.',
+          'Someone scratched “one hundred seven” on the valve.'
+        )
+  const text = solved
+    ? t(
+        'Сигнал чистый. Координаты получены.',
+        'Klarer Empfang. Koordinaten erhalten.',
+        'Signal clear. Coordinates received.'
+      )
+    : clue
+  return `<section class="panel middle">${kicker('FM / 0' + (tape.chapter + 1))}${title(
+    t('Радиоперехват', 'Funkempfang', 'Radio intercept')
+  )}
+    <p data-voice>${text}</p>
+    <div class="dial">${dial
+      .map(
+        (x, i) => `<div class="${x === +freq[i] ? 'tuned' : ''}">${btn(
+          'plus' + i,
+          '＋',
+          '',
+          `aria-label="${t('Больше', 'Höher', 'Increase')} ${i + 1}"`
+        )}
+    <strong>${x}</strong>${btn(
+          'minus' + i,
+          '−',
+          '',
+          `aria-label="${t('Меньше', 'Tiefer', 'Decrease')} ${i + 1}"`
+        )}</div>`
+      )
+      .join('')}</div>
+    ${pla('tuned', t('Принять', 'Empfangen', 'Receive') + ' +50 ₡', solved ? '' : 'disabled')}</section>`
+}
+function dates() {
+  return `<section class="panel roster">${kicker(
+    '89.9 / ' + t('После полуночи', 'Nach Mitternacht', 'After midnight')
+  )}${title(t('Свидания', 'Dates', 'Dates'))}
+    <div class="people">${contacts
+      .map((c, i) =>
+        btn(
+          'date' + i,
+          `${portrait(i)}<strong>${who(i)}, ${c[2]}</strong>${c[1][lang]}<b>${'♥'.repeat(
+            tape.relations[i]
+          )}${'♡'.repeat(3 - tape.relations[i])}</b>`
+        )
+      )
+      .join('')}</div>
+    ${hint(
+      t(
+        'Первое близкое знакомство даёт +1 ко всем навыкам. Для особого финала нужны два.',
+        'Die erste enge Bindung gibt +1 auf alle Fähigkeiten. Zwei öffnen ein besonderes Ende.',
+        'Your first close bond gives +1 to all skills. Two unlock a special ending.'
+      )
+    )}
+  </section>`
+}
+function date() {
+  const c = contacts[contact],
+    v = tape.relations[contact]
+  const choices =
+    v === 0
+      ? places.map((p, i) => btn('place' + i, p[lang])).join('')
+      : v === 1
+      ? (contact % 2 ? [1, 0] : [0, 1]).map((i) => btn('answer' + i, c[i === 0 ? 5 : 6][lang])).join('')
+      : v === 2
+      ? btn(
+          'gift',
+          t('Записать наш микстейп', 'Unser Mixtape aufnehmen', 'Record our mixtape') + ' · 50 ₡',
+          'hot',
+          tape.cash < 50 ? 'disabled' : ''
+        ) +
+        (tape.cash < 50
+          ? hint(
+              t(
+                'Заработай кредиты в аркаде или кампании.',
+                'Verdiene Credits in Arcade oder Kampagne.',
+                'Earn credits in the arcade or campaign.'
+              )
+            )
+          : '')
+      : pla('people', t('К команде', 'Zur Crew', 'Back to crew'))
+  const sayThis =
+    reply?.[lang] ??
+    (v === 0
+      ? c[3][lang]
+      : v === 1
+      ? c[4][lang]
+      : v === 2
+      ? t(
+          'У меня есть чистая кассета. Запишем что-нибудь только для нас двоих?',
+          'Ich habe eine leere Kassette. Nehmen wir etwas nur für uns auf?',
+          'I have a blank tape. Can we record something just for us?'
+        )
+      : c[7][lang])
+  return `<section class="panel encounter">${portrait(contact)}<article>${group()}${kicker(
+    c[1][lang] + ' / ' + c[2]
+  )}${title(who(contact))}
+    <strong class="hearts">${'♥'.repeat(v)}${'♡'.repeat(3 - v)}</strong>
+    <p data-voice>${sayThis}</p><div class="choices">${
+    reply ? btn('talk', t('Ещё раз', 'Noch mal', 'Try again')) : choices
+  }</div></article></section>`
+}
+function mods() {
+  const labels = [
+    t('Мотор · гонки', 'Motor · Rennen', 'Engine · racing'),
+    t('Импульс · шутеры', 'Puls · Shooter', 'Pulse · shooters'),
+    t('Каркас · улицы', 'Rahmen · Straße', 'Frame · streets'),
+  ]
+  return `<section class="panel middle">${group()}${title(t('Прокачка', 'Upgrades', 'Upgrades'))}
+    ${kicker(t('Боец', 'Kämpfer', 'Fighter'))}
+    <div class="fighters">${[0, 1, 2]
+      .map((i) => btn('hero' + i, portrait(i) + who(i), active(tape.hero === i)))
+      .join('')}</div>
+    <div class="choices">${labels
+      .map((n, i) => {
+        const level = tape.gear[i],
+          price = (level + 1) * 100
+        return btn(
+          'buy' + i,
+          n + ` <b>${level} / 3　${level === 3 ? '✓' : price + ' ₡'}</b>`,
+          'mod',
+          level >= 3 || price > tape.cash ? 'disabled' : ''
+        )
+      })
+      .join('')}</div>
+    ${hint(
+      t(
+        'Больше скорости, прочности и времени. С 3-го уровня все навыки получают +1. Улучшения действуют в кампании.',
+        'Mehr Tempo, Energie und Zeit. Ab Stufe 3 alle Fähigkeiten +1. Gilt in der Kampagne.',
+        'Gain speed, health and time. Level 3 grants +1 to all skills. Upgrades apply in the campaign.'
+      )
+    )}
+  </section>`
+}
+function finale() {
+  const i = tape.ending
+  return `<section class="panel ending">
+    ${kicker('06.00 / 89.9 FM')}${title(
+    i < 0
+      ? t('Решай', 'Deine Wahl', 'Your call')
+      : [
+          t('Перекличка', 'Appell', 'Roll call'),
+          t('А капелла', 'A cappella', 'A cappella'),
+          t('Домой', 'Nach Hause', 'Home'),
+        ][i]
+  )}
+    ${
+      i < 0
+        ? `<div class="choices">${btn('ending0', t('Дать людям слово', 'Alle zu Wort kommen lassen', 'Let them speak'))}
+      ${btn('ending1', t('Запустить насосы', 'Pumpen einschalten', 'Start the pumps'))}
+      ${btn(
+        'ending2',
+        t('Позвать друзей', 'Freunde rufen', 'Call the crew') + ' · ♥ ' + bonded() + '/2',
+        '',
+        bonded() < 2 ? 'disabled' : ''
+      )}</div>`
+        : `<p data-voice>${endings[i][lang]}</p><div class="tabs">${btn(
+            'choose',
+            t('Другой финал', 'Anderes Ende', 'Other ending')
+          )}
+      ${btn('again', t('Новый сезон +', 'Neue Saison +', 'New season +'), 'hot')}</div>`
+    }
+  </section>`
+}
+
+function arcade() {
+  return `<section class="panel arcade">
+    <article>
+    ${kicker(t('Локально', 'Lokal', 'Local') + ' / ' + t('Игроки', 'Spieler', 'Players'))}
+    <div class="tabs">${[1, 2, 3].map((n) => btn('count' + n, n + 'P', active(n === players))).join('')}</div>
+    <div class="modes">${modes
+      .map((m, i) => btn('mode' + i, `<em>${two(i + 1)}</em> ${tracks[m][1][lang]}`, active(m === selected)))
+      .join('')}</div>
+    </article>
+    ${card(pla('launch', t('Играть', 'Start', 'Play')), players)}
+  </section>`
+}
+function card(button: string, n: number) {
+  return `<article class="card">
+    <div class="monitor"><canvas id="preview" width="640" height="360" aria-hidden="true"></canvas></div>
+    ${kicker(track()[1][lang] + ' / ' + t('Рекорд', 'Rekord', 'Best') + ' ' + (tape.best[selected] || '—'))}
+    ${title(track()[0][lang])}${help()}${controls(n)}${button}
+  </article>`
+}
+function join() {
+  return `<section class="panel middle">${kicker(t('Игра по сети', 'Online-Spiel', 'Online game') + '　/　2–3P')}
+  ${title(t('Комната', 'Raum', 'Room'))}
+  ${
+    joining
+      ? hint(t('Подключение…', 'Verbindung…', 'Connecting…'))
+      : `
+  ${pla('create', t('Создать комнату', 'Raum erstellen', 'Create room'))}
+  ${hint(t('Или введи код от друга', 'Oder gib den Code eines Freundes ein', 'Or enter a code from a friend'))}
+  <div class="tabs"><input id="code" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="XXXXX" aria-label="${t(
+    'Код комнаты',
+    'Raumcode',
+    'Room code'
+  )}" value="${code}">
+  ${btn('join', t('Войти', 'Beitreten', 'Join'))}</div>`
+  }
+  ${onlineError ? `<p data-voice>${onlineError[lang]}</p>` : ''}</section>`
+}
+function lobby() {
+  const { slot, count, code, aborted } = wire.room!
+  return `<section class="panel arcade">
+    <article class="invite">
+    ${kicker(t('Код комнаты', 'Raumcode', 'Room code'))}
+    <h1 id="pin">${code}</h1>
+    ${btn('copy', t('Скопировать ссылку', 'Link kopieren', 'Copy invite link'))}
+    ${[0, 1, 2]
+      .map(
+        (i) =>
+          `<p class="seat ${i < count ? 'filled' : ''}">P${i + 1}　${
+            i === slot
+              ? t('Ты', 'Du', 'You')
+              : i < count
+              ? i === 0
+                ? t('Ведущий', 'Host', 'Host')
+                : t('На связи', 'Bereit', 'Ready')
+              : t('Ждём…', 'Warten…', 'Waiting…')
+          }</p>`
+      )
+      .join('')}
+    ${aborted ? hint(t('Матч прерван', 'Spiel abgebrochen', 'Match interrupted')) : ''}
+    ${
+      slot === 0
+        ? `<div class="tabs">${btn(
+            'prev',
+            '◀',
+            '',
+            `aria-label="${t('Предыдущая игра', 'Vorheriges Spiel', 'Previous game')}"`
+          )}${btn('next', '▶', '', `aria-label="${t('Следующая игра', 'Nächstes Spiel', 'Next game')}"`)}</div>`
+        : ''
+    }
+    </article>
+    ${card(
+      slot === 0
+        ? pla('start', t('Начать', 'Start', 'Start'), count < 2 ? 'disabled' : '')
+        : hint(t('Ждём старта от ведущего', 'Warte auf den Host', 'Waiting for host')),
+      1
+    )}
+  </section>`
+}
+function playing() {
+  const names = [
+    t('Влево', 'Links', 'Left'),
+    t('Вправо', 'Rechts', 'Right'),
+    t('Вверх', 'Hoch', 'Up'),
+    t('Вниз', 'Runter', 'Down'),
+    'A',
+    'B',
+  ]
+  const button = (bit: number, label: string) =>
+    `<button data-bit="${bit}" aria-label="${names[Math.log2(bit)]}">${label}</button>`
+  return `<div class="cabinet">
+    <canvas id="game" width="640" height="360" aria-label="${track()[0][lang]}"></canvas>
+    <div class="pad">
+      <div class="dpad">${button(1, '◀')}${button(4, '▲')}${button(8, '▼')}${button(2, '▶')}</div>
+      <div class="ab">${button(32, 'B')}${button(16, 'A')}</div>
+    </div>
+    <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${track()[2][lang]} ${controls(
+    online() ? 1 : count()
+  )}</div>
+    ${
+      paused
+        ? `<div class="overlay"><div class="panel middle">${title(t('Пауза', 'Pause', 'Pause'))}${help()}${controls(
+            count()
+          )}
+    ${pla('pause', t('Продолжить', 'Weiter', 'Resume'))}${btn('exit', t('Выйти', 'Verlassen', 'Exit'))}</div></div>`
+        : ''
+    }
+  </div>`
+}
+function results() {
+  const win = score.won
+  const best = Math.max(...score.scores)
+  return `<section class="panel middle result">
+    ${kicker(track()[0][lang])}
+    <h1 data-voice>${win ? t('Победа', 'Gewonnen', 'Victory') : t('Сбой сигнала', 'Signalverlust', 'Signal lost')}</h1>
+    ${score.scores
+      .map(
+        (n, i) =>
+          `<div class="score ${n === best ? 'high' : ''}"><span>P${i + 1} ${
+            online() && wire.room!.slot === i ? '◀' : ''
+          }</span><b>${n}</b></div>`
+      )
+      .join('')}
+    ${hint('+' + bonus + ' XP　 /　 +' + Math.round(bonus * 0.75) + ' ₡')}
+    ${
+      session === 'story'
+        ? pla('story', t('В студию', 'Zum Studio', 'To the studio'))
+        : online()
+        ? wire.room!.slot === 0
+          ? pla('rematch', t('В комнату', 'Zum Raum', 'To room'))
+          : hint(t('Ждём ведущего', 'Warte auf Host', 'Waiting for host'))
+        : pla('launch', t('Ещё раз', 'Noch mal', 'Replay')) +
+          btn('arcade', t('Другая игра', 'Spiel wechseln', 'Change game'))
+    }
+    ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
+  </section>`
+}
+const views: Record<Screen, () => string> = {
+  quest,
+  home,
+  story,
+  people: dates,
+  date,
+  dial: tuning,
+  mods,
+  end: finale,
+  arcade,
+  online: join,
+  room: lobby,
+  play: playing,
+  result: results,
+}
+function make(mode: Mode, setup: Setup) {
+  return (['jump', 'brawl', 'duel'].includes(mode) ? streets : mode === 'fly' || mode === 'run' ? shoot : races)(
+    mode,
+    setup
+  )
+}
+function bar() {
+  chrome(screen, scene(), online(), paused)
+}
+function render(reset = false) {
+  const offset = reset ? 0 : stage.scrollTop
+  if (screen === 'story' && runAt()) selected = runAt().mode
+  shell.dataset.screen = screen
+  const onDate = screen === 'date' && tape.relations[contact] > 0
+  shell.classList.toggle('on-date', onDate)
+  $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
+  bar()
+  stage.innerHTML = views[screen]()
+  stage.scrollTop = offset
+  if ($('#preview')) {
+    preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
+    for (let i = 0; i < 86; i++) preview.tick([A])
+  } else preview = undefined
+  if (screen === 'play') paint()
+}
+function go(next: Screen, words = '') {
+  if (next !== 'play') game = undefined
+  else if ($('#player iframe')) $('#player').hidden = true
+  clearKeys()
+  paused = false
+  screen = next
+  render(true)
+  say(words || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
+}
+function launch(seed = Math.floor(Math.random() * 1e8)) {
+  const story = session === 'story'
+  game = make(selected, {
+    count: count(),
+    level: story ? tape.chapter : 0,
+    power: story ? power(selected) : 0,
+    hero: story ? tape.hero : 0,
+    view: wire.room?.slot,
+    seed,
+    fx,
+  })
+  countdown = 120
+  time = 0
+  go('play', track()[0][lang])
+}
+function finish(result: Result) {
+  score = result
+  const localBest = online() ? result.scores[wire.room!.slot] : Math.max(...result.scores)
+  tape.best[selected] = Math.max(localBest, tape.best[selected] || 0)
+  bonus = result.won ? (session === 'story' ? 200 : 100) : 40
+  tape.xp += bonus
+  tape.cash += Math.round(bonus * 0.75)
+  if (session === 'story') {
+    if (result.won) {
+      tape.chapter++
+      tape.attempts = 0
+    } else tape.attempts++
+  }
+  save()
+  fx(result.won ? 'coin' : 'boom')
+  go('result')
+}
+function advance(input: number[]) {
+  if (!game || paused) return
+  if (countdown > 0) {
+    if (countdown % 40 === 0) fx('select')
+    if (--countdown === 0) fx('boost')
+    return
+  }
+  game.tick(input)
+  if (game.result) finish(game.result)
+}
+function paint() {
+  const ctx = $<HTMLCanvasElement>('#game')?.getContext('2d')
+  if (!ctx || !game) return
+  ctx.save()
+  game.draw(ctx, lang)
+  ctx.restore()
+  if (countdown > 0) {
+    ctx.fillStyle = '#0c082598'
+    ctx.fillRect(0, 0, 640, 360)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fef5ea'
+    ctx.font = '64px "Russo One",sans-serif'
+    ctx.fillText(String(Math.ceil(countdown / 40)), 320, 196)
+    ctx.font = '18px "Russo One",sans-serif'
+    ctx.fillStyle = '#55ffe6'
+    ctx.fillText(track()[0][lang].toUpperCase(), 320, 233)
+  }
+}
+let lastFrame = 0,
+  previewTick = 0
+function frame(now: number) {
+  const elapsed = Math.min(120, now - lastFrame)
+  lastFrame = now
+  if (inGame()) {
+    if (online()) publish()
+    else {
+      time += elapsed
+      while (time >= 1000 / 60 && game) {
+        advance(keys(count()))
+        time -= 1000 / 60
+      }
+    }
+    paint()
+  } else if (preview && now - previewTick > 45) {
+    previewTick = now
+    const c = $<HTMLCanvasElement>('#preview').getContext('2d')!
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (let j = 0; j < 2; j++) preview.tick([A | B | (selected === 'jump' ? R : 0)])
+      if (preview.result) preview = make(selected, { count: 1, level: 0, power: 0, hero: 0, seed: 42, fx: () => {} })
+    }
+    c.save()
+    preview.draw(c, lang)
+    c.restore()
+  }
+  requestAnimationFrame(frame)
+}
+function publish() {
+  if (online() && inGame()) wire.input(keys(1)[0])
+}
+function connect(joinCode?: string) {
+  if (joining) return
+  if (joinCode !== undefined && joinCode.length !== 5) {
+    onlineError = line('Код из пяти знаков', 'Fünf Zeichen eingeben', 'Enter five characters')
+    go('online')
+    return
+  }
+  joining = true
+  onlineError = undefined
+  go('online', t('Подключение', 'Verbinden', 'Connecting'))
+  wire.open(
+    selected,
+    joinCode ?? '',
+    (r) => {
+      joining = false
+      session = 'net'
+      selected = r.mode
+      go('room', track()[0][lang] + '. ' + r.count + ' ' + t('в комнате', 'im Raum', 'in room'))
+    },
+    launch,
+    (k) => {
+      if (inGame() && online()) {
+        advance(k)
+        advance(k)
+      }
+    },
+    (reason) => {
+      joining = false
+      onlineError =
+        reason === 4002
+          ? line('Комната недоступна или заполнена.', 'Raum voll oder nicht verfügbar.', 'Room full or unavailable.')
+          : reason === 4001
+          ? line('Ведущий вышел.', 'Host hat den Raum verlassen.', 'The host left.')
+          : line(
+              'Нет связи. Проверь интернет.',
+              'Verbindung fehlgeschlagen. Prüfe das Netz.',
+              'Connection lost. Check your network.'
+            )
+      go('online')
+    }
+  )
+}
+function pause() {
+  if (online() || screen !== 'play') return
+  paused = !paused
+  clearKeys()
+  render()
+  say(paused ? t('Пауза', 'Pause', 'Pause') : track()[0][lang])
+}
+function back() {
+  if (screen === 'home') return
+  if (screen === 'play' && !online() && !paused) {
+    pause()
+    return
+  }
+  if (screen === 'room' || (screen === 'play' && online()) || (screen === 'result' && online())) {
+    wire.close()
+    joining = false
+    go('online', t('Выход', 'Verlassen', 'Left room'))
+    return
+  }
+  if (screen === 'online') {
+    wire.close()
+    joining = false
+    onlineError = undefined
+  }
+  if (screen === 'date') go('people')
+  else if (['dial', 'mods', 'people', 'end', 'quest'].includes(screen)) go('story')
+  else if (screen === 'result' || screen === 'play') go(session === 'story' ? 'story' : 'arcade')
+  else go('home', 'Dead Air')
+}
+
+function action(el: HTMLElement) {
+  const raw = el.dataset.action!
+  const act = raw.replace(/\d+$/, '')
+  const i = Number(raw.slice(act.length))
+  const label = el.innerText
+  if (act !== 'mute') activate()
+  if (act !== 'mute' && act !== 'lang') fx('select')
+  switch (act) {
+    case 'back':
+    case 'exit':
+      back()
+      break
+    case 'pause':
+      pause()
+      break
+    case 'lang':
+      clearKeys()
+      publish()
+      changeLanguage()
+      render()
+      if ($('#player iframe')) refreshPlayerLabels()
+      else if ($('#player [data-action=listen]')) radio(true)
+      say($('[data-voice]')?.innerText || LANG_LABEL[lang])
+      break
+    case 'mute':
+      mute()
+      if ($('#player [data-action=listen]')) radio(true)
+      bar()
+      say(t('Звук включён', 'Ton an', 'Sound on'))
+      break
+    case 'full':
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+      else void document.documentElement.requestFullscreen().catch(() => {})
+      say(el.title)
+      break
+    case 'radio':
+      toggleRadio()
+      bar()
+      say('Floodline. Suno.')
+      break
+    case 'min':
+      $('#player').hidden = true
+      say(t('Свёрнуто', 'Minimiert', 'Minimized'))
+      break
+    case 'listen':
+      mute()
+      radio(true)
+      bar()
+      say('Floodline. Suno.')
+      break
+    case 'track':
+      radio(true, i)
+      say('Floodline ' + (i + 1))
+      break
+    case 'stop':
+      radio(false)
+      bar()
+      say(t('Радио', 'Radio', 'Radio'))
+      break
+    case 'story':
+      session = 'story'
+      go('story')
+      break
+    case 'arcade':
+      if (screen === 'home') selected = 'drive'
+      session = 'local'
+      go('arcade', t('Аркада', 'Arcade', 'Arcade'))
+      break
+    case 'online':
+      session = 'net'
+      onlineError = undefined
+      go('online')
+      break
+    case 'create':
+      connect()
+      break
+    case 'join':
+      connect(code)
+      break
+    case 'start':
+      wire.send({ kind: 'start' })
+      break
+    case 'rematch':
+      wire.send({ kind: 'end' })
+      break
+    case 'prev':
+    case 'next':
+      wire.send({ kind: 'mode', mode: modes[(modes.indexOf(selected) + (act === 'prev' ? 7 : 1)) % 8] })
+      break
+    case 'copy': {
+      const url = location.origin + location.pathname + '?room=' + wire.room!.code
+      const done = t('Скопировано', 'Kopiert', 'Copied')
+      const fallback = () => {
+        el.textContent = url
+        say(wire.room?.code || '')
+      }
+      if (!navigator.clipboard) fallback()
+      else
+        void navigator.clipboard
+          .writeText(url)
+          .then(() => {
+            if (el.isConnected) {
+              el.textContent = done
+              say(done)
+            }
+          })
+          .catch(fallback)
+      break
+    }
+    case 'count':
+      players = i
+      render()
+      say(t('Игроки', 'Spieler', 'Players') + ' ' + players)
+      break
+    case 'mode':
+      selected = modes[i]
+      render()
+      say(track()[0][lang] + '. ' + track()[2][lang])
+      break
+    case 'launch':
+      launch()
+      break
+    case 'dial':
+      dial = [7, 0, 1]
+      go('dial')
+      break
+    case 'plus':
+    case 'minus':
+      dial[i] = (dial[i] + (act === 'plus' ? 1 : 9)) % 10
+      render()
+      if (solved) fx('coin')
+      say(solved ? $('[data-voice]').innerText : dial.join(' '))
+      break
+    case 'tuned':
+      if (solved && tape.unlocked <= tape.chapter) {
+        tape.unlocked = tape.chapter + 1
+        tape.cash += 50
+        save()
+        go('story', t('Сигнал принят', 'Signal empfangen', 'Signal received'))
+      }
+      break
+    case 'quest':
+    case 'clue':
+      clue()
+      go('quest')
+      break
+    case 'inspect':
+      inspect(i)
+      go('quest')
+      break
+    case 'people':
+      go('people')
+      break
+    case 'date':
+      contact = i
+      reply = undefined
+      go('date')
+      break
+    case 'talk':
+      reply = undefined
+      go('date')
+      break
+    case 'place':
+    case 'answer':
+    case 'gift': {
+      const v = tape.relations[contact]
+      if (act === 'gift' && (tape.cash < 50 || v !== 2)) return
+      if (act === 'place' && i !== contact % 3)
+        reply = line(
+          'Не сегодня. Послушай ещё раз…',
+          'Heute nicht. Hör noch mal genau hin.',
+          'Not tonight. Listen to the hint again.'
+        )
+      else if (act === 'answer' && i !== 0)
+        reply = line('Мимо. Дай мне минуту.', 'Daneben. Gib mir eine Minute.', 'That hurt. Give me a minute.')
+      else {
+        if (act === 'gift') tape.cash -= 50
+        tape.relations[contact]++
+        tape.xp += 25
+        fx('coin')
+        save()
+      }
+      go('date')
+      break
+    }
+    case 'mods':
+      go('mods')
+      break
+    case 'hero':
+      tape.hero = i
+      save()
+      render()
+      say(who(i))
+      break
+    case 'buy': {
+      const price = (tape.gear[i] + 1) * 100
+      if (tape.gear[i] < 3 && price <= tape.cash) {
+        tape.gear[i]++
+        tape.cash -= price
+        fx('coin')
+        save()
+        render()
+        say(label)
+      }
+      break
+    }
+    case 'end':
+      go('end')
+      break
+    case 'ending':
+      if (i !== 2 || bonded() >= 2) {
+        tape.ending = i
+        save()
+        go('end')
+      }
+      break
+    case 'choose':
+      tape.ending = -1
+      save()
+      go('end')
+      break
+    case 'again':
+      tape.ending = -1
+      tape.chapter = 0
+      tape.unlocked = 0
+      tape.attempts = 0
+      save()
+      go('story')
+      break
+  }
+}
+function refreshPlayerLabels() {
+  $('#player [data-action=min]').setAttribute('aria-label', t('Свернуть', 'Minimieren', 'Minimize'))
+  $('#player [data-action=stop]').setAttribute('aria-label', t('Закрыть', 'Schließen', 'Close'))
+}
+shell.addEventListener('click', (event) => {
+  const el = (event.target as Element).closest<HTMLElement>('[data-action]')
+  if (el) action(el)
+})
+shell.addEventListener('input', (event) => {
+  const input = event.target as HTMLInputElement
+  if (input.id === 'code')
+    input.value = code = input.value
+      .toUpperCase()
+      .replace(/[^A-Z2-9]/g, '')
+      .slice(0, 5)
+})
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    if ($('#player iframe') && !$('#player').hidden) $('#player').hidden = true
+    else back()
+  }
+  if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
+  if (screen === 'home' && !e.repeat) {
+    const choices = [...document.querySelectorAll<HTMLButtonElement>('.menuitem')]
+    const idx = choices.indexOf(document.activeElement as HTMLButtonElement)
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      e.preventDefault()
+      choices[idx < 0 ? 0 : (idx + (e.code === 'ArrowDown' ? 1 : 2)) % 3].focus()
+    } else if (e.code === 'Enter' && document.activeElement === document.body) choices[0].click()
+  }
+})
+bindControls(inGame, publish)
+window.addEventListener('blur', () => {
+  clearKeys()
+  publish()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (inGame() && !online()) pause()
+    clearKeys()
+    publish()
+    stop()
+  } else {
+    bar()
+    if (screen !== 'home') activate()
+  }
+})
+window.addEventListener('pagehide', () => {
+  clearKeys()
+  stop()
+  wire.close()
+})
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) {
+    if (session === 'net') go('online')
+    else render()
+  }
+})
+if (code) screen = 'online'
+render()
+requestAnimationFrame(frame)

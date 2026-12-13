@@ -1,4 +1,4 @@
-const CACHE = 'spielzeuge-v26'
+const CACHE = 'spielzeuge-v27'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -6,6 +6,7 @@ self.addEventListener('install', (event) => {
       cache.addAll([
         './',
         './index.html',
+        './dead-air/',
         './devochka/',
         './devochka/index.html',
         './prints/',
@@ -51,6 +52,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
   const url = new URL(event.request.url)
+  if (url.origin !== location.origin || url.pathname === '/dead-air/health') return
   const isDocument =
     event.request.mode === 'navigate' ||
     url.pathname.endsWith('/') ||

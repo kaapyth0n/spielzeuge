@@ -1,0 +1,7 @@
+{
+  "name": "dead-air-relay",
+  "private": true,
+  "type": "module",
+  "dependencies": { "ws": "^8.18.3" },
+  "scripts": { "start": "node relay.mjs" }
+}

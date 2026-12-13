@@ -10,6 +10,10 @@
     "preview": "vite preview --host",
     "capture": "node scripts/capture.mjs",
     "test": "vitest run",
+    "dev:radio": "node server/dead-air/relay.mjs",
+    "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
+    "test:dead-air-ui": "node scripts/dead-air-ui.mjs",
+    "test:dead-air-room": "BASE_URL=${BASE_URL:-http://localhost:5173} node server/dead-air/test.mjs && node scripts/dead-air-room.mjs",
     "test:devochka": "node scripts/devochka-spec.mjs && node scripts/devochka-scenes-spec.mjs && node scripts/devochka-room-spec.mjs && node scripts/devochka-jobs-spec.mjs",
     "test:prints": "node scripts/prints-spec.mjs",
     "test:home": "node scripts/home-spec.mjs",
@@ -36,10 +40,13 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource/andika": "^5.3.0",
     "@fontsource/balsamiq-sans": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/nunito": "^5.3.0",
     "@fontsource/pangolin": "^5.3.0",
-    "@fontsource/pt-serif": "^5.3.0"
+    "@fontsource/pt-serif": "^5.3.0",
+    "@fontsource/russo-one": "^5.3.1"
   }
 }

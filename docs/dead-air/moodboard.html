@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>DEAD AIR 89.9 • Мудборд</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #0c0a19;
+      --paper: #fff3de;
+      --hot: #ff5279;
+      --cold: #6cf6ed;
+      --dim: #bfbad2;
+      --rule: #373246;
+      --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      color: var(--paper);
+      background: radial-gradient(ellipse at 75% 0, #421539, transparent 53%) no-repeat 0 0/100% 720px, var(--ink);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    .page { width: min(94%, 1376px); margin: auto }
+    header, footer, .band, .counter, .tools { display: flex; justify-content: space-between; align-items: center; gap: .75rem }
+    header, footer, nav, .label, .counter, figcaption, .tools {
+      font: 600 13px/1.45 var(--mono);
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    header { padding: 22px 0 17px; color: var(--cold); border-bottom: 1px solid currentColor }
+    header b { color: var(--hot) }
+    header b::before { content: ''; display: inline-block; background: currentColor; width: 9px; height: 9px; margin-right: .55rem; border-radius: 100%; box-shadow: 0 0 12px var(--hot) }
+    h1, h2, p, figure { margin: 0 }
+    .band { padding: 2rem 1.5% 2.4rem; overflow: hidden }
+    h1 { font: italic 1000 min(10.1vw, 148px)/.95 'Arial Black', Arial, sans-serif; letter-spacing: -.075em; white-space: nowrap; transform: scaleX(1.03); transform-origin: left center }
+    h1 span { color: var(--hot); margin-left: .14em }
+    .band svg { width: 14%; min-width: 10%; margin-left: 1rem; color: var(--cold) }
+    .tuner { height: 22px; background: repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 5%) left top/100% 100% no-repeat,
+        repeating-linear-gradient(90deg, #7d7495 0 1px, transparent 1px 1%) left top/100% 42% no-repeat; position: relative; border-right: 1px solid var(--dim) }
+    .tuner::after { content: ''; position: absolute; background: var(--hot); box-shadow: 0 0 12px #fa2874; top: -5px; bottom: -5px; left: 9.5%; width: 3px }
+    .counter { color: var(--dim); margin: .45rem 0 1.1rem; font-size: 11px }
+    nav { display: flex; flex-wrap: wrap; gap: 5px 20px; border-block: 1px solid var(--rule); padding: 12px 0; justify-content: space-between }
+    a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .3em }
+    nav a, figcaption a { text-decoration: none }
+    a:hover, a:focus-visible { color: var(--cold); text-decoration: underline }
+    section { padding: clamp(42px, 5vw, 74px) 0; border-bottom: 1px solid var(--rule) }
+    .intro { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: end; margin-bottom: 1.65rem }
+    .intro p { color: #ddd7e8; font-size: clamp(16px, 1.34vw, 19px); max-width: 59ch }
+    h2 { font: 900 clamp(28px, 4vw, 62px)/1.02 'Arial Black', Arial, sans-serif; letter-spacing: -.062em; text-transform: uppercase; margin-top: .6rem }
+    .label { display: flex; gap: 12px; align-items: center; color: var(--cold) }
+    .label b { background: var(--cold); padding: 2px 6px; color: var(--ink) }
+    section:nth-child(even) .label { color: var(--hot) }
+    section:nth-child(even) .label b { background: var(--hot) }
+    .frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem 12px }
+    .frames.split { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .frames.cover { grid-template-columns: 1.8fr 1fr .72fr; grid-template-rows: repeat(2, auto) }
+    .cover figure:nth-child(1), .cover figure:nth-child(3) { grid-row: span 2 }
+    .frames.books { grid-template-columns: 1fr 1fr 1.7fr 1.7fr }
+    .frames.urban { grid-template-columns: 1fr 1fr 1.7fr 1.7fr }
+    figure { min-width: 0; display: flex; flex-direction: column }
+    .zoom { display: grid; place-items: center; width: 100%; flex: 1; background: #070612; overflow: hidden; position: relative; padding: 0; border: 0; cursor: zoom-in; min-height: 0 }
+    img { width: 100%; height: 100%; display: block; position: absolute; object-fit: cover; color: var(--dim) }
+    .frames .zoom { aspect-ratio: 5/6 }
+    .split .zoom { aspect-ratio: 1.82 }
+    .books .zoom, .urban .zoom { aspect-ratio: 1.17 }
+    .books figure:nth-child(-n+2) .zoom, .urban figure:nth-child(-n+2) .zoom { aspect-ratio: .68 }
+    .cover .zoom { aspect-ratio: 1.82 }
+    .cover figure:first-child .zoom { aspect-ratio: 1.6 }
+    .cover figure:nth-child(3) .zoom { aspect-ratio: .65 }
+    .cover figure:nth-child(3) img, .books figure:nth-child(-n+2) img, .intact img { object-fit: contain }
+    .zoom::before { content: '＋'; position: absolute; bottom: 8px; right: 8px; background: var(--cold); color: var(--ink); font: bold 22px/1.3 var(--mono); width: 27px; opacity: 0; z-index: 1 }
+    .zoom:hover::before, .zoom:focus-visible::before { opacity: 1 }
+    .zoom:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--cold); outline-offset: 3px }
+    figcaption { margin-top: 10px; font-size: 12px; letter-spacing: .025em; color: var(--dim) }
+    figcaption a::after, .tools a::after { content: ' ↗'; color: var(--cold) }
+    figcaption strong { display: block; margin-bottom: .15rem; color: var(--paper); text-transform: none; font: 700 15px/1.3 system-ui, sans-serif; letter-spacing: 0 }
+    .note { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.6rem; padding-left: 14px; border-left: 2px solid var(--hot); color: #e0d9eb }
+    .note em { color: var(--hot); font: normal 700 12px/2 var(--mono); letter-spacing: .08em; display: block }
+    .lost img { opacity: 0 }
+    .lost::after { content: 'Нет сигнала • Открыть источник ↗'; color: var(--dim); font: 12px var(--mono); padding: 1rem }
+    .lost { cursor: pointer }
+    footer { padding: 1.8rem 0 3rem; text-transform: none; color: var(--dim); font-weight: normal }
+    footer p { max-width: 80ch }
+    footer a { white-space: nowrap }
+    dialog { background: var(--ink); border: 1px solid var(--rule); padding: 16px; width: min(96vw, 1300px); max-width: none; max-height: 97dvh; color: var(--paper) }
+    dialog::backdrop { background: #060410ed }
+    body:has(dialog[open]) { overflow: hidden }
+    dialog img { position: static; object-fit: contain; height: min(74dvh, calc(97dvh - 156px)); margin-bottom: 14px }
+    .tools { flex-wrap: wrap; gap: 10px }
+    .tools span { flex: 1 1 155px; letter-spacing: 0; text-transform: none }
+    .tools a { margin-right: .65rem }
+    .tools button { font: bold 18px var(--mono); width: 44px; height: 44px; border: 1px solid var(--rule); color: var(--cold); background: transparent; cursor: pointer }
+    .tools button:hover { color: var(--ink); background: var(--cold) }
+    @media (max-width: 830px) {
+      .intro, .note { grid-template-columns: 1fr; gap: .85rem }
+      .intro p { max-width: none }
+      .frames, .frames.cover, .frames.books, .frames.urban { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+      .cover figure:first-child { grid-column: span 2; grid-row: auto }
+      .cover figure:first-child .zoom { aspect-ratio: 1.8 }
+      .frames.cover { grid-template-rows: auto auto auto }
+      .band svg { margin-left: .3rem }
+      figcaption { font-size: 11px }
+      figcaption strong { font-size: 14px }
+    }
+    @media (max-width: 530px) {
+      .page { width: 91% }
+      .band { padding: 1.35rem 1% 1.55rem }
+      header, nav { font-size: 11px }
+      header { letter-spacing: 0 }
+      nav { justify-content: flex-start; gap: 7px 16px }
+      .frames.split { grid-template-columns: 1fr }
+      .frames { gap: 18px 9px }
+      .counter { font-size: 10px; margin-top: .25rem }
+      .tuner { height: 15px }
+      .intro { margin-bottom: 1.2rem }
+      footer { flex-wrap: wrap }
+      .tools span { flex-basis: 100% }
+      .tools a { flex: 1 }
+      .tools button { width: 40px; height: 40px }
+    }
+  </style>
+</head>
+<body id="top">
+<div class="page">
+  <header><b>FM • Эфир идёт</b><span>Мудборд игры / 07 каналов</span></header>
+  <div class="band">
+    <h1>DEAD AIR<span>89.9</span></h1>
+    <svg viewBox="0 0 126 78" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5">
+      <path d="M3 32v14m10-26v38m10-47v56M33 5v68m10-47v26m10-22v18m10-33v48m10-42v36m10-53v70m10-58v46m10-34v22m10-31v40m10-29v18"/>
+    </svg>
+  </div>
+  <div class="tuner" aria-hidden="true"></div>
+  <div class="counter" aria-hidden="true"><span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span></div>
+  <nav aria-label="Источники">
+    <a href="#fury">Kung Fury</a>
+    <a href="#curse">Break The Curse</a>
+    <a href="#neo">Neomechanica</a>
+    <a href="#ghost">Ghost in the Shell</a>
+    <a href="#alita">Battle Angel Alita</a>
+    <a href="#akira">Akira</a>
+    <a href="#pat">Patlabor</a>
+  </nav>
+
+  <main>
+    <section id="fury">
+      <div class="intro">
+        <div>
+          <div class="label"><b>01</b> Громкость на максимум</div>
+          <h2>Kung Fury</h2>
+        </div>
+        <p>Когда под водой осталась половина города, уцелевшие решили устроить дискотеку. В каждом кадре нужен жест, который можно будет разглядеть даже на дрожащей кассетной записи.</p>
+      </div>
+      <div class="frames cover">
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Силуэт на фоне стены оранжевого пламени"><img alt="Силуэт на фоне стены оранжевого пламени" src="https://goodbyekansas.com/wp-content/uploads/2017/06/kungfury_explosion_1800x1000.jpg"></button>
+          <figcaption><strong>Герой идёт медленнее взрыва</strong><a href="https://goodbyekansas.com/work/kung-fury/" target="_blank" rel="noopener">Goodbye Kansas Studios</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Крыша ночного города, луна за плечами героя"><img alt="Крыша ночного города, луна за плечами героя" src="https://www.filminstitutet.se/contentassets/38b644d12e0a404ca4b91d2705fba469/kung20fury20_227.jpg?aimgsz=W1120"></button>
+          <figcaption><strong>Луна как прожектор</strong><a href="https://www.filminstitutet.se/en/about-us/press-service/press-archive-old/2015/summer-night-stories-wild-action-swedish-african-identity-and-a-sex-raft-revisited-receive-production-funding/" target="_blank" rel="noopener">Laser Unicorn Productions · SFI</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Плакат с героями фильма в красно-синих лучах"><img alt="Плакат с героями фильма в красно-синих лучах" src="https://upload.wikimedia.org/wikipedia/en/0/0d/Kung_Fury_Poster.png"></button>
+          <figcaption><strong>Жара слева, гроза справа</strong><a href="https://en.wikipedia.org/wiki/Kung_Fury" target="_blank" rel="noopener">Афиша Kung Fury · Wikipedia</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Обложка клипа Дэвида Хассельхоффа на песню из фильма"><img alt="Обложка клипа Дэвида Хассельхоффа на песню из фильма" src="https://i.ytimg.com/vi/ZTidn2dBYbY/hqdefault.jpg"></button>
+          <figcaption><strong>Белая машина в дыму</strong><a href="https://www.youtube.com/watch?v=ZTidn2dBYbY" target="_blank" rel="noopener">True Survivor · Клип</a></figcaption>
+        </figure>
+      </div>
+      <div class="note">
+        <p><em>ИЗ ДНЕВНИКА РАДИСТА</em>«Левый динамик сгорел. Правый подключили к сирене порта. Пожалуй, так даже лучше».</p>
+        <p><em>ДЛЯ СЦЕНЫ</em><a href="https://www.youtube.com/watch?v=bS5P_LAqiVg" target="_blank" rel="noopener">Оригинальный фильм Laser Unicorns ↗</a>. Перед заездом дать мотору заглохнуть. Выдержать секунду тишины, затем вернуть бас вместе с зажиганием.</p>
+      </div>
+    </section>
+
+    <section id="curse">
+      <div class="intro">
+        <div>
+          <div class="label"><b>02</b> Костёр на обочине</div>
+          <h2>Break The Curse</h2>
+        </div>
+        <p>В пиксельных открытках @BreakTheCurse7 герой то мчится сквозь бурю, то спокойно сидит у костра. После тяжёлой катки хочется услышать по рации человека, который ждал тебя всю ночь.</p>
+      </div>
+      <div class="frames">
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Путник на обрыве, фиолетовая вода и небо цвета фуксии"><img alt="Путник на обрыве, фиолетовая вода и небо цвета фуксии" src="https://pbs.twimg.com/media/HU3wJegWkAASwBt.jpg?name=small"></button>
+          <figcaption><strong>Любая попытка даёт опыт</strong><a href="https://x.com/BreakTheCurse7/status/2111700805564968993" target="_blank" rel="noopener">@BreakTheCurse7 · X</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Рыцарь бежит сквозь фиолетовые полосы скорости"><img alt="Рыцарь бежит сквозь фиолетовые полосы скорости" src="https://pbs.twimg.com/media/HXkaJa7W4AAXtUo.jpg?name=small"></button>
+          <figcaption><strong>Движение на последнем заряде</strong><a href="https://x.com/BreakTheCurse7/status/2123757457201909785" target="_blank" rel="noopener">@BreakTheCurse7 · X</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Ночной привал у костра под синим небом"><img alt="Ночной привал у костра под синим небом" src="https://pbs.twimg.com/amplify_video_thumb/2123914472179855360/img/IZik3xMc20oU8ysG.jpg"></button>
+          <figcaption><strong>Безопасная точка</strong><a href="https://x.com/BreakTheCurse7/status/2123914516434137486" target="_blank" rel="noopener">@BreakTheCurse7 · X · Кадр видео</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Рыцарь в латах за рулём спортивного купе"><img alt="Рыцарь в латах за рулём спортивного купе" src="https://pbs.twimg.com/media/HXXfr8MXgAA9lTz.jpg?name=small"></button>
+          <figcaption><strong>Средневековье на колёсах</strong><a href="https://x.com/BreakTheCurse7/status/2122949928821624910" target="_blank" rel="noopener">@BreakTheCurse7 · X</a></figcaption>
+        </figure>
+      </div>
+      <div class="note">
+        <p><em>ИЗ ДНЕВНИКА РАДИСТА</em>«Слышишь, как щёлкает реле? С каждого сорванного рейса в нём остаётся одна секунда записи. Из них уже сложилась чья-то песня».</p>
+        <p><em>ДЛЯ СЦЕНЫ</em>На экране поражения оставить гореть одну лампочку. Рядом показать заработанный опыт и короткую реплику диспетчера. За повторный старт отвечает та же кнопка, что за удар.</p>
+      </div>
+    </section>
+
+    <section id="neo">
+      <div class="intro">
+        <div>
+          <div class="label"><b>03</b> Железо с биографией</div>
+          <h2>Neomechanica</h2>
+        </div>
+        <p>У машин из ленты @neomechanica есть характер. Город мечтал о золотых площадях, а выжил благодаря механику, который может поставить автобус на четыре ноги. Авторы указаны по подписям к публикациям.</p>
+      </div>
+      <div class="frames">
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Чёрно-белый рисунок громоздкой шагающей машины"><img alt="Чёрно-белый рисунок громоздкой шагающей машины" src="https://pbs.twimg.com/media/HXjzgxEWIAALwrh.jpg?name=small"></button>
+          <figcaption><strong>Весь вес на переднюю ось</strong><a href="https://x.com/neomechanica/status/2123971661506494555" target="_blank" rel="noopener">Karl Kopinski · @neomechanica</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Ярко-розовая машина в форме акулы"><img alt="Ярко-розовая машина в форме акулы" src="https://pbs.twimg.com/media/HXa5oJWWcAAPZcd.jpg?name=small"></button>
+          <figcaption><strong>У машины есть пасть</strong><a href="https://x.com/neomechanica/status/2123526226417520984" target="_blank" rel="noopener">Earl Norem · @neomechanica</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Metropolis 2050, фантастическая столица в синих и золотых тонах"><img alt="Metropolis 2050, фантастическая столица в синих и золотых тонах" src="https://pbs.twimg.com/media/HZQK7_pWkAAuDy5.jpg?name=small"></button>
+          <figcaption><strong>До большой воды</strong><a href="https://x.com/neomechanica/status/2131766031131570652" target="_blank" rel="noopener">Robert McCall · @neomechanica</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Одинокая фигура в кресле под куполом света, Macross 7 Trash"><img alt="Одинокая фигура в кресле под куполом света, Macross 7 Trash" src="https://pbs.twimg.com/media/HZQKHm9XYAAjiX1.jpg?name=small"></button>
+          <figcaption><strong>Тишина в кресле пилота</strong><a href="https://x.com/neomechanica/status/2131705623956103659" target="_blank" rel="noopener">Haruhiko Mikimoto · @neomechanica</a></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="ghost">
+      <div class="intro">
+        <div>
+          <div class="label"><b>04</b> Тишина в городе</div>
+          <h2>Ghost in the Shell</h2>
+        </div>
+        <p>От чёрно-белой фотографии до гуаши на бумаге. На мокром асфальте ещё можно различить вывески. Подними камеру к верхушкам башен, и краски уйдут в холодный синий.</p>
+      </div>
+      <div class="frames split">
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Улица Гонконга с автобусом и отражением фонарей в лужах"><img alt="Улица Гонконга с автобусом и отражением фонарей в лужах" src="https://i.guim.co.uk/img/media/de58c67eed854fdaae0d12144928b1a7b0b3a1a9/142_243_3015_1993/master/3015.png?width=725&amp;dpr=1&amp;s=none&amp;crop=none"></button>
+          <figcaption><strong>Гонконг. Поиск натуры</strong><a href="https://www.theguardian.com/film/2018/aug/03/ghost-in-the-shells-urban-dreamscapes-behind-the-moody-art-of-the-anime-classic" target="_blank" rel="noopener">Hiromasa Ogura · The Guardian</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Ночные блики, размытые в огромные пятна"><img alt="Ночные блики, размытые в огромные пятна" src="https://i.guim.co.uk/img/media/429aa554e4f15b944a49e31b1fe610b24d1565b1/36_91_1733_1114/master/1733.jpg?width=445&amp;dpr=1&amp;s=none&amp;crop=none"></button>
+          <figcaption><strong>Свет сквозь влагу</strong><a href="https://www.theguardian.com/film/2018/aug/03/ghost-in-the-shells-urban-dreamscapes-behind-the-moody-art-of-the-anime-classic" target="_blank" rel="noopener">The Guardian · Работа над фильмом</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Рисованный фон с подсвеченными магазинами и отражениями"><img alt="Рисованный фон с подсвеченными магазинами и отражениями" src="https://i.guim.co.uk/img/media/06681e1252a151c08c365e1467dbab570eab58c3/250_154_5400_3807/master/5400.jpg?width=1300&amp;dpr=1&amp;s=none&amp;crop=none"></button>
+          <figcaption><strong>Тёплый квартал у самой воды</strong><a href="https://www.theguardian.com/film/2018/aug/03/ghost-in-the-shells-urban-dreamscapes-behind-the-moody-art-of-the-anime-classic" target="_blank" rel="noopener">Hiromasa Ogura · The Guardian</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Синий городской фон для кадра 477"><img alt="Синий городской фон для кадра 477" src="https://i.guim.co.uk/img/media/62a1d4eb64b848714f31e521d5ccd647488c935a/30_48_2703_1622/master/2703.jpg?width=980&amp;dpr=1&amp;s=none&amp;crop=none"></button>
+          <figcaption><strong>Холодные этажи наверху</strong><a href="https://www.theguardian.com/film/2018/aug/03/ghost-in-the-shells-urban-dreamscapes-behind-the-moody-art-of-the-anime-classic" target="_blank" rel="noopener">Hiromasa Ogura · The Guardian</a></figcaption>
+        </figure>
+      </div>
+      <div class="note">
+        <p><em>ИЗ ДНЕВНИКА РАДИСТА</em>«У кинотеатра всё ещё горит слово “ВХОД”. За ним четыре метра воды и тот самый зал, где мы впервые держались за руки».</p>
+        <p><em>ДЛЯ СЦЕНЫ</em>Для разговора на двоих заглушить ударные и оставить в нижней трети экрана дрожащие на воде отражения. Пусть первым прозвучит короткий вдох в микрофон.</p>
+      </div>
+    </section>
+
+    <section id="alita">
+      <div class="intro">
+        <div>
+          <div class="label"><b>05</b> Как двигается металл</div>
+          <h2>Battle Angel Alita</h2>
+        </div>
+        <p>Юкито Кисиро ставит рядом две меры скорости. Сначала прядь волос на лице, потом огромное колесо у самой камеры. Момент перед столкновением часто выразительнее самого удара.</p>
+      </div>
+      <div class="frames books">
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Обложка первого тома, Алита на фоне размытого города"><img alt="Обложка первого тома, Алита на фоне размытого города" src="https://images1.penguinrandomhouse.com/cover/9781646512546"></button>
+          <figcaption><strong>Рывок из глубины</strong><a href="https://www.penguinrandomhouse.com/books/673440/battle-angel-alita-1-paperback-by-yukito-kishiro/9781646512546/" target="_blank" rel="noopener">Yukito Kishiro · Том 1</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Обложка третьего тома, металлическая рука на переднем плане"><img alt="Обложка третьего тома, металлическая рука на переднем плане" src="https://images3.penguinrandomhouse.com/cover/9781646512591"></button>
+          <figcaption><strong>Стоп-кадр у кулака</strong><a href="https://www.penguinrandomhouse.com/books/676512/battle-angel-alita-3-paperback-by-yukito-kishiro/" target="_blank" rel="noopener">Yukito Kishiro · Том 3</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Чёрно-белая панорама погони с огромным колесом сверху"><img alt="Чёрно-белая панорама погони с огромным колесом сверху" src="https://pbs.twimg.com/media/HXa0MwrW8AAR2OD.jpg?name=small"></button>
+          <figcaption><strong>Земля уходит из-под колёс</strong><a href="https://x.com/neomechanica/status/2123338992590667839" target="_blank" rel="noopener">Yukito Kishiro · @neomechanica</a></figcaption>
+        </figure>
+        <figure class="intact">
+          <button type="button" class="zoom" aria-label="Увеличить. Автор рисует цветную иллюстрацию для Mars Chronicle"><img alt="Автор рисует цветную иллюстрацию для Mars Chronicle" src="https://i.ytimg.com/vi/LO1ZsVugjSY/hqdefault.jpg"></button>
+          <figcaption><strong>Как Кисиро работает цветом</strong><a href="https://www.youtube.com/watch?v=LO1ZsVugjSY" target="_blank" rel="noopener">Kodansha · Видео из мастерской</a></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="akira">
+      <div class="intro">
+        <div>
+          <div class="label"><b>06</b> Улица ведёт взгляд</div>
+          <h2>Akira</h2>
+        </div>
+        <p>Два масштаба одного города. В переулке различима каждая вывеска. В конце скоростной трассы целый район помещается между двумя линиями разметки.</p>
+      </div>
+      <div class="frames urban">
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Красный переулок Нео-Токио, забитый вывесками"><img alt="Красный переулок Нео-Токио, забитый вывесками" src="https://www.thisiscolossal.com/wp-content/uploads/2022/06/akira-2.jpg"></button>
+          <figcaption><strong>Проводка над головой</strong><a href="https://www.thisiscolossal.com/2022/06/akira-architecture-neo-tokyo/" target="_blank" rel="noopener">Toshiharu Mizutani · № 182</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Скоростная магистраль перед высотными зданиями"><img alt="Скоростная магистраль перед высотными зданиями" src="https://www.thisiscolossal.com/wp-content/uploads/2022/06/akira-3.jpg"></button>
+          <figcaption><strong>Открытая трасса</strong><a href="https://www.thisiscolossal.com/2022/06/akira-architecture-neo-tokyo/" target="_blank" rel="noopener">Hiroshi Ohno · № 2211</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Контрастная жёлто-синяя эстакада за деревьями"><img alt="Контрастная жёлто-синяя эстакада за деревьями" src="https://www.thisiscolossal.com/wp-content/uploads/2022/06/akira-5.jpg"></button>
+          <figcaption><strong>Лимонная полоса света</strong><a href="https://www.thisiscolossal.com/2022/06/akira-architecture-neo-tokyo/" target="_blank" rel="noopener">Toshiharu Mizutani · № 700</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Уличный каньон с далёкими башнями в розовом свете"><img alt="Уличный каньон с далёкими башнями в розовом свете" src="https://www.thisiscolossal.com/wp-content/uploads/2022/06/akira-6.jpg"></button>
+          <figcaption><strong>Город за городом</strong><a href="https://www.thisiscolossal.com/2022/06/akira-architecture-neo-tokyo/" target="_blank" rel="noopener">Toshiharu Mizutani · № 214</a></figcaption>
+        </figure>
+      </div>
+      <div class="note">
+        <p><em>ИЗ ДНЕВНИКА РАДИСТА</em>«На старом шоссе полосы ведут прямо в море. Мы развесили над водой гирлянды, чтобы гонщики знали, где сворачивать».</p>
+        <p><em>ДЛЯ СЦЕНЫ</em>На повороте ненадолго заслонить горизонт опорами эстакады. Когда дорога выпрямится, открыть вид на весь залив и тонкую иглу радиовышки.</p>
+      </div>
+    </section>
+
+    <section id="pat">
+      <div class="intro">
+        <div>
+          <div class="label"><b>07</b> Последняя смена</div>
+          <h2>Patlabor</h2>
+        </div>
+        <p>Показать людей, которые моют, чинят и водят эти громадины. Дневная смена в порту делает ночное появление машины в воде куда страшнее.</p>
+      </div>
+      <div class="frames split">
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Дежурная команда в мастерской среди подъёмников и инструментов"><img alt="Дежурная команда в мастерской среди подъёмников и инструментов" src="https://patlabor.tokyo/wp/wp-content/uploads/2020/12/02-2-1024x554.png"></button>
+          <figcaption><strong>Утро в ремонтном ангаре</strong><a href="https://patlabor.tokyo/story/222/" target="_blank" rel="noopener">Patlabor the Movie · 1989</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Горы металлического лома на фоне белых многоэтажек"><img alt="Горы металлического лома на фоне белых многоэтажек" src="https://patlabor.tokyo/wp/wp-content/uploads/2020/12/04-2-1024x555.png"></button>
+          <figcaption><strong>Граница жилой зоны</strong><a href="https://patlabor.tokyo/story/222/" target="_blank" rel="noopener">Patlabor the Movie · 1989</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Свет фар на корпусах двух больших роботов"><img alt="Свет фар на корпусах двух больших роботов" src="https://patlabor.tokyo/wp/wp-content/uploads/2020/12/06-2-1024x551.png"></button>
+          <figcaption><strong>Ночная работа</strong><a href="https://patlabor.tokyo/story/222/" target="_blank" rel="noopener">Patlabor the Movie · 1989</a></figcaption>
+        </figure>
+        <figure>
+          <button type="button" class="zoom" aria-label="Увеличить. Жёлтый дирижабль над серым городом"><img alt="Жёлтый дирижабль над серым городом" src="https://patlabor.tokyo/wp/wp-content/uploads/2023/05/04_PT_G02_B_24-1024x554.jpg"></button>
+          <figcaption><strong>Сигнал над крышами</strong><a href="https://patlabor.tokyo/news/1496/" target="_blank" rel="noopener">Patlabor 2 the Movie · 1993</a></figcaption>
+        </figure>
+      </div>
+    </section>
+
+  </main>
+  <footer>
+    <p>Локальная подборка из 28 изображений. Превью загружаются с сайтов источников. Нажми на кадр, чтобы увеличить, или на подпись со стрелкой, чтобы перейти к публикации. Реплики радиста и идеи сцен написаны для DEAD AIR.</p>
+    <a href="#top">Наверх ↑</a>
+  </footer>
+</div>
+<dialog aria-label="Просмотр кадра">
+  <img alt="">
+  <div class="tools">
+    <span aria-live="polite"></span>
+    <a target="_blank" rel="noopener">Источник</a>
+    <button type="button" aria-label="Предыдущий кадр">←</button>
+    <button type="button" aria-label="Следующий кадр">→</button>
+    <button type="button" aria-label="Закрыть" autofocus>×</button>
+  </div>
+</dialog>
+<script>
+  const dialog = document.querySelector('dialog')
+  const [prev, next, closeButton] = dialog.querySelectorAll('button')
+  const frames = Array.from(document.querySelectorAll('figure'))
+  const full = dialog.querySelector('img')
+  let current = 0
+
+  function show(index) {
+    current = (index + frames.length) % frames.length
+    const frame = frames[current]
+    const img = frame.querySelector('img')
+    full.alt = img.alt
+    full.src = img.src.replace('?name=small', '?name=large')
+    full.onerror = () => {
+      if (full.src !== img.src) full.src = img.src
+    }
+    dialog.querySelector('span').textContent =
+      (current + 1) + ' / ' + frames.length + ' • ' + frame.querySelector('strong').textContent
+    dialog.querySelector('a').href = frame.querySelector('a').href
+    if (!dialog.open) dialog.showModal()
+  }
+
+  frames.forEach((frame, index) => {
+    const button = frame.querySelector('button')
+    const img = frame.querySelector('img')
+    const link = frame.querySelector('a')
+    function unavailable() {
+      button.classList.add('lost')
+      button.setAttribute('aria-label', 'Открыть источник. ' + img.alt)
+    }
+    img.addEventListener('error', unavailable)
+    if (img.complete && !img.naturalWidth) unavailable()
+    button.onclick = () => button.classList.contains('lost') ? link.click() : show(index)
+  })
+  prev.onclick = () => show(current - 1)
+  next.onclick = () => show(current + 1)
+  closeButton.onclick = () => dialog.close()
+  dialog.onkeydown = event => {
+    if (event.key === 'ArrowLeft') prev.click()
+    if (event.key === 'ArrowRight') next.click()
+  }
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close()
+  }
+</script>
+</body>
+</html>

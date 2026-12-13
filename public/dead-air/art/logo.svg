@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 242">
+ <defs>
+ <linearGradient id="chrome" x2="0" y2="1">
+ <stop stop-color="#fff"/><stop offset=".14" stop-color="#dbfaff"/><stop offset=".455" stop-color="#8f9eff"/><stop offset=".49" stop-color="#8482ff"/><stop offset=".50" stop-color="#301d86"/><stop offset=".58" stop-color="#7938b7"/><stop offset=".84" stop-color="#fa9efa"/><stop offset=".97" stop-color="#fff4ff"/><stop offset="1" stop-color="#ffcee5"/>
+ </linearGradient>
+ <linearGradient id="f" x2="0" y2="1"><stop stop-color="#ff8bc0"/><stop offset=".52" stop-color="#ff2563"/><stop offset="1" stop-color="#f41059"/></linearGradient>
+ <g id="type" fill-rule="evenodd">
+ <path id="d" d="M0 0H63L81 18V103L64 121H0ZM30 22V99H48L52 95V26L48 22Z"/>
+ <path d="M88 0H159V23H118V48H154V71H118V98H159V121H88Z"/>
+ <path id="a" d="M164 121L181 0H237L254 121H222L219 96H198L196 121ZM201 73H217L211 22H207Z"/>
+ <use href="#d" x="260"/>
+ <use href="#a" x="204"/>
+ <path d="M464 0H494V121H464ZM502 0H566L583 17V60L570 73L587 121H554L540 78H532V121H502ZM532 22V55H548L553 50V26L549 22Z"/>
+ </g>
+ <path id="star" d="M0-24 2-3 23 0 2 3 0 25-2 3-23 0-2-3Z" fill="#fff"/>
+ <path id="nine" d="M40 43Q16 62 4 52Q-9 40 14 17Q30 0 51 1Q64 2 60 21Q54 50 14 92L-3 97Q28 60 40 43ZM48 14Q33 15 16 39Q14 45 27 37Q41 29 48 14Z"/>
+ <g id="fm" fill-rule="evenodd">
+ <path d="M48 43Q67 54 46 77Q18 104 -3 88Q-22 70 22 45Q6 35 27 16Q57-10 73 4Q89 18 48 43ZM38 36Q68 17 61 14Q54 11 35 26Q28 32 38 36ZM31 54Q3 74 9 80Q17 85 34 68Q45 57 31 54Z"/>
+ <use href="#nine" x="70"/><path d="M122 77L139 73L132 92L115 95Z"/><use href="#nine" x="149"/>
+ <path d="M-70 109Q68 85 218 96Q100 99-50 118L-31 111Z"/>
+ </g>
+ </defs>
+ <g transform="translate(42 46) rotate(-4) skewX(-12)">
+ <path fill="#f32279" d="M-21 -10H424L-9 -4ZM-31 126H379L-42 137ZM-29 142H261L-46 148Z"/>
+ <use href="#type" y="7" stroke="#190c3f" stroke-width="9"/>
+ <use href="#type" x="-4" y="5" stroke="#f863de" stroke-width="3" fill="#ac3072"/>
+ <use href="#type" stroke="#100f38" stroke-width="6"/>
+ <use href="#type" fill="url(#chrome)" stroke="#efffff" stroke-width="2.4"/>
+ <use href="#star" x="88"/><use href="#star" x="494" y="121"/><use href="#star" x="566"/>
+ </g>
+ <g transform="translate(371 127) rotate(-9) skewX(-8)">
+ <use href="#fm" y="5" stroke="#1b0938" stroke-width="7"/>
+ <use href="#fm" fill="url(#f)" stroke="#ff4277" stroke-width="2"/>
+ </g>
+</svg>

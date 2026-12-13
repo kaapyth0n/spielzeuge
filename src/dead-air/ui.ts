@@ -1,0 +1,177 @@
+import { LANG_LABEL, loadLang, nextLang, saveLang } from '../languages'
+import { ToySpeech } from '../speech'
+import { Synth } from './synth'
+import type { Fx } from './engine'
+
+export const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
+export let lang = loadLang()
+export function t(ru: string, de: string, en: string) {
+  return { ru, de, en }[lang]
+}
+const paths = {
+  back: 'M20 12H4m7-7-7 7 7 7',
+  full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q6 7 0 14',
+  muted: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
+  disc: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5 11Q6 6 11 5m8 8q-1 5-6 6',
+  play: 'M6 3l14 9-14 9Z',
+  pause: 'M7 5v14m10-14v14',
+  net: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12H22M12 2q-9 10 0 20 9-10 0-20Z',
+  pad: 'M8 5h8q4 0 5 5l1 7q-1 5-6-1H8q-5 6-6 1l1-7q1-5 5-5ZM6 11h5m-2.5-2.5v5M16 12h.2M18 9h.2',
+  radio: 'M12 14v7M8 20h8M12 13a2 2 0 1 1 0-4 2 2 0 0 1 0 4ZM7 6q-5 5 0 10M17 6q5 5 0 10M4 3q-7 8 0 16M20 3q7 8 0 16',
+  heart: 'M12 21 3 12C-2 4 7 0 12 7c5-7 14-3 9 5Z',
+  cassette: 'M2 5h20v14H2zM6 19l2-4h8l2 4M8 9h8v2H8z',
+  cross: 'M5 5l14 14m0-14L5 19',
+}
+export function icon(name: keyof typeof paths) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${
+    name === 'play' ? 'currentColor' : 'none'
+  }" stroke="currentColor" stroke-width="${name === 'pause' ? 4 : 2}" stroke-linejoin="round"><path d="${
+    paths[name]
+  }"/></svg>`
+}
+export function btn(act: string, name: string, cls = '', attrs = '') {
+  return `<button type="button" class="${cls}" data-action="${act}" ${attrs}>${name}</button>`
+}
+export function portrait(id: number) {
+  return `<div class="portrait" aria-hidden="true" style="background-position:${(id % 3) * 50}% ${
+    id > 2 ? 100 : 0
+  }%"></div>`
+}
+export const sound = new Synth()
+let voice: ToySpeech | undefined
+let muted = false,
+  external = false
+try {
+  muted = localStorage.getItem('dead-air.mute') === '1'
+} catch {}
+try {
+  voice = new ToySpeech()
+} catch {}
+function hush() {
+  try {
+    voice?.silence()
+  } catch {}
+}
+export function say(text: string) {
+  if (text && !muted && !document.hidden)
+    try {
+      voice?.speak(text, lang)
+    } catch {}
+}
+export function fx(s: Fx) {
+  if (!muted && !document.hidden) sound.fx(s)
+}
+export function activate() {
+  if (!muted && !document.hidden) {
+    sound.start()
+    try {
+      voice?.prime()
+    } catch {}
+  }
+}
+export function stop() {
+  hush()
+  sound.stop()
+  if (external) radio(false)
+}
+export function changeLanguage() {
+  hush()
+  lang = nextLang(lang)
+  saveLang(lang)
+  const url = new URL(location.href)
+  if (url.searchParams.has('lang')) {
+    url.searchParams.set('lang', lang)
+    history.replaceState(null, '', url)
+  }
+}
+export function mute() {
+  muted = !muted
+  try {
+    localStorage.setItem('dead-air.mute', muted ? '1' : '0')
+  } catch {}
+  if (muted) stop()
+  else activate()
+}
+export function radio(on: boolean, track = 0) {
+  const player = $('#player')
+  external = on
+  if (!on) {
+    player.replaceChildren()
+    return
+  }
+  if (muted) {
+    player.innerHTML =
+      '<div>' +
+      btn('listen', t('Включить звук', 'Ton an', 'Unmute') + ' · Suno') +
+      btn('stop', icon('cross'), '', `aria-label="${t('Закрыть', 'Schließen', 'Close')}"`) +
+      '</div>'
+    player.hidden = false
+    return
+  }
+  const id = ['68e94c34-a74b-4054-9663-295389c5a59e', '2f56720b-1c71-45ee-b6a5-c566c83df141'][track]
+  player.innerHTML = `<div>${btn('track0', '01', track ? '' : 'chosen')}${btn('track1', '02', track ? 'chosen' : '')}
+  <strong>FLOODLINE / SUNO</strong>${btn('min', '—', '', `aria-label="${t('Свернуть', 'Minimieren', 'Minimize')}"`)}
+  ${btn('stop', icon('cross'), '', `aria-label="${t('Закрыть', 'Schließen', 'Close')}"`)}</div>
+  <iframe title="Floodline · Suno" src="https://suno.com/embed/${id}" width="760" height="240" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`
+  player.hidden = false
+}
+
+export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise', online: boolean, paused: boolean) {
+  document.documentElement.lang = lang
+  const playing = screen === 'play'
+  const home = screen === 'home'
+  const iconButton = (act: string, id: keyof typeof paths, name: string) =>
+    btn(act, icon(id), 'tool', `title="${name}" aria-label="${name}"`)
+  const back = home
+    ? `<a href="/" class="back">${icon('back')} Spielzeuge</a>`
+    : btn(
+        'back',
+        icon('back') + (playing ? '' : t('Назад', 'Zurück', 'Back')),
+        'back',
+        `aria-label="${t('Назад', 'Zurück', 'Back')}"`
+      )
+  $('#bar').innerHTML = `${back}
+  ${
+    playing && !online
+      ? iconButton(
+          'pause',
+          paused ? 'play' : 'pause',
+          paused ? t('Продолжить', 'Weiter', 'Resume') : t('Пауза', 'Pause', 'Pause')
+        )
+      : ''
+  }
+  ${playing ? iconButton('radio', 'disc', t('Музыка', 'Musik', 'Music') + ' · Suno') : ''}
+  <div class="utilities">
+  ${btn('lang', lang.toUpperCase(), 'tool', `aria-label="${t('Язык', 'Sprache', 'Language')} · ${LANG_LABEL[lang]}"`)}
+  ${iconButton(
+    'mute',
+    muted ? 'muted' : 'sound',
+    muted ? t('Включить звук', 'Ton an', 'Unmute') : t('Выключить звук', 'Ton aus', 'Mute')
+  )}
+  ${document.fullscreenEnabled ? iconButton('full', 'full', t('Во весь экран', 'Vollbild', 'Fullscreen')) : ''}
+  </div>`
+  const track = external
+    ? 'FLOODLINE / SUNO'
+    : scene === 'night'
+    ? 'AFTER HOURS'
+    : scene === 'battle'
+    ? 'HOT CIRCUIT'
+    : 'COASTAL DRIVE'
+  const bars = Array.from({ length: 13 }, (_, i) => `<i style="--n:${((i * 53) % 9) + 3}"></i>`).join('')
+  $('#footer').innerHTML = `${btn(
+    'radio',
+    `<span class="meter" aria-hidden="true">${bars}</span> 89.9 FM <b>/</b> ${track} ${icon('disc')}${
+      external ? '' : '<span class="suno">SUNO</span>'
+    }`,
+    'now',
+    `aria-label="${t('Музыка', 'Musik', 'Music')} · ${track} · Suno"`
+  )}
+  <span class="age">16+</span>`
+  document.body.classList.toggle('muted', muted)
+  sound.music(external ? 'off' : scene)
+}
+export function toggleRadio() {
+  if (external) $('#player').hidden = !$('#player').hidden
+  else radio(true)
+}

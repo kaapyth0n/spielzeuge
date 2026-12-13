@@ -1,0 +1,43 @@
+# DEAD AIR 89.9 · 16+
+
+[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md)
+
+Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. The studio connects eight solo chapters, a search for the depot cat, three radio puzzles and six illustrated dates. Two close relationships open the third ending. New Season + preserves upgrades, bonds, the cat and records.
+
+## Play
+
+- **Campaign** uses the player's chosen fighter, RPG upgrades, rank and bond bonuses. Retry after a loss to keep partial XP and credits. The engine, pulse and frame groups improve races, shooters and street games respectively. The three-digit receiver lights up each correct digit.
+- **Arcade** opens all eight games for one to three players. Fight off waves in the docks, duel over two winning rounds, race across the roofs, jump motorcycles over barriers, slalom through the harbour, drive a 3D highway, run along a causeway and fly over the canal. Races accelerate automatically. Aim for the top three including AI opponents. In the two shooters, hold A, collect extra health and spread shots, then defeat the Jammer.
+- **Online** uses the same arcade rules for two or three separate devices. The host chooses the game and sends a five-character code or invite link. Guests press Join. After a match the host returns everyone to the room for a rematch. Closing the host ends the room. Losing a guest during play returns the others to the lobby.
+- Arcade and online use equal starting stats. A shared result shows all scores. Local races use split screen, online races have an individual camera on each device. In team games, individual scores reflect contributions.
+
+| Seat | Directions | A | B |
+| --- | --- | --- | --- |
+| P1 or any online client | Arrow keys | Z | X |
+| P2 local | WASD | F | G |
+| P3 local | IJKL | O | P |
+
+Solo and online also accept WASD, Space and left Shift. Touch buttons control one player per screen. For couch play use a keyboard and/or standard gamepads. With fewer gamepads than players the pads fill the last seats. Press Escape to pause a local game. Online matches continue in real time.
+
+Russian, German and English use the catalog preference. Browser speech is optional. The speaker mutes and stops all sound. Language, mute, best scores and the campaign are stored on the device. If storage is unavailable, progress lasts until the page closes. All story dialogue is scripted in three languages. The game sends no dialogue or profile data to a language model.
+
+## Music and art
+
+The three original synth arrangements and the sound effects run locally in Web Audio. Click the FM strip or disc, choose a mix, press play in the official Suno player and minimize the player to listen during a match. Closing it restores the game score. A connection to Suno is required for these two optional embeds. They load only on request.
+
+- [Floodline 01](https://suno.com/song/68e94c34-a74b-4054-9663-295389c5a59e) and [Floodline 02](https://suno.com/song/2f56720b-1c71-45ee-b6a5-c566c83df141) were generated on Suno for personal, non-commercial use. No music files from Suno are bundled. See the [Suno terms](https://suno.com/terms) before commercial reuse.
+- The [moodboard](moodboard.html) opens locally with internet access for the linked previews. Source references are separate from the game's original images, animated sprites and 3D meshes.
+
+## Development
+
+Run `npm ci`, `npm ci --prefix server/dead-air`, then `npm run dev` and `npm run dev:radio` in separate terminals. Vite proxies WebSockets and health requests to localhost port 8789. All local play works without the relay.
+
+- `npm test` and `npm run build` cover project checks and bundling.
+- `npm run test:dead-air` starts temporary Vite instances for deterministic simulations and a full campaign using a virtual frame clock. Use `MOBILE=1 ENGINE=webkit node scripts/dead-air-campaign.mjs` to check touch controls on WebKit.
+- With both servers running, `npm run test:dead-air-ui` tests layout, speech calls, preference storage, missing APIs, the quest and the local arcade. `npm run test:dead-air-room` tests the relay and a real-time three-browser match. Set `BASE_URL` to run these two against production.
+
+## Server and release
+
+Only the host can start the match. The relay supplies a shared seed and 30 ordered input samples per second. Each sample advances all peers by two fixed 60 Hz simulation ticks. The peers render independently and compute scores. Rooms are ephemeral and intended for friends. There are no accounts, server-side rankings, chat, saved sessions or reconnect after leaving a match.
+
+The relay has a separate lockfile and deployment. After server changes, run `./deploy/radio.sh` to build the unprivileged container on the existing proxy network. The script adds only the two paths in the Spielzeuge Caddy site if absent, validates and reloads the config and verifies the health endpoint. `./deploy/deploy.sh` publishes the static build. Static releases do not restart rooms.

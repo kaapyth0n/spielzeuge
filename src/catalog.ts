@@ -28,6 +28,11 @@ function setText(selector: string, value: string): void {
 
 function applyCatalog(lang: Lang): void {
   const copy = CATALOG_COPY[lang]
+  setText('[data-i18n="radio-blurb"]', {
+    ru: 'Для старших. Ночные гонки, бои и тайна затопленного города. От 1 до 3 игроков.',
+    de: 'Ab 16. Nachtrennen, Kämpfe und das Geheimnis der versunkenen Stadt. Für 1 bis 3 Personen.',
+    en: 'Ages 16+. Night races, fights and the mystery of a sunken city. For 1 to 3 players.',
+  }[lang])
   setText('[data-i18n="devochka-name"]', lunchTitle[lang])
   setText('[data-i18n="devochka-blurb"]', lunchBlurb[lang])
   setText('[data-i18n="puzzles-name"]', PUZZLES_COPY[lang].title)

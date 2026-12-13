@@ -7,6 +7,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        deadAir: resolve(__dirname, 'dead-air/index.html'),
         main: resolve(__dirname, 'index.html'),
         devochka: resolve(__dirname, 'devochka/index.html'),
         prints: resolve(__dirname, 'prints/index.html'),
@@ -24,6 +25,10 @@ export default defineConfig({
     },
   },
   server: {
+    proxy: {
+      '/dead-air/wire': { target: 'ws://127.0.0.1:8789', ws: true },
+      '/dead-air/health': 'http://127.0.0.1:8789',
+    },
     host: true,
     port: 5173,
   },
