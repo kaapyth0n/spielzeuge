@@ -65,6 +65,7 @@ export class Feed {
     }
     if (!preview) this.sound.play(out, views[0], race, cd)
     const rival = preview || reel ? undefined : this.lap.rival
+    const cameras = race.relay && !reel ? views.map((p) => race.relay!.camera(race, p)) : views
     let ok = false
     if (!this.failed) {
       if (Feed.view) {
@@ -73,7 +74,7 @@ export class Feed {
             this.stage = Feed.view(race, preview)
             if (!this.stage) this.failed = true
           }
-          ok = this.stage?.draw(c, views, cd, rival, reel?.shot) ?? false
+          ok = this.stage?.draw(c, cameras, cd, rival, reel?.shot) ?? false
         } catch {
           this.failed = true
         }
@@ -93,7 +94,7 @@ export class Feed {
     }
     const layer = ok ? 'webgl' : reel && this.importing ? 'loading' : 'canvas'
     if (c.canvas.dataset.layer !== layer) c.canvas.dataset.layer = layer
-    if (!ok) software(c, race, views, rival)
+    if (!ok) software(c, race, cameras, rival)
     if (!preview && !reel) dashboard(c, race, views, lang, cd, rival)
   }
   close() {

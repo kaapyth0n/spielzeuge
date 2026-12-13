@@ -239,6 +239,45 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
     text(word, meter + 2, my + 11, 11, warning ? '#ffa278' : color)
   }
 
+  const side = race.mode === 'side'
+  const special = gateStrip(c, lang, race, p, w, h, my, compact, text)
+  const note =
+    p.lock && p.key & A
+      ? release[lang]
+      : p.lock
+      ? events.burn[lang]
+      : special
+      ? special
+      : p.drift >= 7
+      ? events.skid[lang] + ' +'
+      : p.flash
+      ? events[p.event][lang]
+      : p.draft
+      ? events.draft[lang]
+      : !side && p.key & B
+      ? brake[lang]
+      : ''
+  if (note || p.chain >= 2) {
+    const word = note + (p.chain >= 2 && !p.lock ? ' ×' + p.chain : '')
+    const eventY = h < 190 ? h - 20 : h - 40
+    panel(c, 3, eventY, word.length * 7 + 11, 16, backing)
+    const lost = special && (p.branch?.sign === 'spray' || p.branch?.sign === 'miss')
+    text(word, 8, eventY + 8.5, 11, p.lock || p.hit || lost ? '#ff7892' : p.drift || special ? '#ffcf6a' : '#abfff9')
+  }
+}
+
+export function gateStrip(
+  c: Ctx,
+  lang: Lang,
+  race: Race,
+  p: Driver,
+  w: number,
+  h: number,
+  my: number,
+  compact: boolean,
+  text: (s: string, x: number, y: number, n: number, tint: Ink) => void
+) {
+  const backing = '#0a0624e6'
   // The approach strip shows actual gate positions. Drift markers slide with
   // the pontoons. A white triangle marks the driver's cross-track position.
   const next = nextGate(race, p.s)
@@ -275,28 +314,5 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
     panel(c, mx, my + 21, span, 2, '#3e2f59')
     panel(c, mx, my + 21, span * (1 - gap / 118), 2, gap < 34 ? '#ffae46' : '#78faf5')
   }
-  const special = p.branch ? branchHud(c, lang, race, p, w, h, mx, my, span, text) : ''
-  const note =
-    p.lock && p.key & A
-      ? release[lang]
-      : p.lock
-      ? events.burn[lang]
-      : special
-      ? special
-      : p.drift >= 7
-      ? events.skid[lang] + ' +'
-      : p.flash
-      ? events[p.event][lang]
-      : p.draft
-      ? events.draft[lang]
-      : !side && p.key & B
-      ? brake[lang]
-      : ''
-  if (note || p.chain >= 2) {
-    const word = note + (p.chain >= 2 && !p.lock ? ' ×' + p.chain : '')
-    const eventY = h < 190 ? h - 20 : h - 40
-    panel(c, 3, eventY, word.length * 7 + 11, 16, backing)
-    const lost = special && (p.branch?.sign === 'spray' || p.branch?.sign === 'miss')
-    text(word, 8, eventY + 8.5, 11, p.lock || p.hit || lost ? '#ff7892' : p.drift || special ? '#ffcf6a' : '#abfff9')
-  }
+  return p.branch ? branchHud(c, lang, race, p, w, h, mx, my, span, text) : ''
 }

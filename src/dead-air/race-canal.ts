@@ -1,3 +1,4 @@
+import { waterfront, tapeFlight } from './relay-race-pixels'
 import { disk, grad, halo, line, mod, panel, poly, type Ctx } from './race-art'
 import { gateX, type Driver, type Race } from './races'
 import { quays, towpath, underwater } from './race-top-harbour'
@@ -75,6 +76,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     }
   }
   towpath(c, race, p, view, w)
+  if (race.relay) waterfront(c, race, p, half, xAt, yAt)
   if (race.finish - p.s < 117) {
     const size = half / 8
     for (let i = 0; i < 16; i++) {
@@ -83,7 +85,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     }
   }
   streams(c, race, p, half, xAt, yAt)
-  for (const o of race.cars) wake(c, o, race.t, xAt, yAt, half)
+  for (const o of race.cars) if (!race.relay?.crew[o.id]?.docked) wake(c, o, race.t, xAt, yAt, half)
   for (const g of race.gates) {
     const y = yAt(g.s)
     if (y < -55 || y > 410) continue
@@ -128,7 +130,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
   }
   for (const o of [...race.cars.filter((o) => o !== p), p]) {
     const y = yAt(o.s)
-    if (y < -130 || y > 420) continue
+    if (y < -130 || y > 420 || race.relay?.crew[o.id]?.docked) continue
     c.save()
     c.translate(xAt(o.s) + half * o.x, y)
     c.rotate(o.vx * 9 + Math.sin(o.s / 7) * 0.02 + o.branch!.roll * 0.16)
@@ -136,5 +138,10 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     if (o !== p && Math.abs(y - top) < 52 && Math.abs(o.x - p.x) < 0.28) c.globalAlpha = 0.4
     craft(c, o, race.t)
     c.restore()
+  }
+
+  if (race.relay) {
+    const at = (s: number, x: number) => ({ x: xAt(s) + half * x, y: yAt(s), k: Math.min(1.1, scale) })
+    tapeFlight(c, race, (o) => ({ ...at(o.s, o.x), y: yAt(o.s) + 14 * scale }), at)
   }
 }

@@ -6,7 +6,7 @@ export const L = 1,
   D = 8,
   A = 16,
   B = 32
-export type Mode = 'brawl' | 'duel' | 'jump' | 'side' | 'top' | 'drive' | 'run' | 'fly'
+export type Mode = 'brawl' | 'duel' | 'jump' | 'side' | 'top' | 'drive' | 'run' | 'fly' | 'surge'
 export type Fx =
   | 'hit'
   | 'jump'
@@ -21,6 +21,7 @@ export type Fx =
   | 'snap'
   | 'sling'
 export interface Setup {
+  team?: boolean
   practice?: boolean
   count: number
   level: number

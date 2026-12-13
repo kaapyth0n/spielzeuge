@@ -18,6 +18,8 @@
     "test:dead-air-highway": "node scripts/dead-air-races.mjs && node scripts/dead-air-viaduct.mjs && node scripts/dead-air-branches.mjs && node scripts/dead-air-freeway.mjs",
     "test:dead-air-ring": "node scripts/dead-air-ring.mjs && node scripts/dead-air-cable.mjs && node scripts/dead-air-shoot-escort.mjs && node scripts/dead-air-dojo.mjs && node scripts/dead-air-roofs.mjs",
     "test:dead-air-night": "node scripts/dead-air-sleeve.mjs && node scripts/dead-air-venues.mjs && node scripts/dead-air-kit.mjs && node scripts/dead-air-kit-ui.mjs && node scripts/dead-air-venues-ui.mjs && node scripts/dead-air-night.mjs",
+    "test:dead-air-storm": "node scripts/dead-air-surge.mjs && node scripts/dead-air-race-team.mjs && node scripts/dead-air-surge-ui.mjs && node scripts/dead-air-race-team-ui.mjs",
+    "test:dead-air-coop": "node scripts/dead-air-surge-room.mjs && node scripts/dead-air-race-team-room.mjs",
     "test:dead-air-depth": "node scripts/dead-air-streets.mjs && node scripts/dead-air-races.mjs && node scripts/dead-air-shoot.mjs && node scripts/dead-air-port.mjs",
     "test:dead-air-ui": "node scripts/dead-air-ui.mjs",
     "test:dead-air-room": "BASE_URL=${BASE_URL:-http://localhost:5173} node server/dead-air/test.mjs && node scripts/dead-air-room.mjs",

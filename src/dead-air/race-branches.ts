@@ -366,6 +366,10 @@ function overtakes(race: Race, bonus: Bonus) {
     const safe = o.branch!.guard > 0
     b.target = -1
     b.draft = 0
+    if (race.relay && p.human && o.human) {
+      race.relay.draft(race, p, o)
+      continue
+    }
     if (safe) {
       defended.add(o)
       continue
@@ -404,7 +408,7 @@ function bowWaves(race: Race) {
     if (race.gates.some((g) => g.s - p.s < 28 && g.s - p.s > -6)) return 0
     let dx = 0
     for (const a of race.cars) {
-      if (p === a || a.hit || a.branch!.lane >= 0) continue
+      if (p === a || a.hit || a.branch!.lane >= 0 || race.relay?.crew[a.id]?.docked) continue
       const lateral = p.x - a.x,
         dz = p.s - a.s
       if (Math.abs(lateral) > 0.32 || Math.abs(dz) > 23) continue

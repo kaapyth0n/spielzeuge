@@ -1,3 +1,4 @@
+import { express, tapeFlight } from './relay-race-pixels'
 import { bitmap, disk, grad, halo, line, mod, panel, playerColors, poly, sunset, type Ctx } from './race-art'
 import { cables, sideCity, sideDeck } from './race-side-port'
 import { railY } from './race-branches'
@@ -316,6 +317,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   line(c, '#ffefab', 1, bus + 55, bridge - 12, bus + 51, bridge - 6)
   halo(c, bus, bridge - 4, 9, '#ffe284')
   sideCity(c, race, p, h, road, scale)
+  if (race.relay) express(c, race, p, road, scale)
   panel(c, -5, road, 650, h - road + 5, grad(c, road, h, '#6d1748', '#1d0f36', '#0a0624'))
   for (let x = -mod(p.s * 1.52, 220); x < 651; x += 220) {
     panel(c, x, road - 16, 5, 19, '#1e0a2c')
@@ -341,7 +343,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
     }
   }
   for (const o of race.cars) {
-    if (o === p || Math.abs(o.s - p.s) > 160) continue
+    if (o === p || Math.abs(o.s - p.s) > 160 || race.relay?.crew[o.id]?.docked) continue
     c.save()
     const close = Math.max(0, 1 - Math.abs(o.s - p.s) / 29)
     const lane = (o.id + 1) % 3
@@ -378,4 +380,24 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
   panel(c, -40, 0, 80, 3, '#0f0629')
   bikePose(c, p, race, wireScale)
   c.restore()
+  if (race.relay)
+    tapeFlight(
+      c,
+      race,
+      (o) => {
+        const close = Math.max(0, 1 - Math.abs(o.s - p.s) / 29)
+        const factor = o === p ? scale : scale * 0.79
+        const lane = o.branch!.lane
+        const lift =
+          lane >= 0
+            ? railY(race.branches![lane], o.s) * scale * wireScale
+            : jumpHeight(o) * 66 * factor + (o === p ? 0 : scale * (8 + ((o.id + 1) % 3) * 5 + close * 17))
+        return {
+          x: px + (o.s - p.s) * speed - 34 * factor,
+          y: road - lift - 23 * factor,
+          k: Math.min(1.05, factor * 0.96),
+        }
+      },
+      (s) => ({ x: px + (s - p.s) * speed, y: road - 43 * scale, k: Math.min(1.18, scale) })
+    )
 }

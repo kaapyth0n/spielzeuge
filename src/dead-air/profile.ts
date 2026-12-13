@@ -1,11 +1,12 @@
-import {emptySleeve,readSleeve} from './sleeve'
+import { emptySleeve, readSleeve } from './sleeve'
 import type { Mode } from './engine'
 import { readKit } from './kit'
 export const SAVE = 'dead-air.tape.1'
 export function restore() {
   const initial = {
-    sleeve:emptySleeve(),
+    sleeve: emptySleeve(),
     kit: 0,
+    express: 0,
     xp: 0,
     clue: 0,
     cash: 0,
@@ -22,7 +23,8 @@ export function restore() {
     const data = JSON.parse(localStorage.getItem(SAVE) || 'null')
     if (!data) return initial
     data.kit = readKit(data.kit)
-    data.sleeve=readSleeve(data.sleeve)
+    data.express = Number.isInteger(data.express) && data.express >= 0 && data.express <= 18 ? data.express : 0
+    data.sleeve = readSleeve(data.sleeve)
     for (const k of ['xp', 'cash', 'chapter', 'unlocked', 'hero', 'attempts', 'ending'])
       if (!Number.isSafeInteger(data[k])) return initial
     if (data.clue !== undefined && (!Number.isInteger(data.clue) || data.clue < 0 || data.clue > 5)) return initial

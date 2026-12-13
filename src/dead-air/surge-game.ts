@@ -1,0 +1,206 @@
+import type { Game, Lang, Setup } from './engine'
+import type { SurgeView } from './surge-view'
+import { makeSurge, stepSurge, fixedCount, colors, type Shift } from './surge-sim'
+import { RescueHUD } from './surge-chart'
+import { line } from './story'
+import { l, signs } from './surge-words'
+import { say, sound, externalRadio } from './ui'
+import { ShiftAudio } from './surge-audio'
+export { shiftHint, shiftManual } from './surge-words'
+
+interface Run extends Game {
+  run: Shift
+}
+export function reportShift(game: Game) {
+  const s = (game as Run).run,
+    onboard = s.drivers.filter((d) => d.voted).length
+  const n = s.total + '/18'
+  const power = 'ϟ ' + fixedCount(s) + '/3'
+  const time = Math.floor(s.duration - s.clock)
+  const crew = onboard + '/' + s.runners.length
+  const text = line(
+    `Спасены ${n}　·　${power}　·　в автобусе ${crew}. ${
+      s.extracted
+        ? 'Запас ' + time + ' с. Теперь у выходов метро работает проездной.'
+        : s.total < s.goal
+        ? 'Собери ещё ' + (s.goal - s.total) + ' чел.'
+        : fixedCount(s) < s.required && (s.total < 18 || s.required === 3)
+        ? 'Запитай станции.'
+        : 'У автобуса каждый держит A до посадки.'
+    }`,
+    `Gerettet ${n}　·　${power}　·　an Bord ${crew}. ${
+      s.extracted
+        ? time + ' s übrig. Deine Fahrkarte gilt an den Metroausgängen.'
+        : s.total < s.goal
+        ? 'Noch ' + (s.goal - s.total) + ' retten.'
+        : fixedCount(s) < s.required && (s.total < 18 || s.required === 3)
+        ? 'Stationen starten.'
+        : 'Alle müssen am Bus A halten.'
+    }`,
+    `Saved ${n}　·　${power}　·　aboard ${crew}. ${
+      s.extracted
+        ? time + ' s left. Your pass now works at metro exits.'
+        : s.total < s.goal
+        ? 'Rescue ' + (s.goal - s.total) + ' more.'
+        : fixedCount(s) < s.required && (s.total < 18 || s.required === 3)
+        ? 'Power the stations.'
+        : 'Everyone must hold A at the bus.'
+    }`
+  )
+  return { total: s.total, text }
+}
+export function surge(setup: Setup): Run {
+  const sim = makeSurge(setup.count, setup.seed, !!setup.team)
+  const hud = new RescueHUD()
+  const audio = new ShiftAudio(setup.view)
+  const count = setup.view === undefined ? setup.count : 1
+  let renderer: SurgeView | undefined
+  let target: HTMLCanvasElement | undefined
+  let loading = false,
+    disabled = false,
+    closed = false,
+    retry = 0
+  let last = ''
+  function release() {
+    renderer?.dispose()
+    renderer = undefined
+    target = undefined
+  }
+  function prepare() {
+    if (closed || loading || disabled || renderer || typeof document === 'undefined') return
+    loading = true
+    void import('./surge-view')
+      .then(({ createSurge }) => {
+        if (closed) return
+        target = document.createElement('canvas')
+        const hold = target
+        hold.addEventListener('webglcontextlost', (event) => {
+          event.preventDefault()
+          if (closed || hold !== target) return
+          release()
+          disabled = true
+          if (retry++ < 2)
+            window.setTimeout(() => {
+              disabled = false
+              prepare()
+            }, 1100)
+        })
+        renderer = createSurge(hold)
+        disabled = !renderer
+      })
+      .catch((e) => {
+        console.warn('Surge mount', e)
+        disabled = true
+        release()
+      })
+      .finally(() => {
+        loading = false
+      })
+  }
+  prepare()
+  const game: Run = {
+    run: sim,
+    tick(input) {
+      if (game.result) return
+      stepSurge(sim, input, setup.fx)
+      if (sim.clock >= sim.duration || sim.extracted) {
+        const team = sim.extracted ? sim.total * 65 + Math.round(sim.duration - sim.clock) * 11 : 0
+        game.result = {
+          won: sim.extracted,
+          scores: sim.runners.map((p) => p.points + team),
+          highlights: sim.drivers.map((d, i) => {
+            const n = d.saved,
+              m = sim.runners[i].revives,
+              k = d.stops
+            return line(`${n} спасено · ${m}✚ · ${k}ϟ`, `${n} gerettet · ${m}✚ · ${k}ϟ`, `${n} saved · ${m}✚ · ${k}ϟ`)
+          }),
+        }
+      }
+    },
+    draw(c, lang) {
+      if (closed) return
+      prepare()
+      const preview = c.canvas.id === 'preview'
+      const width = (c.canvas.width * 540) / c.canvas.height,
+        windowWidth = width / count
+      c.save()
+      const scale = c.canvas.height / 540
+      c.scale(scale, scale)
+      c.fillStyle = '#100926'
+      c.fillRect(0, 0, width, 540)
+      for (let i = 0; i < count; i++) {
+        const index = setup.view ?? i
+        c.save()
+        c.translate(windowWidth * i, 0)
+        if (renderer && target) {
+          try {
+            const ratio = preview ? 0.715 : count > 1 ? 1.06 : 1.35
+            renderer.draw(sim, index, Math.round(windowWidth * ratio), Math.round(540 * ratio))
+            c.drawImage(target, 0, 0, windowWidth, 540)
+          } catch (e) {
+            console.warn('Surge paint', e)
+            disabled = true
+            release()
+          }
+        }
+        hud.draw(c, sim, index, windowWidth, lang, renderer, preview)
+        if (i) {
+          c.fillStyle = '#090417'
+          c.fillRect(-2, 0, 4, 540)
+          c.fillStyle = colors[index]
+          c.fillRect(-1, 43, 2, 37)
+        }
+        c.restore()
+      }
+      if (!preview) {
+        hud.top(c, sim, width, lang)
+        if (sim.tick > 0 && !document.hidden)
+          audio.update(sim, externalRadio() ? undefined : sound.output, renderer?.step)
+      }
+      c.restore()
+      c.canvas.dataset.layer = renderer ? 'webgl' : 'map'
+      c.canvas.dataset.beacon = String(sim.last.some((v) => v & 64))
+      if (!preview) {
+        const i = setup.view ?? 0
+        const cue = sim.notice[i]
+        const message = cue.ttl > 0 ? cue.text : ''
+        if (
+          message &&
+          message !== last &&
+          ['ready', 'found', 'storm', 'finish', 'quorum', 'down', 'power', 'stopped', 'flee'].includes(message)
+        )
+          say(
+            message === 'ready' && i === 1
+              ? l(lang, 'Группа слева', 'Gruppe links', 'Group on the left')
+              : message === 'ready' && i === 2
+              ? l(lang, 'Группа справа', 'Gruppe rechts', 'Group on the right')
+              : signs[cue.text][lang]
+          )
+        last = message
+        const desc = summary(sim, lang)
+        if (c.canvas.getAttribute('aria-label') !== desc) c.canvas.setAttribute('aria-label', desc)
+      }
+    },
+    dispose() {
+      closed = true
+      audio.close()
+      release()
+    },
+  }
+  return game
+}
+function summary(s: Shift, lang: Lang) {
+  return (
+    l(lang, 'Последний рейс. Спасены', 'Letzte Fahrt. Gerettet', 'Last service. Saved') +
+    ' ' +
+    s.total +
+    '/' +
+    s.goal +
+    '. ' +
+    l(lang, 'Станции', 'Stationen', 'Stations') +
+    ' ' +
+    fixedCount(s) +
+    '/' +
+    s.required
+  )
+}

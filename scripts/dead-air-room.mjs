@@ -94,6 +94,8 @@ try {
 
   await track(['Шоссе на закат', 'Abendrot', 'Sunset freeway'])
   await click(host, 'prev')
+  await track(['Последний рейс', 'Letzte Fahrt', 'Last service'])
+  await click(host, 'prev')
   await track(['Линия огня', 'Feuerlinie', 'Line of fire'])
   await click(host, 'prev')
   await track(['Выше прилива', 'Über der Flut', 'High tide'])

@@ -1,5 +1,5 @@
 import type { Mode } from './engine'
-export type Room = { code: string; slot: number; count: number; mode: Mode; aborted: boolean }
+export type Room = { team?: boolean; code: string; slot: number; count: number; mode: Mode; aborted: boolean }
 export class Wire {
   socket?: WebSocket
   room?: Room

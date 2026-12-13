@@ -49,12 +49,21 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 2
     assert.equal(await guest.next(), 4002, reason)
   }
   const crew = [host]
-  let mode = 'drive'
+  let mode = 'drive',
+    team = false
   const read = () => Promise.all(crew.map((client) => client.next()))
   const expectLobby = (packets, aborted = false) =>
     assert.deepEqual(
       packets,
-      crew.map((_, slot) => ({ kind: 'lobby', count: crew.length, slot, mode, code, aborted }))
+      crew.map((_, slot) => ({
+        kind: 'lobby',
+        count: crew.length,
+        slot,
+        mode,
+        code,
+        aborted,
+        ...(team ? { team: true } : {}),
+      }))
     )
   async function start() {
     host.send({ kind: 'start' })
@@ -96,6 +105,22 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 2
   }
   await unavailable(code, 'room is full')
   await unavailable('00000', 'invalid invite')
+  mode = 'surge'
+  host.send({ kind: 'mode', mode })
+  expectLobby(await read())
+  team = true
+  host.send({ kind: 'mode', mode, team })
+  expectLobby(await read())
+  await start()
+  await waitForKeys([0, 0, 0])
+  crew[1].send({ kind: 'keys', keys: 64 })
+  await waitForKeys([0, 64, 0])
+  host.send({ kind: 'end' })
+  await returnToLobby(false)
+  mode = 'drive'
+  host.send({ kind: 'mode', mode, team })
+  expectLobby(await read())
+  team = false
   mode = 'top'
   host.send({ kind: 'mode', mode })
   expectLobby(await read())

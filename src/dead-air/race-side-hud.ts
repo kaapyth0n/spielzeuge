@@ -69,12 +69,12 @@ export function branchHud(
     if (next) cue = side ? hook[lang] : lineUp[lang]
   }
   // Leave the playfield clear in three-player and portrait splits.
-  if (cue && h > 190 && w >= 315) {
+  if (cue && !race.relay && h > 190 && w >= 315) {
     const width = cue.length * 7 + 14
     panel(c, w - width, my + 27, width, 16, bar)
     text(cue, w - width + 7, my + 35, 11, gold)
   }
-  if (h > 190) {
+  if (!race.relay && h > 190) {
     const target = b.draft >= 10 && b.target >= 0
     const value =
       b.warning && b.lane < 0

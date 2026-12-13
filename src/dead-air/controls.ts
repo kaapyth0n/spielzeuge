@@ -6,6 +6,8 @@ const bindings = [
   ['KeyJ', 'KeyL', 'KeyI', 'KeyK', 'KeyO', 'KeyP'],
 ]
 const bits = [L, R, U, D, A, B]
+const calls = ['KeyC', 'KeyT', 'KeyY']
+const shift = () => document.querySelector('#shell.on-shift[data-screen=play]') !== null
 const keyboard = new Set<string>()
 const touch = new Map<number, number>()
 export function keys(count: number) {
@@ -14,6 +16,8 @@ export function keys(count: number) {
     row.reduce((mask, code, k) => mask | (keyboard.has(code) ? bits[k] : 0), i === 0 ? first : 0)
   )
   if (count === 1) masks[0] |= masks[1] | (keyboard.has('Space') ? A : 0) | (keyboard.has('ShiftLeft') ? B : 0)
+  const service = shift()
+  if (service) for (let i = 0; i < count; i++) if (keyboard.has(calls[i])) masks[i] |= 64
   try {
     const pads = Array.from(navigator.getGamepads()).filter(Boolean)
     // With fewer controllers than players, keep P1 on keyboard or touch.
@@ -27,7 +31,8 @@ export function keys(count: number) {
         (pressed(12) || pad.axes[1] < -0.35 ? U : 0) |
         (pressed(13) || pad.axes[1] > 0.35 ? D : 0) |
         (pressed(0) || pressed(2) ? A : 0) |
-        (pressed(1) || pressed(3) ? B : 0)
+        (pressed(1) || pressed(3) ? B : 0) |
+        (service && pressed(4) ? 64 : 0)
     }
   } catch {
     /* Play without gamepads. */
@@ -42,7 +47,14 @@ export function clearKeys() {
 export function bindControls(playing: () => boolean, changed: () => void) {
   const codes = [...bindings.flat(), 'Space', 'ShiftLeft']
   function key(e: KeyboardEvent) {
-    if (!playing() || !codes.includes(e.code) || e.metaKey || e.altKey || e.ctrlKey) return
+    if (
+      !playing() ||
+      (!codes.includes(e.code) && !(calls.includes(e.code) && shift())) ||
+      e.metaKey ||
+      e.altKey ||
+      e.ctrlKey
+    )
+      return
     e.preventDefault()
     if (e.type === 'keydown') keyboard.add(e.code)
     else keyboard.delete(e.code)
@@ -50,23 +62,50 @@ export function bindControls(playing: () => boolean, changed: () => void) {
   }
   window.addEventListener('keydown', key)
   window.addEventListener('keyup', key)
+  const sticks = new Set<number>()
   function press(e: PointerEvent) {
+    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') {
+      if (sticks.delete(e.pointerId)) {
+        const pad = document.querySelector<HTMLElement>('.on-shift .dpad')
+        pad?.style.removeProperty('--stick-x')
+        pad?.style.removeProperty('--stick-y')
+      }
+    }
     if (!playing()) return
     const down = e.type === 'pointerdown'
-    const element = (e.target as Element).closest<HTMLElement>('[data-bit]')
+    const element = (e.target as Element).closest<HTMLElement>('[data-bit], .on-shift .dpad')
     if ((down && !element) || (!down && !touch.has(e.pointerId))) return
-    if (down) element!.setPointerCapture(e.pointerId)
+    if (down) {
+      element!.setPointerCapture(e.pointerId)
+      if (element!.closest('.on-shift .dpad')) sticks.add(e.pointerId)
+    }
     let mask = 0
     if (down || e.type === 'pointermove') {
       const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-bit]')
       mask = Number(hit?.dataset.bit || 0)
+      const pad = document.querySelector<HTMLElement>('.on-shift .dpad')
+      if (sticks.has(e.pointerId) && pad) {
+        const { x, y, width, height } = pad.getBoundingClientRect()
+        const dx = (e.clientX - x) / width - 0.5,
+          dy = (e.clientY - y) / height - 0.5
+        const scale = Math.min(0.87, 0.317 / Math.max(0.1, Math.hypot(dx, dy)))
+        pad.style.setProperty('--stick-x', String((0.5 + dx * scale) * 100) + '%')
+        pad.style.setProperty('--stick-y', String((0.5 + dy * scale) * 100) + '%')
+        mask = (Math.abs(dx) > 0.137 ? (dx > 0 ? R : L) : 0) | (Math.abs(dy) > 0.115 ? (dy > 0 ? D : U) : 0)
+      }
     }
     if (down || e.type === 'pointermove') touch.set(e.pointerId, mask)
-    else touch.delete(e.pointerId)
+    else {
+      touch.delete(e.pointerId)
+      sticks.delete(e.pointerId)
+    }
     const active = [...touch.values()]
-    document
-      .querySelectorAll<HTMLElement>('[data-bit]')
-      .forEach((el) => el.classList.toggle('pressed', active.includes(Number(el.dataset.bit))))
+    document.querySelectorAll<HTMLElement>('[data-bit]').forEach((el) =>
+      el.classList.toggle(
+        'pressed',
+        active.some((v) => !!(v & Number(el.dataset.bit)))
+      )
+    )
     changed()
     e.preventDefault()
   }

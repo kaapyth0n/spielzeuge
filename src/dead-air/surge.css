@@ -1,0 +1,308 @@
+.card .team-pick,
+.card .team-tag {
+  display: inline-flex;
+  align-items: center;
+  margin: 5px 0 0;
+  color: var(--honey);
+  font: 400 15px/1.26 var(--face);
+  padding: 7px 12px;
+  min-height: 36px;
+  border: 1px solid #d59a4c80;
+  background: #351f2acd;
+}
+.card .team-pick:is(:hover, .chosen) {
+  background: #583040;
+  border-color: var(--honey);
+}
+.card .team-tag {
+  border: none;
+  background: none;
+  padding: 1px 0;
+}
+.modes [data-action='mode8'] {
+  box-shadow: inset 3px 0 var(--honey);
+  background-color: #bf603724;
+}
+.modes [data-action='mode8'].chosen {
+  background: #ffbf69;
+  color: #251128;
+}
+.shift-manual {
+  font-size: 14px;
+  max-height: 36vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.shift-manual p {
+  line-height: 1.46;
+}
+#shell.on-shift .pad .dpad {
+  touch-action: none;
+}
+#shell.on-shift[data-screen='play'] #game {
+  background: #161028;
+  image-rendering: auto;
+}
+#shell.on-shift .score small {
+  font-size: clamp(10px, 1vw, 15px);
+  letter-spacing: 0;
+}
+#shell.on-shift .result {
+  max-width: 620px;
+}
+#shell.on-shift .result .score {
+  gap: 7px;
+}
+.pr-sites button.coop {
+  border-color: #ffba697a;
+  color: #ffcb6a;
+}
+.pr-sites .fastline {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid;
+  gap: 4px;
+  padding-block: 4px;
+}
+.pr-sites .fastline button {
+  font-size: 13px;
+  min-height: 40px;
+  padding: 7px;
+}
+@media (max-width: 750px) {
+  .card .team-pick,
+  .card .team-tag {
+    font-size: 13px;
+    min-height: 31px;
+  }
+  #shell.on-shift .result .score {
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+}
+
+@media (any-pointer: coarse), (max-width: 760px) {
+  .on-shift .pad .dpad {
+    position: relative;
+    pointer-events: auto;
+    background: radial-gradient(circle, #53407488 5%, #1d10379c 56%, #151129cd);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #e096ff5e, 0 0 0 5px #3617435e;
+    touch-action: none;
+  }
+  .on-shift .pad .dpad:after {
+    content: '';
+    position: absolute;
+    left: var(--stick-x, 50%);
+    top: var(--stick-y, 50%);
+    translate: -50% -50%;
+    width: 32%;
+    height: 32%;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 35%, #75e9ea 0, #2992cb 37%, #121442 90%);
+    border: 1px solid #a9fbff95;
+    box-shadow: 0 3px 7px #10072ebc, 0 0 20px #53fff462;
+  }
+  .on-shift .dpad button {
+    color: #cceaff;
+    background: transparent;
+    border: none;
+    font-size: max(15px, calc(var(--unit) * 0.46));
+    border-radius: 40%;
+  }
+  .on-shift .dpad button.pressed {
+    background: #ff568aad;
+  }
+  .on-shift .ab button {
+    position: relative;
+  }
+  .on-shift .ab button:after {
+    content: attr(data-call);
+    position: absolute;
+    top: calc(100% + 7px);
+    font: 500 clamp(10px, 2.85vw, 14px) / 1.2 var(--face);
+    letter-spacing: 0.02em;
+    pointer-events: none;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  #shell.on-shift .cabinet {
+    gap: 4px;
+    justify-content: space-evenly;
+  }
+  #shell.on-shift .pad {
+    padding: 10px 6vw;
+  }
+  #shell.on-shift[data-screen='play'] .guide {
+    font-size: clamp(11px, 3vw, 14px);
+    line-height: 1.28;
+    padding: 6px 12px;
+  }
+}
+@media (orientation: landscape) and (any-pointer: coarse) {
+  .on-shift .ab button:after {
+    display: none;
+  }
+}
+.on-shift .pad .surge-call {
+  position: absolute;
+  left: 54%;
+  transform: translateX(-50%);
+  align-self: flex-end;
+}
+.on-shift .pad .surge-call button {
+  color: var(--honey);
+  font: 500 24px/1 var(--mono);
+  border-radius: 50%;
+  border-color: #ffbf6394;
+  width: calc(var(--unit) * 0.89);
+  height: calc(var(--unit) * 0.89);
+}
+@media (orientation: portrait) {
+  .on-shift .pad {
+    position: relative;
+  }
+}
+@media (orientation: landscape) {
+  .on-shift .pad .surge-call {
+    left: 98%;
+    top: -12%;
+    transform: translate(-100%, -90%);
+  }
+}
+
+.crew-seats {
+  display: grid;
+  gap: 7px;
+  margin: 17px 0;
+}
+.crew-seats .seat {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 8px 11px;
+  background: #1f1933a3;
+  border: 1px dashed #504861;
+  letter-spacing: 0.04em;
+}
+.crew-seats .seat.filled {
+  background: #1b1933c9;
+  border: 1px solid #49425e;
+  border-left: 3px solid var(--seat);
+  color: #fff3e8;
+}
+.crew-seats .seat .portrait {
+  flex: 0 0 42px;
+}
+.seat .portrait {
+  filter: grayscale(0.95);
+  opacity: 0.55;
+}
+.seat.filled .portrait {
+  filter: none;
+  opacity: 1;
+}
+.seat.filled b {
+  color: var(--seat);
+}
+.seat span {
+  display: block;
+  color: #dbcbeb;
+  font: 500 13px/1.26 'Manrope Variable', sans-serif;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.seat i {
+  display: block;
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid #9785b0;
+  margin-left: auto;
+}
+.seat.filled i {
+  border: 0;
+  background: var(--seat);
+  box-shadow: 0 0 12px var(--seat);
+}
+.invite .frequency-dial {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  gap: 4px;
+}
+.invite .frequency-dial button {
+  padding: 4px 8px;
+  min-height: 44px;
+}
+#match-selector {
+  min-width: 0;
+  width: 100%;
+  font: 400 14px/1.25 var(--face);
+  background: #241935;
+  color: var(--honey);
+  padding: 4px 7px;
+  cursor: pointer;
+  border: 1px solid #c287735c;
+  border-radius: 3px;
+}
+#match-selector:focus-visible {
+  outline: 2px solid var(--cyan);
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .crew-seats {
+    display: flex;
+    gap: 3px;
+    margin: 10px 0;
+  }
+  .crew-seats .seat {
+    font-size: 11px;
+    gap: 5px;
+    flex-direction: column;
+    text-align: center;
+    flex: 1;
+    padding: 5px;
+    line-height: 1.28;
+  }
+  .crew-seats .seat.filled {
+    border-left: 1px solid #49425e;
+    border-top: 2px solid var(--seat);
+  }
+  .crew-seats .seat i {
+    display: none;
+  }
+  .crew-seats .seat span {
+    font-size: 11px;
+    margin-top: 3px;
+  }
+  .crew-seats .seat .portrait {
+    width: 37px;
+    flex-basis: 37px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .crew-seats .seat {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  .crew-seats .seat .portrait {
+    flex-basis: 28px;
+  }
+  .crew-seats .seat span {
+    font-size: 10px;
+  }
+  .crew-seats {
+    margin: 6px 0;
+    gap: 2px;
+  }
+  .invite .frequency-dial button {
+    min-height: 32px;
+  }
+  .invite .frequency-dial {
+    margin: 5px 0;
+  }
+  #match-selector {
+    font-size: 11px;
+    padding: 2px 3px;
+  }
+}

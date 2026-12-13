@@ -1,3 +1,5 @@
+import { relayRaster } from './relay-race-hud'
+import { Relay } from './relay-race'
 import { roadWorks, driverPlan, launchLane, paintTrade } from './race-switch'
 import { A, B, D, L, R, U, rng, type Game, type Mode, type Setup } from './engine'
 import { drawHud, panel } from './race-art'
@@ -66,6 +68,7 @@ export interface Gate {
   phase?: number
 }
 export interface Race {
+  relay?: Relay
   branches?: Branch[]
   gates: Gate[]
   cars: Driver[]
@@ -84,10 +87,10 @@ export const nextGate = (race: Race, s: number) => race.gates.find((g) => g.s > 
 
 // Station is measured in ticks at cruising speed. All racers share the same
 // spatial course, including the fixed eddies and the moving pontoons.
-function circuit(mode: Mode, level: number, rand: () => number) {
+function circuit(mode: Mode, level: number, rand: () => number, relay = false) {
   const side = mode === 'side',
     drive = mode === 'drive'
-  const finish = (side ? 3130 : drive ? 3500 : 3290) + level * 24
+  const finish = (side ? 3130 : drive ? 3500 : 3290) + level * 24 + (relay ? 1440 : 0)
   const phase = rand() * 6
   const course = drive
     ? (s: number) => 4 * Math.sin(s / 102) + 1.85 * Math.sin(s / 54 + phase) + 6 * Math.sin(s / 224)
@@ -145,7 +148,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   const side = mode === 'side',
     drive = mode === 'drive'
   const rand = rng(seed)
-  const track = circuit(mode, level, rand)
+  const relay = !!setup.team && count >= 2 && count <= 3 && (side || drive || mode === 'top')
+  const track = circuit(mode, level, rand, relay)
   const { finish, gates, course } = track
   const pace = side ? [1.064, 1.021, 0.993] : drive ? [1.096, 1.079, 1.071] : [1.065, 1.039, 1.017]
   const cars = Array.from(
@@ -190,11 +194,12 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     })
   )
   const race: Race = { ...track, mode, cars, t: 0 }
+  if (relay) race.relay = new Relay(count, seed)
   if (drive) roadWorks(race)
   else branches(race)
 
   function incident(p: Driver) {
-    if (p.hit > 0) return
+    if (p.hit > 0 || race.relay?.incident(race, p, fx)) return
     p.hit = 42
     p.v *= (side ? 0.36 : 0.37) + (p.human ? 0.021 * power : 0)
     p.charge = Math.max(0, p.charge - 12)
@@ -287,6 +292,12 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     }
   }
   function step(p: Driver, input: number) {
+    if (race.relay?.crew[p.id]?.docked) {
+      p.key = input
+      p.boost = p.draft = false
+      p.v = 0
+      return
+    }
     if (p.hit > 0) p.hit--
     if (p.flash > 0) p.flash--
     if (p.burst > 0) p.burst--
@@ -299,7 +310,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     p.boost = boost
     const recharge = (side ? 0.054 : 0.04) + (human ? 0.005 * power : 0)
     p.charge = clamp(p.charge + (boost ? -0.51 : brake ? 0.17 : recharge) + (p.draft ? 0.25 : 0), 0, 100)
-    p.heat = clamp(p.heat + (boost ? 1.12 : brake ? -1.57 : -0.98), 0, 100)
+    p.heat = clamp(p.heat + (boost ? race.relay?.heat(p) ?? 1.12 : brake ? -1.57 : -0.98), 0, 100)
     if (p.heat >= 100) {
       p.boost = false
       p.lock = 100
@@ -314,7 +325,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         ? 0.72
         : 0.62
       : cruise + (p.boost ? 0.38 : 0) + (p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0) - (p.lock ? 0.16 : 0)
-    p.v += (aim - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
+    const pull = race.relay?.crew[p.id]?.pull ?? 0
+    p.v += (aim + pull - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
     if (side) ride(p, input)
     else steer(p, input, brake)
     p.key = input
@@ -350,6 +362,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       for (const p of cars) {
         const wake = cars.some(
           (o) =>
+            !race.relay?.crew[o.id]?.docked &&
             o.s - p.s > 4 &&
             o.s - p.s < 26 &&
             (side
@@ -362,11 +375,16 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         }
         p.draft = wake
       }
+      race.relay?.prepare(race, keys, fx)
       if (!drive) branchStart(race)
       for (const p of cars) step(p, p.human ? keys[p.id] ?? 0 : opponent(p))
       if (drive) paintTrade(race, fx)
       else branchFinish(race, bonus, advance)
       rank()
+      if (race.relay) {
+        game.result = race.relay.step(race, fx)
+        return
+      }
       const team = cars.slice(0, count)
       if (team.some((p) => p.s >= finish) || race.t >= 90 * 60) {
         game.result = {
@@ -399,11 +417,14 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
           const shake = (p.hit - 23) * 0.24
           c.translate(Math.cos(p.hit * 2) * shake, Math.sin(p.hit * 3) * shake)
         }
-        if (side) drawDocks(c, race, p, h)
-        else if (drive) drawDrive(c, race, p, w)
-        else drawCanal(c, race, p, w)
+        const camera = race.relay?.camera(race, p) ?? p
+        if (side) drawDocks(c, race, camera, h)
+        else if (drive) drawDrive(c, race, camera, w)
+        else drawCanal(c, race, camera, w)
         c.restore()
-        drawHud(c, lang, race, p, w, h, count, drive ? 244 : side ? 178 : 135)
+        const speed = drive ? 244 : side ? 178 : 135
+        if (race.relay) relayRaster(c, race, p, lang, w, h, speed)
+        else drawHud(c, lang, race, p, w, h, count, speed)
         if (index > 0) panel(c, 0, 0, side ? 640 : 2, side ? 2 : 360, '#050316')
         c.restore()
       }

@@ -97,6 +97,8 @@ export function paintTrade(race: Race, fx: Beep) {
     for (const b of race.cars) {
       if (
         b.id <= a.id ||
+        race.relay?.crew[a.id]?.docked ||
+        race.relay?.crew[b.id]?.docked ||
         Math.abs(a.s - b.s) > 4.47 ||
         Math.abs(a.x - b.x) > 0.361 ||
         Math.abs(a.flight - b.flight) > 1.24
@@ -127,7 +129,8 @@ export function paintTrade(race: Race, fx: Beep) {
         back.swing = clear * 0.075
         front.swing = -clear * 0.081
         back.passes++
-        front.v *= 0.96
+        if (race.relay && back.human && front.human) race.relay.draft(race, back, front)
+        else front.v *= 0.96
         back.burst = Math.max(back.burst, 32)
         call(back, race.t, 'duel')
         if (back.human) fx('boost')

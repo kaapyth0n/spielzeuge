@@ -1,3 +1,4 @@
+import { tapeFlight } from './relay-race-pixels'
 import { centre, forks, lip, target, grade } from './race-switch'
 import type { Mirage } from './race-lap'
 import { bitmap, grad, halo, line, panel, playerColors, poly, sunset, type Ctx, type Ink } from './race-art'
@@ -162,6 +163,33 @@ function highrise(m: Model, face: Face, dir: number, j: number) {
   }
 }
 
+// Low-poly counterpart of the suspended train for a lost WebGL context.
+// This uses the road's perspective and z-clipping, including tunnel occlusion.
+function commuter(m: Model, face: Face, hot: boolean) {
+  const e = 13.3
+  for (const d of [-1, 1]) {
+    const at = (y: number, z: number) => m(d * 1.56, y, z)
+    face('#553257', at(0.08, 0), at(2.64, 0), at(2.64, e), at(0.08, e))
+    face('#ff2959', at(0.3, 0), at(0.48, 0), at(0.48, e), at(0.3, e))
+    for (let j = 0; j < 10; j++) {
+      const z = 0.2 + j * 1.31
+      face(j % 3 ? '#ffc36d' : '#812f5c', at(1.34, z), at(2.2, z), at(2.2, z + 1), at(1.34, z + 1))
+    }
+  }
+  face('#180f27', m(-1.56, 0.08), m(1.56, 0.08), m(1.56, 0.08, e), m(-1.56, 0.08, e))
+  for (const d of [-1, 1])
+    face('#ff2259', m(d * 1.21, 0.06), m(d * 1.33, 0.06), m(d * 1.33, 0.06, e), m(d * 1.21, 0.06, e))
+  const rect = (color: string, x: number, y: number, w: number, h: number) =>
+    face(color, m(x, y), m(x + w, y), m(x + w, y + h), m(x, y + h))
+  rect('#a7264d', -1.56, 0.08, 3.12, 2.56)
+  rect('#1a1233', -1.44, 0.81, 2.88, 1.53)
+  rect('#fff6bf', -0.72, 1.11, 0.61, 0.94)
+  rect('#1a1233', -0.57, 1.26, 0.31, 0.64)
+  rect('#fff6bf', 0.11, 1.9, 0.61, 0.15)
+  rect('#fff6bf', 0.57, 1.11, 0.15, 0.94)
+  for (const d of [-1, 1]) rect(hot ? '#ffde76' : '#ff5166', d * 1.06 - 0.39, 0.3, 0.78, 0.28)
+}
+
 export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mirage) {
   const { course, t, finish } = race
   const roadX = (s: number) => halfWidth * course(s)
@@ -241,7 +269,9 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
     }
   }
   const visible = race.gates.filter((g) => g.s > p.s - 8 && g.s < p.s + 210)
-  const vehicles = race.cars.filter((o) => o.s > p.s - 4.5 && o.s < p.s + 209).sort((a, b) => b.s - a.s)
+  const vehicles = race.cars
+    .filter((o) => o.s > p.s - 4.5 && o.s < p.s + 209 && !race.relay?.crew[o.id]?.docked)
+    .sort((a, b) => b.s - a.s)
   const tar = grad(c, cy - 2, cy + 180, '#783566', '#2a1949', '#140e31', '#1d1541')
   const start = Math.floor(p.s / 5)
   let far = model((start + 43) * 5)
@@ -256,6 +286,19 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
     if (city && s > p.s + 1) {
       if (j % 5 === 1) highrise(near, face, 1, j)
       if (j % 5 === 3) highrise(near, face, -1, j)
+    }
+    if (race.relay && !tunnel) {
+      strip('#462241', 4.7, 5.94, 13)
+      strip('#ff4263', 5.26, 5.38, 12.98)
+      if (j % 14 === 0) {
+        face('#3a2245', near(8.06, 0), near(8.37, 0), near(8.37, 13.55), near(8.06, 13.55))
+        face('#492355', near(5.2, 13.08), near(8.37, 13.08), near(8.37, 13.55), near(5.2, 13.55))
+      }
+      const tail = race.relay.train - 13.55
+      for (let i = 0; i < 6; i++) {
+        const station = tail - i * 13.8
+        if (station >= s && station < s + 5) commuter(model(station, 5.32, 0, 10.03), face, !!race.relay.jam)
+      }
     }
     strip(tunnel ? '#171238' : tar, -7, 7)
     if (!tunnel) {
@@ -411,4 +454,12 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
     far = near
   }
   c.globalAlpha = 1
+
+  if (race.relay) {
+    const at = (s: number, across: number, h = 0) => {
+      const [x, y, z] = project(model(s, across * halfWidth, 0, h)(0, 1.94))
+      return { x, y, k: s > p.s - 4 && s < p.s + 108 ? Math.max(0.32, Math.min(1.1, z * 0.043)) : 0 }
+    }
+    tapeFlight(c, race, (o) => at(o.s, o.x, o.flight), at)
+  }
 }

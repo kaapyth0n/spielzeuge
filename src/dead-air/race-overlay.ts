@@ -1,3 +1,4 @@
+import { relayBoard } from './relay-race-hud'
 import type { Lang } from './engine'
 import { A, B } from './engine'
 import { line, poly, playerColors, type Ctx } from './race-art'
@@ -193,10 +194,10 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   poly(c, paper, x - 4, y + 19, x, y + 12, x + 4, y + 19)
   line(c, '#635b7b', 1.4, left, y + 23, left + width, y + 23)
   line(c, ahead < 38 ? gold : ice, 1.85, left, y + 23, left + width * (1 - ahead / 138), y + 23)
-  if (!compact && ahead > 12) {
+  if (!race.relay && !compact && ahead > 12) {
     write(c, Math.round(ahead) + (lang === 'ru' ? ' м' : ' m'), left - 12, y + 6, 10, paper, 'right', 50, true)
   }
-  if (!almost && !airborne && w > 460) {
+  if (!almost && !airborne && w > 460 && (!race.relay || w >= 490)) {
     const turn = bendAt(race, p.s + 33)
     if (Math.abs(turn) > 0.0005 && !p.drift && !p.jumpLine) {
       const right = turn > 0
@@ -309,10 +310,18 @@ export function dashboard(c: Ctx, race: Race, views: Driver[], lang: Lang, count
           'center'
         )
     } else {
-      order(c, lang, p, race, w, trace)
-      nav(c, lang, p, race, w)
-      call(c, lang, p, race, w)
-      tach(c, w, p, lang)
+      if (race.relay) {
+        const vehicle = race.relay.camera(race, p)
+        relayBoard(c, race, p, lang, w, 360)
+        nav(c, lang, vehicle, race, w)
+        if (w >= 335) call(c, lang, vehicle, race, w)
+        tach(c, w, vehicle, lang)
+      } else {
+        order(c, lang, p, race, w, trace)
+        nav(c, lang, p, race, w)
+        call(c, lang, p, race, w)
+        tach(c, w, p, lang)
+      }
     }
     c.restore()
   }

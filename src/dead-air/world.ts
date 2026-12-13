@@ -45,6 +45,7 @@ import './port-story.css'
 import { $, activate, btn, fx, lang, say, t, portrait } from './ui'
 import { tape, save } from './profile'
 import { dist, district, names, sites, clamp, tone, pt } from './port'
+import { stations } from './port'
 import { bit, cells, hour, PORT_SAVE, readPort, rescued, Tide, type Notice } from './tide'
 import {
   atSite,
@@ -386,6 +387,25 @@ function drag(e: PointerEvent) {
   target.addEventListener('lostpointercapture', end)
   move(e)
 }
+function expressLinks() {
+  const here = stations.find((i) => dist(sites[i], p) < 4)
+  const link =
+    tape.express && here !== undefined && available(game) && !game.guards.some((q) => q.pursuit > 0)
+      ? `<div class="fastline">${stations
+          .filter((i) => i !== here)
+          .map((i) => btn('busride' + i, '07 · ' + sites[i].name[lang]))
+          .join('')}</div>`
+      : ''
+  return (
+    (tape.express
+      ? `<small>${t(
+          'Проездной · у выходов метро',
+          'Fahrkarte · Metroausgänge',
+          'Bus pass · metro exits'
+        )}</small>${link}`
+      : '') + btn('lastbus', '07　/　' + t('Последний рейс', 'Letzte Fahrt', 'Last service') + ' · 1–3P', 'coop')
+  )
+}
 function mapHtml() {
   if (p.room) return floorGuide(game)
   return `<div class="pr-atlas"><div class="pr-map">
@@ -402,6 +422,7 @@ function mapHtml() {
      : ''
  }
  ${arrived(p) && (!p.berth || (p.berth === 1 && p.escort >= 0)) ? btn('path8', berth.name[lang], 'hot') : ''}
+ ${expressLinks()}
  ${crewMap(game)}
  ${btn('field', fieldLabel(), 'pr-wave-log')}
  <button type="button" class="pr-wave-log" data-action="manual"><span>FM　89.9 <b>${
@@ -521,6 +542,7 @@ export function portAction(raw: string, label: string) {
       'closeport',
       'crate',
       'crewcall',
+      'lastbus',
       'untrack',
       'sample',
       'manual',
@@ -542,7 +564,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(pick|path|date|carriage|trackscore|way|job|cast|train|memory)\d+$/.test(raw)
+    /^(pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(raw)
   ) {
     command(raw, label)
     return true
@@ -565,6 +587,34 @@ function command(raw: string, label = '') {
     case 'untrack':
       if (p.course >= 10) p.course = 0
       modal('')
+      return
+    case 'lastbus':
+      scene = ''
+      leave('surge')
+      return
+    case 'busride':
+      if (
+        tape.express &&
+        available(game) &&
+        stations.includes(i) &&
+        stations.some((j) => j !== i && dist(p, sites[j]) < 4) &&
+        !game.guards.some((q) => q.pursuit > 0)
+      ) {
+        p.x = sites[i].x
+        p.z = sites[i].z
+        p.bearing = p.z > 0 ? 0 : Math.PI
+        p.yaw = p.z > 0 ? Math.PI : 0
+        p.ride = false
+        game.vx = game.vz = 0
+        game.speed = 0
+        game.grace = 3
+        game.kit.clear()
+        pitch = 0
+        modal('', false)
+        fx('boost')
+        refresh()
+        say(sites[i].name[lang])
+      }
       return
     case 'crewcall':
       helpCrew(game)

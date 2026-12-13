@@ -1,8 +1,17 @@
 import type { Lang, Mode } from './engine'
 export const line = (ru: string, de: string, en: string) => ({ ru, de, en })
 export type Text = Record<Lang, string>
-export const modes: Mode[] = ['drive', 'brawl', 'side', 'fly', 'duel', 'top', 'jump', 'run']
+export const modes: Mode[] = ['drive', 'brawl', 'side', 'fly', 'duel', 'top', 'jump', 'run', 'surge']
 export const tracks: Record<Mode, [Text, Text, Text]> = {
+  surge: [
+    line('Последний рейс', 'Letzte Fahrt', 'Last service'),
+    line('Город · спасение', 'Stadt · Rettung', 'City · Rescue'),
+    line(
+      '↑ беги, ← → поворот. Веди людей к автобусу 07. A рывок, удерживай у станции, друга или автобуса. B щит. Уезжайте вместе.',
+      '↑ laufen, ← → drehen. Menschen zum Bus 07 führen. A Sprint, an Station, bei Freunden und am Bus halten. B Schild. Gemeinsam abfahren.',
+      '↑ run, ← → turn. Lead people to bus 07. A dash, hold by a station, friend or bus. B shield. Leave together.'
+    ),
+  ],
   drive: [
     line('Шоссе на закат', 'Abendrot', 'Sunset freeway'),
     line('Гонка 3D', '3D-Rennen', '3D race'),

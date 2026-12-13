@@ -11,7 +11,7 @@ const server = createServer((req, res) => {
   res.end('DEAD AIR 89.9\n')
 })
 const sockets = new WebSocketServer({ server, path: '/dead-air/wire', maxPayload: 256, perMessageDeflate: false })
-const modes = new Set(['jump', 'brawl', 'drive', 'side', 'top', 'run', 'fly', 'duel'])
+const modes = new Set(['jump', 'brawl', 'drive', 'side', 'top', 'run', 'fly', 'duel', 'surge'])
 const rooms = new Map()
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 function invite() {
@@ -28,7 +28,15 @@ function send(ws, msg) {
 function lobby(room, aborted = false) {
   room.frame = -1
   room.players.forEach((s, i) =>
-    send(s, { kind: 'lobby', slot: i, count: room.players.length, mode: room.mode, code: room.code, aborted })
+    send(s, {
+      kind: 'lobby',
+      slot: i,
+      count: room.players.length,
+      mode: room.mode,
+      code: room.code,
+      aborted,
+      ...(room.team ? { team: true } : {}),
+    })
   )
 }
 function leave(ws) {
@@ -79,12 +87,13 @@ sockets.on('connection', (ws, req) => {
     }
     const host = room.players[0] === ws
     if (m.kind === 'keys' && Number.isInteger(m.keys) && room.frame >= 0) {
-      ws.keys = m.keys & 63
+      ws.keys = m.keys & (room.mode === 'surge' ? 127 : 63)
       ws.held |= ws.keys
     }
     if (!host) return
     if (m.kind === 'mode' && room.frame < 0 && modes.has(m.mode)) {
       room.mode = m.mode
+      room.team = m.team === true && ['drive', 'top', 'side', 'surge'].includes(m.mode)
       lobby(room)
     }
     if (m.kind === 'start' && room.frame < 0 && room.players.length > 1) {

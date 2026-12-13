@@ -1,3 +1,4 @@
+import { relayModels } from './relay-race-gl'
 import * as T from 'three'
 import { interceptor } from './interceptor'
 import { lens } from './port-lens'
@@ -74,6 +75,7 @@ export function createRaceView(race: Race, preview: boolean) {
   const grade = lens(renderer, race.cars.length > 4 || compact ? 0 : 4)
   const road = viaduct(race, scene, low)
   const works = fixtures(scene, race)
+  const relay = race.relay ? relayModels(scene, race) : undefined
   const garage = race.cars.map((car) => interceptor(car.id, low, car.chassis))
   const shadow = ghost(garage[0].group)
   scene.add(...garage.map((v) => v.group), shadow.group)
@@ -184,6 +186,7 @@ export function createRaceView(race: Race, preview: boolean) {
       obj.update(o, race.t)
     }
     works.update(race.t)
+    relay?.update()
     const rival =
       trace &&
       n === 1 &&
@@ -204,7 +207,8 @@ export function createRaceView(race: Race, preview: boolean) {
         const dz = o.s - p.s
         garage[o.id].group.visible =
           o === p ||
-          (dz < (shot === 3 ? 4 : 230) &&
+          (!race.relay?.crew[o.id]?.docked &&
+            dz < (shot === 3 ? 4 : 230) &&
             dz > (shot === 3 ? -115 : -5) &&
             !(dz < 0.1 && Math.abs(o.x - p.x) < 0.335 && Math.abs(o.flight - p.flight) < 1.9))
       }
@@ -225,6 +229,7 @@ export function createRaceView(race: Race, preview: boolean) {
     for (const car of garage) car.dispose()
     shadow.dispose()
     works.dispose()
+    relay?.dispose()
     road.dispose()
     grade.dispose()
     scene.clear()
