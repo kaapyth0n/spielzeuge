@@ -42,6 +42,7 @@ import {
   portAction,
   fieldWin,
   rememberHand,
+  rememberRoute,
   quitPort,
   resetInput,
   runPort,
@@ -62,6 +63,7 @@ import { shoot } from './shoot'
 import { quest, inspect, clue } from './quest'
 import { Wire } from './wire'
 import { limit } from './surge-model'
+import { receipt as cabReceipt } from './cab-lines'
 import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
 import { relayHint } from './relay-race'
 import './surge.css'
@@ -697,7 +699,7 @@ function playing() {
     }>${label}</button>`
   return `<div class="cabinet">
     <canvas id="game" ${
-      ['drive', 'brawl', 'duel', 'surge'].includes(selected)
+      ['drive', 'brawl', 'duel', 'surge', 'jump'].includes(selected)
         ? 'class="chase" width="1280" height="720"'
         : 'width="640" height="360"'
     } aria-label="${track()[0][lang]}"></canvas>
@@ -826,6 +828,7 @@ function results() {
         : ''
     }
     ${inCup ? cupRound(midnight) : ''}
+    ${score.won && score.returned ? hint(cabReceipt(selected, score.returned)?.[lang] ?? '') : ''}
     ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
     ${
       selected === 'surge' && win && !online()
@@ -1088,6 +1091,7 @@ function finish(result: Result) {
     fitBike(midnight.tune, midnight.wins > 0)
   }
   if (session === 'field' && result.won) fieldWin()
+  if (result.returned && result.won) rememberRoute(selected, result.returned)
   if (result.lifted && result.won && selected === 'brawl') rememberHand()
   if (bout.tape && isRing() && !result.won) {
     const c = bout.tape.last(bout.tape.slot)

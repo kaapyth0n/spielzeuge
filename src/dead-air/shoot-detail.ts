@@ -1,6 +1,8 @@
-import { L, R, A } from './engine'
-import { box, path, blue, gold, white, dark, type Ctx } from './street-art'
-import type { Pilot, Pos } from './shoot-escort'
+import { glow, shade } from './shoot-art-light'
+import { skyline } from './shoot-art-horizon'
+export { skiff } from './shoot-art-skiff'
+import { box, path, blue, white, dark, type Ctx } from './street-art'
+import type { Pos } from './shoot-escort'
 
 const plum = '#39274c',
   steel = '#706791',
@@ -137,6 +139,24 @@ function carriage(c: Ctx, x: number, k: number, t: number, lit = false) {
   }
   box(c, signal, 4, 23, 4, 9)
   box(c, '#ff496b', 239, 23, 4, 9)
+  // Brushed rail panels, reflected overhead strips and road grit.
+  shade(c, 4, 4, 239, 37, '#ffb38028', '#2b103300', '#140b2e34')
+  const glint = ((t * 1.1 + k * 87) % 399) - 72
+  c.save()
+  c.beginPath()
+  c.rect(6, 5, 235, 32)
+  c.clip()
+  path(c, '#ffc2c336', glint, 2, glint + 25, 2, glint + 6, 38, glint - 19, 38)
+  path(c, '#ffebc94d', glint + 30, 2, glint + 35, 2, glint + 15, 38, glint + 10, 38)
+  c.restore()
+  box(c, '#0e071c', 10, 41, 227, 3)
+  for (let i = 0; i < 16; i++) {
+    box(c, i % 6 ? steel : edge, 12 + 14 * i, 42, 8, 1)
+    box(c, edge, 11 + 14 * i, 4, 2, 1)
+  }
+  glow(c, 5, 25, 9, 15, signal, 0.41)
+  glow(c, 242, 25, 12, 16, '#ff3558', 0.52)
+  box(c, white, 241, 24, 1, 4)
   c.restore()
 }
 function support(c: Ctx, x: number, t: number, k: number) {
@@ -156,6 +176,16 @@ function support(c: Ctx, x: number, t: number, k: number) {
   box(c, dark, 2, 102, 13, 19)
   box(c, k === 2 ? danger : '#de8d5f', 4, 105, 9, 6)
   box(c, t % 48 < 24 ? white : '#9c435d', 5, 115, 7, 3)
+  box(c, '#7c3a62', 4, 95, 1, 13)
+  box(c, '#aa4b6f', 6, 86, 1, 16)
+  box(c, '#f08972', 6, 86, 2, 2)
+  box(c, '#5e2a56', 3, 113, 9, 1)
+  glow(c, 8, 106, 13, 16, k === 2 ? danger : '#ff763f', 0.6)
+  for (let i = 0; i < 6; i++) box(c, i % 2 ? '#773049' : '#201337', 5, 139 + i * 4, 11, 3)
+  line(c, '#472148', 1, 27, 131, 54, 94)
+  line(c, '#472148', 1, 54, 94, 69, 101)
+  box(c, '#1c1028', 43, 96, 21, 3)
+  box(c, '#ffa874', 47, 98, 13, 2)
   for (const a of [-20, 40]) {
     box(c, '#2c193f', a, 121, 7, 13)
     for (let i = 0; i < 3; i++) box(c, '#844562', a, 122 + 3 * i, 7, 1)
@@ -163,9 +193,9 @@ function support(c: Ctx, x: number, t: number, k: number) {
   c.restore()
 }
 
-export function railScene(c: Ctx, t: number, lit = 0) {
+export function railScene(c: Ctx, t: number, lit = 0, reduced = false) {
   const k = Math.min(3, Math.floor(t / 570))
-  if (k) box(c, ['', '#070e2f26', '#22064649', '#41091a42'][k], 0, 0, 640, 283)
+  skyline(c, t, reduced)
   const mast = 556 - ((t * 1.65) % 643)
   for (let x = mast - 643; x < 710; x += 643) {
     if (x + 643 > 0) {
@@ -181,7 +211,7 @@ export function railScene(c: Ctx, t: number, lit = 0) {
     if (x > -51) support(c, x, t, k)
   }
   // Foreground catenary flashes past above the space used for jumping.
-  if (k === 1 || k === 3) {
+  if ((k === 1 || k === 3) && !reduced) {
     for (let x = -((t * 4) % 324); x < 640; x += 324) {
       box(c, dark, x, 32, 325, 7)
       for (let j = 0; j < 8; j++) {
@@ -189,21 +219,18 @@ export function railScene(c: Ctx, t: number, lit = 0) {
         line(c, '#231538', 3, x + j * 41 + 20, 58, x + j * 41 + 41, 38)
       }
       box(c, dark, x, 57, 325, 5)
+      box(c, '#79406a', x + 9, 57, 244, 1)
+      box(c, '#df6771', x + 19, 57, 37, 1)
+      for (let j = 0; j < 4; j++) {
+        const u = x + j * 82
+        box(c, '#180e28', u, 45, 14, 19)
+        box(c, '#73365d', u + 2, 49, 10, 2)
+        box(c, '#472549', u + 4, 53, 6, 8)
+      }
+      glow(c, x + 114, 67, 53, 25, '#ffc784', 0.32)
       box(c, plum, x + 80, 62, 70, 6)
       box(c, sand, x + 88, 64, 54, 3)
       path(c, '#ffc59f1b', x + 88, 67, x + 142, 67, x + 168, 122, x + 63, 122)
-    }
-  }
-  for (let j = 0; j < 24; j++) {
-    const x = ((1128 + j * 281 - ((t * 2) % 1128)) % 1128) - 80
-    const y = 246 + ((j * 19) % 34)
-    box(c, '#ffd3a681', x, y, 9 + (j % 8), 1)
-  }
-  if (k >= 2) {
-    for (let j = 0; j < 49; j++) {
-      const x = ((801 + j * 59 - ((t * (3 + (j % 3))) % 801)) % 801) - 31
-      const y = 41 + ((j * 37 + t * (2 + (j % 2))) % 238)
-      line(c, k === 2 ? '#b3edff43' : '#f1ab9752', 1, x, y, x - 9, y + 6)
     }
   }
   box(c, '#130d28', 0, 283, 640, 70)
@@ -214,158 +241,7 @@ export function railScene(c: Ctx, t: number, lit = 0) {
   for (let x = -((t * 2) % 29); x < 640; x += 29) box(c, panel, x, 282, 3, 2)
 }
 
-export function canalScene(c: Ctx, t: number) {
-  const k = Math.min(3, Math.floor(t / 570))
-  const hue = [blue, '#ffcf76', '#ff88ed', '#ff6765'][k]
-  // Foam runs faster than the water. Marker buoys share the scrolling bank.
-  for (let j = 0; j < 58; j++) {
-    const y = (j * 29 + Math.floor(t * (1.9 + (j % 4) * 0.26))) % 360
-    const x = 161 + ((j * 193) % 315) + Math.sin((j + t) * 0.067) * 4
-    box(c, j % 4 ? hue + '25' : '#ffffff41', x, y, 2 + (j % 5), 1)
-  }
-  for (const side of mirror) {
-    c.save()
-    c.translate(320 + 181 * side, 0)
-    c.scale(side, 1)
-    box(c, '#110e2ed9', -4, 0, 13, 360)
-    for (let y = ((t * 2) % 160) - 160; y < 360; y += 160) {
-      for (let j = 0; j < 4; j++) {
-        box(c, hue, 0, y + j * 40, 2, 29)
-        box(c, steel, 7, y + j * 40, 1, 31)
-      }
-      box(c, dark, -9, y + 42, 28, 49)
-      box(c, steel, -6, y + 44, 23, 44)
-      for (let j = 0; j < 4; j++) {
-        box(c, panel, -5, y + 47 + j * 10, 20, 7)
-        box(c, shine, -3, y + 49 + j * 10, 5, 1)
-      }
-      box(c, hue, -8, y + 53, 3, 24)
-      box(c, white, -7, y + 59, 1, 12)
-      path(c, hue + '28', -9, y + 53, -59, y + 43, -49, y + 78, -9, y + 77)
-    }
-    if (k) {
-      const offset = (t * 2 + side * 90 + 420) % 420
-      for (const y of [offset - 420, offset]) {
-        if (y < -74 || y > 416) continue
-        path(c, '#120c28', 14, y - 34, 126, y - 50, 145, y + 36, 23, y + 27)
-        path(c, '#403560', 18, y - 29, 103, y - 42, 112, y + 28, 29, y + 21)
-        box(c, steel, 42, y - 23, 65, 41)
-        box(c, panel, 44, y - 21, 61, 37)
-        for (let i = 0; i < 6; i++) box(c, i % 2 ? hue : steel, 64 + i * 6, y - 18, 3, 31)
-        wheel(c, 42, y + 1, t, 24, hue, true)
-        for (let i = 0; i < 3; i++) box(c, hue, 78 + i * 16, y + 25, 8, 3)
-      }
-    }
-    c.restore()
-  }
-  if (k === 2) {
-    for (let j = 0; j < 29; j++) {
-      const y = (j * 41 + t * 3) % 362
-      line(c, '#a8c8ed50', 1, 5 + j * 22, y, 8 + j * 22, y + 9)
-    }
-  }
-}
-
-function nacelle(c: Ctx, t: number, color: string, x: number, y: number, booster: boolean) {
-  const n = booster ? 23 : 10
-  const trail = Math.round(Math.abs(Math.cos(t * 0.43 + x)) * 7) + n
-  path(c, color + '4b', x - 6, y + 9, x + 5, y + 9, x + 2, y + 15 + trail, x, y + 19 + trail, x - 3, y + 14 + trail)
-  path(
-    c,
-    color,
-    x - 3,
-    y + 10,
-    x + 3,
-    y + 10,
-    x + 2,
-    y + 13 + trail * 0.8,
-    x,
-    y + 14 + trail,
-    x - 2,
-    y + 14 + trail * 0.7
-  )
-  box(c, white, x - 1, y + 10, 2, 5 + trail * 0.55)
-  box(c, dark, x - 5, y - 7, 10, 21)
-  box(c, steel, x - 4, y - 8, 8, 18)
-  box(c, shine, x - 3, y - 6, 5, 9)
-  box(c, white, x - 3, y - 7, 2, 7)
-  box(c, panel, x - 4, y + 2, 8, 6)
-  for (let j = 0; j < 2; j++) box(c, color, x - 3, y + 3 + 2 * j, 6, 1)
-  box(c, shine, x - 3, y + 10, 6, 2)
-  box(c, white, x - 2, y + 13, 5, 1)
-}
-// The three airframes have separate wings, intake spacing and exhausts.
-// Only the bright canopy in the middle counts for a bullet contact.
-export function skiff(c: Ctx, p: Pilot, hero: number, color: string, t: number) {
-  const x = Math.round(p.x),
-    y = Math.round(p.y)
-  const roll = (p.prev & R ? 1 : 0) - (p.prev & L ? 1 : 0)
-  const boosts = p.burst > 0
-  c.save()
-  c.translate(x, y)
-  oval(c, '#03031ea8', 3, 10, 23, 13)
-  for (const s of mirror) {
-    c.save()
-    c.scale(s, 1)
-    const n = s * roll
-    c.scale(n > 0 ? 0.89 : 1, 1)
-    c.translate(0, n)
-    if (hero === 0) {
-      path(c, dark, 2, -13, 17, 1, 27, -4, 28, 13, 11, 11, 1, 16)
-      path(c, steel, 3, -8, 17, 4, 25, -1, 25, 10, 6, 8)
-      path(c, shine, 7, -5, 17, 4, 25, -1, 24, 3, 17, 6)
-      path(c, color, 10, -1, 18, 6, 24, 3, 24, 7, 14, 8)
-      box(c, dark, 22, -4, 4, 9)
-      box(c, color, 23, -3, 2, 6)
-    } else if (hero === 1) {
-      path(c, dark, 1, -11, 11, -11, 16, -7, 23, -7, 27, 8, 23, 15, 1, 13)
-      path(c, steel, 2, -9, 10, -9, 15, -5, 21, -5, 24, 7, 21, 12, 3, 9)
-      box(c, panel, 16, -3, 6, 12)
-      for (let j = 0; j < 3; j++) box(c, color, 17, -2 + j * 4, 4, 2)
-      box(c, shine, 16, -6, 6, 2)
-      box(c, gold, 21, 7, 4, 3)
-    } else {
-      path(c, dark, 1, -14, 11, -4, 19, -8, 23, -18, 26, -15, 23, 4, 14, 15, 0, 10)
-      path(c, steel, 3, -8, 11, -1, 21, -7, 23, -11, 21, 3, 15, 11, 0, 8)
-      path(c, shine, 10, 0, 20, -7, 17, 0, 12, 3)
-      path(c, color, 13, 1, 19, -3, 21, -8, 20, 1, 14, 10)
-      box(c, color, 22, -14, 2, 8)
-      box(c, white, 22, -16, 2, 3)
-    }
-    const u = [12, 10, 11][hero]
-    nacelle(c, t, color, u, 2, boosts)
-    if (p.spread > 0) {
-      box(c, dark, 17, -11, 5, 12)
-      box(c, gold, 18, -10, 3, 8)
-      box(c, white, 18, -12, 2, 4)
-    }
-    c.restore()
-  }
-  const nose = hero === 1 ? 18 : hero === 2 ? 25 : 22
-  path(c, dark, -9, 9, -7, -9, -3, -nose, 2, -nose, 7, -9, 9, 9, 5, 18, -5, 18)
-  path(c, shine, -7, 6, -5, -9, -1, -nose + 2, 3, -14, 6, -7, 6, 9, 2, 14, -4, 14)
-  path(c, steel, 2, -14, 6, -7, 6, 9, 2, 14, 1, 2)
-  path(c, white, -6, -5, -2, -nose + 4, 0, -13, -2, -7)
-  path(c, panel, -6, 5, -4, -7, 0, -12, 5, -6, 6, 5, 3, 9, -4, 9)
-  path(c, color, -4, 4, -3, -5, 0, -9, 3, -5, 4, 4, 0, 7)
-  box(c, white, -2, -5, 2, 7)
-  box(c, '#254463', -2, 4, 5, 1)
-  box(c, dark, -4, 10, 8, 5)
-  box(c, color, -3, 11, 6, 2)
-  box(c, color, -1, 16, 2, 5 + Math.sin(t * 0.45) * 2)
-  if (p.prev & A && p.cd > 6) {
-    path(c, color + 'ac', -6, -nose + 3, 0, -nose - 13, 6, -nose + 3)
-    box(c, white, -1, -nose - 6, 3, 8)
-  }
-  c.restore()
-  if (boosts) {
-    c.strokeStyle = color
-    c.lineWidth = 3
-    c.beginPath()
-    c.arc(x, y, 16 + (40 - p.burst) * 10, 0, 7)
-    c.stroke()
-  }
-}
+export { canalScene } from './shoot-art-banks'
 
 export function bossRig(
   c: Ctx,
@@ -481,8 +357,9 @@ export function firstLight(c: Ctx, vertical: boolean, t: number) {
   sky.addColorStop(1, '#ff815e')
   c.fillStyle = sky
   c.fillRect(0, 0, 640, 282)
-  oval(c, '#ffbf68', 123, 112, 68, 68)
-  for (let i = 0; i < 8; i++) box(c, '#ef2868', 50, 104 + 9 * i, 145, 1 + Math.floor(i * 0.55))
+  const u = 261 - Math.min(96, Math.floor(t * 0.019))
+  oval(c, '#ffbf68', u, 83, 81, 81)
+  for (let i = 0; i < 8; i++) box(c, '#ef2868', u - 85, 95 + 9 * i, 171, 1 + Math.floor(i * 0.55))
   for (let j = 0; j < 2; j++) {
     const dx = Math.round((t * (j + 1) * 0.27) % 704)
     for (let i = 0; i < 22; i++) {

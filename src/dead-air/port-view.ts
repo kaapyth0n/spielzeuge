@@ -22,6 +22,8 @@ import type { Exposure } from './port-photo'
 import { cameraRig } from './port-camera'
 import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
+import { payphones } from './cab-booths'
+import { cabRide } from './cab-ride'
 import { crowd } from './port-crowd'
 import { neighbours } from './street-life'
 import { streetScene } from './port-street'
@@ -145,6 +147,8 @@ export function createView(canvas: HTMLCanvasElement) {
   const pontoons = ferries(scene)
   const equipment = probeArt(scene)
   const records = flyingRecords(scene)
+  const calls = payphones(scene, reduced)
+  let taxi: ReturnType<typeof cabRide> | undefined
   const rail = skyline(scene)
   const city = buildArchitecture(scene, blocks, props, terraces)
   const heights = loftView(scene, city.group, reduced)
@@ -251,6 +255,7 @@ export function createView(canvas: HTMLCanvasElement) {
       traffic.update(game)
       equipment.update(game)
       records.update(game)
+      calls(p)
       pontoons(game, reduced)
       skirmish.update(game, dt, reduced, !!take || game.loft.active)
       sentinel.update(t, dark, p, game.battle.boss, reduced, low, game.battle.pods)
@@ -477,6 +482,14 @@ export function createView(canvas: HTMLCanvasElement) {
   }
   return {
     draw,
+    ride(t: number, w: number, h: number, north: boolean) {
+      const ratio = Math.min(devicePixelRatio, Math.sqrt((low ? 420000 : 1650000) / (w * h)), 2)
+      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio))
+        renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false)
+      taxi ??= cabRide()
+      const frame = taxi.frame(t, w / h, north, reduced)
+      film.expose(frame.shot, frame.camera, 0.78, 0, low)
+    },
     photograph(game: Tide, state: Exposure, width: number, height: number) {
       if (!width || !height) return
       const { p } = game
@@ -501,6 +514,7 @@ export function createView(canvas: HTMLCanvasElement) {
       }
     },
     finishPortrait() {
+      taxi?.dispose()
       still?.dispose()
       still = undefined
     },

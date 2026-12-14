@@ -97,6 +97,8 @@ export const fresh = () => ({
   victory: 0,
   ferries: 0,
   lifted: false,
+  dispatch: 0,
+  taxi: 0,
   radio: readRadioSave(undefined),
   loft: readLoft(),
 })
@@ -123,6 +125,10 @@ export function readPort(): Port {
     tidyStreet(obj)
     obj.daywalk = readDaywalk(obj.daywalk)
     obj.lifted = obj.lifted === true
+    obj.dispatch = Number.isInteger(obj.dispatch) ? obj.dispatch & 511 : 0
+    obj.taxi = Number.isInteger(obj.taxi)
+      ? obj.taxi & 7 & (obj.dispatch | (obj.dispatch >> 3) | (obj.dispatch >> 6))
+      : 0
     obj.landing &= 63
     obj.knocks &= 7
     obj.favours &= obj.saved & 7

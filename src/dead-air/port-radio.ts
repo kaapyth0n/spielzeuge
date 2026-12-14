@@ -1,3 +1,4 @@
+import { departures, phone } from './cab-ui'
 import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
 import { fieldLabel } from './port-strike'
 import { controls } from './port-machine'
@@ -298,6 +299,7 @@ export function atSite(g: Tide, id: number) {
   } else if (id >= 14 && !bit(p.found, id))
     option('keep', t('Забрать', 'Nehmen', 'Collect') + ' · ' + (id >= 17 ? '+1 ϟ' : '♫') + ' +40 ₡', true)
   choices += localPassengers(p, id)
+  choices += phone(g, id)
   if (s.actor !== undefined && s.actor !== g.crew.hero && p.out !== s.actor)
     option('date' + s.actor, icon('heart') + contacts[s.actor][0][lang])
   if (s.mode) {
@@ -382,7 +384,7 @@ export function briefing(g: Tide) {
           'The shelters are checking in. Lada is calling from the works. Who will you take to the bus first?'
         )
   return `<article class="port-talk pr-diary"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(g)}
- <p data-voice>${situation}</p>${diary(g)}
+ <p data-voice>${situation}</p>${diary(g)}${departures(g)}
  ${btn('howto', t('Памятка по городу', 'Stadthilfe', 'City guide'))}
  ${btn('field', fieldLabel())}
  ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}

@@ -73,12 +73,12 @@ function pylons(c: Ctx, t: number, scroll: number) {
     if ((t + v * 80) % 144 < 48) glint(c, x + 32, y - 34, rose, 9)
   }
 }
-function train(c: Ctx, x: number, t: number, halt: boolean) {
+function train(c: Ctx, x: number, t: number, halt: boolean, opacity = 1) {
   if (x < -190 || x > 1190) return
   const y = 135
   c.save()
   c.translate(Math.round(x), y)
-  c.globalAlpha = 0.79
+  c.globalAlpha = 0.79 * opacity
   for (let i = 2; i >= 0; i--) {
     const u = -i * 149 - 142
     if (x + u > 641 || x + u < -274) continue
@@ -205,7 +205,7 @@ export function shoreline() {
   }
   const pier = load('docks')
   const last = load('elevator')
-  function rear(c: Ctx, t: number, scroll: number, express: Express) {
+  function rear(c: Ctx, t: number, scroll: number, express: Express, age = 0, reduce = false) {
     // Three camera depths, from the sunlit freight yards to the flooded wheel.
     // Panorama sources share the waterline at 2/3 frame height.
     const blend = (image: HTMLImageElement | undefined, ratio: number, pan: number) => {
@@ -219,9 +219,42 @@ export function shoreline() {
     blend(pier, (scroll - 1960) / 299, (scroll - 1960) / 2650)
     blend(last, (scroll - 4776) / 275, (scroll - 4776) / 2660)
     if (scroll > 1940) {
+      c.save()
+      c.globalAlpha = clamp((scroll - 1940) / 310, 0, 1)
       box(c, '#130d3763', 0, 0, 640, 360)
-      if (scroll < 5210 && (t % 291 < 3 || t % 291 === 11)) box(c, '#dcfff62a', 0, 0, 640, 360)
+      c.restore()
+      if (!reduce && scroll < 5210 && (t % 291 < 3 || t % 291 === 11)) box(c, '#dcfff62a', 0, 0, 640, 360)
     } else birds(c, t, scroll)
+    // The aurora responds to the return signal. The colour climbs out
+    // of the bay into the sky as the radio comes back online.
+    if (scroll > 4790) {
+      const wind = reduce ? 0 : t * 0.021
+      const scale = clamp((scroll - 4790) / 520, 0, 1)
+      const power = clamp((age - 20) / 67, 0, 1)
+      c.save()
+      c.globalCompositeOperation = 'screen'
+      c.globalAlpha = (0.28 + 0.57 * power) * scale
+      const g = c.createLinearGradient(0, 0, 0, 148)
+      g.addColorStop(0, '#1cfdb200')
+      g.addColorStop(0.59, '#49ffc661')
+      g.addColorStop(1, '#18a8d000')
+      c.fillStyle = g
+      c.beginPath()
+      c.moveTo(0, 0)
+      for (let x = 0; x <= 648; x += 6) {
+        const wave = 70 + Math.sin(x * 0.019 + wind) * 16 + Math.sin(x * 0.034 - wind * 0.57) * 5 + power * 31
+        c.lineTo(x, wave)
+      }
+      c.lineTo(646, 0)
+      c.fill()
+      for (let i = 0; i < 38; i++) {
+        const x = (((i * 197 - scroll * 0.16) % 670) + 670) % 670
+        const y = 70 + Math.sin(x * 0.019 + wind) * 16 + Math.sin(x * 0.034 - wind * 0.57) * 5 + power * 30
+        const h = 21 + ((i * 37) % 43)
+        box(c, i % 3 ? '#37e9d72b' : '#8c75fa42', x, y - h, 1 + (i % 3), h)
+      }
+      c.restore()
+    }
     c.save()
     c.globalAlpha = 0.59
     pylons(c, t, scroll)
@@ -232,7 +265,7 @@ export function shoreline() {
     c.restore()
     if (express.x > scroll - 150 && express.x < scroll + 1190) {
       c.save()
-      c.globalAlpha = 0.6
+      c.globalAlpha = 0.6 * (1 - clamp(age / 43, 0, 1))
       box(c, '#251636', 0, 116, 640, 2)
       for (let n = 0; n < 5; n++) {
         const x = 171 * n - (Math.floor(scroll * 0.76) % 171)
@@ -240,7 +273,8 @@ export function shoreline() {
         path(c, '#311334', x, 120, x - 30, 111, x + 2, 115, x + 24, 111)
       }
       c.restore()
-      train(c, express.x - scroll, t, express.stop > 0)
+      const coast = age ? Math.round(229 * (1 - Math.exp(-age / 52))) : 0
+      if (age < 53) train(c, express.x - scroll + coast, t, express.stop > 0 || !!age, clamp(1 - age / 53, 0, 1))
     }
     const shade = c.createLinearGradient(0, 0, 0, 315)
     shade.addColorStop(0, '#070723a8')

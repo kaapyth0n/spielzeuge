@@ -22,7 +22,7 @@ export async function practice() {
           if (!id.endsWith('shoot.ts')) return
           return code.replace(
             'return game',
-            'game.view=()=>({crew,drones,relay,gates,pulses,rays,pods,phase,escort,echoes}); return game'
+            'game.view=()=>({crew,drones,relay,gates,pulses,rays,pods,phase,escort,echoes,response,cycle,aftermath}); return game'
           )
         },
       },

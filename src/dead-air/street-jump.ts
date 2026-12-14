@@ -1,6 +1,22 @@
+import { terminal, closing } from './street-jump-terminal'
+import { connections, carriage, landing, help, airlift, wake } from './street-jump-wire'
+import { mark, nameOf, stations, boarding, ride, raise, recover, spring, type Ride } from './street-jump-relay'
+import {
+  calling,
+  returned,
+  dock,
+  podium,
+  winch,
+  tally,
+  closingTicks,
+  lostTicks,
+  waitForCrew,
+  type Arrival,
+} from './street-jump-end'
+import { athletes, gear, settle, footfall, lane } from './street-jump-cast'
 import { refinery, wash } from './street-detail'
 import { Express, shoreline, railTime, expressGuide } from './street-sky'
-import { cables, handle, relay, swing, paintCable, results, total, cableGuide, type Line } from './street-cable'
+import { cables, handle, relay, swing, paintCable, total, cableGuide, type Line } from './street-cable'
 import { A, B, D, U, L, R, type Setup, type Game, type Lang } from './engine'
 import { trim } from './street-sprites'
 import {
@@ -22,20 +38,32 @@ import {
   type Ctx,
 } from './street-art'
 
-type Deck = 'roof' | 'lift' | 'skiff' | 'rail' | 'shutter' | 'spikes'
-interface Ledge {
+type Deck = 'roof' | 'lift' | 'skiff' | 'rail' | 'shutter' | 'spikes' | 'return'
+export interface Ledge {
   x: number
   y: number
   w: number
   base: number
   anchor: number
   drift: number
+  breaker?: number
   deck: Deck
   index: number
   waterway: boolean
 }
 
 export interface Runner {
+  gear: ReturnType<typeof gear>
+  arrival?: Arrival
+  groundedTower: boolean
+  zip?: Ride
+  board: number
+  lines: number
+  catches: number
+  reserved: number
+  distress: number
+  saved: number
+  hoist: number
   line?: Line
   links: number
   assists: number
@@ -122,6 +150,8 @@ const phase = (time: number, index: number) => (time + 37 * index) % phaseLength
 export function jump(setup: Setup): Game {
   const { count, hero, fx, power } = setup
   const art = painter('jump', hero, count)
+  const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const cast = athletes(art, reduced)
   const train = new Express()
   const city = shoreline()
   const hooks = cables()
@@ -132,10 +162,20 @@ export function jump(setup: Setup): Game {
     return { x, w, y, base: y, anchor: x, drift: 0, deck, index, waterway: (route[index + 1]?.[0] ?? 0) > 200 }
   })
   const tower = ledges[ledges.length - 1]
+  const approach = ledges[ledges.length - 2]
   const goal = tower.x + 147
   const start = ledges[0]
   const startX = 87
   const runners: Runner[] = Array.from({ length: count }, (_, index) => ({
+    gear: gear(),
+    groundedTower: false,
+    board: 0,
+    lines: 0,
+    catches: 0,
+    reserved: 0,
+    distress: 0,
+    saved: 0,
+    hoist: 0,
     links: 0,
     assists: 0,
     lock: 0,
@@ -186,6 +226,12 @@ export function jump(setup: Setup): Game {
     ledges.push({ x, w, y, base: y, anchor: x, drift: 0, deck: 'rail', index: ledges.length, waterway: false })
     tapes.push({ x: x + w * 0.6, y: y - 25, record: i + 1, claimed: 0 })
   })
+  const lines = stations(ledges)
+  let lastThud = -10
+  let arrivals = 0,
+    first = 0,
+    finale = 0,
+    hold = 0
   let time = 0,
     scroll = 0
   let sparks: Spark[] = []
@@ -193,6 +239,10 @@ export function jump(setup: Setup): Game {
   let transmission = 0,
     radioUntil = 0
   const game: Game = { tick, draw }
+  Object.defineProperties(game, {
+    shutter: { get: () => !!arrivals && finale >= 149 && finale <= 180 },
+    photoTime: { get: () => first || undefined },
+  })
 
   function burst(p: Runner, col: string, y = p.y) {
     for (let i = 0; i < 10; i++) {
@@ -208,6 +258,10 @@ export function jump(setup: Setup): Game {
   }
 
   function rescue(p: Runner) {
+    p.groundedTower = false
+    p.gear.trail.length = 0
+    p.gear.trick = p.board = p.reserved = p.distress = p.hoist = 0
+    p.zip = undefined
     p.fall++
     p.streak = p.chain = 0
     p.rescue = 35
@@ -216,25 +270,52 @@ export function jump(setup: Setup): Game {
     p.ledge = null
     p.vx = p.vy = p.dash = p.queue = p.stun = 0
     burst(p, blue, Math.min(p.y, 313))
-    fx('hit')
+    fx(p.y > 327 ? 'splash' : 'hit')
   }
 
   function respawn(p: Runner) {
-    // A catch-up rescue may only use a roof somebody actually reached.
-    // A skiff can drift off the left edge, even when it is the leader's.
+    // Solo always rewinds to the last earned roof. A partner can also
+    // use a roof somebody reached, but never borrow the final landing.
     let ledge = p.checkpoint
-    if (count === 1) scroll = Math.min(scroll, Math.max(0, ledge.x - 110))
-    else if (ledge.x + 34 < scroll + 12) {
+    if (count > 1 && ledge.x + 34 < scroll + 14) {
       for (const q of runners) if (q.checkpoint.anchor > ledge.anchor) ledge = q.checkpoint
     }
-    p.ledge = p.checkpoint = ledge
-    const spawn = Math.max(ledge.x + 34, scroll + 18)
+    if (ledge === tower) ledge = approach
+    const friends = runners.filter((q) => q !== p && !q.rescue)
+    let spawn = ledge.x + 34
+    p.face = 1
+    if (!friends.length) scroll = Math.min(scroll, Math.max(0, ledge.x - 110))
+    if (spawn < scroll + 18 && friends.length) {
+      // A chain of consecutive swings can carry the lead partner over
+      // several platforms without touching down. Rescue at their taut
+      // cable, or wait for the next solid landing. Don't spawn in space.
+      const spot = friends.find((q) => q.line && q.x > scroll + 35)
+      if (!spot) {
+        if (ledge.x + ledge.w - 28 < scroll + 18) {
+          p.rescue = 3
+          return
+        }
+        spawn = scroll + 18
+      } else {
+        spawn = spot.line!.hook.x
+        p.ledge = null
+        p.y = spot.line!.hook.y + 119
+        p.vx = 3
+        p.vy = -4
+        p.rocket = 12
+        p.grace = 0
+        p.jumps = 1
+        p.distress = 44
+      }
+    }
+    if (!p.distress) {
+      p.ledge = p.checkpoint = ledge
+      p.y = ledge.y
+      p.jumps = 2
+      p.grace = 6
+    }
     if (count > 1) p.assisted += Math.max(0, spawn - p.x)
     p.x = spawn
-    p.y = ledge.y
-    p.face = 1
-    p.jumps = 2
-    p.grace = 6
     p.charge = 0
     p.flash = 45
     burst(p, trim[p.id])
@@ -243,6 +324,10 @@ export function jump(setup: Setup): Game {
   function advance(p: Runner, input: number) {
     const edge = input & ~p.held
     p.held = input
+    if (p.arrival) {
+      podium(p, time)
+      return
+    }
     if (p.rescue) {
       if (!--p.rescue) respawn(p)
       return
@@ -254,6 +339,33 @@ export function jump(setup: Setup): Game {
     if (p.charge) p.charge--
     if (p.queue) p.queue--
     if (p.chain && !--p.chain) p.streak = 0
+    if (p.hoist) p.hoist--
+    if (p.distress) p.distress--
+    if (p.board) p.board--
+    if (p.reserved) {
+      spring(p, axis, edge, fx)
+      return
+    }
+    if (p.ledge?.deck === 'rail' && edge & B && !(input & D)) {
+      const d = p.x - p.ledge.x
+      if (d >= p.ledge.w * 0.6 - 54 && d <= p.ledge.w * 0.6 + 10) p.board = 13
+    }
+    if (!(input & D)) boarding(p, lines, edge, fx)
+    if (p.zip) {
+      const cut = ledges[[4, 11, 21][p.zip.track.id - 1]]
+      const d = cut.x + cut.w * 0.5 - p.x
+      if (d < 112 && d > 0 && !cut.breaker) {
+        cut.breaker = 143
+        fx('snap')
+      }
+      ride(p, edge, fx)
+      // Trolley stops are reached above actual walkable floors. Keep
+      // the fall arrest and the shared camera together during a long
+      // traverse instead of pinning both to the departure rail.
+      const safety = ledges.find((l) => l.deck !== 'rail' && p.x >= l.x + 34 && p.x < l.x + l.w - 2)
+      if (safety) p.checkpoint = safety
+      return
+    }
     const attached = handle(p, hooks, input, edge, fx)
     if (!attached && edge & (U | A)) p.queue = 8
     if (p.ledge) {
@@ -272,7 +384,10 @@ export function jump(setup: Setup): Game {
       if (axis) p.face = axis
       const speed = (p.ledge?.deck === 'rail' ? 5.3 : 2.91 + power * 0.035) * axis
       const control = p.rocket && axis * p.vx >= 0 ? 0.057 : 0.69
-      p.vx += clamp(speed - p.vx, -control, control)
+      if (!axis && p.ledge && Math.abs(p.vx) > 1 && (p.vx > 0 ? p.ledge.x + p.ledge.w - p.x : p.x - p.ledge.x) < 10) {
+        p.vx = 0
+        p.gear.skid = 7
+      } else p.vx += clamp(speed - p.vx, -control, control)
       if (p.queue && p.jumps) {
         p.queue = 0
         p.y -= 1
@@ -283,7 +398,7 @@ export function jump(setup: Setup): Game {
         burst(p, col)
         fx('jump')
       }
-      if (edge & B && !p.charge) {
+      if (edge & B && !p.charge && !p.board) {
         p.charge = 61
         p.dash = 11
         fx('boost')
@@ -308,21 +423,55 @@ export function jump(setup: Setup): Game {
     }
     const was = p.ledge
     p.ledge = null
+    // A boot that's only a frame past a roof lip can roll onto the
+    // parapet. Never pull someone through a floor from underneath.
+    if (!was && !attached && !dashing && p.vy > 1 && p.vx > 0) {
+      const lip = ledges.find(
+        (l) =>
+          l.deck !== 'rail' &&
+          p.x >= l.x - 5 &&
+          p.x <= l.x + 3 &&
+          prior > l.y + 1 &&
+          prior <= l.y + 11 &&
+          p.y < l.y + 21
+      )
+      if (lip) {
+        p.rocket = 0
+        p.y = lip.y
+        p.ledge = p.checkpoint = lip
+        if (lip === tower) p.groundedTower = true
+        p.jumps = 2
+        p.vy = 0
+        p.distress = 40
+        settle(p, 10)
+        fx('whistle')
+      }
+    }
     for (const l of ledges) {
       if (p.x < l.x - 5 || p.x > l.x + l.w + 5) continue
       if (l.deck === 'rail' && input & D) continue
       if (p.vy >= 0 && prior <= l.y + (l.deck === 'lift' ? 1.2 : 0) && p.y >= l.y) {
-        if (!was && p.vy > 5) burst(p, col)
+        if (!was && p.vy > 2) {
+          settle(p, p.vy)
+          if (p.vy > 6) {
+            burst(p, col)
+            if (time - lastThud > 8) {
+              lastThud = time
+              fx('snap')
+            }
+          }
+        }
         p.y = l.y
         p.vy = 0
         p.jumps = 2
         p.ledge = p.checkpoint = l
+        if (l === tower) p.groundedTower = true
         p.line = undefined
         p.rocket = 0
       }
       const dist = Math.abs(p.x - l.x - l.w / 2)
       const spikes = l.deck === 'spikes' && dist < 21 && p.y > l.y - 22
-      const zap = l.deck === 'shutter' && dist < 9 && phase(time, l.index) < closed
+      const zap = l.deck === 'shutter' && dist < 9 && !l.breaker && phase(time, l.index) < closed
       if ((spikes || zap) && !p.flash && !dashing && p.y < l.y + 4) {
         p.vx = -3
         p.vy = -5
@@ -338,6 +487,15 @@ export function jump(setup: Setup): Game {
         fx('hit')
       }
     }
+    if (!p.ledge && !p.stun && !p.line && p.vy >= 0)
+      for (const line of lines) {
+        const b = line.bridge
+        if (line.opened < 48 || p.x < b.x - 5 || p.x > b.x + b.w + 5 || prior > b.y || p.y < b.y) continue
+        settle(p, p.vy)
+        recover(p, line, fx)
+        burst(p, gold)
+        break
+      }
     for (const tape of tapes) {
       if (tape.claimed & (1 << p.index)) continue
       if (Math.abs(tape.x - p.x) < 20 && Math.abs(tape.y - (p.y - 23)) < 28) {
@@ -349,6 +507,7 @@ export function jump(setup: Setup): Game {
           p.bonus += 600
           p.records |= 1 << (tape.record - 1)
           if (!tape.claimed) {
+            lines[tape.record - 1].active = true
             train.brake()
             transmission = tape.record
             radioUntil = time + 190
@@ -376,6 +535,7 @@ export function jump(setup: Setup): Game {
     sparks = sparks.filter((s) => s.age < 14)
     // An integer triangle wave keeps elevator positions identical on all clients.
     for (const l of ledges) {
+      if (l.breaker) l.breaker--
       const cycle = Math.abs(90 - ((time + l.index * 53 + (setup.seed >>> 0)) % 180)) / 45 - 1
       if (l.deck === 'lift') l.y = l.base + Math.round(cycle * 26)
       if (l.deck === 'skiff') {
@@ -384,32 +544,61 @@ export function jump(setup: Setup): Game {
         l.x = x
       }
     }
-    for (const p of runners) advance(p, keys[p.index] || 0)
+    if (finale) {
+      finale++
+      if (arrivals) {
+        if (!reduced) {
+          const u = clamp((finale - 4) / 91, 0, 1)
+          scroll = goal - 508 + Math.round(u * u * (3 - 2 * u) * 103)
+        }
+        for (const p of runners)
+          if (p.arrival) {
+            const x = p.x
+            podium(p, time)
+            footfall(p, p.x - x)
+          }
+        if (finale === 19) fx('snap')
+        if (finale === 36) fx('dynamo')
+        if (finale === 56 || finale === 82 || finale === 111) fx('coin')
+        if (finale === 138) fx('crowd')
+      } else if (finale === 4) fx('whistle')
+      if (finale >= (arrivals ? closingTicks : lostTicks)) game.result = tally(runners, startX, goal)
+      return
+    }
+    for (const p of runners) {
+      const was = p.x
+      advance(p, keys[p.index] || 0)
+      footfall(p, p.x - was - (p.ledge?.drift ?? 0))
+    }
     relay(runners, hooks, fx)
     const lead = Math.max(...runners.map((p) => p.x))
-    // Keep at least one reached checkpoint visible. A rescue cannot skip a
-    // difficult gap for the leader or score free distance for an idle guest.
     train.tick(time, goal, lead)
     if (train.overtake === 46 && train.ahead) fx('snap')
-    const lastSafe = Math.max(...runners.map((p) => p.checkpoint.anchor)) + 22
-    scroll = Math.min(lastSafe, clamp(Math.round(lead - 239), scroll, Math.min(goal - 508, scroll + 9)))
-    const won = runners.some((p) => p.x >= goal && p.ledge === tower)
-    if (won || time >= limit) {
-      game.result = {
-        won,
-        highlights: runners.map((p) => {
-          const h = results(p)
-          const win = p.x >= goal && p.ledge === tower && !train.finish
-          if (!win) return h
-          return { ru: h.ru + ' · Обогнал 07 +1900', de: h.de + ' · Vor 07 +1900', en: h.en + ' · Beat 07 +1900' }
-        }),
-        scores: runners.map(
-          (p) =>
-            Math.max(0, Math.floor(p.x - startX - p.assisted) + p.tapes * 80 + p.bonus - p.fall * 45) +
-            (p.x >= goal && p.ledge === tower ? 3000 + (train.finish ? 0 : 1900) + Math.ceil((limit - time) / 6) : 0)
-        ),
-      }
+    // Track the actual swing, not its launching roof. Two consecutive
+    // gold releases can cross more than a full viewport before landing.
+    const active = runners.filter((p) => !p.rescue)
+    const focus = active.length
+      ? Math.max(...active.map((p) => p.x))
+      : Math.max(...runners.map((p) => p.checkpoint.x + 129))
+    const target = clamp(Math.round(focus) - 239, 0, goal - 508)
+    const back = !active.length ? 31 : focus < scroll + 178 ? 9 : 0
+    scroll = clamp(target, scroll - back, scroll + 11)
+    raise(lines, lead, fx)
+    for (const p of runners) {
+      if (p.arrival || p.rescue || !p.groundedTower || p.ledge !== tower || p.vy !== 0 || p.x < goal) continue
+      if (!first) first = time
+      dock(p, time, goal, count, ++arrivals, limit, !train.finish)
+      burst(p, gold, p.y - 31)
+      fx('clang')
     }
+    if (arrivals && arrivals < count) {
+      const operator = runners.find((p) => calling(p, keys[p.index] || 0, time))
+      if (operator) {
+        hold = 20
+        for (const p of runners) winch(p, operator, fx)
+      } else if (hold) hold--
+    }
+    if (arrivals === count || (arrivals ? time - first >= waitForCrew : time >= limit)) finale = 1
   }
 
   function drawStage(c: Ctx, l: Ledge) {
@@ -447,8 +636,13 @@ export function jump(setup: Setup): Game {
     girder(c, x, y, l.w, col, 20)
     if (l.deck === 'shutter') {
       const t = phase(time, l.index),
-        active = t < closed
-      const life = active ? (closed - t) / closed : (phaseLength - t) / (phaseLength - closed)
+        active = !l.breaker && t < closed
+      const bypass = runners.some((p) => p.zip && p.zip.track.end > l.x && p.zip.track.rail.x < l.x)
+      const life = l.breaker
+        ? l.breaker / 143
+        : active
+        ? (closed - t) / closed
+        : (phaseLength - t) / (phaseLength - closed)
       const tint = active ? rose : blue
       const cx = x + l.w / 2
       box(c, dark, cx - 16, y - 4, 32, 7)
@@ -465,9 +659,10 @@ export function jump(setup: Setup): Game {
       } else {
         for (let h = 80; h < y - 8; h += 18) box(c, blue + '88', cx, h, 1, 6)
       }
-      box(c, dark, cx - 22, 57, 44, 24)
-      text(c, active ? 'B' : '→', cx, 67, tint, 16)
-      box(c, tint, cx - 21, 77, life * 42, 3)
+      const cy = bypass ? y - 24 : 67
+      box(c, dark, cx - 22, cy - 10, 44, 24)
+      text(c, active ? 'B' : '→', cx, cy, tint, 16)
+      box(c, tint, cx - 21, cy + 10, life * 42, 3)
     }
     if (l.deck === 'spikes') {
       const center = x + l.w / 2
@@ -501,8 +696,9 @@ export function jump(setup: Setup): Game {
         }
         return
       }
-      for (let i = 0; i < 3; i++) {
-        const u = px - 14 + i * 10
+      text(c, 'A', px - 10, y - 54, white, 15)
+      for (let i = 0; i < 2; i++) {
+        const u = px + i * 9
         path(
           c,
           (time % 48) / 16 >= i ? white : col,
@@ -523,40 +719,57 @@ export function jump(setup: Setup): Game {
     }
   }
 
-  function drawTower(c: Ctx) {
-    const x = goal - scroll
-    for (let i = 0; i < 7; i++) {
-      const y = tower.y - i * 20
-      path(c, dark, x - 20 + i * 2, y, x + 20 - i * 2, y, x - 17 + i * 2, y - 20, x + 17 - i * 2, y - 20)
-      box(c, rose, x - 19 + i * 2, y - 1, 38 - i * 4, 2)
-    }
-    path(c, dark, x - 22, tower.y, x - 15, tower.y, x - 2, 86, x - 5, 86)
-    path(c, dark, x + 22, tower.y, x + 15, tower.y, x + 2, 86, x + 5, 86)
-    box(c, rose, x - 3, 73, 6, 25)
-    box(c, white, x - 5, 73, 10, 5)
-    for (let i = 0; i < 3; i++) {
-      c.strokeStyle = rose
-      c.lineWidth = 2
-      c.beginPath()
-      const r = 10 + ((time * 0.5 + i * 14) % 42)
-      c.arc(x, 78, r, -0.65, 0.65)
-      c.moveTo(x - r * Math.cos(0.65), 78 + r * Math.sin(0.65))
-      c.arc(x, 78, r, Math.PI - 0.65, Math.PI + 0.65)
-      c.stroke()
-    }
-    box(c, dark, x - 38, 141, 76, 23)
-    text(c, '89.9', x, 153, rose, 19)
-  }
-
   function guide(lang: Lang) {
     const player = runners[setup.view ?? 0] || runners[0]
+    if (arrivals && arrivals < count)
+      return (
+        words(lang, 'У ВЫШКИ', 'AM TURM', 'AT TOWER') +
+        ' ' +
+        arrivals +
+        '/' +
+        count +
+        ' · ' +
+        Math.ceil((first + waitForCrew - time) / 60) +
+        '   ' +
+        words(
+          lang,
+          'ФИНИШИРОВАЛИ? ДЕРЖИТЕ B ДЛЯ ПОТОКА',
+          'IM ZIEL? B FÜR AUFWIND HALTEN',
+          'FINISHED? HOLD B FOR A TEAM UPDRAFT'
+        )
+      )
+    if (player.zip)
+      return words(
+        lang,
+        'A НА ЗОЛОТЕ · ПЕРЕЛЁТ +860   ↓ СОЙТИ',
+        'A BEI GOLD · SPRUNG +860   ↓ LOSLASSEN',
+        'A ON GOLD · LAUNCH +860   ↓ DROP'
+      )
+    const upper = lines.find((l) => l.rail === player.ledge)
+    if (upper)
+      return words(
+        lang,
+        'B У ЗАПИСИ · ТРОС ОТКЛЮЧИТ ЗАСЛОН',
+        'B AM BAND · DAS SEIL SCHALTET DIE SPERRE AB',
+        'B AT THE TAPE · RIDE THE CABLE TO CUT THE GATE'
+      )
+    if (player.reserved || player.distress)
+      return words(lang, 'ПОДХВАТ! A ДЛЯ ПРЫЖКА', 'GERETTET! A ZUM SPRINGEN', 'CAUGHT! TAP A TO JUMP')
+    if (player.ledge === start)
+      return words(
+        lang,
+        'A У КРАЯ · ЕЩЁ РАЗ В ВОЗДУХЕ',
+        'A AN DER KANTE · NOCHMAL IN DER LUFT',
+        'A AT THE EDGE · AGAIN IN MIDAIR'
+      )
     if (player.line) return cableGuide(lang, player)
     if (player.flow)
       return player.links === total
         ? words(lang, 'ВСЕ ДЕВЯТЬ · БОНУС +2100', 'ALLE NEUN · BONUS +2100', 'ALL NINE · BONUS +2100')
         : words(lang, 'ПОПУТНЫЙ ВЕТЕР', 'RÜCKENWIND', 'TAILWIND') + '  ' + player.links + '/' + total + '    B ●'
     if (time < radioUntil) {
-      const code = '07 / 0' + transmission + words(lang, '   +3 с   ', '   +3 s   ', '   +3 s   ')
+      const code =
+        '0' + transmission + ' ' + nameOf(transmission, lang) + words(lang, '   +3 с   ', '   +3 s   ', '   +3 s   ')
       if (transmission === 1)
         return (
           code +
@@ -587,6 +800,18 @@ export function jump(setup: Setup): Game {
         )
       )
     }
+    const safety = lines.find((l) => l.active && l.bridge.x - player.x < 228 && l.bridge.x + l.bridge.w > player.x)
+    if (safety && !player.line && !player.rocket)
+      return (
+        mark(safety.id) +
+        '  ' +
+        words(
+          lang,
+          'ПРУЖИНА ПОДХВАТИТ · ↑ ДЛЯ ТРОСА',
+          'FEDER IST BEREIT · ↑ FÜRS SEIL',
+          'SPRING DECK READY · ↑ FOR A CABLE'
+        )
+      )
     if (hooks.some((h) => h.x > player.x + 5 && h.x - player.x < 231)) return cableGuide(lang, player)
     const front = player.x
     for (const l of ledges) {
@@ -623,77 +848,98 @@ export function jump(setup: Setup): Game {
 
   function draw(c: Ctx, lang: Lang) {
     c.save()
+    const age = arrivals ? finale : 0
+    const bands = returned(runners)
+    c.save()
+    if (age && !reduced) {
+      const u = clamp((age - 5) / 92, 0, 1)
+      const scale = 1 + 0.168 * u * u * (3 - u * 2)
+      c.translate(320, 173)
+      c.scale(scale, scale)
+      c.translate(-320, -173)
+    }
     art.skyline(c, time, scroll)
-    city.rear(c, time, scroll, train)
-    if (goal - scroll < 692) drawTower(c)
+    city.rear(c, time, scroll, train, age, reduced)
+    terminal(c, goal - scroll, time, age, bands, reduced)
+    connections(c, lines, scroll, time, runners, reduced)
     for (const l of ledges) if (l.x + l.w >= scroll && l.x <= scroll + 640) drawStage(c, l)
-    paintCable(c, scroll, time, runners, hooks)
-    for (const tape of tapes) {
-      if (tape.claimed === (1 << count) - 1 || tape.x < scroll - 20 || tape.x > scroll + 660) continue
-      const x = tape.x - scroll,
-        y = tape.y + Math.round(Math.sin(time * 0.09) * 3)
-      if (tape.record) {
-        path(c, gold, x - 25, y, x, y - 20, x + 25, y, x, y + 20)
-        path(c, rose, x - 21, y, x, y - 17, x + 21, y, x, y + 17)
-        text(c, '07 / 0' + tape.record, x, y - 26, white, 11)
+    if (!age || age < 32) {
+      c.save()
+      if (age) c.globalAlpha = clamp(1 - age / 32, 0, 1)
+      paintCable(c, scroll, time, runners, hooks, reduced)
+      airlift(c, scroll, runners, time, hold, reduced)
+      for (const tape of tapes) {
+        if (tape.claimed === (1 << count) - 1 || tape.x < scroll - 20 || tape.x > scroll + 660) continue
+        const x = tape.x - scroll,
+          y = tape.y + Math.round(Math.sin(time * 0.09) * 3)
+        if (tape.record) {
+          path(c, gold, x - 25, y, x, y - 20, x + 25, y, x, y + 20)
+          path(c, rose, x - 21, y, x, y - 17, x + 21, y, x, y + 17)
+          text(c, mark(tape.record) + ' / 0' + tape.record, x, y - 26, white, 11)
+        }
+        cassette(c, x, y)
       }
-      cassette(c, x, y)
+      c.restore()
     }
     for (const p of runners) {
       const col = trim[p.id]
+      if (age && !p.arrival) continue
       if (p.rescue) {
         text(c, 'P' + (p.index + 1) + ' ↺', clamp(p.x - scroll, 45, 598), 282, col, 16)
         continue
       }
       // Space out matching silhouettes without altering their collision positions.
-      const close = runners.filter((q) => !q.rescue && Math.abs(p.x - q.x) < 22 && Math.abs(p.y - q.y) < 33)
-      const x = p.x - scroll + 17 * (close.indexOf(p) - (close.length - 1) / 2)
+      const x = p.x - scroll + lane(p, runners)
       let y = p.y
-      if (p.ledge) box(c, col, x - 13, y - 1, 26, 2)
-      if (p.rocket) {
-        for (let i = 0; i < 8; i++) {
-          const length = (time * 6 + i * 11) % 72
-          box(c, i % 2 ? col : gold, x - length * p.face, y - 3 - i * 5, Math.min(24, length) * p.face, 1)
-        }
-      }
-      if (p.dash) {
-        for (let j = 3; j > 0; j--) {
-          c.save()
-          c.globalAlpha = 0.42 - j * 0.08
-          art.sprite(c, p.id, 'dash', time, x - 15 * j * p.face, y, 0.59, p.face)
-          c.restore()
-          box(c, col, x - 64 * p.face, y - 9 - 5 * j, 44 * p.face, 1)
-        }
-      }
-      c.save()
-      if (p.flash && p.flash % 8 < 3) c.globalAlpha = 0.45
-      const pose = p.stun
-        ? 'hurt'
-        : p.dash
-        ? 'dash'
-        : !p.ledge
-        ? p.vy < 0
-          ? 'rise'
-          : 'fall'
-        : Math.abs(p.vx) > 0
-        ? 'run'
-        : 'idle'
-      c.shadowColor = col
-      c.shadowBlur = 3.5
-      if (p.line) {
-        c.translate(x, y - 29)
-        c.rotate(Math.atan2(p.line.hook.x - p.x, p.y - 29 - p.line.hook.y) * 0.65)
-        art.sprite(c, p.id, 'rise', time, 0, 29, 0.649, p.face)
-      } else art.sprite(c, p.id, pose, time, x, y, 0.649, p.face)
-      c.restore()
+      if (!p.arrival) landing(c, p, ledges, scroll, time)
+      const answer =
+        p.arrival && time > p.arrival.at + 14 && Math.abs(p.vx) < 0.18
+          ? age
+            ? clamp(Math.floor(1 + (age - 11 - p.arrival.place * 3) / 5), 1, 42)
+            : hold
+            ? 8
+            : 0
+          : undefined
+      cast.paint(c, p, x, y, scroll, time, answer)
+      carriage(c, p, p.x - x, time, reduced)
+      if (!reduced && p.gear.sink) wake(c, x, y, p.gear.sink, p.gear.press, col)
+      if (age) continue
+      if (p.distress) help(c, x, y, time, reduced)
+      if (p.gear.trick > 0 && !p.distress)
+        text(c, '+' + p.gear.gain, x + 24, Math.max(58, y - 83 - (49 - p.gear.trick) * 0.22), gold, 14)
+      if (y < 148 && count > 1 && ((x > 220 && x < 410) || (x < 215 && count === 3))) y += 80
       y = Math.max(42, y - 69)
       if (count > 1) text(c, 'P' + (p.index + 1), x, y, col, 11)
+      if (p.arrival) continue
       for (let j = 0; j < 2; j++) box(c, j < p.jumps ? col : dark, x - 7 + j * 8, y + 7, 6, 2)
+    }
+    if (finale && !arrivals) {
+      const u = clamp(finale / 84, 0, 1)
+      const tide = 330 - u * u * (3 - 2 * u) * 124
+      c.save()
+      c.translate(0, tide - 323)
+      box(c, '#271547', 0, 321, 640, 180)
+      for (let i = 0; i < 70; i++) {
+        const a = (i * 67 + time) % 628
+        box(c, i % 3 ? '#5c3273' : '#295586', a, 333 + ((i * 29) % 120), 7 + (i % 24), 1)
+      }
     }
     water(c, time, scroll)
     wash(c, time, scroll)
+    if (finale && !arrivals) c.restore()
     for (const s of sparks) box(c, s.col, s.x - scroll, s.y, 2, 2)
-    if (scroll > 1940 && scroll < 4830) art.rain(c, time, scroll)
+    if (!reduced && scroll > 1940 && scroll < 4830) {
+      c.save()
+      c.globalAlpha = clamp(Math.min((scroll - 1940) / 280, (4830 - scroll) / 230), 0, 1)
+      art.rain(c, time, scroll)
+      c.restore()
+    }
+    c.restore()
+    if (finale) {
+      closing(c, finale, arrivals, count, lang)
+      c.restore()
+      return
+    }
     for (const p of runners) {
       const x = [10, 448, 10][p.index],
         y = p.index === 2 ? 47 : 10,
@@ -703,9 +949,11 @@ export function jump(setup: Setup): Game {
       text(c, 'P' + (p.index + 1), x + 35, y + 7, col, 13, 'left')
       cassette(c, x + 76, y + 7)
       text(c, String(p.tapes).padStart(2, '0'), x + 92, y + 7, gold, 13, 'left')
-      text(c, Math.min(100, Math.floor((p.x * 100) / goal)) + '%', x + 171, y + 7, white, 13, 'right')
-      meter(c, x + 36, y + 17, 137, p.x / goal, col, 5)
-      meter(c, x + 36, y + 25, 137, 1 - p.charge / 61, p.charge ? '#6e4668' : white, 3)
+      const percent = Math.min(99, Math.floor((p.x * 100) / goal))
+      text(c, p.arrival ? '✓' : percent + '%', x + 171, y + 7, p.arrival ? blue : white, 13, 'right')
+      meter(c, x + 36, y + 17, 137, p.arrival ? 1 : p.x / goal, col, 5)
+      text(c, 'B', x + 40, y + 26, p.charge ? '#cf87a3' : white, 10)
+      meter(c, x + 47, y + 25, 126, 1 - p.charge / 61, p.charge ? '#ac628e' : white, 3)
       if (p.streak > 1) text(c, '×' + p.streak, x + 131, y + 7, blue, 11)
       for (let j = 0; j < 3; j++) box(c, p.records & (1 << j) ? gold : '#583148', x + j * 11, y + 30, 9, 3)
     }
@@ -719,7 +967,14 @@ export function jump(setup: Setup): Game {
       path(c, color, x, 26, x + 4, 30, x, 34, x - 4, 30)
     }
 
-    text(c, String(Math.ceil((limit - time) / 60)), 366, 24, limit - time < 600 ? rose : white, 19)
+    text(
+      c,
+      String(Math.ceil(((arrivals ? first + waitForCrew : limit) - time) / 60)),
+      366,
+      24,
+      limit - time < 600 ? rose : white,
+      19
+    )
     box(c, '#0b081ddb', 0, 330, 640, 24)
     railTime(c, train, time, h.x, goal)
     const note = guide(lang)

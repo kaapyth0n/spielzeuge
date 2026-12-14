@@ -29,6 +29,7 @@
     "test:dead-air-night": "node scripts/dead-air-sleeve.mjs && node scripts/dead-air-venues.mjs && node scripts/dead-air-kit.mjs && node scripts/dead-air-kit-ui.mjs && node scripts/dead-air-venues-ui.mjs && node scripts/dead-air-night.mjs",
     "test:dead-air-storm": "node scripts/dead-air-surge.mjs && node scripts/dead-air-race-team.mjs && node scripts/dead-air-surge-ui.mjs && node scripts/dead-air-race-team-ui.mjs",
     "test:dead-air-coop": "node scripts/dead-air-surge-room.mjs && node scripts/dead-air-race-team-room.mjs",
+    "test:dead-air-skyline": "node scripts/dead-air-highline.mjs && node scripts/dead-air-shoot-waves.mjs && node scripts/dead-air-return.mjs && node scripts/dead-air-shoot-paint.mjs && node scripts/dead-air-cabs.mjs",
     "test:dead-air-depth": "node scripts/dead-air-streets.mjs && node scripts/dead-air-races.mjs && node scripts/dead-air-shoot.mjs && node scripts/dead-air-port.mjs",
     "test:dead-air-fm": "node scripts/dead-air-frequency.mjs && node scripts/dead-air-loft-ui.mjs",
     "test:dead-air-ginger": "node scripts/dead-air-ginger.mjs && node scripts/dead-air-ginger-ui.mjs",

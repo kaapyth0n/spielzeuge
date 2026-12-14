@@ -72,10 +72,13 @@ import { strikeSign, callSign, stopSign, routeLabel, passengerPage, allCalls } f
 import { callFrom, eventFor, receiveCall } from './port-stories'
 import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
+import { callBits, dispatch, drops, lineAt, board, complete } from './cab-lines'
+import { ridePanel, signature, switchboard } from './cab-ui'
+import { cabSound, endCabSound } from './cab-audio'
 import { waterTip, subwayLabel } from './port-underground'
 import './world.css'
 import './port-story.css'
-import { $, activate, btn, fx, lang, say, t, portrait } from './ui'
+import { $, activate, btn, fx, lang, say, t, portrait, sound } from './ui'
 import { tape, save } from './profile'
 import { dist, district, names, sites, clamp, tone, pt } from './port'
 import { stations } from './port'
@@ -102,7 +105,12 @@ import type { Mode } from './engine'
 
 export type Exit = 'midnight' | 'lost' | 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
 let receipt: Receipt
+let taxiTime = 0,
+  picked = 0,
+  operator = -1
 type Page =
+  | 'payphone'
+  | 'cabride'
   | 'photo'
   | 'tail'
   | 'post'
@@ -275,6 +283,7 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  endCabSound()
   cancelLine()
   stopSign()
   if (scene === 'broadcast') {
@@ -309,6 +318,14 @@ export function locateRecord(i: number) {
 export const partner = () => game.p.out
 export const strollLabel = (id: number) => inviteWalk(game, id)
 export const walkWith = (id: number) => game.stroll(id)
+export function rememberRoute(mode: Mode, mask: number) {
+  const prior = p.dispatch
+  p.dispatch |= callBits(mode, mask)
+  if (prior === p.dispatch) return
+  try {
+    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
+  } catch {}
+}
 export function rememberHand() {
   if (p.lifted) return
   p.lifted = true
@@ -606,6 +623,7 @@ function playRider(phrase?: string) {
 function modal(next: Page, speak = true, after = 0) {
   gossip.reset()
   if (next !== 'broadcast') cancelLine()
+  endCabSound()
   riderLine = ''
   if (scene === 'rider' && next !== 'rider') stopSign()
   if (next === 'photo' && (!view || p.room || remote)) return
@@ -631,6 +649,7 @@ function modal(next: Page, speak = true, after = 0) {
   el.hidden = !scene
   $('#port').classList.toggle('pr-paused', !!scene)
   $('#port').classList.toggle('pr-visit', scene === 'neighbour')
+  $('#port').classList.toggle('tx-road', scene === 'cabride')
   $('#port').classList.toggle('pr-exposure', scene === 'photo')
   if (scene === 'photo' && view) {
     camera = darkroom(view, game, el, $('#pr-district').innerText, () => modal(''), prior?.state)
@@ -647,7 +666,11 @@ function modal(next: Page, speak = true, after = 0) {
         'pr-close',
         'aria-label="' + closeLabel() + '"'
       )}${
-        scene === 'neighbour'
+        scene === 'payphone'
+          ? switchboard(game, site, picked, operator)
+          : scene === 'cabride'
+          ? ridePanel(site)
+          : scene === 'neighbour'
           ? speaker.draw()
           : scene === 'tail'
           ? catMenu()
@@ -786,6 +809,8 @@ export function portAction(raw: string, label: string) {
   if (
     [
       'backrider',
+      'payphone',
+      'cabride',
       'logcalls',
       'howto',
       'film',
@@ -822,7 +847,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
+    /^(overhear|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
       raw
     )
   ) {
@@ -874,6 +899,46 @@ function command(raw: string, label = '') {
       if (scene !== 'neighbour') return
       const choice = speaker.answer(i)
       if (choice) modal(choice === 'change' ? 'neighbour' : '')
+      return
+    }
+    case 'payphone': {
+      const row = lineAt(p, site)
+      if (scene !== 'talk' || p.below || game.nearest() !== site || row < 0) return
+      picked = [0, 1, 2].find((k) => p.dispatch & (1 << (3 * k + row))) ?? 0
+      operator = complete(p, row) ? 2 : -1
+      modal('payphone', true, 0.29)
+      cabSound(sound.output, false, false)
+      return
+    }
+    case 'overhear': {
+      const row = lineAt(p, site)
+      if (scene !== 'payphone' || row < 0 || i > 2 || !(p.dispatch & (1 << (3 * i + row)))) return
+      picked = i
+      operator = -1
+      modal('payphone')
+      return
+    }
+    case 'station': {
+      if (scene !== 'payphone') return
+      const result = dispatch(game, site, i)
+      if (result < 0) return
+      operator = result
+      fx(result ? 'taps' : 'china')
+      modal('payphone', true, result ? 0.44 : 0.2)
+      return
+    }
+    case 'cabride': {
+      if (scene !== 'payphone') return
+      const next = board(game, site)
+      if (next < 0) return
+      site = next
+      game.visiting = -1
+      taxiTime = pitch = 0
+      fx('slipstream')
+      modal('cabride', true, 0.28)
+      cabSound(sound.output, true, p.z < 0)
+      refresh()
+      repaint()
       return
     }
     case 'howto':
@@ -1248,6 +1313,14 @@ function key(e: KeyboardEvent) {
     return
   }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
+  if (scene === 'payphone' && /^(Digit|Numpad)[1-3]$/.test(code)) {
+    e.preventDefault()
+    if (!e.repeat && e.type === 'keydown') {
+      activate()
+      command('station' + [drops[1], drops[0], drops[2]][Number(code.slice(-1)) - 1])
+    }
+    return
+  }
   if ((scene === 'inspect' || scene === 'neighbour') && /^(Digit|Numpad)[1-9]$/.test(code)) {
     e.preventDefault()
     if (!e.repeat && e.type === 'keydown') {
@@ -1287,6 +1360,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (enabled && document.hidden) {
+    endCabSound()
     resetInput()
     streetAudio(undefined)
     checkpoint()
@@ -1362,6 +1436,12 @@ export function runPort(elapsed: number) {
   const controller = pad()
   if (!enabled) return
   if (scene) {
+    if (scene === 'cabride') {
+      taxiTime += Math.min(0.1, elapsed / 1000)
+      if (taxiTime > 3.74) modal('', false)
+      repaint()
+      return
+    }
     if (camera) {
       camera.step()
       return
@@ -1453,6 +1533,11 @@ function repaint() {
   }
   if (remote) {
     catFrame(glassCanvas.getContext('2d')!, view, w, h)
+    return
+  }
+  if (scene === 'cabride' && view) {
+    view.ride(taxiTime, w, h, p.z < 0)
+    glassCanvas.getContext('2d')!.clearRect(0, 0, w, h)
     return
   }
   view?.draw(game, pitch, w, h, take)
@@ -1571,7 +1656,7 @@ function refresh() {
   if (mainUse && guest) set('[data-port=chat] span', people[guest.id].name[lang])
   if (sample) set('.pr-use span', sample)
   else if (prop) set('.pr-use span', prop.label)
-  else if (near >= 0) set('.pr-use span', sites[near].name[lang])
+  else if (near >= 0) set('.pr-use span', signature(p, near) || sites[near].name[lang])
   else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
   else if (guest) set('.pr-use span', people[guest.id].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())

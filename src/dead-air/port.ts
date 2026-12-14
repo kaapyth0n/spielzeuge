@@ -73,7 +73,17 @@ for (const p of props) {
   obstacles.push({ x: p.x, z: p.z, a, b: p.kind === 'bench' ? 0.35 : p.kind === 'stall' ? 0.87 : a })
 }
 obstacles.push({ x: 13, z: 36.5, a: 4.32, b: 1.36 })
+// Small dispatch kiosks beside existing public stops, away from moving lanes.
+export const taxiKiosks = [
+  [15.51, 38.67, -0.64],
+  [-46.04, 48.02, 1.09],
+  [-51.04, 68.42, -0.22],
+  [-33.7, -37.72, 2.52],
+  [-72.95, -51.03, -0.74],
+  [72.95, -50.79, 0.65],
+]
 const added = [
+  ...taxiKiosks.map(([x, z]) => ({ x, z, a: 0.33, b: 0.33 })),
   ...parkedObstacles,
   ...fieldObjects.map(({ x, z }, i) => ({
     x,

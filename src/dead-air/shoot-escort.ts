@@ -1,4 +1,5 @@
 import { A, B, U, D, type Fx, type Lang } from './engine'
+import type { Arrival, Checkpoint } from './shoot-waves'
 
 export type Pos = { x: number; y: number }
 export type Pilot = Pos & {
@@ -37,6 +38,7 @@ type Tally = {
   revive: number
   used: boolean
   saved: number
+  splits: number
   cover: number
   assist: number
   revivals: number
@@ -56,6 +58,7 @@ type Barge = Pos & {
   flash: number
   who: number
   pilots: number[]
+  cell?: number
   kind: 'med' | 'jet'
 }
 type Hunter = Pos & { hp: number; age: number; flash: number; marks: number[]; volley: number[] }
@@ -76,6 +79,7 @@ const award = (): Tally => ({
   revive: 0,
   used: false,
   saved: 0,
+  splits: 0,
   cover: 0,
   assist: 0,
   revivals: 0,
@@ -93,8 +97,14 @@ export class Escort {
   readonly team: Tally[]
   readonly vertical: boolean
   readonly life: number
+  private readonly order: Pilot[]
   private fx: (event: Fx) => void
   private shower: (p: Pos, owner: number, n: number) => void
+  // Only successes can mark a crossing. Losing a drone or leaving
+  // a dock alone keeps the corresponding return ticket open.
+  returned = 0
+  readonly arrivals: Arrival[] = []
+  readonly falls: (Pos & { tick: number; type: number })[] = []
   time = 0
   section = -1
   age = 0
@@ -119,16 +129,73 @@ export class Escort {
     this.vertical = vertical
     this.crew = crew
     this.life = life
+    this.order = [...crew].sort((a, b) => a.x - b.x)
     this.fx = fx
     this.shower = shower
     this.team = crew.map(award)
   }
+  fall(d: Pos & { type: number }) {
+    this.falls.push({ tick: this.time, x: d.x, y: d.y, type: d.type })
+    if (this.falls.length > 6) this.falls.shift()
+  }
+  unlock(g: Checkpoint, mask: number) {
+    const hands = this.crew.filter((_, i) => mask & (1 << i)).length
+    for (const [i, p] of this.crew.entries()) {
+      if (!(mask & (1 << i))) continue
+      this.team[i].splits++
+      p.score += Math.floor(230 / hands)
+      p.combo = Math.min(8, p.combo + 1)
+      p.beat = 150
+      this.shower({ x: g.x, y: g.plug ?? g.y }, i, Math.ceil(25 / hands))
+    }
+  }
+  // The main gate is wide enough to guard a barge. Its side channel
+  // grants spread and a single free interception, banked only when both
+  // routes are covered if the team still has an able wingman.
+  pass(g: Checkpoint, i: number, bonus: boolean) {
+    if (g.branch === undefined) return
+    const p = this.crew[i]
+    if (bonus) {
+      p.spread = Math.max(p.spread, 137)
+      p.score += 215
+      this.team[i].splits++
+      this.shower({ x: g.branch, y: g.y }, i, 12)
+    }
+    const before = g.windows ?? 0
+    g.windows = before | (bonus ? 2 : 1)
+    g.crew = (g.crew ?? 0) | (1 << i)
+    if (before === 3) {
+      p.score += 185
+      if (this.barge?.cell) this.barge.cell |= 1 << i
+      return
+    }
+    if (g.windows === 3) {
+      for (const [j, q] of this.crew.entries())
+        if (g.crew & (1 << j)) {
+          q.score += 185
+          this.shower(q, j, 9)
+        }
+      this.fx('boost')
+    }
+    if (this.barge && (g.windows === 3 || (bonus && this.crew.filter((p) => p.hp > 0).length === 1))) {
+      this.barge.cell = (this.barge.cell ?? 0) | g.crew
+    }
+  }
   highlights(): Record<Lang, string>[] {
     return this.team.map((s) => {
-      const list = (revive: string, save: string, guard: string, link: string, assist: string, damage: string) => {
+      const list = (
+        revive: string,
+        save: string,
+        guard: string,
+        link: string,
+        assist: string,
+        damage: string,
+        skill: string
+      ) => {
         const items: [number, string][] = [
           [s.revivals, revive],
           [s.saved, save],
+          [s.splits, skill],
           [s.cover, guard],
           [s.link, link],
           [s.assist, assist],
@@ -138,9 +205,33 @@ export class Escort {
         return team.map(([n, tag]) => tag + ' ' + n).join(' · ')
       }
       return {
-        ru: list('Помощь', this.vertical ? 'Баржи' : 'Дроны', 'Прикрытие', 'Маяки', 'Поддержка', 'Урон'),
-        de: list('Rettungen', this.vertical ? 'Kähne' : 'Drohnen', 'Schutz', 'Baken', 'Assistenz', 'Schaden'),
-        en: list('Revives', this.vertical ? 'Barges' : 'Drones', 'Cover', 'Beacons', 'Assists', 'Damage'),
+        ru: list(
+          'Помощь',
+          this.vertical ? 'Баржи' : 'Дроны',
+          'Прикрытие',
+          'Маяки',
+          'Поддержка',
+          'Урон',
+          this.vertical ? 'Золото' : 'Пробой'
+        ),
+        de: list(
+          'Rettungen',
+          this.vertical ? 'Kähne' : 'Drohnen',
+          'Schutz',
+          'Baken',
+          'Assistenz',
+          'Schaden',
+          this.vertical ? 'Gold' : 'Durchbruch'
+        ),
+        en: list(
+          'Revives',
+          this.vertical ? 'Barges' : 'Drones',
+          'Cover',
+          'Beacons',
+          'Assists',
+          'Damage',
+          this.vertical ? 'Gold' : 'Breaks'
+        ),
       }
     })
   }
@@ -149,11 +240,13 @@ export class Escort {
   }
   start(t: number) {
     this.time = t
+    while (this.falls.length && t - this.falls[0].tick > 63) this.falls.shift()
     if (this.note && !--this.note.time) this.note = undefined
     const section = Math.floor((t - 1) / 570)
     if (this.section !== section) {
       this.car = this.rear = this.supply = this.barge = undefined
       this.section = section
+      this.arrivals.length = 0
       this.voting = false
       this.hunters.length = 0
       for (const a of this.team) {
@@ -328,6 +421,7 @@ export class Escort {
       p.shield = Math.max(p.shield, 45)
       p.spread = Math.max(p.spread, 185)
       this.saved.push('spark')
+      this.returned |= 1 << this.section
       this.shower(this.rear, id, 26)
       this.supply = undefined
       this.tell('saved', id)
@@ -374,6 +468,20 @@ export class Escort {
     this.tell('launch', pilots.length > 1 ? -1 : pilots[0])
     this.fx('select')
   }
+  // One medical kit on arrival, then care for everyone when that
+  // convoy returns during the boss. In an exact tie rotate starting
+  // berths, independent of the order used to visit players this tick.
+  private triage(q: Barge) {
+    const rank = (p: Pilot) =>
+      (this.order.indexOf(p) + this.order.length - (this.section % this.order.length)) % this.order.length
+    const dist = (p: Pilot) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2
+    const first = this.crew
+      .filter((p) => p.hp > 0 && p.hp < this.life)
+      .sort((a, b) => a.hp - b.hp || a.shield - b.shield || dist(a) - dist(b) || rank(a) - rank(b))[0]
+    if (!first) return
+    first.hp++
+    this.shower(first, this.crew.indexOf(first), 14)
+  }
   private convoy(keys: number[], gates: Pos[]) {
     this.vote(keys)
     const q = this.barge
@@ -406,16 +514,26 @@ export class Escort {
     if (timing.includes(q.age)) {
       const k = timing.indexOf(q.age)
       const dir = (k + this.section) % 2 === 0 ? -1 : 1
-      const x = clamp(q.x + dir * 118, 151, 489)
-      this.hunters.push({
-        x,
-        y: Math.max(52, q.y - 136),
-        age: 0,
-        hp: 3,
-        flash: 0,
-        marks: this.crew.map(() => 0),
-        volley: this.crew.map(() => 0),
-      })
+      const launch = (side: number, rear = false) => {
+        // Hunters from the stern must be met downstream, intercepted
+        // inside the guard circle or blocked with a banked gold pass.
+        const x = clamp(q.x + side * (rear ? 104 : 118), 151, 489)
+        this.hunters.push({
+          x,
+          y: rear ? Math.min(311, q.y + 74) : Math.max(52, q.y - 136),
+          age: 0,
+          hp: 3,
+          flash: 0,
+          marks: this.crew.map(() => 0),
+          volley: this.crew.map(() => 0),
+        })
+      }
+      const escort = q.kind === 'jet'
+      const double = escort
+        ? (this.section > 0 && k === timing.length - 1) || (this.section === 2 && k === 1)
+        : this.section === 2 && k === 2
+      launch(dir, !double && k === 2 && (escort || this.section === 1))
+      if (double) launch(-dir, true)
     }
     for (let i = this.hunters.length - 1; i >= 0; i--) {
       const h = this.hunters[i]
@@ -428,7 +546,18 @@ export class Escort {
       if (h.age < 91) continue
       this.hunters.splice(i, 1)
       const armed = this.crew.filter((p) => p.hp > 0 && (p.charge >= 24 || p.burst > 0) && inZone(p, q, 66, 79))
-      if (armed.length) {
+      if (q.cell) {
+        const owners = this.crew.filter((_, j) => q.cell! & (1 << j))
+        for (const p of owners) {
+          this.team[this.crew.indexOf(p)].cover++
+          points(p, Math.floor(160 / owners.length))
+        }
+        q.cell = 0
+        q.shield = 33
+        this.tell('covered')
+        this.fx('coin')
+        this.shower(q, -1, 12)
+      } else if (armed.length) {
         // Share the load between every escort inside the marked field.
         for (const p of armed) {
           const id = this.crew.indexOf(p)
@@ -456,14 +585,15 @@ export class Escort {
         points(this.crew[id], Math.floor((q.kind === 'med' ? 300 : 440) / q.pilots.length))
       }
       this.saved.push(q.kind)
+      if (q.kind === 'med') this.triage(q)
+      this.returned |= 1 << this.section
       for (const [i, p] of this.crew.entries()) {
         if (this.team[i].watch >= 65) {
           points(p, 160)
           this.team[i].assist++
         }
         if (p.hp <= 0) continue
-        if (q.kind === 'med') p.hp = Math.min(this.life, p.hp + 1)
-        else {
+        if (q.kind === 'jet') {
           p.spread = Math.max(169, p.spread)
           p.charge = Math.min(100, p.charge + 26)
         }
@@ -538,14 +668,14 @@ export class Escort {
           cancelled: cycle < 208 && this.aid === 'spark',
           phase,
         }
-        this.fx('select')
+        if (!this.warning.cancelled) this.fx('brace')
       }
     }
     const w = this.warning
     if (!w) return
     if (--w.delay === 0) {
       this.fx(w.cancelled ? 'coin' : 'boom')
-      if (w.cancelled) this.tell('clear')
+      if (w.cancelled && this.aid === 'spark') this.tell('clear')
     }
     if (w.delay <= 0 && !w.cancelled) {
       for (const p of this.crew) {

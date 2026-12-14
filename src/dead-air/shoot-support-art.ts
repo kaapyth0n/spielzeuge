@@ -1,11 +1,12 @@
+import { suspension, ferry, harrier, hook } from './shoot-art-rescue'
+import { entrance, collapse } from './shoot-art-raid'
+import { reducedMotion } from './shoot-art-light'
 import { type Lang } from './engine'
 import { box, path, text, blue, gold, white, rose, dark, clamp, words, type Ctx } from './street-art'
 import { trim } from './street-sprites'
 import { docks, inZone, type Escort, type Pos } from './shoot-escort'
 
-const mint = '#7fffb0',
-  steel = '#726492',
-  shade = '#30254c'
+const mint = '#7fffb0'
 function ring(c: Ctx, p: Pos, r: number, k: number, hue: string, w = 2) {
   if (k <= 0) return
   c.beginPath()
@@ -52,36 +53,14 @@ function deck(c: Ctx, e: Escort) {
   if (!car) return
   const x = Math.floor(car.x),
     y = car.y + 25
-  const panel = ['#50335b', '#18405a', '#43275c'][car.id]
-  const edge = ['#ba6b92', '#4da1ad', '#a96ab8'][car.id]
   c.save()
   c.translate(x, y)
-  // Suspended service train with an open route down the centre.
-  for (const u of [38, 227]) {
-    path(c, dark, u, 4, u + 27, 15, u + 39, 15, u + 37, 8)
-    path(c, dark, u + 28, 14, u + 114, 14, u + 102, 20, u + 37, 20)
-    box(c, steel, u + 47, 14, 38, 2)
-    box(c, gold, u + 86, 15, 12, 2)
-    for (let i = 0; i < 4; i++) box(c, '#f08357', u + 34 + i * 3, 11, 1, 7)
-  }
-  path(c, dark, -8, 4, 0, -2, 324, -2, 333, 10, 323, 14, 13, 14)
-  path(c, panel, -4, 4, 2, 1, 321, 1, 327, 10, 13, 10)
-  for (let i = 0; i < 8; i++) {
-    const u = i * 40 + 2
-    box(c, edge, u + 5, 4, 34, 2)
-    box(c, dark, u + 30, 4, 7, 5)
-    box(c, edge, u + 31, 5, 4, 2)
-    for (let j = 0; j < 4; j++) box(c, dark, u + 9 + j * 4, 7, 2, 3)
-    box(c, mint, u, 0, 38, 2)
-  }
-  for (const u of [81, 268]) {
-    box(c, dark, u - 11, -18, 22, 17)
-    box(c, shade, u - 9, -16, 18, 14)
-    path(c, mint, u - 7, -7, u, -14, u + 7, -7, u + 7, -4, u, -10, u - 7, -4)
-  }
-  box(c, mint, 1, 3, 7, 5)
-  box(c, white, 3, 3, 3, 3)
-  for (let j = 0; j < 3; j++) box(c, blue + '94', 325, 4 + j * 3, 10 + Math.abs(Math.sin(j + e.time)) * 16, 1)
+  suspension(
+    c,
+    car.id,
+    e.time,
+    e.team.some((t) => t.deck >= 0)
+  )
   c.restore()
 }
 
@@ -120,33 +99,13 @@ function convoy(c: Ctx, e: Escort) {
   if (q.shield > 0) ring(c, q, 42 + (33 - q.shield) * 0.5, 1, blue, 2)
 }
 
-export function barge(c: Ctx, q: Pos & { kind: string; flash?: number; hp?: number }, time: number) {
+export function barge(c: Ctx, q: Pos & { kind: string; flash?: number; hp?: number; cell?: number }, time: number) {
   const x = Math.round(q.x),
     y = Math.round(q.y),
     tint = q.kind === 'med' ? mint : gold
   c.save()
   c.translate(x, y)
-  for (const s of [-1, 1]) {
-    c.save()
-    c.scale(s, 1)
-    for (let j = 0; j < 8; j++) {
-      const v = (j * 7 + Math.round(time * 1.6)) % 54
-      box(c, '#85eee982', 10 + Math.floor(v * 0.21), 22 + v, 1 + (j % 3), 2)
-    }
-    path(c, dark, 0, -36, 11, -21, 17, -20, 17, 24, 10, 30, 0, 30)
-    path(c, (q.flash ?? 0) % 6 > 2 ? white : steel, 0, -32, 9, -18, 14, -17, 14, 22, 8, 26, 0, 26)
-    box(c, shade, 1, -17, 12, 41)
-    box(c, tint, 12, -14, 2, 31)
-    box(c, dark, 5, 22, 6, 9)
-    box(c, blue, 6, 25, 4, 6)
-    box(c, '#6cf1d97e', 6, 31, 4, 6 + Math.sin(time) * 4)
-    box(c, white, 10, -16, 3, 4)
-    for (let i = 0; i < 4; i++) box(c, steel, 4, 9 + i * 3, 5, 2)
-    c.restore()
-  }
-  box(c, dark, -6, -19, 12, 6)
-  box(c, '#e1fdff', -5, -17, 10, 2)
-  box(c, dark, -10, -11, 20, 19)
+  ferry(c, q, time, tint)
   if (q.kind === 'med') cross(c, 0, -2, mint)
   else text(c, '×3', 0, -1, gold, 13)
   if (q.hp !== undefined) {
@@ -161,20 +120,8 @@ function hunters(c: Ctx, e: Escort) {
       y = Math.round(p.y)
     c.save()
     c.translate(x, y)
-    const tint = p.flash ? white : rose
-    for (const s of [-1, 1]) {
-      c.save()
-      c.scale(s, 1)
-      path(c, dark, 0, -15, 10, -11, 17, -15, 18, 4, 9, 15, 6, 6, 0, 13)
-      path(c, tint, 7, -6, 15, -11, 15, 3, 10, 10, 11, 0)
-      path(c, '#9b2861', 2, 2, 6, 3, 1, 9)
-      box(c, white, 13, -7, 1, 9)
-      box(c, tint, 8, -12, 2, 3 + Math.sin(e.time * 0.6) * 4)
-      c.restore()
-    }
-    box(c, '#9c224c', -8, -10, 16, 11)
-    text(c, '!', 0, -3, white, 15)
-    for (let j = 0; j < p.hp; j++) box(c, rose, -7 + j * 5, -17, 4, 2)
+    harrier(c, e.time, p.flash, p.hp, p.age)
+    text(c, '!', 0, 0, white, 15)
     c.restore()
     ring(c, p, 21, (91 - p.age) / 91, p.age < 60 ? gold : rose)
   }
@@ -209,22 +156,7 @@ function cargo(c: Ctx, e: Escort, lang: Lang) {
   c.save()
   c.translate(x, y)
   if (!free) c.scale(0.77, 0.77)
-  for (const s of [-1, 1]) {
-    c.save()
-    c.scale(s, 1)
-    box(c, dark, 6, -6, 11, 8)
-    box(c, mint, 7, -4, 8, 4)
-    box(c, dark, 12, -13, 3, 10)
-    const l = 4 + Math.floor(4 * Math.abs(Math.sin(t * 0.9)))
-    box(c, white, 13 - l, -11, 2 * l, 2)
-    path(c, blue, 11, 1, 16, 1, 13, 6 + Math.sin(t * 0.6) * 3)
-    c.restore()
-  }
-  box(c, dark, -10, -8, 20, 18)
-  box(c, mint, -8, -6, 16, 12)
-  box(c, '#143347', -7, -4, 14, 8)
-  for (const s of [-1, 1]) box(c, white, 4 * s - 1, -2, 2, 4)
-  box(c, gold, -3, 6, 6, 2)
+  hook(c, t, free, q.taken)
   c.restore()
 }
 function rescue(c: Ctx, e: Escort) {
@@ -270,7 +202,14 @@ function sweep(c: Ctx, e: Escort) {
     if (fire) box(c, white, w.x - 5, y, 10, height)
   }
 }
-export function escortBehind(c: Ctx, e: Escort, lang: Lang) {
+export function escortBehind(
+  c: Ctx,
+  e: Escort & { arrivals?: Parameters<typeof entrance>[1]; falls?: Parameters<typeof collapse>[1] },
+  lang: Lang,
+  reduced = reducedMotion()
+) {
+  collapse(c, e.falls, e.time, e.vertical, reduced)
+  entrance(c, e.arrivals, e.time, e.vertical)
   if (e.vertical) {
     choice(c, e, lang)
     convoy(c, e)
@@ -373,9 +312,9 @@ export function escortOrder(e: Escort, lang: Lang) {
   if (e.car && e.car.x < 640 && q && q.x > 0)
     return words(
       lang,
-      'ДЕРЖИ ↑ НА КРЫШУ · ПОДХВАТИ ДРОНА',
-      '↑ HALTEN · AUFS DACH ZUR DROHNE',
-      'HOLD ↑ TO BOARD THE ROOF · CATCH THE DRONE'
+      'ДЕРЖИ ↑ НА КРЫШУ · ДОСТАВЬ ДРОН К ЛЮКУ',
+      '↑ HALTEN · AUFS DACH · DROHNE ZUR LUKE',
+      'HOLD ↑ FOR THE ROOF · BRING DRONE TO HATCH'
     )
   return ''
 }
@@ -384,7 +323,7 @@ export function escortOrder(e: Escort, lang: Lang) {
 // Only the tags move apart. The underlying cockpit and cursor stay exact.
 export function squadTags(c: Ctx, e: Escort, lang: Lang) {
   const active = e.crew
-    .map((p, id) => ({ p, id, x: p.x, y: Math.max(58, p.y - (e.vertical ? 34 : 43)) }))
+    .map((p, id) => ({ p, id, x: p.x, y: Math.max(58, p.y - (e.vertical ? 36 : 47)) }))
     .filter((s) => s.p.hp > 0)
   active.sort((a, b) => a.x - b.x || a.id - b.id)
   for (let pass = 0; pass < 4; pass++) {

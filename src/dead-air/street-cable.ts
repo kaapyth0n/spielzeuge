@@ -1,6 +1,7 @@
 import { A, B, U, type Fx, type Lang } from './engine'
 import type { Runner } from './street-jump'
 import { blue, white, gold, dark, clamp, box, path, text, words, type Ctx } from './street-art'
+import { linePose, lane } from './street-jump-cast'
 import { trim } from './street-sprites'
 
 // Each armature is reachable without an earlier trick. The three broad
@@ -17,7 +18,7 @@ const eyes = [
   [7722, 74],
 ]
 export function cables() {
-  return eyes.map(([x, y], id) => ({ x, y, id, lit: 0, lift: 0, used: 0 }))
+  return eyes.map(([x, y], id) => ({ x, y, id, lit: 0, lift: 0, used: 0, recoil: 0, px: x, py: y, hot: false }))
 }
 type Hook = ReturnType<typeof cables>[number]
 export interface Line {
@@ -48,6 +49,12 @@ export function handle(p: Runner, list: Hook[], input: number, edge: number, fx:
   if (p.line && (!held || edge & (A | B))) {
     const h = p.line.hook
     const boost = timed(p)
+    const hand = linePose(p)
+    h.recoil = 15
+    h.hot = boost
+    h.px = hand.x
+    h.py = hand.y
+    p.gear.released = boost ? 11 : 7
     if (boost) {
       const bit = 1 << p.index
       if (!(h.lit & bit)) {
@@ -112,6 +119,7 @@ export function swing(p: Runner, axis: number) {
 
 export function relay(runners: Runner[], list: Hook[], fx: (s: Fx) => void) {
   for (const h of list) {
+    if (h.recoil) h.recoil--
     if (!h.lift) continue
     h.lift--
     for (const p of runners) {
@@ -140,7 +148,25 @@ function link(c: Ctx, x: number, y: number, xx: number, yy: number, color: strin
   c.lineTo(xx, yy)
   c.stroke()
 }
-export function paintCable(c: Ctx, scroll: number, time: number, players: Runner[], list: Hook[]) {
+function cord(c: Ctx, x: number, y: number, xx: number, yy: number, wave: number, hue: string) {
+  c.beginPath()
+  c.moveTo(x, y + 6)
+  c.bezierCurveTo(
+    x + (xx - x) * 0.37 + wave,
+    y + (yy - y) * 0.34,
+    xx + (x - xx) * 0.31 - wave,
+    y + (yy - y) * 0.67,
+    xx,
+    yy
+  )
+  c.strokeStyle = dark
+  c.lineWidth = 4
+  c.stroke()
+  c.strokeStyle = hue
+  c.lineWidth = 1.8
+  c.stroke()
+}
+export function paintCable(c: Ctx, scroll: number, time: number, players: Runner[], list: Hook[], reduce = false) {
   for (const h of list) {
     const x = h.x - scroll,
       y = h.y
@@ -167,21 +193,49 @@ export function paintCable(c: Ctx, scroll: number, time: number, players: Runner
     const index = players.findIndex((p) => p.line?.hook === h)
     if (index !== -1) {
       for (const p of attached) {
-        const xx = p.x - scroll,
-          yy = p.y - 29
+        const grasp = linePose(p)
+        const xx = grasp.x - scroll + lane(p, players),
+          yy = grasp.y
         const hue = timed(p) ? gold : trim[p.id]
-        link(c, x, y + 7, xx, yy, '#0e071be6', 4.3)
-        link(c, x, y + 7, xx, yy, hue, 2)
-        box(c, white, xx - 2, yy - 2, 4, 4)
+        const slack = reduce ? 0 : Math.sin(p.line!.ticks * 1.04) * Math.max(0, 7 - p.line!.ticks * 0.44)
+        cord(c, x, y, xx, yy, slack, hue)
         const span = p.line!.span
+        // The small teeth follow the actual window of a clean release.
+        const end = Math.acos(0.72),
+          start = Math.acos(-0.03)
         c.beginPath()
-        c.strokeStyle = timed(p) ? white : gold
-        c.lineWidth = 3
-        c.arc(x, y, span, 0.77, 1.56)
+        c.strokeStyle = dark
+        c.lineWidth = 5
+        c.arc(x, y, span, end, start)
         c.stroke()
+        c.strokeStyle = timed(p) ? white : gold
+        c.lineWidth = 2.4
+        c.stroke()
+        for (let i = 0; i < 8; i++) {
+          const a = end + ((start - end) * i) / 7
+          const d = Math.cos(a),
+            e = Math.sin(a)
+          link(
+            c,
+            x + d * (span - 4),
+            y + e * (span - 4),
+            x + d * (span + 4),
+            y + e * (span + 4),
+            timed(p) ? white : gold,
+            1.4
+          )
+        }
         const f = (time % 20) / 20
         box(c, white, x + (xx - x) * f - 1, y + (yy - y) * f - 1, 3, 3)
       }
+    }
+    if (h.recoil && !reduce) {
+      const f = h.recoil / 14
+      const xx = x + (h.px - h.x) * f * f + Math.sin(f * 6.28) * 9
+      const yy = y + 9 + (h.py - h.y - 9) * f * f
+      cord(c, x, y, xx, yy, Math.sin(f * 9.42) * f * 17, h.hot ? gold : blue)
+      box(c, dark, xx - 5, yy - 2, 10, 5)
+      box(c, h.hot ? white : blue, xx - 4, yy - 1, 8, 2)
     }
     if (!h.lift || players.length === 1) continue
     c.save()

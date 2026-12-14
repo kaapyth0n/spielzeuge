@@ -55,6 +55,8 @@ export interface Setup {
 export interface Result {
   champion?: number
   lifted?: number
+  /** Three local channels, one per section of the selected route. */
+  returned?: number
   transmission?: Record<Lang, string>
   highlights?: Record<Lang, string>[]
   won: boolean
