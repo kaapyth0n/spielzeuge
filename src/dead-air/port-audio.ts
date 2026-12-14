@@ -1,3 +1,4 @@
+import { streetLines } from './line-foley'
 import { passageAudio } from './underpass-audio'
 import { yard } from './port-impact'
 import { release } from './quay-types'
@@ -43,6 +44,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
   const receiver = receiverAudio(mix, noise)
   const outside = bus(streets, 0)
   const traffic = passBy(outside, noise, false)
+  const wires = streetLines(outside)
   const rail = passBy(outside, noise, true)
   const sources = [noise, soundscape.motor, traffic.motor, rail.motor]
   const start = ctx.currentTime
@@ -128,6 +130,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
         traffic.update(game, cars, t)
         rail.update(game, cars, t)
       }
+      wires(game, t, !!(hush || listen))
       receiver(game, t)
       updateAt = t + 0.04
     }

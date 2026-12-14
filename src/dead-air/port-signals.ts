@@ -161,15 +161,25 @@ export function passengerPage(g: Tide, id: number, answer: number, live: boolean
   }</small><h2>${passengerName(id)}</h2><strong>${handle(id)}</strong></div></header>
  <p data-voice>${cue}</p>${controls}</article>`
 }
-export const routeLabel = () => t('Метка студии', 'Studiomarke', 'Mark studio')
+export const routeLabel = (g: Tide) =>
+  !g.p.radio.relay && (g.p.radio.bus || g.p.radio.focus === 1)
+    ? t('Метка «Соли»', 'Salz markieren', 'Mark Salt')
+    : t('Метка студии', 'Studiomarke', 'Mark studio')
 function logEntry(g: Tide, id: number) {
   const p = g.p
   const cue = callFrom(g, id)
   return `<section class="pr-record">${portrait(cue.person)}<div><strong>${contacts[cue.person][0][lang]}</strong><p>${
     cue.line[lang]
   }</p>${btn('replayfm' + id, (bit(p.heard, id) ? '↻ ' : '● ') + t('Повторить', 'Wiederholen', 'Replay'))}${
-    id === 30 && !p.room && !p.below && p.out < 0 && p.escort < 0 && p.job < 0 && p.train < 0 && !p.radio.bus
-      ? btn('trace', routeLabel())
+    id === 30 &&
+    !p.room &&
+    !p.below &&
+    p.out < 0 &&
+    p.escort < 0 &&
+    p.job < 0 &&
+    p.train < 0 &&
+    !(p.radio.bus && p.radio.relay)
+      ? btn('trace', routeLabel(g))
       : ''
   }</div></section>`
 }

@@ -2,13 +2,55 @@ import { $, btn, icon, lang, t } from './ui'
 import { probe, radioObjects, minFreq, maxFreq } from './port-probe'
 import { dist } from './port'
 import type { Tide } from './tide'
-import type { RadioSave } from './port-probe-state'
+import { openLine, readings, type RadioSave } from './port-probe-state'
+import { clue, traced } from './port-probe-scan'
 
 type C = CanvasRenderingContext2D
 const frequency = (v: number) => (v / 10).toFixed(1).replace('.', lang === 'en' ? '.' : ',')
 const unit = () => t('МГц', 'MHz', 'MHz')
 export const tuningLabel = () => t('Частота', 'Frequenz', 'Frequency')
 export const scannerName = () => t('Приёмник', 'Empfänger', 'Receiver')
+const signals = () => [t('Телефон', 'Telefon', 'Phone'), t('Шкаф', 'Kasten', 'Cabinet'), t('Буй', 'Boje', 'Buoy')]
+function signalTabs() {
+  return signals()
+    .map(
+      (name, i) =>
+        `<button type="button" class="pr-channel" data-port="airline${i}" aria-pressed="false" hidden><span>${name}</span><b aria-hidden="true"></b></button>`
+    )
+    .join('')
+}
+function notebooks(r: RadioSave, active: number) {
+  const box = $('#pr-channels')
+  const band = $('#pr-band')
+  const done = active === 3
+  box.hidden = done
+  band.hidden = !done
+  if (done) return
+  const names = signals()
+  for (let n = 0; n < 3; n++) {
+    const button = box.children[n] as HTMLButtonElement
+    const solved = !![r.bus, r.relay, r.vera][n]
+    const hide = !solved && !openLine(r, n)
+    if (button.hidden !== hide) button.hidden = hide
+    if (hide) continue
+    const marks = readings(r, n)
+    const located = traced(r, n)
+    const tag = solved ? '✓' : located ? '◆' : marks.length ? String(marks.length) : ''
+    const state = String(n === active) + tag
+    if (button.dataset.state === state) continue
+    button.dataset.state = state
+    button.disabled = solved
+    button.setAttribute('aria-pressed', String(n === active))
+    button.querySelector('b')!.textContent = tag
+    const info = solved
+      ? t('Линия подключена', 'Angeschlossen', 'Connected')
+      : located
+      ? t('Сигнал найден', 'Signal geortet', 'Signal located')
+      : t('Пеленги', 'Peilungen', 'Bearings') + ' ' + marks.length
+    button.title = names[n] + ' · ' + info
+    button.setAttribute('aria-label', button.title)
+  }
+}
 export function recPanel() {
   const tune = tuningLabel()
   const passive = t('Пеленг', 'Peilen', 'Bearing')
@@ -18,7 +60,12 @@ export function recPanel() {
   )}<span>FM</span><kbd>T</kbd></button>
   <div id="pr-rec" hidden>
     <div class="pr-rec-top">
-      <small id="pr-band"></small>
+      <small id="pr-band" hidden></small>
+      <div id="pr-channels" role="group" aria-label="${t(
+        'Записанные сигналы',
+        'Empfangene Signale',
+        'Signal notebooks'
+      )}">${signalTabs()}</div>
       <button type="button" data-port="manual" title="${t(
         'Как искать сигнал',
         'Signal finden',
@@ -98,12 +145,13 @@ export function dial(g: Tide) {
   $('#port').classList.toggle('pr-listen', on)
   if (!on) return
   const s = probe(g)
+  notebooks(p.radio, s.stage)
   const value = String(s.freq)
   if (wheel.value !== value) wheel.value = value
   const title = readout(p.radio)
   wheel.setAttribute('aria-valuetext', title)
   $('#pr-number').textContent = title
-  $('#pr-band').textContent = '0' + Math.min(3, s.stage + 1) + ' / 03  ·  ' + s.title[lang]
+  if ($('#pr-band').textContent !== s.title[lang]) $('#pr-band').textContent = s.title[lang]
   const box = $('#pr-station')
   const hint = s.hint[lang]
   if (box.textContent !== hint) box.textContent = hint
@@ -134,24 +182,29 @@ export function handBook(g: Tide) {
   }</p>
   <ol>
   <li>${t(
+    'Телефон и шкаф можно искать в любом порядке. Вкладки FM хранят лучи отдельно. Число — замеры, ◆ — точка найдена, ✓ — линия подключена.',
+    'Telefon und Kasten haben keine feste Reihenfolge. FM merkt sich jede Peilung getrennt. Zahl für Messungen, ◆ für Ortung, ✓ für Anschluss.',
+    'Find the phone and cabinet in either order. FM keeps separate bearings for each. A number counts readings, ◆ means located, ✓ means connected.'
+  )}</li>
+  <li>${t(
     'Выйди на улицу пешком. Кнопка FM включает приёмник. Перетащи шкалу или нажимай Z и X. Одна риска равна 0,1 МГц.',
     'Geh zu Fuß auf die Straße. FM schaltet den Empfänger ein. Zieh am Regler oder nutze Z und X. Ein Schritt entspricht 0,1 MHz.',
     'Step outside on foot and switch on FM. Drag the dial or use Z and X. Each step is 0.1 MHz.'
   )}</li>
   <li>${t(
-    'Поверни камеру к источнику. Розовый след — запоздалое эхо. Ищи три чистых удара на голубой дорожке. Для замера замри.',
-    'Dreh die Kamera zur Quelle. Rosa ist ein verzögertes Echo. Such drei klare Schläge auf der blauen Spur. Bleib beim Peilen stehen.',
-    'Face the source. Pink is a delayed echo. Look for three clear knocks on the blue trace. Hold still for a reading.'
+    'Поверни камеру к источнику пальцем или клавишами Q и R. Розовый след — запоздалое эхо. Ищи три чистых удара на голубой дорожке. Для замера замри.',
+    'Dreh die Kamera mit dem Finger oder mit Q und R zur Quelle. Rosa ist ein verzögertes Echo. Such drei klare Schläge auf der blauen Spur. Bleib beim Peilen stehen.',
+    'Turn towards the source by dragging or using Q and R. Pink is a delayed echo. Look for three clear knocks on the blue trace. Hold still for a reading.'
   )}</li>
   <li>${t(
-    'F снимает пеленг. Сместись в сторону хотя бы на 12 м, повернись и повтори. На карте ищи пересечение лучей.',
-    'F speichert die Peilung. Geh mindestens 12 m zur Seite, dreh dich und miss erneut. Suche den Schnittpunkt auf der Karte.',
-    'Press F to take a bearing. Move at least 12 m sideways, turn and repeat. Find the intersection on the map.'
+    'F снимает пеленг. Сместись в сторону хотя бы на 12 м, повернись и повтори. На карте ищи пересечение лучей. У самого источника хватит одного пеленга на каждой частоте.',
+    'F speichert die Peilung. Geh mindestens 12 m zur Seite, dreh dich und miss erneut. Suche den Schnittpunkt auf der Karte. Direkt am Sender genügt eine Peilung pro Frequenz.',
+    'Press F to take a bearing. Move at least 12 m sideways, turn and repeat. Find the intersection on the map. At the source, one reading per frequency is enough.'
   )}</li>
   <li>${t(
-    'V измеряет дальность, занимает батарею на 14 с и может выдать тебя патрулю.',
-    'V misst die Entfernung, belegt eine Zelle für 14 s und kann die Patrouille anlocken.',
-    'V measures the range. It ties up a cell for 14 s and can attract patrols.'
+    'V обходит эхо, измеряет дальность, занимает батарею на 14 с и может выдать тебя патрулю.',
+    'V umgeht das Echo, misst die Entfernung, belegt eine Zelle für 14 s und kann die Patrouille anlocken.',
+    'V bypasses the echo and measures the range. It ties up a cell for 14 s and can attract patrols.'
   )}</li>
   </ol>
   <p>${t(
@@ -215,6 +268,28 @@ export function aerials(c: C, g: Tide, city: boolean) {
 function evidence(g: Tide) {
   const r = g.p.radio
   const lines: string[] = []
+  if (r.clues & clue.buoy)
+    lines.push(
+      t(
+        'Схема буя · телефон 89,2 и шкаф 91,3. По одному проводу на каждый берег.',
+        'Bojenplan · Telefon 89,2 und Kasten 91,3. Ein Draht zu jedem Ufer.',
+        'Buoy chart · phone 89.2 and cabinet 91.3. One wire runs to each shore.'
+      )
+    )
+  if (!r.vera && traced(r, 2) && r.clues & clue.buoy)
+    lines.push(
+      t(
+        'У воды ответ идёт с конца.',
+        'Am Wasser kommt die Antwort rückwärts.',
+        'On the water, the answer runs backwards.'
+      )
+    )
+  if (r.clues & clue.callbox && !r.bus)
+    lines.push(
+      t('У трубки · три звонка на 89,2.', 'Am Hörer · dreimal Klingeln auf 89,2.', 'Handset · three rings on 89.2.')
+    )
+  if (r.clues & clue.cabinet && !r.relay)
+    lines.push(t('Шкаф · 91,3. Копоть над II.', 'Kasten · 91,3. Ruß über II.', 'Cabinet · 91.3. Soot above II.'))
   if (r.clues & 1)
     lines.push(
       t(
@@ -253,7 +328,7 @@ function evidence(g: Tide) {
         ? t('Резерв диспетчера отдан в сеть.', 'Reserve ans Netz angeschlossen.', 'Dispatch reserve wired to grid.')
         : t('Патруль не слышит запросов.', 'Patrouillen hören keine Impulse.', 'Patrols cannot hear pings.')
     )
-  if (r.relay && !r.vera)
+  if (((r.relay && r.bus) || r.seen & 4) && !r.vera)
     lines.push(
       t(
         'Два голоса в воде · 88,8 и 91,0 МГц.',
@@ -285,12 +360,12 @@ function evidence(g: Tide) {
         'A dried sprig · the two stars in the photos were also seen at Salt.'
       )
     )
-  const route = !(g.p.room || g.p.below || r.relay || g.p.escort >= 0 || g.p.job >= 0 || g.p.out >= 0)
+  const route = !(g.p.room || g.p.below || (r.relay && r.bus) || g.p.escort >= 0 || g.p.job >= 0 || g.p.out >= 0)
   return (
     (route
       ? btn(
           'trace',
-          r.bus
+          !r.relay && (r.bus || r.focus === 1)
             ? t('Путь в «Соль»', 'Weg zum Salz', 'Route to Salt')
             : t('Путь в студию', 'Weg zum Studio', 'Route to studio'),
           'pr-trace'

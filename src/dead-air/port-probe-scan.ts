@@ -8,6 +8,9 @@ import {
   maxFreq,
   minFreq,
   stage,
+  openLine,
+  readings,
+  switchLine,
   type Mark,
   type RadioSave,
 } from './port-probe-state'
@@ -24,6 +27,9 @@ export const clue = {
   contact: 128,
   reply: 256,
   cut: 512,
+  buoy: 1024,
+  callbox: 2048,
+  cabinet: 4096,
 }
 
 export function radioObjects(g: Tide) {
@@ -69,28 +75,39 @@ export function triangulate(marks: Mark[]): Fix | undefined {
   return best
 }
 
-export function paired(r: RadioSave) {
-  return frequencies(r).every((f) => r.marks.some((m) => m.freq === f))
+export function paired(r: RadioSave, n = stage(r)) {
+  const marks = readings(r, n)
+  return frequencies(r, n).every((f) => marks.some((m) => m.freq === f))
 }
-export function traced(r: RadioSave) {
-  const source = fieldObjects[stage(r)]
-  return !!source && stage(r) < 3 && paired(r) && (!!triangulate(r.marks) || r.marks.some((m) => dist(m, source) < 8))
+function identified(marks: Mark[], n: number) {
+  return !!triangulate(marks) || marks.some((m) => dist(m, fieldObjects[n]) < 8)
+}
+export function traced(r: RadioSave, n = stage(r)) {
+  return n >= 0 && n < 3 && paired(r, n) && identified(readings(r, n), n)
 }
 
 const tuning = [
-  line('Семь щелчков вниз от 89,9.', 'Sieben Schritte unter 89,9.', 'Seven clicks down from 89.9.'),
-  line('Четырнадцать щелчков вверх от 89,9.', 'Vierzehn Schritte über 89,9.', 'Fourteen clicks up from 89.9.'),
+  line(
+    'Телефон · 89,2. Повернись на голос.',
+    'Telefon · 89,2. Such die Stimme.',
+    'Phone · 89.2. Turn towards the voice.'
+  ),
+  line(
+    'Шкаф · 91,3. Ищи пик без эха.',
+    'Kasten · 91,3. Such die Spitze ohne Echo.',
+    'Cabinet · 91.3. Find the peak without the echo.'
+  ),
 ]
 const leads = [
   line(
-    'Ника ждёт в студии. Под оранжевой лампой кассета Веры.',
-    'Nika wartet im Studio. Veras Kassette liegt unter der orangefarbenen Lampe.',
-    'Nika is in the studio. Vera’s tape is under the orange lamp.'
+    'Кассета в студии. От 89,9 на 7 делений вниз.',
+    'Band im Studio. 7 Schritte unter 89,9.',
+    'Studio tape. Go 7 clicks down from 89.9.'
   ),
   line(
-    'В «Соли» остался чек. Сверь его с радиолой.',
-    'Im Imbiss Salz liegt ein Bon. Vergleich ihn mit der Musikbox.',
-    'Check the receipt against the jukebox at Salt.'
+    'Чек в «Соли». От 89,9 на 14 делений вверх.',
+    'Bon im Salz. 14 Schritte über 89,9.',
+    'Salt receipt. Go 14 clicks up from 89.9.'
   ),
 ]
 export function radioLead(r: RadioSave): Text {
@@ -120,7 +137,12 @@ export function radioLead(r: RadioSave): Text {
         : line('Второй голос на 88,8.', 'Zweite Stimme auf 88,8.', 'Second voice on 88.8.')
     return line('Слышны обе полосы.', 'Beide Bänder hörbar.', 'Both bands received.')
   }
-  return r.clues & (n === 0 ? clue.nika | clue.mixer | clue.tape : clue.kira | clue.ticket | clue.jukebox)
+  return r.seen & (1 << n) ||
+    (n === 0 && r.relay) ||
+    r.clues &
+      (n === 0
+        ? clue.nika | clue.mixer | clue.tape | clue.callbox | clue.buoy
+        : clue.kira | clue.ticket | clue.jukebox | clue.cabinet | clue.buoy)
     ? tuning[n]
     : leads[n]
 }
@@ -140,7 +162,34 @@ const located = [
 ]
 
 export function radioObjective(r: RadioSave): Text {
-  if (traced(r)) return located[stage(r)]
+  if (traced(r)) {
+    if (stage(r) === 2 && !(r.bus && r.relay)) {
+      if (!r.bus && !r.relay)
+        return line(
+          'Буй записан. Телефон 89,2 или шкаф 91,3.',
+          'Boje notiert. Telefon 89,2 oder Kasten 91,3.',
+          'Buoy logged. Phone 89.2 or cabinet 91.3.'
+        )
+      return !r.bus
+        ? line(
+            'Буй записан. Нужен телефон на 89,2.',
+            'Boje notiert. Jetzt Telefon auf 89,2.',
+            'Buoy logged. Find the phone on 89.2.'
+          )
+        : line(
+            'Буй записан. Нужен шкаф на 91,3.',
+            'Boje notiert. Jetzt Kasten auf 91,3.',
+            'Buoy logged. Find the cabinet on 91.3.'
+          )
+    }
+    return located[stage(r)]
+  }
+  if (r.marks.length > 1 && paired(r) && r.marks.some((a) => r.marks.some((b) => dist(a, b) >= 12)))
+    return line(
+      'Лучи не пересеклись. Обойди квартал и повтори.',
+      'Kein Schnittpunkt. Geh um den Block und peile neu.',
+      'No crossing. Go around the block and try again.'
+    )
   if (r.marks.length && paired(r))
     return line(
       'Сместись вбок на 12 м. Пересеки лучи.',
@@ -172,16 +221,18 @@ export function reception(g: Tide) {
   const band = live ? 1 / (1 + delta * delta * 1.6) : 0
   const noise = clamp(0.06 + g.speed * 0.024 + (p.ride ? 0.24 : 0) + (wall ? 0.075 : 0) + g.swell * 0.07, 0, 1)
   const gain = (1 / (1 + distance / 83)) * (wall ? 0.71 : 1)
-  const direct = band * gain * front(arc)
+  const wired = distance <= 2.64 && !wall
+  const direct = band * gain * (wired ? 1 : front(arc))
   const echo =
     live && !active && !r.muted
       ? ((0.79 / (1 + (echoDelta / 1.26) ** 2)) * front(reflection)) / (1 + dist(p, horn) / 95)
       : 0
   const final = n === 3 && r.on && !p.room && !p.below
   const signal = final ? 0.53 / (1 + delta * delta * 1.6) : clamp(direct * (1 - noise * 0.51), 0, 1)
-  const masked = echo > direct * 1.01 && echo > 0.048
+  // A probe at the casing can sample the wire even with the speaker at its back.
+  const masked = !wired && echo > direct * 1.01 && echo > 0.048
   const echoPan = Math.sin(reflection)
-  const directPan = final ? 0 : Math.sin(arc)
+  const directPan = final || wired ? 0 : Math.sin(arc)
   const pan = masked ? echoPan : signal < 0.047 ? 0 : directPan
   const close = distance <= 6
   const still = g.speed < 1.6 && !p.ride
@@ -217,19 +268,28 @@ function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean): Text {
       'Steig ab. Der Motor stört den Empfang.',
       'Dismount. Engine noise drowns the signal.'
     )
-  if (s.masked && r.freq === s.freq)
+  // A loud street echo on the idle dial must not displace the first lead.
+  if (r.freq !== s.freq) return radioObjective(r)
+  if (traced(r)) {
+    if (s.distance < 2.64 && !s.wall)
+      return line(
+        'Замер есть. Осмотри корпус.',
+        'Messung gespeichert. Prüf das Gehäuse.',
+        'Bearing saved. Inspect the casing.'
+      )
+    return radioObjective(r)
+  }
+  // Keep the missing water band visible even while standing at the buoy.
+  if (r.marks.some((m) => m.freq === r.freq)) {
+    if (!paired(r)) return radioLead(r)
+    if (s.distance > 7 && r.marks.every((m) => dist(m, p) < 12)) return radioObjective(r)
+  }
+  if (s.masked && s.aligned)
     return line(
-      'Эхо сильнее. Сместись или выключи рупор за домом рядом с «Солью».',
-      'Echo zu stark. Geh weiter oder schalte den Lautsprecher hinter dem Nachbarhaus vom Salz aus.',
-      'Echo too strong. Move or silence the horn behind the building next to Salt.'
+      'Эхо. Отойди, отключи рупор у «Соли» или рискни с V.',
+      'Echo. Geh weiter, schalte den Lautsprecher beim Salz aus oder riskiere V.',
+      'Echo. Move, silence the horn near Salt or risk a ping with V.'
     )
-  if (s.masked)
-    return line(
-      'Задержка 380 мс. Отвернись от эха или смени волну.',
-      '380 ms Echo. Dreh dich weg oder wechsle die Frequenz.',
-      '380 ms delay. Turn away from the echo or retune.'
-    )
-  if (s.freq !== r.freq) return radioObjective(r)
   if (!s.aligned) {
     if (Math.abs(s.arc) > 2.58)
       return line('Волна за спиной. Развернись.', 'Signal von hinten. Dreh dich um.', 'Signal behind you. Turn around.')
@@ -237,11 +297,9 @@ function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean): Text {
       ? line('Левее. Ищи пик.', 'Weiter links. Such das Maximum.', 'Turn left. Find the peak.')
       : line('Правее. Ищи пик.', 'Weiter rechts. Such das Maximum.', 'Turn right. Find the peak.')
   }
-  if (traced(r)) return located[stage(r)]
   if (!s.still) return line('Остановись для замера.', 'Bleib zum Peilen stehen.', 'Stand still to take a bearing.')
   if (!ready) return line('Держи направление.', 'Richtung halten.', 'Hold this heading.')
-  if (r.marks.length && r.marks.every((m) => dist(m, p) < 12) && s.distance > 7) return radioObjective(r)
-  return line('Есть чистый сигнал. Сними луч.', 'Klares Signal. Peilung speichern.', 'Clear signal. Take a bearing.')
+  return line('Сигнал чистый. Нажми «Пеленг».', 'Klares Signal. Drück „Peilen“.', 'Clear signal. Press Bearing.')
 }
 
 function beat(t: number) {
@@ -286,10 +344,29 @@ export function radioToggle(g: Tide) {
     fx: 'select',
   })
 }
+/** Physical dial and notebook tabs select the same receiver. An unmeasured
+ * lead is never tuned for the player. A stored bearing can recall its dial. */
+export function selectSignal(g: Tide, n: number) {
+  const r = g.p.radio
+  if (!openLine(r, n) || g.p.below || g.p.room) return
+  const changed = stage(r) !== n
+  switchLine(r, n)
+  r.on = true
+  if (changed && r.marks.length) r.freq = r.marks[r.marks.length - 1].freq
+  g.inform({ message: radioObjective(r), fx: 'select' })
+}
 export function tune(g: Tide, delta: number) {
   const r = g.p.radio
   if (!Number.isFinite(delta)) return
   const freq = clamp(r.freq + Math.round(delta), minFreq, maxFreq)
+  // Crossing 89.2 while looking for the other hydrophone band is harmless.
+  // Never switch to a closed circuit or to a third line we haven't found.
+  for (let n = 0; n < 3; n++) {
+    if (openLine(r, n) && frequencies(r, n).includes(freq)) {
+      switchLine(r, n)
+      break
+    }
+  }
   if (r.on && r.freq === freq) return
   r.on = true
   r.freq = freq
@@ -351,12 +428,20 @@ export function listen(g: Tide, boost = false) {
     r.loadUntil = p.clock + 14
     if (r.relay !== 2) g.patrol.broadcast(g, 31, 4.5)
   }
-  // Keep the longest useful baselines and avoid erasing the other band.
-  if (r.marks.length >= 6) {
-    const same = r.marks.findIndex((a) => a.freq === m.freq && !a.range)
-    r.marks.splice(same < 0 ? 0 : same, 1)
-  }
+  // Notebook space is finite. A new measurement cannot erase the only
+  // cross-fix, local contact or second band. Prefer retaining ranged bearings.
   r.marks.push(m)
+  if (r.marks.length > 6) {
+    const n = stage(r)
+    const keepFix = identified(r.marks, n)
+    const disposable = (i: number) => {
+      const remaining = r.marks.filter((_, k) => k !== i)
+      return remaining.some((a) => a.freq === r.marks[i].freq) && (!keepFix || identified(remaining, n))
+    }
+    let old = r.marks.findIndex((a, i) => i < 6 && !a.range && disposable(i))
+    if (old < 0) old = r.marks.findIndex((_, i) => disposable(i))
+    r.marks.splice(old, 1)
+  }
   r.lock = 0
   if (boost)
     return tell(

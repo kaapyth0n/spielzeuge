@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { Batch, aqua, dark, edge, gold, ink, iron, pink, sides, white, type Vec } from './architecture-mesh'
-import { fieldObjects, stage } from './port-probe-state'
+import { instrument } from './port-probe-beacons'
+import { distribution, feeders } from './port-probe-line'
+import { clue } from './port-probe-scan'
+import { flotilla, grating, witness } from './port-probe-reply'
+import { consequences } from './port-probe-result'
 import {
   cable,
   call,
@@ -12,8 +16,10 @@ import {
   lineTest,
   mesh,
   plate,
+  phoneDial,
   probePrint,
   signal,
+  slip,
   survey,
 } from './port-probe-print'
 import type { Tide } from './tide'
@@ -47,7 +53,7 @@ function callbox(b: Batch) {
     bolt(b, f * 0.391, 1.777, 0.238)
     bolt(b, f * 0.391, 0.244, 0.228)
   }
-  b.front(0, 0.309, 0.205, 0.761, 0.217, white, call)
+  b.front(0, 0.309, 0.205, 0.761, 0.217, white, phoneDial)
   b.box(0, 0.638, 0.178, 0.836, 1.091, 0.077, ink)
   b.box(0.129, 0.691, 0.195, 0.487, 0.921, 0.066, gunmetal, survey)
   b.front(0.139, 0.859, 0.232, 0.304, 0.403, white, keys)
@@ -84,12 +90,16 @@ function relay(b: Batch) {
   b.box(-0.438, 0.431, 0.466, 0.937, 1.159, 0.062, black)
   b.front(-0.437, 1.152, 0.501, 0.835, 0.364, white, lineTest)
   b.front(-0.437, 0.524, 0.503, 0.807, 0.566, white, cable)
+  // A ticket protrudes from the cabinet test printer.
+  b.box(-0.851, 0.832, 0.524, 0.227, 0.072, 0.077, ink)
+  b.front(-0.851, 0.854, 0.568, 0.201, 0.026, edge)
+  b.quad([-0.955, 0.617, 0.594], [-0.771, 0.641, 0.621], [-0.773, 0.862, 0.568], [-0.94, 0.862, 0.568], white, slip)
   b.box(0.46, 0.414, 0.454, 0.779, 1.159, 0.096, ink)
   for (let i = 0; i < 3; i++) {
     const x = 0.208 + 0.25 * i
     b.box(x, 0.446, 0.504, 0.221, 1.084, 0.025, iron, survey)
     b.box(x, 0.879, 0.529, 0.172, 0.31, 0.033, dark)
-    b.box(x, 0.961, 0.554, 0.136, 0.092, 0.057, gold)
+
     b.front(x, 0.503, 0.528, 0.147, 0.297, white, grille)
     b.box(x, 1.289, 0.53, 0.151, 0.139, 0.028, ink)
     b.front(x, 1.313, 0.548, 0.105, 0.093, 0x284c50)
@@ -162,6 +172,20 @@ function buoy(b: Batch) {
     b.box(0.413 * f, 0.709, 0.424, 0.028, 0.138, 0.018, aqua)
     bolt(b, 0.549 * f, 0.584, 0.245)
   }
+  // The plastic pocket at the port pickup holds a folded waterfront plan.
+  b.box(-0.548, 0.236, 0.383, 0.238, 0.354, 0.068, 0xd66e2d)
+  b.front(-0.548, 0.252, 0.42, 0.201, 0.296, ink)
+  b.front(-0.549, 0.341, 0.428, 0.178, 0.249, ivory)
+  for (let i = 0; i < 5; i++) {
+    b.front(-0.551, 0.376 + 0.037 * i, 0.432, 0.158, 0.008, edge)
+    b.front(-0.623 + 0.031 * i, 0.371, 0.435, 0.006, 0.178, edge)
+  }
+  b.front(-0.55, 0.479, 0.437, 0.166, 0.024, 0x4697bc)
+  b.front(-0.511, 0.414, 0.439, 0.018, 0.112, enamel)
+  b.front(-0.54, 0.414, 0.44, 0.066, 0.013, enamel)
+  b.box(-0.546, 0.234, 0.431, 0.237, 0.139, 0.028, 0xffbb33)
+  b.box(-0.546, 0.343, 0.442, 0.258, 0.047, 0.03, 0xffd961)
+  b.front(-0.546, 0.263, 0.447, 0.116, 0.018, ink)
   b.box(0, 0.635, 0.502, 0.766, 0.244, 0.078, ink)
   b.front(0, 0.658, 0.545, 0.726, 0.194, white, hydro)
   // The transducer is bolted to the quay, its lead descends into the canal.
@@ -228,11 +252,16 @@ export function probeArt(scene: T.Scene) {
   const map = probePrint()
   const b = new Batch(),
     fx = new Batch(true)
+  const grid = distribution(b, fx)
+  feeders(b, fx, grid.feed)
+  flotilla(b, fx, grid.feed)
   const zones: { first: number; end: number; lamp: number; id: number }[] = []
   ;[callbox, relay, buoy, horn].forEach((build, id) => {
-    b.origin(fieldObjects[id])
-    fx.origin(fieldObjects[id])
+    grid.position(id)
     build(b)
+    instrument(id, b, fx, grid.feed)
+    if (!id) witness(b, fx, grid.feed)
+    grating(id, b, fx, grid.feed)
     function mark(lamp: number, add: () => void) {
       const first = (fx.count / 6) * 4
       add()
@@ -261,6 +290,7 @@ export function probeArt(scene: T.Scene) {
         fx.glow(x, y, z + 0.003, 0.427, 0.32, col, 0.77)
       })
   })
+  const decisions = consequences(root, fx, grid.feed, map)
   const body = new T.Mesh(b.finish(), new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide }))
   const lights = new T.Mesh(
     fx.finish(),
@@ -285,18 +315,27 @@ export function probeArt(scene: T.Scene) {
   let last = -1
   function update(g: Tide) {
     const p = g.p,
-      r = p.radio,
-      n = stage(r)
-    const t = Math.floor(p.clock * 22)
-    const key = t * 65536 + r.patch * 1024 + n * 32 + r.taps.length * 4 + Number(r.muted)
+      r = p.radio
+    const t = reduced ? Math.min(7, Math.floor(p.clock)) : Math.floor(p.clock * 30)
+    const key =
+      t * 65536 +
+      r.patch * 2048 +
+      r.bus * 512 +
+      r.relay * 128 +
+      r.vera * 32 +
+      r.taps.length * 4 +
+      Number(r.muted) +
+      Number(!!(r.clues & clue.contact)) * 2
     if (last === key) return
     last = key
+    decisions.select(r)
+    grid.supply(colors.array as Float32Array, original as Float32Array, r, p.clock, reduced)
     for (const { first, end, id, lamp } of zones) {
-      let alpha = id === 3 && r.muted ? 0.055 : 0.78
+      let alpha = (id === 0 && r.bus === 2) || (id === 1 && r.relay === 2) || (id === 3 && r.muted) ? 0.03 : 0.63
       if (id === 1 && lamp >= 0) alpha = r.patch & (1 << lamp) ? 0.97 : 0.025
-      if (id === 0 && lamp >= 0 && n === 0) alpha = lamp < r.taps.length ? 0.94 : 0.14
-      if (!reduced && id === n && n < 3 && lamp < 0) alpha *= 1 + 0.26 * Math.cos(p.clock * 3)
-      if (!reduced && id === 2 && lamp >= 0) alpha = 0.41 + 0.28 * Math.sin(p.clock * 2.7)
+      if (id === 0 && lamp >= 0 && !r.bus) alpha = lamp < r.taps.length ? 0.94 : 0.14
+
+      if (!reduced && !r.vera && id === 2 && lamp >= 0) alpha = 0.41 + 0.28 * Math.sin(p.clock * 2.7)
       for (let j = first; j < end; j++) colors.setW(j, original[j * 4 + 3] * alpha)
     }
     colors.needsUpdate = true
@@ -305,6 +344,7 @@ export function probeArt(scene: T.Scene) {
     update,
     dispose() {
       root.removeFromParent()
+      decisions.dispose()
       map.dispose()
       for (const m of [body, lights]) {
         m.geometry.dispose()

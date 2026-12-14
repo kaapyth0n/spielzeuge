@@ -15,7 +15,10 @@ const frame = ({ s, x, vx, flight, pitch }: Driver): Frame => [
 ]
 const at = (a: Frame, b: Frame, amount: number, k: number) => a[k] + (b[k] - a[k]) * amount
 export function stamp(t: number) {
-  const ms = Math.round((t * 1000) / 60)
+  return clock(Math.round((t * 1000) / 60))
+}
+
+function clock(ms: number) {
   return (
     Math.floor(ms / 60000) +
     ':' +
@@ -24,6 +27,18 @@ export function stamp(t: number) {
     String(ms % 1000).padStart(3, '0')
   )
 }
+// Normal laps keep the compact millisecond dial. At the line we can
+// resolve two times in the same display bin from their interpolated tick.
+// Round once before splitting, including across a second or minute boundary.
+export function photoClose(r: Race, time: number) {
+  return r.cars.some((q) => q.arrived !== undefined && q.arrived !== time && Math.abs(q.arrived - time) < 0.06)
+}
+export function photoStamp(r: Race, time: number) {
+  if (!photoClose(r, time)) return stamp(time)
+  const us = Math.round((time * 1e6) / 60)
+  return clock(Math.floor(us / 1000)) + String(us % 1000).padStart(3, '0')
+}
+
 function restore(key: string): Tape | undefined {
   try {
     const tape = JSON.parse(localStorage.getItem(key) || 'null')

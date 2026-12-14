@@ -63,7 +63,7 @@ import { propsFor } from './port-theatre'
 import { isRoomId } from './room-plan'
 import { floorGuide, roomObjective } from './port-room-map'
 import { readout, dial, handBook, recPanel } from './port-receiver'
-import { listen, radioToggle, tune, radioObjective } from './port-probe'
+import { listen, radioToggle, tune, radioObjective, selectSignal } from './port-probe'
 import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
 import { contacts } from './story'
@@ -945,7 +945,14 @@ function command(raw: string, label = '') {
     }
     return
   }
-  if (act !== 'sprint' && act !== 'converse' && !(act === 'interact' && !scene && nearGrate(game) >= 0)) fx('select')
+  if (
+    act !== 'sprint' &&
+    act !== 'converse' &&
+    act !== 'airline' &&
+    act !== 'pick' &&
+    !(act === 'interact' && !scene && nearGrate(game) >= 0)
+  )
+    fx('select')
   if (
     game.visiting >= 0 &&
     ['sky', 'vent', 'trackscore', 'busride', 'path', 'trace', 'way', 'receiver', 'catstart', 'untrack'].includes(act)
@@ -1185,7 +1192,7 @@ function command(raw: string, label = '') {
       if (p.room || p.out >= 0 || p.job >= 0 || p.escort >= 0 || p.train >= 0) return
       if (transmission?.id === 30 || scene === 'guide' || scene === 'inbox') ack(30)
       transmission = undefined
-      p.target = p.radio.bus && !p.radio.relay ? 9 : 7
+      p.target = !p.radio.relay && (p.radio.bus || p.radio.focus === 1) ? 9 : 7
       modal('', false)
       refresh()
       say(sites[p.target].name[lang])
@@ -1197,6 +1204,9 @@ function command(raw: string, label = '') {
       if (game.battle.active) return
       if (p.below || p.room || game.loft.active) return
       radioToggle(game)
+      break
+    case 'airline':
+      if (!p.below && !p.room && !game.loft.active && !game.battle.active) selectSignal(game, i)
       break
     case 'dialdown':
     case 'dialup':

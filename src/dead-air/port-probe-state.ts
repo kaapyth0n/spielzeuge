@@ -13,7 +13,10 @@ export type Mark = {
 export type RadioSave = {
   on: boolean
   freq: number
+  /** Active notebook. Other notebooks stay intact when changing the dial. */
   marks: Mark[]
+  focus: number
+  archive: Mark[][]
   /** Which real objects have been seen. Does not reveal a source on a new save. */
   seen: number
   /** Log of evidence, never used to consume an item. */
@@ -23,10 +26,13 @@ export type RadioSave = {
   vera: number
   muted: boolean
   patch: number
+  fuse: boolean
   taps: string
   pattern: string
   round: number
   mistake: boolean
+  /** Check individual notes only after an entire answer has missed. */
+  assist: boolean
   loadUntil: number
   nextCover: number
   lock: number
@@ -43,9 +49,33 @@ export const chapters = [
   line('По ту сторону воды', 'Jenseits des Wassers', 'Across the water'),
   line('Две чашки', 'Zwei Tassen', 'Two cups'),
 ]
-export const stage = (r: RadioSave) => (!r.bus ? 0 : !r.relay ? 1 : !r.vera ? 2 : 3)
-export function frequencies(r: RadioSave): readonly number[] {
-  return stations[stage(r)] ?? []
+/** A lead is a physical transmitter, not a chapter number. You may log the
+ * hydrophone on sight, but both land circuits are needed to talk back. */
+export function openLine(r: RadioSave, n: number): boolean {
+  if (r.vera) return false
+  if (n === 0) return !r.bus
+  if (n === 1) return !r.relay
+  return n === 2 && (!!(r.seen & 4) || !!(r.bus && r.relay))
+}
+export function nextLine(r: RadioSave) {
+  return r.vera ? 3 : !r.bus ? 0 : !r.relay ? 1 : 2
+}
+export const stage = (r: RadioSave) => (openLine(r, r.focus) ? r.focus : nextLine(r))
+export function frequencies(r: RadioSave, n = stage(r)): readonly number[] {
+  return stations[n] ?? []
+}
+export function readings(r: RadioSave, n: number): Mark[] {
+  return n === stage(r) ? r.marks : r.archive[n] ?? []
+}
+/** Called also just after routing a circuit. Use the actual notebook index
+ * here, not stage(), which may already point to the next unresolved circuit. */
+export function switchLine(r: RadioSave, n: number) {
+  if (n === r.focus || (n !== 3 ? !openLine(r, n) : !r.vera)) return
+  if (r.focus < 3) r.archive[r.focus] = r.marks
+  r.marks = r.archive[n] ?? []
+  if (n < 3) r.archive[n] = []
+  r.focus = n
+  r.lock = r.peak = 0
 }
 
 export type FieldObject = {
@@ -73,33 +103,37 @@ export function readRadioSave(value: unknown): RadioSave {
   const int = (n: unknown, max: number, min = 0, fallback = 0) =>
     typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max ? n : fallback
   const time = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : 0)
-  // Only an ordered run can have made a later routing decision. Keep other
-  // parts of a legacy checkpoint even if a receiver record was truncated.
+  // Older saves always include bus. A valid zero can now mean the north
+  // circuit was repaired first. Reject later decisions for corrupt roots.
   const bus = int(v.bus, 2),
-    relay = bus ? int(v.relay, 2) : 0,
-    vera = relay ? int(v.vera, 2) : 0
+    relay = bus || v.bus === 0 ? int(v.relay, 2) : 0,
+    vera = bus && relay ? int(v.vera, 2) : 0
   const data: RadioSave = {
     on: v.on === true,
     freq: int(v.freq, maxFreq, minFreq, 899),
     marks: [],
+    focus: int(v.focus, 3),
+    archive: [[], [], []],
     seen: int(v.seen, 15),
     clues: int(v.clues, 65535),
     bus,
     relay,
     vera,
     muted: v.muted === true,
+    fuse: v.fuse === true,
     patch: int(v.patch, 7, 0, 7),
     round: int(v.round, 2),
     pattern:
       typeof v.pattern === 'string' && (v.round === 1 ? /^[.\-]{5}$/ : /^[.\-]{3}$/).test(v.pattern) ? v.pattern : '',
     mistake: v.mistake === true,
+    assist: false,
     taps: typeof v.taps === 'string' && /^[.\-]{0,4}$/.test(v.taps) ? v.taps : '',
     loadUntil: time(v.loadUntil),
     nextCover: time(v.nextCover),
     lock: 0,
     peak: 0,
   }
-  if (!relay) {
+  if (!bus || !relay) {
     data.round = 0
     data.pattern = ''
     data.taps = !bus && /^\.{0,2}$/.test(data.taps) ? data.taps : ''
@@ -109,10 +143,21 @@ export function readRadioSave(value: unknown): RadioSave {
     data.mistake = false
   } else {
     const reply = [...data.pattern].reverse().join('')
-    if (!reply.startsWith(data.taps) || data.taps.length >= reply.length) data.taps = ''
+    // An old in-flight response was already checked one note at a time.
+    // On new first attempts even an incorrect, incomplete answer survives.
+    data.assist = !!reply && v.assist !== false
+    data.mistake = data.assist && data.mistake
+    if ((data.assist && !reply.startsWith(data.taps)) || data.taps.length >= reply.length) data.taps = ''
   }
-  if (Array.isArray(v.marks)) {
-    for (const m of v.marks.slice(-6)) {
+  data.focus = stage(data)
+  // Legacy saves have only their current marks. A bad archived angle or
+  // carrier must never pollute a good notebook or create an extra source.
+  for (let n = 0; n < 3; n++) {
+    const active = n === data.focus
+    const input = active ? v.marks : Array.isArray(v.archive) ? v.archive[n] : undefined
+    if (!Array.isArray(input)) continue
+    const marks = active ? data.marks : data.archive[n]
+    for (const m of input.slice(-6)) {
       if (
         !m ||
         typeof m !== 'object' ||
@@ -122,10 +167,10 @@ export function readRadioSave(value: unknown): RadioSave {
         Math.abs(m.bearing) > Math.PI * 2 ||
         m.range < 0 ||
         m.range > 260 ||
-        !frequencies(data).includes(m.freq)
+        !frequencies(data, n).includes(m.freq)
       )
         continue
-      data.marks.push({ x: m.x, z: m.z, bearing: m.bearing, range: m.range, freq: m.freq })
+      marks.push({ x: m.x, z: m.z, bearing: m.bearing, range: m.range, freq: m.freq })
     }
   }
   return data

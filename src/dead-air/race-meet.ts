@@ -1,7 +1,7 @@
 import { btn, icon, lang, t } from './ui'
 import { courses, type Midnight } from './race-cup'
 import { roster } from './race-sport'
-import { stamp } from './race-lap'
+import { stamp, photoStamp, photoClose } from './race-lap'
 import { line, tracks } from './story'
 import type { Lang } from './engine'
 import type { Race } from './races'
@@ -260,8 +260,8 @@ export function finalTimes(r: Race) {
         p.arrived === undefined
           ? '−' + Math.ceil(r.finish - p.s) + (lang === 'ru' ? ' м' : ' m')
           : p.place === 1
-          ? stamp(p.arrived)
-          : finishGap(p.arrived, first.arrived!)
+          ? photoStamp(r, p.arrived)
+          : finishGap(p.arrived, first.arrived!, photoClose(r, p.arrived))
       return `<span data-driver="${p.id}" style="color:${paint(p)}">${
         p.arrived !== undefined ? '#' + p.place : '×'
       } ${nameOf(p, lang)}<b>${time}</b></span>`

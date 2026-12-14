@@ -13,6 +13,7 @@ import { lineCard } from './port-radio'
 
 export function propsFor(g: Tide) {
   let cue: Cue | undefined,
+    porcelain: Take['porcelain'],
     id = ''
   function soundFor(item: string, key = '') {
     // Reuse the port's muted, cancellable Foley chain.
@@ -37,6 +38,7 @@ export function propsFor(g: Tide) {
     const next = nearby()
     if (!next) return false
     id = next.id
+    porcelain = id === 'nika' && g.p.berth ? 'sisters' : undefined
     if (id === 'door') {
       changeRoom(g, 0)
       return 'outside'
@@ -49,6 +51,7 @@ export function propsFor(g: Tide) {
     const option = cue?.choices[i]
     if (!option || nearby()?.id !== id) return false
     const moored = arrived(g.p)
+    const blown = g.p.radio.fuse
     cue =
       id === 'vera'
         ? rendezvous(g, option.key)
@@ -56,7 +59,15 @@ export function propsFor(g: Tide) {
         ? detail(g, id, option.key)
         : radioChoose(g, id, option.key)
     if (!moored && arrived(g.p)) g.p.course = 9
-    soundFor(id, option.key)
+    if (id === 'nika')
+      porcelain = ['tea', 'vase', 'knocks'].includes(option.key)
+        ? 'sill'
+        : g.p.berth
+        ? 'sisters'
+        : option.key === 'brew'
+        ? 'sill'
+        : undefined
+    soundFor(id, id === 'relay' && !blown && g.p.radio.fuse ? 'fuse' : option.key)
     return true
   }
   function script(site: number, inspect: boolean): Take | undefined {
@@ -71,6 +82,7 @@ export function propsFor(g: Tide) {
       text,
       site: inspect ? -1 : site,
       object,
+      porcelain: object === 'nika' ? porcelain : undefined,
       reunion: !!g.p.berth,
       preview: inspect ? cue?.preview : undefined,
       elapsed: 0,

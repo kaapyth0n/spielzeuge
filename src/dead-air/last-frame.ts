@@ -5,7 +5,7 @@ import { lineCard } from './stripe-print'
 import { seawall } from './breakwater-copy'
 import { tracks } from './story'
 import './last-frame.css'
-import { stamp } from './race-lap'
+import { stamp, photoStamp } from './race-lap'
 
 /** One detached photo, never a capture of the user's screen or a replay input.
  * Keep the capture key on the visual side so it cannot change the run. */
@@ -19,11 +19,13 @@ export class LastFrame {
   private proof?: ReturnType<typeof lineCard>
   private strip?: HTMLCanvasElement
   private showing = false
+  private printTime?: string
   clear() {
     this.tick = 0
     this.photo = undefined
     this.strip = undefined
     this.proof = undefined
+    this.printTime = undefined
     this.showing = false
     this.mode = undefined
   }
@@ -48,13 +50,15 @@ export class LastFrame {
     return this.photo
   }
   get time() {
-    if (this.clock !== undefined) return stamp(this.clock)
+    if (this.clock !== undefined) return this.printTime ?? stamp(this.clock)
     const n = this.moment
     const pad = (v: number) => String(Math.floor(v)).padStart(2, '0')
     return pad(n / 3600) + ':' + pad((n / 60) % 60) + ':' + pad(n % 60)
   }
   finish(r?: Race, view?: number) {
-    if (!r || r.relay || r.mode !== 'drive' || this.clock === undefined) return
+    if (!r || r.relay || this.clock === undefined) return
+    this.printTime = photoStamp(r, this.clock)
+    if (r.mode !== 'drive') return
     const slot = r.cars.find((p) => p.human && p.arrived === this.clock && (view === undefined || view === p.id))
     if (slot) this.proof = lineCard(r, slot.id)
   }

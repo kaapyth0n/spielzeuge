@@ -1,7 +1,8 @@
+import { studioQuestion, windowReply } from './window-seat'
 import { furniture } from './port-indoors'
 import { contacts, line, type Text } from './story'
 import type { Tide } from './tide'
-import { fieldObjects, stage, type RadioSave } from './port-probe-state'
+import { fieldObjects, nextLine, switchLine, stage, type RadioSave } from './port-probe-state'
 import { clue, radioNear, radioObjective, traced } from './port-probe-scan'
 
 type Choice = { key: string; label: Text }
@@ -33,83 +34,8 @@ function page(g: Tide, id: string, text: Text, ...choices: Choice[]): RadioTalk 
 
 function host(g: Tide, id: string): RadioTalk {
   const r = g.p.radio,
-    n = stage(r)
-  if (id === 'nika') {
-    if (n === 3 && (g.p.berth || g.p.keepsakes & 16))
-      return page(
-        g,
-        id,
-        g.p.berth
-          ? line(
-              'Вера принесла отбитую ручку от кружки. Три года носила в кармане. Ты представляешь, сколько раз она перекладывала её из куртки в куртку?',
-              'Vera hat den abgebrochenen Henkel mitgebracht. Drei Jahre lang in der Tasche. Stell dir vor, wie oft sie ihn von einer Jacke in die andere gesteckt hat.',
-              'Vera brought the broken mug handle back. Three years in her pocket. Imagine how often she moved it from one jacket to another.'
-            )
-          : line(
-              'Вера сама сошла на пирс. Попросила принести её кружку. Вернись к нам, мы ещё не решили, куда подключить генератор.',
-              'Vera ist selbst an Land gegangen. Ich soll ihre Tasse holen. Komm zurück, wir müssen noch über den Generator entscheiden.',
-              'Vera stepped ashore by herself. I came to get her mug. Come back to the pier, we still need to decide about the generator.'
-            ),
-        choice(
-          'tea',
-          'Как ты отличаешь её кружку?',
-          'Woran erkennst du ihre Tasse?',
-          'How can you tell which mug is hers?'
-        )
-      )
-    if (n === 3)
-      return page(
-        g,
-        id,
-        r.vera === 1
-          ? line(
-              'Она просила оставить свет в кухне. С баржи наше окно видно. Я поставила на подоконник две кружки. Вера говорит, моя синяя.',
-              'Ich soll das Küchenlicht anlassen. Vom Schiff aus sieht sie unser Fenster. Ich habe zwei Tassen hingestellt. Vera behauptet, meine sei blau.',
-              'She asked me to leave the kitchen light on. She can see our window from the barge. I put two mugs on the sill. Vera says mine’s blue.'
-            )
-          : line(
-              'Мы проговорили до рассвета. Знаешь, из-за чего поругались? Она всё ещё считает, что моя кружка синяя.',
-              'Wir haben bis zum Morgen geredet. Weißt du, worüber wir gestritten haben? Sie denkt immer noch, meine Tasse wäre blau.',
-              'We talked till sunrise. Guess what we fought about. She still thinks the blue mug is mine.'
-            ),
-        choice('tea', 'А твоя какого цвета?', 'Und welche ist deine?', 'Which one is yours?')
-      )
-    if (n === 2)
-      return page(
-        g,
-        id,
-        line(
-          'Автомат умеет склеивать слова. Но под водой кто-то стучит в борт. Если это она, у нас с ней есть игра.',
-          'Der Automat setzt Wörter zusammen. Aber unter Wasser klopft jemand an den Rumpf. Wenn sie es ist, kennen wir beide ein Spiel.',
-          'The machine can splice words. But someone’s tapping on a hull. If it’s her, we used to play a game.'
-        ),
-        choice('game', 'Что за игра?', 'Was für ein Spiel?', 'What game?'),
-        explain
-      )
-    if (n === 1)
-      return page(
-        g,
-        id,
-        line(
-          'Я знаю этот смех. Записала его в детстве поверх маминой свадьбы. Как он попал в программу эвакуации?',
-          'Das Lachen kenne ich. Als Kind habe ich damit Mamas Hochzeit überspielt. Wie kam es ins Evakuierungsprogramm?',
-          'I know that laugh. As a kid I taped it over Mum’s wedding. How did it get into the evacuation system?'
-        ),
-        choice('roll', 'Где хранятся звонки?', 'Wer speichert die Anrufe?', 'Who keeps the calls?'),
-        explain
-      )
-    return page(
-      g,
-      id,
-      line(
-        'Сегодня с могилы Веры я принесла вазу. Мы похоронили пустой ящик. А дома включила радио и слышу, как сестра просит оставить ей место у окна.',
-        'Heute holte ich die Vase von Veras Grab. Wir hatten eine leere Kiste beerdigt. Zu Hause hörte ich meine Schwester im Radio. Sie bat um einen Fensterplatz.',
-        'I brought the vase home from Vera’s grave today. We buried an empty box. I turned on the radio and heard my sister asking me to save her a window seat.'
-      ),
-      choice('knocks', 'Что за стук на плёнке?', 'Was klopft da auf dem Band?', 'What’s that tapping on the tape?'),
-      explain
-    )
-  }
+    n = nextLine(r)
+  if (id === 'nika') return studioQuestion(g, explain)
   const ruslan = face(g, id) === 1
   if (n === 3)
     return page(
@@ -126,6 +52,55 @@ function host(g: Tide, id: string): RadioTalk {
             'Weißt du, was Vera zuerst fragte? Ob wir sonntags offen haben. Für sie mache ich auf.',
             'Know what Vera asked first? Are we open on Sundays? For her, I’ll open.'
           )
+    )
+  // Salt remembers evidence brought in from the street, even when the
+  // player hasn't been to the studio or turned the receiver on here.
+  if (r.relay && !r.bus)
+    return page(
+      g,
+      id,
+      ruslan
+        ? line(
+            'Узнаю этот щелчок. Кира, первый звонок на линии всегда принимали у склада. В студии кассета с номером.',
+            'Das Klicken kenne ich. Kira, der erste Anruf ging immer ans Lager. Im Studio liegt das Band mit der Nummer.',
+            'I know that click. Kira, the warehouse always took the first call. The number’s on a tape at the studio.'
+          )
+        : line(
+            'Линия «Кино» снова жива? А у меня касса напечатала старый номер. Телефон у склада, 89,2. Звонившая всегда стучала три раза.',
+            'Seit die Kinoleitung steht, druckt meine Kasse die alte Nummer. Lagertelefon, 89,2. Die Anruferin klopfte immer dreimal.',
+            'Since you fixed the cinema line, my till prints the old number. Warehouse phone, 89.2. The caller always tapped three times.'
+          ),
+      choice('seek0', 'Записать номер', 'Nummer notieren', 'Note the number')
+    )
+  if (!r.relay && (r.bus || r.clues & (clue.contact | clue.callbox | clue.cabinet | clue.buoy) || traced(r, 1)))
+    return page(
+      g,
+      id,
+      r.clues & clue.buoy
+        ? ruslan
+          ? line(
+              'На буе те же номера, что на твоих чеках? Посмотри на штамп, Кира.',
+              'Dieselben Nummern an der Boje und auf deinen Bons? Sieh dir den Stempel an, Kira.',
+              'Same numbers on the buoy and your receipts? Check the stamp, Kira.'
+            )
+          : line(
+              'Ты нашёл на буе мой номер? Я каждый вечер оставляю им линию. Посмотри, что выбито на чеке.',
+              'Meine Nummer steht auf der Boje? Jeden Abend halte ich ihnen die Leitung frei. Schau auf den Bon.',
+              'My number’s on the buoy? Every evening I keep a line free for them. Look at the receipt.'
+            )
+        : ruslan
+        ? line(
+            'Слышала щелчок, Кира? Линия к северному шкафу жива. На чеке у стола остался штамп дежурного.',
+            'Hörst du das Klicken, Kira? Die Leitung zum Nordkasten steht. Auf dem Bon beim Tisch ist noch der Dienststempel.',
+            'Hear that click, Kira? The north cabinet is live. Check the duty stamp on the receipt by the table.'
+          )
+        : line(
+            'Щелчок, а потом тишина. Так она и звонила. Какую лампу оставить в северном шкафу, я пометила на чеке у столика.',
+            'Ein Klick, dann Stille. Genau wie damals. Auf dem Bon beim Tisch steht, welche Lampe im Nordkasten anbleiben muss.',
+            'A click, then silence. Just like her calls. The receipt by the table says which lamp to leave on in the north cabinet.'
+          ),
+      choice('order', 'Кто прислал заказ?', 'Wer hat bestellt?', 'Who placed the order?'),
+      choice('music', 'Почему молчит радиола?', 'Warum ist die Musikbox aus?', 'Why is the jukebox quiet?')
     )
   return page(
     g,
@@ -219,11 +194,17 @@ function phone(g: Tide): RadioTalk {
     return page(
       g,
       id,
-      line(
-        '«Ника, оставь место у окна». Вера смеётся. Точно тот же вдох, что на плёнке. Телефон склеил ответ из старых звонков. Под трубкой застрял чек из «Соли».',
-        '„Nika, halt mir einen Fensterplatz frei.“ Vera lacht. Genau der Atemzug vom Band. Die Antwort besteht aus alten Anrufen. Unter dem Hörer steckt ein Bon aus dem Salz.',
-        '“Nika, save me a window seat.” Vera laughs. The exact breath from the tape. The phone spliced old calls into an answer. A Salt receipt is wedged under the cradle.'
-      ),
+      !(r.clues & clue.tape) || r.relay
+        ? line(
+            '«Ника, оставь место у окна». Смех. Щелчок. И снова тот же вдох до хрипа. Внутри трубки крутится крошечная катушка. На ней дата наводнения.',
+            '„Nika, halt mir einen Fensterplatz frei.“ Lachen. Klick. Wieder derselbe raue Atemzug. Im Hörer dreht sich eine winzige Spule. Darauf das Datum der Flut.',
+            '“Nika, save me a window seat.” A laugh. A click. The same ragged breath again. A tiny reel spins in the handset. It bears the date of the flood.'
+          )
+        : line(
+            '«Ника, оставь место у окна». Вера смеётся. Точно тот же вдох, что на плёнке. Телефон склеил ответ из старых звонков. Под трубкой застрял чек из «Соли».',
+            '„Nika, halt mir einen Fensterplatz frei.“ Vera lacht. Genau der Atemzug vom Band. Die Antwort besteht aus alten Anrufen. Unter dem Hörer steckt ein Bon aus dem Salz.',
+            '“Nika, save me a window seat.” Vera laughs. The exact breath from the tape. The phone spliced old calls into an answer. A Salt receipt is wedged under the cradle.'
+          ),
       choice(
         'bus',
         'Подключить автобус · защита группы',
@@ -268,11 +249,17 @@ function cabinet(g: Tide): RadioTalk {
     return page(
       g,
       id,
-      line(
-        'Билет 0 оказался тестом связи. Программа рейса 7 три года выдавала слова Веры за команды диспетчера. На обороте чека проступили частоты гидрофона. 88,8 и 91,0.',
-        'Fahrkarte 0 war ein Leitungstest. Drei Jahre lang nutzte Linie 7 Veras Worte als Leitstellenbefehle. Unten auf dem Bon erscheinen die Frequenzen des Hydrofons. 88,8 und 91,0.',
-        'Ticket 0 was a line test. Route 7 has used Vera’s words for dispatch orders for three years. Two hydrophone frequencies surface on the receipt. 88.8 and 91.0.'
-      ),
+      !(r.clues & clue.ticket) || !r.bus
+        ? line(
+            'На ленте из шкафа — «Билет 0. Проба голоса. Повторять до ответа». Три года автомат отдавал команды чужим голосом. Ниже кто-то от руки приписал «Она просила чай».',
+            'Der Streifen aus dem Kasten trägt den Aufdruck „Fahrkarte 0. Stimmprobe. Bis zur Antwort wiederholen.“ Drei Jahre gab ein Automat damit Befehle. Mit Bleistift darunter „Sie wollte Tee“.',
+            'The cabinet prints a strip. “Ticket 0. Voice test. Repeat until answered.” For three years a machine issued orders in a borrowed voice. Someone pencilled in “She asked for tea.”'
+          )
+        : line(
+            'Билет 0 оказался тестом связи. Программа рейса 7 три года выдавала слова Веры за команды диспетчера. На обороте чека проступили частоты гидрофона. 88,8 и 91,0.',
+            'Fahrkarte 0 war ein Leitungstest. Drei Jahre lang nutzte Linie 7 Veras Worte als Leitstellenbefehle. Unten auf dem Bon erscheinen die Frequenzen des Hydrofons. 88,8 und 91,0.',
+            'Ticket 0 was a line test. Route 7 has used Vera’s words for dispatch orders for three years. Two hydrophone frequencies surface on the receipt. 88.8 and 91.0.'
+          ),
       g.active(4)
         ? choice('clinic', 'Отдать резерв сети · +1 батарея', 'Reserve ans Netz · +1 Zelle', 'Feed the grid · +1 cell')
         : choice('clinic', 'Запитать клинику', 'Klinik versorgen', 'Power the clinic'),
@@ -283,29 +270,35 @@ function cabinet(g: Tide): RadioTalk {
         'Mask ranging calls from patrols'
       )
     )
-  const status = (i: number) => (r.patch & (1 << i) ? '●' : '○')
-  const lamps = 'Ⅰ ' + status(0) + '   Ⅱ ' + status(1) + '   Ⅲ ' + status(2) + ''
+  const preview = (mask: number) => [1, 2, 4].map((bit) => (mask & bit ? '●' : '○')).join('\u2009')
+  const lamps = preview(r.patch) + '\u2003'
   const seen = !!(r.clues & (clue.ticket | clue.kira | clue.jukebox))
   return page(
     g,
     id,
     line(
       lamps +
-        '   Оставь включённой ' +
-        (seen ? 'только линию кинотеатра.' : 'лишь линию со штампа в «Соли».') +
-        ' Клавиша меняет и соседние лампы. Погасишь все — сработает тревога.',
+        (seen ? 'Оставь только «Кино».' : 'Оставь одну лампу. Стекло над II в копоти. Подсказка на чеке в «Соли».') +
+        ' На клавишах показан результат.' +
+        (r.fuse ? ' Погаснут все — тревога.' : ' Первый сбой примет предохранитель.'),
       lamps +
-        '   Lass nur ' +
-        (seen ? 'die Kinoleitung' : 'die Leitung vom Stempel im Salz') +
-        ' an. Ein Schalter kippt auch die Nachbarlampen. Alle aus löst Alarm aus.',
+        (seen ? 'Nur Kino soll leuchten.' : 'Eine Lampe soll leuchten. Ruß über II. Hinweis auf dem Bon im Salz.') +
+        ' Tasten zeigen den nächsten Stand.' +
+        (r.fuse ? ' Alle aus löst Alarm aus.' : ' Einmal schützt die Sicherung.'),
       lamps +
-        '   Keep only ' +
-        (seen ? 'the cinema line' : 'the line stamped at Salt') +
-        ' lit. A switch also flips adjacent lamps. A blackout trips the alarm.'
+        (seen ? 'Leave only Cinema lit.' : 'Leave one light on. Soot above II. Check the Salt receipt for a clue.') +
+        ' Each key shows the next lights.' +
+        (r.fuse ? ' All dark triggers an alarm.' : ' A fuse covers the first blackout.')
     ),
-    choice('left', 'Ⅰ Цех', 'Ⅰ Werk', 'Ⅰ Works'),
-    choice('middle', 'Ⅱ Кино', 'Ⅱ Kino', 'Ⅱ Cinema'),
-    choice('right', 'Ⅲ Док', 'Ⅲ Dock', 'Ⅲ Dock')
+    ...[3, 7, 6].map((mask, i) => {
+      const lights = '\n' + preview(r.patch ^ mask)
+      return choice(
+        ['left', 'middle', 'right'][i],
+        ['Ⅰ Цех', 'Ⅱ Кино', 'Ⅲ Док'][i] + lights,
+        ['Ⅰ Werk', 'Ⅱ Kino', 'Ⅲ Dock'][i] + lights,
+        ['Ⅰ Works', 'Ⅱ Cinema', 'Ⅲ Dock'][i] + lights
+      )
+    })
   )
 }
 
@@ -392,39 +385,73 @@ function horn(g: Tide): RadioTalk {
   )
 }
 
+const seek = [
+  choice('seek0', 'Телефон · 89,2', 'Telefon · 89,2', 'Phone · 89.2'),
+  choice('seek1', 'Шкаф · 91,3', 'Kasten · 91,3', 'Cabinet · 91.3'),
+]
 function field(g: Tide, id: string): RadioTalk {
   const i = fieldObjects.findIndex((o) => o.id === id),
-    r = g.p.radio,
-    n = stage(r)
+    r = g.p.radio
   if (i === 3) return horn(g)
-  if (i < 0 || i > n)
+  if (i === 0 && !r.bus && !traced(r, 0)) {
+    if (!(r.clues & clue.callbox))
+      return page(
+        g,
+        id,
+        line(
+          'Красная трубка подпрыгивает на рычаге. Три коротких звонка. На шнуре бумажная бирка «89,2».',
+          'Der rote Hörer hüpft auf der Gabel. Dreimal kurzes Klingeln. Am Kabel hängt ein Schild mit der Zahl 89,2.',
+          'The red handset jumps in its cradle. Three short rings. A paper tag on the cord reads 89.2.'
+        ),
+        choice('lift', 'Снять трубку', 'Abheben', 'Pick up'),
+        use
+      )
     return page(
       g,
       id,
       line(
-        'Внутри щёлкает реле. На пломбе логотип студии 89,9. Нужен её сигнал.',
-        'Drinnen klickt ein Relais. Auf dem Siegel steht Studio 89,9. Das Signal fehlt.',
-        'A relay clicks inside. The seal bears Studio 89.9’s logo. It needs a signal.'
+        '«Ника, оставь…» Щелчок. Снова начало фразы. На проводе бирка «Ответ через FM». Настрой 89,2 и сними пеленг у трубки.',
+        '„Nika, halt mir…“ Klick. Der Satz beginnt von vorn. Am Kabel steht „Antwort über FM“. Stell 89,2 ein und peile am Hörer.',
+        '“Nika, save me…” Click. The sentence starts again. A tag on the wire reads “Reply via FM”. Tune to 89.2 and take a bearing here.'
       ),
       use
     )
-  if (i === n && !traced(r))
+  }
+  if (i === 1 && !r.relay && !traced(r, 1))
     return page(
       g,
       id,
-      n === 2
-        ? line(
-            'Два провода. Сними здесь по замеру на 88,8 и 91,0. Повернись к бую и стой до захвата.',
-            'Zwei Kabel. Peile hier auf 88,8 und 91,0. Schau zur Boje und bleib stehen.',
-            'Two leads. Take a reading here on both 88.8 and 91.0. Face the buoy and hold still.'
-          )
-        : line(
-            'Можно снять замер прямо у корпуса. Стой на месте и настрой волну. Ника подскажет в студии, касса в «Соли» помнит оборотную сторону.',
-            'Peile direkt am Gehäuse. Bleib stehen und stell die Frequenz ein. Nika im Studio und der Bon im Salz geben Hinweise.',
-            'A bearing here will do. Hold still and tune the dial. Nika at the studio and the Salt receipt hold clues.'
-          ),
+      line(
+        'Гул нарастает. Два щелчка. Из щели ползёт чек «Соли». Под ним инструкция. Настрой FM на 91,3 и сними пеленг прямо у шкафа.',
+        'Das Summen schwillt an. Zwei Klicks. Ein Bon vom Salz rutscht aus dem Schlitz. Darunter steht „FM auf 91,3 stellen und direkt am Kasten peilen“.',
+        'A rising hum. Two clicks. A Salt receipt slips out. The instruction underneath reads “Tune FM to 91.3 and take a bearing at the cabinet.”'
+      ),
       use
     )
+  if (i === 2 && !r.vera) {
+    if (!traced(r, 2))
+      return page(
+        g,
+        id,
+        line(
+          'Слева стучат, справа отзываются. В жёлтом кармане схема двух береговых линий. Сними здесь по пеленгу на 88,8 и 91,0. Замеры останутся в FM.',
+          'Links klopft es, rechts antwortet jemand. Im gelben Fach liegt ein Plan der Uferleitungen. Peile hier auf 88,8 und 91,0. FM behält beide Messungen.',
+          'A knock on the left. An answer on the right. The yellow pocket holds a shore circuit chart. Take bearings here on 88.8 and 91.0. FM keeps both.'
+        ),
+        use
+      )
+    if (!r.bus || !r.relay)
+      return page(
+        g,
+        id,
+        line(
+          'Тук, звон. В ответ — звон, тук. Кто-то повторяет звуки с конца. Замеры сохранены. Для ответа нужны обе линии на берегу. Какую проверить?',
+          'Klopfen, Klingeln. Die Antwort kommt rückwärts. Klingeln, Klopfen. Messungen gespeichert. Zum Antworten brauchst du beide Uferleitungen. Welche prüfst du?',
+          'Tap, ring. Back comes ring, tap. Someone repeats the sounds in reverse. Bearings saved. You need both shore lines to reply. Which will you trace?'
+        ),
+        ...seek.filter((_, k) => (k === 0 ? !r.bus : !r.relay))
+      )
+  }
   return i === 0 ? phone(g) : i === 1 ? cabinet(g) : buoy(g)
 }
 
@@ -460,13 +487,12 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
       'In der Leitstelle. Manche Anrufe landen in der Küche vom Salz. Schau dir den letzten Bon an.',
       'At dispatch. Somehow half the calls go to Salt’s kitchen. Ask to see the last receipt.'
     )
-  if (key === 'knocks')
-    return answer(
-      'Три коротких. Мы так звали друг друга пить чай, когда мама спала. Она работала в ночную смену.',
-      'Dreimal kurz. So haben wir uns zum Tee gerufen, wenn Mama nach der Nachtschicht schlief.',
-      'Three short taps. How we called each other for tea when Mum was asleep after the night shift.'
-    )
+  if (id === 'nika') {
+    const reply = windowReply(g, key)
+    if (reply) return reply
+  }
   if (key === 'how') {
+    switchLine(r, nextLine(r))
     if (stage(r) === 0) r.clues |= clue.nika
     r.on = true
     return stage(r) === 0
@@ -477,18 +503,22 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
         )
       : page(g, id, radioObjective(r), close)
   }
+  if ((id === 'kira' || id === 'ticket' || id === 'jukebox') && !r.relay) {
+    switchLine(r, 1)
+    r.on = true
+  } else if ((id === 'tape' || id === 'mixer') && !r.bus) switchLine(r, 0)
   if (key === 'order') {
     r.clues |= clue.kira
     return ruslan
       ? answer(
-          'Заказ получен по линии кинотеатра. Четырнадцать мест. Я выбил номер канала на обороте билета.',
+          'Заказ получен по линии кинотеатра. Четырнадцать мест. Для шкафа на севере настрой FM на 91,3 и сними два пеленга с разных мест.',
           'Der Auftrag kam über die Kinoleitung. Vierzehn Plätze. Die Kanalnummer habe ich hinten auf die Fahrkarte gestempelt.',
-          'Order came down the cinema line. Fourteen seats. I stamped the channel on the back of the ticket.'
+          'Order came down the cinema line. Fourteen seats. For the north cabinet, take bearings on 91.3 from two places.'
         )
       : answer(
-          'Кинотеатр. У них четырнадцать мест. А кипяток я ставлю по привычке. Вера всегда пила из блюдца.',
-          'Das Kino. Vierzehn Plätze. Das Wasser setze ich aus Gewohnheit auf. Vera trank immer aus der Untertasse.',
-          'The cinema. Fourteen seats. I still put the kettle on out of habit. Vera always drank from the saucer.'
+          'Кинотеатр. У них четырнадцать мест. Шкаф на севере. Два пеленга на 91,3 с разных мест, и он твой. А Вера всегда пила из блюдца.',
+          'Das Kino. Vierzehn Plätze. Peile den Nordkasten von zwei Stellen auf 91,3 an. Vera trank immer aus der Untertasse.',
+          'The cinema. Fourteen seats. Take two bearings on 91.3 from different places to find the north cabinet. Vera always drank from the saucer.'
         )
   }
   if (key === 'music')
@@ -525,9 +555,9 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
     r.on = true
     r.clues |= clue.ticket
     return answer(
-      'Под штампом «Кино» видны цифры 91,3. В машинном зале гореть должна только средняя лампа.',
-      'Unter dem Kinostempel steht 91,3. Im Maschinenraum darf nur die mittlere Lampe leuchten.',
-      'Under the cinema stamp you make out 91.3. Only the middle lamp should be lit in the machine room.'
+      '«Кино» · 91,3. Сними два пеленга с разных мест на улице. В шкафу оставь только среднюю лампу.',
+      '„Kino“ · 91,3. Peile draußen von zwei Stellen aus. Im Kasten darf nur die mittlere Lampe leuchten.',
+      '“Cinema” · 91.3. Take bearings from two spots outside. Leave only the middle light on in the cabinet.'
     )
   }
   r.on = true
@@ -546,9 +576,9 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
 }
 
 function resetBand(r: RadioSave) {
-  r.marks = []
+  switchLine(r, nextLine(r))
   r.peak = r.lock = 0
-  r.taps = ''
+  if (r.bus) r.taps = ''
   r.on = true
 }
 function alarm(g: Tide) {
@@ -562,6 +592,18 @@ function atPhone(g: Tide, key: string): RadioTalk {
     if (r.bus === 2) g.p.reserve++
     g.gain(90, 45)
     resetBand(r)
+    if (r.relay)
+      return result(
+        g,
+        'callbox',
+        r.bus === 1
+          ? line(
+              'Автобус прикроет группу раз в 19 секунд.',
+              'Der Bus schützt die Gruppe alle 19 Sekunden.',
+              'The bus covers your group every 19 seconds.'
+            )
+          : line('Батарея в сети.', 'Die Zelle speist das Netz.', 'The battery feeds the grid.')
+      )
     return page(
       g,
       'callbox',
@@ -613,6 +655,24 @@ function atPhone(g: Tide, key: string): RadioTalk {
   )
 }
 
+function result(g: Tide, id: string, effect: Text) {
+  const r = g.p.radio
+  const lead = !r.bus
+    ? line(
+        'На проводе номер телефона у склада · 89,2.',
+        'Am Kabel steht die Nummer des Lagertelefons · 89,2.',
+        'The cable bears the warehouse phone number · 89.2.'
+      )
+    : traced(r, 2)
+    ? line(
+        'Оба замера на месте. Вернись к бую на южном берегу.',
+        'Beide Peilungen liegen vor. Zurück zur Boje am Südufer.',
+        'Both bearings are logged. Return to the buoy on the south bank.'
+      )
+    : radioObjective(r)
+  return page(g, id, line(effect.ru + ' ' + lead.ru, effect.de + ' ' + lead.de, effect.en + ' ' + lead.en))
+}
+
 function atCabinet(g: Tide, key: string): RadioTalk {
   const p = g.p,
     r = p.radio
@@ -628,33 +688,35 @@ function atCabinet(g: Tide, key: string): RadioTalk {
     }
     resetBand(r)
     g.gain(135, 60)
-    if (r.relay === 2)
-      return page(
-        g,
-        'relay',
-        line(
-          'Теперь запрос дальности скрыт от патруля. Батарея по-прежнему занята 14 секунд. Проверь обе полосы гидрофона.',
-          'Die Patrouille hört die Messung nicht mehr. Die Zelle bleibt 14 Sekunden belegt. Prüf beide Bänder des Hydrofons.',
-          'Patrols can no longer hear ranging calls. A cell is still tied up for 14 seconds. Try both hydrophone bands.'
-        )
-      )
-    return page(
+    return result(
       g,
       'relay',
-      powered
+      r.relay === 2
         ? line(
-            'Свободная батарея в сети. Осталось услышать обе полосы гидрофона.',
-            'Eine freie Zelle im Netz. Jetzt fehlen noch beide Bänder des Hydrofons.',
-            'One spare grid cell. Now listen on both hydrophone bands.'
+            'Запросы дальности скрыты от патруля. Батарея занята 14 секунд.',
+            'Die Patrouille hört keine Impulse mehr. Die Zelle bleibt 14 Sekunden belegt.',
+            'Range pings are masked from patrols. They still tie up a battery for 14 seconds.'
           )
+        : powered
+        ? line('В сети появилась свободная батарея.', 'Eine freie Zelle im Netz.', 'One spare cell for the grid.')
         : line(
-            'В клинике зажглись окна. Теперь туда можно вести людей. Послушай оба канала гидрофона.',
-            'In der Klinik brennt Licht. Du kannst jetzt Menschen dorthin bringen. Hör beide Kanäle des Hydrofons ab.',
-            'The clinic windows light up. You can take people there now. Listen on both hydrophone bands.'
+            'В клинике зажглись окна. Теперь туда можно вести людей.',
+            'In der Klinik brennt Licht. Du kannst jetzt Menschen dorthin bringen.',
+            'The clinic windows light up. You can take people there now.'
           )
     )
   }
   r.patch ^= key === 'left' ? 3 : key === 'middle' ? 7 : 6
+  if (!r.patch && !r.fuse) {
+    r.fuse = true
+    const talk = cabinet(g)
+    talk.line = line(
+      'Погасло всё. Запасной предохранитель заглушил сирену. Дальше без страховки. Снова нажми среднюю, чтобы вернуть свет.',
+      'Alles dunkel. Die Ersatzsicherung hat den Alarm blockiert. Jetzt ist sie durch. Drück die Mitte noch einmal fürs Licht.',
+      'All dark. The last fuse cut the siren. There’s no spare now. Press the middle switch to restore the lights.'
+    )
+    return talk
+  }
   if (!r.patch) alarm(g)
   const talk = cabinet(g)
   if (!r.patch)
@@ -676,31 +738,76 @@ function nextPattern(g: Tide) {
   const options = patterns[r.round]
   const index = Math.floor(g.p.clock * 31) + r.bus * 3 + r.relay * 7
   r.pattern = options[index % options.length]
+  r.assist = false
   r.taps = ''
   r.mistake = false
 }
 function challenge(g: Tide, replay = false) {
   const r = g.p.radio
-  const prefix = r.round + 1 + ' / 2   '
-  const show = (a: string, b: string) => [...r.pattern].map((v) => (v === '.' ? '• ' + a : '— ' + b)).join('   ')
-  const reply = [...r.taps].map((v) => (v === '.' ? '•' : '—')).join(' ')
+  const prefix = r.round + 1 + ' / 2\u2003'
+  const show = (a: string, b: string) => [...r.pattern].map((v) => (v === '.' ? '● ' + a : '━ ' + b)).join('\u2002')
+  const reply = [...r.taps].map((v) => (v === '.' ? '●' : '━')).join(' ')
   const progress = r.taps.length + 1 + ' / ' + r.pattern.length
+  // Speak the sounds too. The pattern stays on screen, even during input
+  // or after reopening the receiver with audio unavailable.
   const prompt = r.mistake
     ? line(
-        'Мимо. Верные звуки сохранились. Продолжай с ' + progress + '.',
-        'Knapp daneben. Richtige Töne bleiben. Weiter mit ' + progress + '.',
-        'Missed one. Correct sounds kept. Continue at ' + progress + '.'
+        'Ритм не совпал. ' +
+          show('стук', 'звон') +
+          '. Подсказка включена. Верные звуки остаются. Играй с конца по одному. Шаг ' +
+          progress +
+          '.',
+        'Rhythmus verfehlt. ' +
+          show('Klopf', 'Kling') +
+          '. Hilfe aktiv. Richtige Töne bleiben. Rückwärts, Ton für Ton. Schritt ' +
+          progress +
+          '.',
+        'Rhythm missed. ' +
+          show('tap', 'ring') +
+          '. Help is on. Correct notes kept. Reverse, one sound at a time. Step ' +
+          progress +
+          '.'
       )
     : replay || !r.taps.length
     ? line(
-        prefix + show('стук', 'звон') + '. Ответь в обратном порядке. Начни с конца.',
-        prefix + show('Klopf', 'Kling') + '. Antworte rückwärts. Beginne beim letzten Ton.',
-        prefix + show('tap', 'ring') + '. Answer in reverse. Start with the last sound.'
+        prefix +
+          show('стук', 'звон') +
+          (r.assist ? '. С конца, по одному звуку. Шаг ' : '. С конца, весь ответ целиком. Шаг ') +
+          progress +
+          '.',
+        prefix +
+          show('Klopf', 'Kling') +
+          (r.assist ? '. Rückwärts, Ton für Ton. Schritt ' : '. Ganz rückwärts spielen. Schritt ') +
+          progress +
+          '.',
+        prefix +
+          show('tap', 'ring') +
+          (r.assist ? '. Reverse, one sound at a time. Step ' : '. Play the entire answer in reverse. Step ') +
+          progress +
+          '.'
       )
     : line(
-        prefix + 'Верно. ' + reply + '   Следующий звук ' + progress + '.',
-        prefix + 'Richtig. ' + reply + '   Nächster Ton ' + progress + '.',
-        prefix + 'Correct. ' + reply + '   Next sound ' + progress + '.'
+        prefix +
+          show('стук', 'звон') +
+          (r.assist ? '. Верно. ' : '. Ответ с конца · ') +
+          reply +
+          '   Следующий звук ' +
+          progress +
+          '.',
+        prefix +
+          show('Klopf', 'Kling') +
+          (r.assist ? '. Richtig. ' : '. Rückwärts · ') +
+          reply +
+          '   Nächster Ton ' +
+          progress +
+          '.',
+        prefix +
+          show('tap', 'ring') +
+          (r.assist ? '. Correct. ' : '. Reverse reply · ') +
+          reply +
+          '   Next sound ' +
+          progress +
+          '.'
       )
   return page(
     g,
@@ -722,9 +829,20 @@ function atBuoy(g: Tide, key: string): RadioTalk {
     return challenge(g, true)
   } else if (key === 'knock' || key === 'ring') {
     const symbol = key === 'knock' ? '.' : '-'
-    r.mistake = symbol !== r.pattern[r.pattern.length - 1 - r.taps.length]
+    const answer = [...r.pattern].reverse().join('')
+    r.mistake = r.assist && symbol !== answer[r.taps.length]
     if (!r.mistake) r.taps += symbol
-    if (r.taps.length === r.pattern.length) {
+    if (r.taps.length === answer.length) {
+      // The first pass is a phrase. No per-note oracle (even on reload).
+      // On a miss keep just the real prefix and offer guided continuation.
+      if (r.taps !== answer) {
+        let correct = 0
+        while (correct < answer.length && r.taps[correct] === answer[correct]) correct++
+        r.taps = r.taps.slice(0, correct)
+        r.mistake = r.assist = true
+        return challenge(g)
+      }
+      r.assist = false
       r.round++
       r.taps = r.pattern = ''
       if (r.round < 2) nextPattern(g)
@@ -762,9 +880,34 @@ export function radioChoose(g: Tide, id: string, key: string): RadioTalk {
     r = g.p.radio
   if ((g.p.room ? furniture(g)?.id : radioNear(g)) !== id || !previous.choices.some((c) => c.key === key))
     return previous
-  if (key === 'arm') {
+  if (key === 'lift') {
+    r.clues |= clue.callbox
+    return field(g, 'callbox')
+  }
+  if (key === 'seek0' || key === 'seek1') {
+    if (id === 'buoy') r.clues |= clue.buoy
+    switchLine(r, key === 'seek0' ? 0 : 1)
     r.on = true
     return page(g, id, radioObjective(r))
+  }
+  if (key === 'arm') {
+    const n = fieldObjects.findIndex((o) => o.id === id)
+    r.seen |= 1 << n
+    r.clues |= [0, clue.cabinet, clue.buoy][n]
+    switchLine(r, n)
+    r.on = true
+    const f = n === 0 ? 892 : n === 1 ? 913 : r.marks[0]?.freq === 888 ? 910 : 888
+    const band = (f / 10).toFixed(1),
+      local = band.replace('.', ',')
+    return page(
+      g,
+      id,
+      line(
+        'Вернись на улицу. Настрой ' + local + ', стой у корпуса до сигнала и нажми «Пеленг».',
+        'Zurück auf die Straße. Stell ' + local + ' ein, bleib am Gehäuse stehen und drück beim Signal „Peilen“.',
+        'Back on the street, tune to ' + band + '. Stand by the casing until the signal locks and press Bearing.'
+      )
+    )
   }
   if (id === 'callbox') return atPhone(g, key)
   if (id === 'relay') return atCabinet(g, key)

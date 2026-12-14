@@ -100,7 +100,7 @@ export function studioVoice(g: Tide) {
         'Vera lebt. Aus Gewohnheit wähle ich immer noch ihre Nummer.',
         'Vera’s alive. I still dial her number out of habit.'
       )
-    : p.radio.bus
+    : p.radio.bus || p.radio.relay
     ? t(
         'Повторять чужие слова умеет и автомат. Я хочу дать людям слово.',
         'Sätze nachsprechen kann auch ein Automat. Ich will die Leute selbst hören.',

@@ -213,6 +213,15 @@ for (let mask = 0; mask < 8; mask++) {
     assert.equal(r.pattern.length, round * 2 + 3)
     const answer = [...r.pattern].reverse()
     assert.notEqual(answer.join(''), r.pattern)
+    // No answer oracle while entering the first complete phrase.
+    for (const [i, c] of answer.entries()) {
+      choose('buoy', (i === 0 ? c !== '.' : c === '.') ? 'knock' : 'ring')
+      assert.equal(r.mistake, i === answer.length - 1)
+      assert.equal(r.assist, i === answer.length - 1)
+      check()
+    }
+    assert.equal(r.taps, '')
+    choose('buoy', 'again')
     for (const [i, c] of answer.entries()) {
       const before = r.taps
       choose('buoy', c === '.' ? 'ring' : 'knock')

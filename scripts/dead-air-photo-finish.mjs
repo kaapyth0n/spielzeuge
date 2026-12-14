@@ -12,7 +12,22 @@ const { races } = await load('races')
 const { ahead, Stripe, limit, lastChance, rollout } = await load('race-flag')
 const { Midnight, cupSlot, lockOn } = await load('race-cup')
 const { fresh, Tide } = await load('tide')
-const { stamp } = await load('race-lap')
+const { stamp, photoStamp } = await load('race-lap')
+const { finishGap } = await load('race-photo')
+{
+  const a = 2614.383141894559,
+    b = 2614.397256253437
+  const r = { cars: [{ arrived: a }, { arrived: b }, { arrived: 2670 }] }
+  assert.equal(stamp(a), stamp(b))
+  assert.equal(photoStamp(r, a), '0:43.573052')
+  assert.equal(photoStamp(r, b), '0:43.573288')
+  assert.equal(photoStamp(r, 2670), '0:44.500')
+  assert.equal(finishGap(b, a), '+0.000235')
+  assert.equal(finishGap(a, b), '−0.000235')
+  assert.equal(finishGap(a, a), '±0.000')
+  assert.equal(photoStamp({ cars: [{ arrived: a }, { arrived: a }] }, a), stamp(a))
+  assert.equal(photoStamp({ cars: [{ arrived: 3600.000046 }] }, 3599.999995), '1:00.000000')
+}
 await app.close()
 const play = (mode = 'drive', count = 3, seed = 421, league = false, pick = 0) =>
   races(mode, { count, level: 0, power: 0, seed, hero: 0, league, pick, fx() {} })
@@ -194,7 +209,7 @@ for (const mode of ['drive', 'side', 'top']) {
     for (const p of crew)
       if (p.arrived !== undefined) {
         assert.equal(p.place, cars.filter((q) => q.arrived < p.arrived).length + 1)
-        assert(g.result.highlights[p.id].ru.includes(stamp(p.arrived)))
+        assert(g.result.highlights[p.id].ru.includes(photoStamp(g.race, p.arrived)))
       }
   }
 }

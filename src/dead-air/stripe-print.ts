@@ -1,6 +1,6 @@
 import { atStripe } from './race-flag'
 import { nameOf, paint } from './race-photo'
-import { stamp } from './race-lap'
+import { photoStamp } from './race-lap'
 import { carAngle } from './race-tyres'
 import type { Driver, Race } from './races'
 import { lang, t } from './ui'
@@ -44,7 +44,11 @@ const luma = (s: number) => Math.round((s * 1000) / 60)
 function delta(n: number) {
   return (
     (n === 0 ? '±' : n > 0 ? '+' : '−') +
-    (n !== 0 && !luma(Math.abs(n)) ? '<1' : luma(Math.abs(n))) +
+    (n !== 0 && Math.abs(n) < 0.06
+      ? (Math.abs(n) * 1000) / 60 < 0.0005
+        ? '<0.001'
+        : ((Math.abs(n) * 1000) / 60).toFixed(3)
+      : luma(Math.abs(n))) +
     t(' мс', ' ms', ' ms')
   )
 }
@@ -143,7 +147,7 @@ export function lineCard(race: Race, seat: number) {
       line(0, Y * 2 - 110, X * 2, 110, '#090d21')
       const title = t('НА ЛИНИИ', 'ZIELLINIE', 'ON THE LINE')
       text(title + '   /   ' + nameOf(a, lang), 42, 58, 51, 840, pearl)
-      text(stamp(point), X * 2 - 42, 58, 53, 602, ice, true)
+      text(photoStamp(race, point), X * 2 - 42, 58, 53, 602, ice, true)
       text(note, 42, Y * 2 - 54, 39, 830, pearl)
       text(b ? diff + '   /   ' + nameOf(b, lang) : '89.9  FM', X * 2 - 42, Y * 2 - 54, 45, 710, gold, true)
       canvas.dataset.render = rendered ? '3d' : '2d'

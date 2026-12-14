@@ -1,13 +1,15 @@
 import type { Fx, Lang, Result } from './engine'
 import type { Driver, Race } from './races'
-import { stamp } from './race-lap'
+import { photoStamp } from './race-lap'
 
 export const lastChance = 240,
   rollout = 132,
   limit = 90 * 60
-const caption = (p: Driver, l: Lang) => {
+const caption = (r: Race, p: Driver, l: Lang) => {
   const lead = '#' + p.place + ' · '
-  return p.arrived !== undefined ? lead + stamp(p.arrived) : { ru: 'Нет финиша', de: 'Nicht im Ziel', en: 'DNF' }[l]
+  return p.arrived !== undefined
+    ? lead + photoStamp(r, p.arrived)
+    : { ru: 'Нет финиша', de: 'Nicht im Ziel', en: 'DNF' }[l]
 }
 
 // One clock per transponder on the axle. Interpolate in the crossing tick, after contact,
@@ -202,7 +204,7 @@ export class Stripe {
     return {
       won: this.crew.some((p) => p.arrived !== undefined && p.place <= 3),
       scores: this.marks,
-      highlights: this.crew.map((p) => ({ ru: caption(p, 'ru'), de: caption(p, 'de'), en: caption(p, 'en') })),
+      highlights: this.crew.map((p) => ({ ru: caption(r, p, 'ru'), de: caption(r, p, 'de'), en: caption(r, p, 'en') })),
     }
   }
 }

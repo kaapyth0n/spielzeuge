@@ -131,6 +131,9 @@ export function portWindow(root: T.Group, id: RoomId, clocks: Clocks) {
       vec3 sky=mix(dusk,port*1.24,night);
       sky=mix(sky,vec3(.32,.44,.7)+port*.69,day*.72);
       vec2 middle=uv+ray.xy/max(.025,-ray.z)*2.77+drops.xy*.49;
+      // A low-angle insert is just above the sill. Recede the traffic
+      // lane beneath the frame before the road would fill the whole pane.
+      ${id === 7 ? 'middle.y+=3.04*smoothstep(3.42,4.7,-cameraPosition.z);' : ''}
       if(middle.y<1.6){
         sky=mix(sky,vec3(.043,.047,.088),1.-smoothstep(.03,.16,middle.y));
         sky=traffic(sky,middle,lane,1.,vec3(.037,.045,.089));

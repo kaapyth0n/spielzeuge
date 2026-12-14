@@ -65,7 +65,7 @@ import { Feed } from './race-feed'
 import { Cassette } from './race-vhs'
 import { FilmRoom } from './ring-player'
 import { LastFrame } from './last-frame'
-import { club, stamp } from './race-lap'
+import { club, stamp, photoStamp } from './race-lap'
 import { shoot } from './shoot'
 import { quest, inspect, clue } from './quest'
 import { Wire } from './wire'
@@ -815,9 +815,9 @@ function report() {
       : ''
   const personal = race.mode === 'drive' && feed.lap.active
   return `<div class="stopwatch">
-    <strong>${count() > 1 ? 'P' + (driver.id + 1) + ' · ' : ''}${grade}　${result}　${stamp(
-    driver.arrived ?? race.deadline ?? race.t
-  )}</strong>
+    <strong>${count() > 1 ? 'P' + (driver.id + 1) + ' · ' : ''}${grade}　${result}　${
+    driver.arrived === undefined ? stamp(race.deadline ?? race.t) : photoStamp(race, driver.arrived)
+  }</strong>
     ${
       count() > 1
         ? `<span>${

@@ -312,6 +312,7 @@ export function eventFor(game: Tide): Call | undefined {
     p.escort < 0 &&
     p.job < 0 &&
     !p.radio.bus &&
+    !p.radio.relay &&
     !p.ride
   )
     return callFrom(game, 30)

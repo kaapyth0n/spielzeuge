@@ -1,7 +1,7 @@
 import type { Lang } from './engine'
 import type { Driver, Race } from './races'
 import { flagAge, ahead } from './race-flag'
-import { stamp } from './race-lap'
+import { photoStamp } from './race-lap'
 import { roster } from './race-sport'
 
 const paper = '#fff2dd',
@@ -50,9 +50,11 @@ export function paint(p: Driver) {
     : ['#56fffa', '#ff57a5', '#ffcf43', '#9d80ff', '#ff6b3f', '#b6ff59'][p.id]
 }
 export const nameOf = (p: Driver, l: Lang) => (p.rival ? roster[p.rival.index].name[l] : 'P' + (p.id + 1))
-export function finishGap(a: number, b: number) {
+export function finishGap(a: number, b: number, fine = false) {
   const delta = Math.abs(a - b) / 60
-  return delta === 0 ? '±0.000' : (a > b ? '+' : '−') + (delta < 0.001 ? '<0.001' : delta.toFixed(3))
+  return delta === 0
+    ? '±0.000'
+    : (a > b ? '+' : '−') + (delta < 0.0000005 ? '<0.000001' : delta.toFixed(fine || delta < 0.001 ? 6 : 3))
 }
 export function scoreboard(c: C, r: Race, p: Driver, l: Lang, w: number, h: number) {
   const a = flagAge(r, p)
@@ -97,7 +99,15 @@ export function scoreboard(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
     for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) rect(c, bw - 14 + j * 6, 2 + i * 6, 6, 6, paper)
   ink(c, a < 0 ? '×' : '#' + p.place, 13, 22, tone, 29, 52, false, true)
   ink(c, 'P' + bx + '　' + title, 71, 13, paper, 14, bw - 93, false, true)
-  ink(c, a < 0 ? Math.ceil(r.finish - p.s) + (l === 'ru' ? ' м' : ' m') : stamp(p.arrived!), 71, 33, tone, 17, bw - 90)
+  ink(
+    c,
+    a < 0 ? Math.ceil(r.finish - p.s) + (l === 'ru' ? ' м' : ' m') : photoStamp(r, p.arrived!),
+    71,
+    33,
+    tone,
+    17,
+    bw - 90
+  )
   if (t > 28 && q && dt) {
     const label = nameOf(q, l)
     rect(c, 0, 48, bw, 20, night)

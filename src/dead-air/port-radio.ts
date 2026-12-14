@@ -349,10 +349,17 @@ export function atSite(g: Tide, id: number) {
     g
   )}<div data-voice>${words}</div>${choices}${btn('closeport', closeLabel())}</article>`
 }
-function spoken(g: Tide, id: number, title: string, words: string, choices: string) {
+function spoken(g: Tide, id: number, title: string, words: string, choices: string, line07 = false) {
   const named = id >= 0 && id < contacts.length
   const who = named ? contacts[id][0][lang] : title
-  const where = named && title !== who ? title : g.p.room ? sites[g.p.room].name[lang] : '89.9 FM'
+  const where =
+    named && title !== who
+      ? title
+      : g.p.room
+      ? sites[g.p.room].name[lang]
+      : line07
+      ? t('Линия 07', 'Leitung 07', 'Line 07')
+      : '89.9 FM'
   return `<article class="port-talk" data-script="${id}">
   <div class="pr-script">
    <header>${named ? portrait(id) : ''}<div><small>${where}</small><h2>${who}</h2></div></header>
@@ -366,7 +373,7 @@ function spoken(g: Tide, id: number, title: string, words: string, choices: stri
 }
 export function lineCard(g: Tide, cue: Cue) {
   const extra = g.p.room === 7 && furniture(g)?.id === 'mixer' ? mixerEntry(g) : ''
-  return spoken(g, cue.person, cue.title[lang], cue.line[lang], controls(g, cue) + extra)
+  return spoken(g, cue.person, cue.title[lang], cue.line[lang], controls(g, cue) + extra, cue.person < 0 && !g.p.room)
 }
 export function briefing(g: Tide) {
   const { p } = g
@@ -379,7 +386,13 @@ export function briefing(g: Tide) {
           'Alle folgen dir. Suche das grüne Kreuz.',
           'Everyone’s following you. Look for a green cross.'
         )
-      : p.saved && !(p.entered & 1) && !p.radio.bus && p.ending < 0 && p.saved !== 7 && !(p.saved & (p.saved - 1))
+      : p.saved &&
+        !(p.entered & 1) &&
+        !p.radio.bus &&
+        !p.radio.relay &&
+        p.ending < 0 &&
+        p.saved !== 7 &&
+        !(p.saved & (p.saved - 1))
       ? p.landing
         ? t(
             'В перекличке одно имя звучит дважды. Во второй раз его произносит женщина. В студии Ника сохранила её голос.',
@@ -391,7 +404,7 @@ export function briefing(g: Tide) {
             'Am Fensterplatz im Bus steht „Besetzt“. Darunter liegt ein nasser Fahrschein. Nika will dir im Studio einen Anruf vorspielen.',
             'A sign on the window seat says RESERVED. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.'
           )
-      : p.saved || p.entered & 1 || p.radio.bus
+      : p.saved || p.entered & 1 || p.radio.bus || p.radio.relay
       ? studioVoice(g)
       : t(
           'Укрытия выходят на связь по очереди. Из цеха отвечает Лада. Кого поведёшь к автобусу первым?',

@@ -110,10 +110,20 @@ async function run(lang, width, height, flat) {
   }
   try {
     await page.goto(radioPage)
+    // First call stays out of the way. The recording and route are in H.
+    await start()
+    const call = page.locator('#pr-air[data-cue="30' + lang + '"]:visible')
+    await call.waitFor()
+    const firstLine = await call.innerText()
+    assert.match(firstLine, /Лада|Lada/i)
+    assert.match(firstLine, /Ника|Nika/i)
+    await shot('first-call')
+    if (touch) await wheel('guide')
+    else await press('h')
+    await page.locator('[data-action="replayfm30"]').waitFor()
+    await action('trace')
+    assert.equal((await read()).target, 7)
     if (!touch) {
-      await start()
-      await action('trace')
-      assert.equal((await read()).target, 7)
       await pad(3)
       await page.waitForSelector('#pr-rec:visible')
       await pad(14)
@@ -172,8 +182,20 @@ async function run(lang, width, height, flat) {
     await action('closeport')
     await wheel('mount')
     await start({ x: -57, z: 19.5, bearing: Math.PI })
-    if (touch) await wheel('receiver')
-    else await press('t')
+    // The operator may have left FM on while inspecting the rooms.
+    if (!(await page.locator('#pr-rec').isVisible())) {
+      if (touch) await wheel('receiver')
+      else await press('t')
+    }
+    await wheel('airline1')
+    assert.equal((await read()).radio.focus, 1)
+    await wheel('airline0')
+    assert.equal((await read()).radio.focus, 0)
+    await encounter()
+    await pick('lift')
+    await shot('handset')
+    await pick('arm')
+    await action('closeport')
     for (let i = 0; i < 7; i++) await press('z')
     await page.waitForSelector('[data-port=measure].armed')
     await shot('wave')
@@ -200,15 +222,31 @@ async function run(lang, width, height, flat) {
     await start({ x: 56, z: 9.98, bearing: 0 })
     await dial(888)
     await dial(910)
+    await shot('bands')
     await encounter()
     await pick('cut')
     for (let round = 0; round < 2; round++) {
-      const { pattern } = (await read()).radio
-      assert.equal(pattern.length, round ? 5 : 3)
-      const signals = pattern.split('').reverse()
+      // Solve entirely from the displayed, voiced words and symbols. The
+      // stored answer and Web Audio are deliberately not consulted.
+      const display = () => page.locator('#pr-dialog [data-voice]').first().innerText()
+      const prompt = await display()
+      const notes = prompt.match(/[●━]/g) ?? []
+      assert.equal(notes.length, round ? 5 : 3, prompt)
+      const tokens = prompt.match(/стук|звон|Klopf|Kling|tap|ring/g) ?? []
+      assert.equal(tokens.length, notes.length, prompt)
+      assert.deepEqual(
+        tokens.map((x) => (['стук', 'Klopf', 'tap'].includes(x) ? '●' : '━')),
+        notes
+      )
+      const signals = notes.map((v) => (v === '●' ? '.' : '-')).reverse()
       if (round === 0) {
         await pick(signals[0] === '.' ? 'ring' : 'knock')
+        assert.equal((await read()).radio.mistake, false)
+        for (const v of signals.slice(1)) await pick(v === '.' ? 'knock' : 'ring')
         assert.equal((await read()).radio.mistake, true)
+        assert.equal((await read()).radio.assist, true)
+        assert.match(await display(), /Подсказка включена|Hilfe aktiv|Help is on/)
+        await shot('help')
         await pick('again')
       }
       await shot('hydrophone' + round)

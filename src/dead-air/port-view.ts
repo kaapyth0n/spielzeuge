@@ -1,3 +1,4 @@
+import { homecoming } from './port-homelight'
 import { pressure } from './undertow-view'
 import { leadResponse, needle } from './port-aftershock'
 import { tape as profile } from './profile'
@@ -139,6 +140,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const rooms = interiors(camera, stage, reduced)
   const sky = horizon(scene, renderer, camera)
   const leading = rangeLights(scene, reduced)
+  const kitchen = homecoming(scene, reduced)
   const lower = new T.Scene()
   lower.background = new T.Color(0x10213e)
   lower.fog = new T.FogExp2(0x183557, 0.027)
@@ -259,6 +261,7 @@ export function createView(canvas: HTMLCanvasElement) {
       witness.tunnel(game, lower)
     } else {
       leading(p)
+      kitchen(p)
       people.update(game, residents)
       witness.update(game)
       traffic.update(game)
@@ -477,21 +480,35 @@ export function createView(canvas: HTMLCanvasElement) {
     }
     const device = take?.object ? fieldObjects.find((q) => q.id === take.object) : undefined
     if (device && take) {
-      const large = device.id === 'relay'
-      const d =
-        (large ? 2.74 : 2.24) * (camera.aspect < 1 ? 1.24 : 1) - (reduced ? 0 : Math.min(take.elapsed * 0.049, 0.14))
-      const yaw = device.yaw + (large ? 0.063 : 0.21)
-      camera.position.set(device.x + Math.sin(yaw) * d, large ? 1.49 : 1.55, device.z + Math.cos(yaw) * d)
-      camera.lookAt(device.x, (large ? 0.75 : device.id === 'buoy' ? 0.44 : 0.97) - take.bottom * 0.26, device.z)
-      camera.fov = camera.aspect < 1 ? 64 : 57
-      camera.updateProjectionMatrix()
+      // Shift the lens rather than pointing it at the ground. Keep the
+      // physical switches and the reply lamps together above the sheet.
+      const id = fieldObjects.indexOf(device)
+      const inset = clamp(take.bottom + 0.018, 0.2, 0.56)
+      const face = [0.284, 0.5, 0.389, 0.2][id],
+        focus = [1.212, 1.173, 1.023, 1.193][id]
+      const span = Math.max([2.25, 2.01, 1.95, 2.1][id] / (1 - inset), [1.36, 2.49, 1.76, 1.18][id] / camera.aspect)
+      const yaw = device.yaw + (id === 1 ? 0.101 : 0.194)
+      const d = (id === 1 ? 2.45 : 2.27) - (reduced ? 0 : Math.min(take.elapsed * 0.048, 0.105))
+      const x = device.x + Math.sin(device.yaw) * face,
+        z = device.z + Math.cos(device.yaw) * face
+      camera.position.set(x + Math.sin(yaw) * d, focus + 0.25, z + Math.cos(yaw) * d)
+      camera.lookAt(x, focus, z)
+      camera.fov = (Math.atan(span / (2 * d)) * 360) / Math.PI
+      camera.setViewOffset(width, height, 0, height * inset * 0.5, width, height)
       hero.root.visible = false
     }
     if (profile.clue === 5) ginger ??= gingerStage(scene, reduced)
     ginger?.show(game, camera, hero.root, dt)
     landing = game.leap.air ? undefined : hero.root.userData.step
     weather(game, dark, low, reduced || p.below, game.loft.active ? undefined : landing, take?.elapsed)
-    if (!p.below) sky.reflect(game, dark, low)
+    if (!p.below) {
+      // Reflected UVs are flipped in the wet road. Mirror a shifted
+      // inspection lens across its centre line as well.
+      const offset = device && camera.view?.enabled ? camera.view.offsetY : 0
+      if (offset) camera.setViewOffset(width, height, 0, -offset, width, height)
+      sky.reflect(game, dark, low)
+      if (offset) camera.setViewOffset(width, height, 0, offset, width, height)
+    }
     film.expose(set, camera, p.below ? 1 : dark, reduced || focusPlane ? 0 : game.scan, low, 1, 0, focusPlane)
   }
   return {

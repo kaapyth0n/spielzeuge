@@ -1,3 +1,4 @@
+import { impulse } from './line-foley'
 import { rng } from './engine'
 import { reception } from './port-probe-scan'
 import { bus, tone } from './synth'
@@ -5,29 +6,18 @@ import type { Tide } from './tide'
 import { sound } from './ui'
 
 function tap(out: AudioNode, t: number, pan: number, amount: number, hollow = false) {
-  const pitch = hollow ? 232 : 477
-  tone(out, t, pitch * 1.48, 0.082, amount, { to: pitch, glide: 0.014, attack: 0.001, pan })
-  tone(out, t, pitch * 0.68, 0.166, amount * 0.65, {
-    to: pitch * 0.44,
-    glide: 0.036,
-    pan,
-    attack: 0.002,
-    wave: 'triangle',
-  })
-  tone(out, t, pitch * 2.7, 0.044, amount * 0.42, { pan, attack: 0.001 })
+  impulse(out, hollow ? 'hull' : 'oak', t, pan, amount * 1.52)
+  impulse(out, hollow ? 'handset' : 'switch', t + 0.013, pan * 0.89, amount * 0.29, 0.83)
 }
 function bell(out: AudioNode, t: number, pan: number, amount: number) {
-  for (const [pitch, k] of [
-    [818, 1],
-    [1219, 0.48],
-    [2153, 0.21],
-  ])
-    tone(out, t, pitch, 0.57, amount * k, { attack: 0.001, pan })
+  impulse(out, 'ceramic', t, pan, amount * 1.38)
+  impulse(out, 'chip', t + 0.014, pan, amount * 0.38, 0.87)
 }
 function contact(out: AudioNode, t: number, pan = 0) {
-  tone(out, t, 491, 0.035, 0.092, { to: 139, attack: 0.001, pan, wave: 'triangle' })
-  tone(out, t + 0.027, 213, 0.073, 0.132, { to: 78, attack: 0.002, glide: 0.022, pan })
+  impulse(out, 'switch', t, pan, 0.115, 1.08)
+  impulse(out, 'handset', t + 0.028, pan, 0.149, 0.86)
 }
+
 const scraps = new WeakMap<BaseAudioContext, AudioBuffer>()
 function friction(out: AudioNode, t: number, rate: number) {
   const ctx = out.context
@@ -76,6 +66,39 @@ export function actionSound(g: Tide, id: string, key = '') {
         if (symbol === '.') tap(out, at, 0.32, 0.176, true)
         else bell(out, at, 0.32, 0.113)
       })
+    if (id === 'nika') {
+      if (key === 'brew') {
+        const close = !!g.p.berth
+        for (let i = 0; i < 3; i++) impulse(out, 'oak', t + 0.05 + i * 0.285, -0.39, 0.215, 1 + i * 0.019)
+        const delay = close ? 0.91 : 1.28
+        for (let i = 0; i < 3; i++)
+          impulse(
+            out,
+            close ? 'chip' : 'hull',
+            t + delay + [0, 0.234, 0.504][i],
+            0.44,
+            close ? 0.117 : 0.177,
+            1 - i * 0.012
+          )
+        impulse(out, 'ceramic', t + delay + 0.887, 0.25, 0.115, 1.06)
+        return
+      }
+      if (key === 'vase' || key === 'tea') {
+        impulse(out, 'ceramic', t, -0.49, 0.136)
+        if (r.vera)
+          for (const [i, dt] of [0.5, 0.89, 1.29].entries()) {
+            impulse(out, 'chip', t + dt, 0.35, 0.129, 1 - i * 0.012)
+            impulse(out, 'ceramic', t + dt + 0.009, 0.44, 0.066, 0.991)
+          }
+        return
+      }
+      if (key === 'knocks' || key === 'game' || (!key && !r.vera && !r.bus && !r.relay && !(r.clues & 8192))) {
+        for (let i = 0; i < 3; i++) tap(out, t + 0.062 + i * 0.317, -0.27, 0.122)
+        return
+      }
+      if (key) impulse(out, 'oak', t, 0.08, 0.105)
+      return
+    }
     if (id === 'buoy' && r.pattern && (key === 'cut' || key === 'again' || !key)) {
       playback(0.09)
       return
@@ -94,10 +117,13 @@ export function actionSound(g: Tide, id: string, key = '') {
     }
     if (id === 'relay' || id === 'power') {
       contact(out, t, key === 'left' ? -0.65 : key === 'right' ? 0.65 : 0)
-      if (id === 'relay' && !r.patch) {
-        for (const offset of [0, 0.176])
-          tone(out, t + offset, 376, 0.18, 0.084, { wave: 'triangle', to: 216, hold: 0.06 })
-      } else if (key) tone(out, t + 0.048, 147, 0.32, 0.056, { to: 222, glide: 0.056, wave: 'triangle' })
+      if (key === 'fuse') {
+        impulse(out, 'handset', t + 0.035, 0.17, 0.138, 0.76)
+        impulse(out, 'switch', t + 0.076, 0.17, 0.072, 1.7)
+      } else if (id === 'relay' && !r.patch && key) {
+        impulse(out, 'wire', t + 0.01, 0.12, 0.166, 0.75)
+        impulse(out, 'switch', t + 0.165, 0.12, 0.117, 0.59)
+      } else if (key) impulse(out, 'wire', t + 0.014, 0.16, 0.098, 1.21)
       return
     }
     if (id === 'letter' || id === 'picture' || id === 'ticket') {
@@ -126,7 +152,12 @@ export function actionSound(g: Tide, id: string, key = '') {
     }
     if (id === 'callbox' || id === 'horn') {
       contact(out, t, 0.22)
-      if (!key) tone(out, t + 0.053, 411, 0.192, 0.056, { hold: 0.12 })
+      if (key === 'lift' || key === 'arm' || !key) {
+        impulse(out, 'handset', t + 0.048, -0.26, 0.163, 0.74)
+        impulse(out, 'cone', t + 0.103, -0.24, 0.103, 0.89)
+        if (key === 'lift')
+          for (let i = 0; i < 3; i++) impulse(out, 'cone', t + 0.27 + 0.37 * i, -0.21, 0.097, 1 + i * 0.04)
+      }
       if (id === 'horn' && key === 'mute') tone(out, t + 0.013, 558, 0.193, 0.058, { to: 61, glide: 0.153 })
       return
     }
@@ -135,7 +166,7 @@ export function actionSound(g: Tide, id: string, key = '') {
       else bell(out, t, 0.11, 0.058)
       return
     }
-    if (key === 'knocks' || key === 'game') for (let i = 0; i < 3; i++) tap(out, t + i * 0.32, -0.24, 0.088)
+    if (key) impulse(out, 'handset', t, 0.04, 0.109)
   } catch {
     // An interrupted Web Audio context never blocks an interaction.
   }

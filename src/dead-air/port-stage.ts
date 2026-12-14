@@ -1,3 +1,5 @@
+import { cupPortrait, studioPair } from './room-sisters'
+import { teaService } from './room-porcelain'
 import { delivery } from './delivery'
 import * as T from 'three'
 import { clamp, dist, mix, pt, type Point } from './port'
@@ -13,6 +15,7 @@ import type { Tide } from './tide'
 // The simulation pauses during a conversation. A separate local clock keeps
 // the actors' breath, eye contact and the framing of a line moving.
 export type Take = {
+  porcelain?: 'sill' | 'sisters'
   street?: number
   human?: boolean
   reunion?: boolean
@@ -163,7 +166,8 @@ function insert(camera: T.PerspectiveCamera, item: string, bits: number, bottom:
 type Stage = ReturnType<typeof performances>
 export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: boolean) {
   const scene = new T.Scene(),
-    host = company(scene)
+    host = company(scene),
+    pair = studioPair(scene, camera, reduced)
   let art: ReturnType<typeof room> | undefined, current: RoomId | undefined
   let prior: RoomId | undefined,
     zoom = 2.61
@@ -210,9 +214,24 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     const person = roomSpots[id].host
     const time = p.clock + (take?.elapsed ?? 0)
     const props = p.props | (take?.preview ?? 0) | (id === 8 && g.gold ? goldCup : 0)
-    art.update(time, dark, p.power, p.keepsakes, props)
+    const service = id === 7 ? teaService(p) : 0
+    art.update(time, dark, p.power, p.keepsakes, props, service)
+    pair.hide()
     if (hero.root.parent !== scene) scene.add(hero.root)
     hero.root.visible = true
+    if (
+      take?.object === 'nika' &&
+      id === 7 &&
+      (take.porcelain === 'sill' || (service === 3 && take.porcelain === 'sisters'))
+    ) {
+      stage.resume()
+      hero.root.visible = false
+      if (take.porcelain === 'sill') {
+        npc.root.visible = false
+        cupPortrait(camera, take, service, reduced)
+      } else pair.show(npc, at, time, dt, take)
+      return scene
+    }
     if (take && take.object === person.id) {
       stage.exchange(npc, person, hero, at, take, p.clock, (a, b) => sight(id, a, b), true)
     } else {
@@ -254,12 +273,14 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
           : 1.1
       const angle = npc.root.rotation.y
       npc.root.rotation.y = angle + (1 - Math.exp(-5 * dt)) * Math.atan2(Math.sin(goal - angle), Math.cos(goal - angle))
-      npc.animate(dist(at, person) < 2.78 ? 'listen' : 'idle', time * 60 + 81, {
-        dt,
-        speed: 0,
-        look: dist(at, person) < 4.6 ? at : undefined,
-      })
+      if (service !== 3 || take || dist(at, person) < 3.12)
+        npc.animate(dist(at, person) < 2.78 ? 'listen' : 'idle', time * 60 + 81, {
+          dt,
+          speed: 0,
+          look: dist(at, person) < 4.6 ? at : undefined,
+        })
     }
+    if (service === 3 && !take) pair.show(npc, at, time, dt)
     return scene
   }
   function dispose() {
