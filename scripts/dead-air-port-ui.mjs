@@ -43,6 +43,10 @@ async function check(base, lang, width, height, flat, missing = false) {
         for (const prop of ['localStorage', 'AudioContext', 'speechSynthesis', 'webkitAudioContext'])
           Object.defineProperty(window, prop, { value: undefined })
       } else {
+        // Exercise native narration when the optional voice pack is unavailable.
+        const fetchFile = window.fetch
+        window.fetch = (url, ...args) =>
+          String(url).includes('/dead-air/voices/') ? Promise.reject(new Error('offline')) : fetchFile(url, ...args)
         window.voices = []
         Object.defineProperty(window, 'speechSynthesis', {
           value: Object.assign(new EventTarget(), {

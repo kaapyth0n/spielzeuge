@@ -10,6 +10,7 @@ export class Delivery {
   private text = ''
   private order = 0
   private status: 'pending' | 'live' | 'done' | 'off' = 'off'
+  private recording?: () => number
   private queued = 0
   private start = 0
   private mark = 0
@@ -18,11 +19,18 @@ export class Delivery {
   private cursor = 0
   private seen = 0
   cancel() {
+    this.recording = undefined
     this.order++
     this.status = 'off'
     this.text = ''
   }
+  // The actual sample clock advances even if a throttled display drops frames.
+  recorded(text: string, position: () => number) {
+    this.begin(text)('start', 0)
+    this.recording = position
+  }
   begin(text: string, sent = now()) {
+    this.recording = undefined
     const order = ++this.order
     this.text = text
     this.status = 'pending'
@@ -55,6 +63,10 @@ export class Delivery {
     const index = this.text.indexOf(text)
     if (index < 0) return fallback
     const shut = { speech: 0, voice: 0 }
+    if (this.recording) {
+      const fraction = Math.min(1, Math.max(0, this.recording()))
+      return { speech: fraction * duration, voice: fraction < 1 ? 1 : 0 }
+    }
     if (this.status === 'pending') return time - this.queued < 0.48 ? shut : fallback
     if (this.status === 'done' || this.at >= index + text.length) return { speech: duration, voice: 0 }
     // Off-screen narration can begin with the speaker's full name. Wait for

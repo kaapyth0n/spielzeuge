@@ -1,3 +1,4 @@
+import { script } from './first-light-lines'
 import {
   clearMouse,
   replayMouse,
@@ -15,6 +16,7 @@ import {
   remote,
   unlink,
 } from './ginger-link'
+import { portTouch } from './port-touch'
 import { pickRoof } from './loft-chart'
 import { gameButtons } from './controls'
 import { airMap, loftLink, loftStatus, postCard, postLog, skyPlan } from './loft-ui'
@@ -264,8 +266,8 @@ function air() {
   }
 }
 const pressed = new Set<string>()
-let stick = pt(0, 0),
-  padButtons = 0
+let thumbs: ReturnType<typeof portTouch> | undefined
+let padButtons = 0
 const game = new Tide(readPort(), tape, (n) => {
   notice = n
   expires = game.p.clock + 3.45
@@ -273,6 +275,25 @@ const game = new Tide(readPort(), tape, (n) => {
   say(n.message[lang])
 })
 const p = game.p
+// A replay is a memory. Never replace a live escort or a player's waypoint.
+export function firstArrival() {
+  return (
+    !p.visitedPort &&
+    !p.clock &&
+    !p.entered &&
+    !p.room &&
+    !p.inbox &&
+    !p.below &&
+    !p.ride &&
+    !p.saved &&
+    !p.known &&
+    !p.course &&
+    p.target === 0 &&
+    p.job < 0 &&
+    p.escort < 0 &&
+    p.out < 0
+  )
+}
 export const portStatus = () => ({
   district: p.room ? sites[p.room].name[lang] : p.below ? subwayLabel() : names[district(p)][lang],
   clock: p.clock,
@@ -319,6 +340,7 @@ export function quitPort() {
   enabled = false
   take = undefined
   resetInput()
+  thumbs = undefined
   streetAudio(undefined)
 }
 export const meetStatus = () => ({ walk: p.memories, answers: p.answers, vera: p.berth, available: available(game) })
@@ -388,14 +410,9 @@ export function fieldWin() {
   }
 }
 export function resetInput(preserveVelocity = !!camera, keepKeys = false) {
-  if (keepKeys) {
-    pressed.delete('outer')
-    pressed.delete('sprint')
-  } else pressed.clear()
+  if (!keepKeys) pressed.clear()
   resetAction(keepKeys)
-  stick = pt(0, 0)
-  const knob = $('#pr-stick i')
-  if (knob) knob.style.transform = ''
+  thumbs?.reset()
   if (!preserveVelocity && (!game.loft.active || game.loft.roof >= 0)) game.vx = game.vz = 0
 }
 function button(act: string, key: string, label: string, attrs = '') {
@@ -466,10 +483,11 @@ function message() {
   if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
   if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
   if (p.room) return sites[p.room].name[lang]
-  return p.clock < 1.3 && !p.inbox ? t('Аврора. Приём.', 'Aurora, bitte kommen.', 'Aurora, come in.') : mapTitle(game)
+  return p.clock < 1.3 && !p.inbox ? script.check[lang] : mapTitle(game)
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
+  p.visitedPort = true
   primePassage(sound.output)
   riderLine = ''
   padButtons = 0
@@ -483,7 +501,12 @@ export function mountPort(onExit: typeof leave) {
   resetInput(!!camera, !!camera)
   const root = $('#port')
   attachMoves(root)
-  root.addEventListener('pointerdown', drag)
+  thumbs = portTouch(
+    root,
+    game,
+    () => enabled && ready && !scene && !game.battle.outcome,
+    () => !remote
+  )
   const frequency = $<HTMLInputElement>('#pr-frequency')
   frequency.oninput = () => {
     if (scene || p.room || p.below || game.loft.active) return
@@ -561,53 +584,6 @@ export function mountPort(onExit: typeof leave) {
   }
   return message()
 }
-function drag(e: PointerEvent) {
-  if (scene) return
-  const target = (e.target as HTMLElement).closest<HTMLElement>('[data-port],#pr-glass,#pr-stick')
-  if (!target) return
-  const action = target.dataset.port
-  if (action && action !== 'sprint') return
-  if (action === 'sprint') pressed.add('sprint')
-  const joy = target.id === 'pr-stick'
-  let x = e.clientX,
-    y = e.clientY
-  const bounds = target.getBoundingClientRect()
-  target.setPointerCapture(e.pointerId)
-  const move = (ev: PointerEvent) => {
-    if (ev.pointerId !== e.pointerId || scene) return
-    if (joy) {
-      const r = bounds.width / 2
-      const dx = ev.clientX - bounds.left - r,
-        dz = ev.clientY - bounds.top - r
-      const factor = Math.max(r * 0.58, Math.hypot(dx, dz))
-      stick = pt(dx / factor, dz / factor)
-      if (Math.hypot(dx, dz) > r * 1.14) pressed.add('outer')
-      else pressed.delete('outer')
-      $('#pr-stick i').style.transform = 'translate(' + stick.x * r * 0.57 + 'px,' + stick.z * r * 0.57 + 'px)'
-    } else if (!action && !game.battle.outcome) {
-      game.cameraFree = 0.9
-      if (p.room) p.ra -= (ev.clientX - x) * 0.006
-      else p.bearing -= (ev.clientX - x) * 0.006
-      pitch = clamp(pitch - (ev.clientY - y) * 0.003, -0.2, 0.69)
-      x = ev.clientX
-      y = ev.clientY
-    }
-  }
-  function end(ev: PointerEvent) {
-    if (ev.pointerId !== e.pointerId) return
-    target!.removeEventListener('pointermove', move)
-    target!.removeEventListener('lostpointercapture', end)
-    if (joy) {
-      pressed.delete('outer')
-      stick = pt(0, 0)
-      if ($('#pr-stick i')) $('#pr-stick i').style.transform = ''
-    }
-    if (action === 'sprint') pressed.delete('sprint')
-  }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', end)
-  move(e)
-}
 function expressLinks() {
   const here = stations.find((i) => dist(sites[i], p) < 4)
   const link =
@@ -675,7 +651,7 @@ function playRider(phrase?: string) {
 }
 function modal(next: Page, speak = true, after = 0) {
   gossip.reset()
-  if (next !== 'broadcast') cancelLine()
+  if (next !== 'broadcast' && (speak || next !== scene)) cancelLine()
   endCabSound()
   riderLine = ''
   if (scene === 'rider' && next !== 'rider') stopSign()
@@ -1445,6 +1421,9 @@ function key(e: KeyboardEvent) {
 }
 window.addEventListener('keydown', key)
 window.addEventListener('keyup', key)
+matchMedia('(orientation: portrait)').addEventListener?.('change', () => {
+  if (enabled) resetInput()
+})
 window.addEventListener('blur', () => {
   if (enabled) {
     resetInput()
@@ -1528,7 +1507,7 @@ function pad() {
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
   const controller = pad()
-  if (!enabled) return
+  if (!enabled || !thumbs) return
   if (scene) {
     if (scene === 'cabride') {
       taxiTime += Math.min(0.1, elapsed / 1000)
@@ -1563,11 +1542,12 @@ export function runPort(elapsed: number) {
     return
   }
   const held = (...keys: string[]) => keys.some((k) => pressed.has(k))
+  const { stick } = thumbs
   const input = {
     ...strikeInput(controller.skills),
     x: Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')) + stick.x + controller.x,
     z: Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')) + stick.z + controller.z,
-    sprint: held('ShiftLeft', 'ShiftRight', 'sprint') || controller.sprint || (!p.ride && held('outer')),
+    sprint: held('ShiftLeft', 'ShiftRight') || thumbs.sprint || controller.sprint || (!p.ride && stick.outer),
   }
   if (remote) {
     if (catTick(elapsed, input)) {
@@ -1578,8 +1558,9 @@ export function runPort(elapsed: number) {
     return
   }
   if (!game.battle.outcome) {
-    if (held('KeyR', 'KeyQ') || controller.turn) game.cameraFree = 0.9
-    pitch = clamp(pitch + controller.look * elapsed * 0.00108, -0.2, 0.69)
+    const turning = held('KeyR', 'KeyQ') || !!controller.turn || !!controller.look
+    if (turning) game.cameraFree = 0.9
+    pitch = thumbs.step(elapsed / 1000, pitch + controller.look * elapsed * 0.00108, turning)
     const angle = (Number(held('KeyR')) - Number(held('KeyQ')) + controller.turn) * elapsed * 0.00224
     autoLook(game, elapsed / 1000)
     if (p.room) p.ra += angle
@@ -1708,7 +1689,7 @@ function refresh() {
   $('#pr-life').style.width = p.integrity + '%'
   $('#pr-gas').style.width = game.stamina + '%'
   $('#pr-gas').classList.toggle('tea', game.tea > 0 && !p.ride)
-  $('#pr-stick').classList.toggle('pr-fast', !p.ride && pressed.has('outer'))
+  $('#pr-stick').classList.toggle('pr-fast', !p.ride && !!thumbs?.stick.outer)
   const goal = $('#pr-hint')
   goal.style.color = tone(game.destination)
   $('.pr-goal').style.setProperty('--goal', tone(game.destination))
@@ -1720,8 +1701,12 @@ function refresh() {
   const touch = matchMedia('(pointer:coarse)').matches
   let tip = go() + (touch ? '' : ' · M')
   if (!p.saved && p.clock < 20)
-    tip = matchMedia('(pointer:coarse)').matches
-      ? t('Слева ходьба · справа камера', 'Links laufen · rechts Kamera', 'Left to move · right to look')
+    tip = touch
+      ? t(
+          'Внизу слева стик · справа обзор',
+          'Unten links laufen · rechts umsehen',
+          'Lower left to move · right to look'
+        )
       : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
   if (p.job >= 0) tip = '◇ ' + (p.moves + 1) + ' / 3　' + p.seconds.toFixed(1) + ' s'
   else if (p.out >= 0)

@@ -42,7 +42,7 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   const w = c.canvas.width,
     h = c.canvas.height
   const city = style === 'city'
-  const scale = Math.min(w, h) / (style === 'hud' ? 17.8 : city ? 14.14 : 18.3)
+  const scale = Math.min(w, h) / (style === 'hud' ? 17.8 : city ? 14.14 : 18.3 * g.cameraDistance)
   c.fillStyle = '#0b1027'
   c.fillRect(0, 0, w, h)
   c.save()

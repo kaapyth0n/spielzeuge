@@ -1,3 +1,4 @@
+import { script } from './first-light-lines'
 import type { RadioSave } from './port-probe-state'
 import type { RadioTalk } from './port-probe-dialog'
 import type { Tide } from './tide'
@@ -77,11 +78,7 @@ function question(r: RadioSave): Text {
       'Schon wieder ein Anruf. Beim dritten Klopfen war Schluss. Drehen wir das Band um.',
       'Another call. Hung up on the third knock again. Let’s turn the tape over.'
     )
-  return line(
-    'Тише, сейчас будет. Слышишь? «Оставь мне место у окна». А потом три раза вот так.',
-    'Pst, jetzt kommt’s. Hörst du? „Halt mir den Fensterplatz frei.“ Und dann dreimal so.',
-    'Shh, here it comes. Hear that? “Save me the window seat.” Then three taps like this.'
-  )
+  return script.windowroom
 }
 
 export function studioQuestion(g: Tide, explain: Question): RadioTalk {

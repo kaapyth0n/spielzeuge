@@ -1,3 +1,4 @@
+import { FirstLight } from './first-light'
 import { PitLane, roadSwitch } from './pit-lane'
 import { seawall, beamCue, lightOn, connected, crossings } from './breakwater-copy'
 import { quickTip } from './ring-coach'
@@ -24,6 +25,12 @@ import {
   finalTimes,
 } from './race-meet'
 import { fitBike } from './world'
+const opening = new FirstLight((path) => {
+  if (path && firstArrival()) harbour().target = path === -1 ? 7 : 0
+  session = 'field'
+  go('world')
+  checkpoint()
+})
 const midnight = new Midnight()
 let inCup = false,
   fromGarage = false
@@ -33,6 +40,7 @@ import { listens } from './sleeve-locations'
 import { nights } from './sleeve-stories'
 const lounge = new NightBooth()
 import {
+  firstArrival,
   meetStatus,
   locateRecord,
   partner,
@@ -104,6 +112,7 @@ import { MenuPad } from './menu-pad'
 import { studioPanel } from './studio-player'
 
 type Screen =
+  | 'prologue'
   | 'pit'
   | 'cup'
   | 'carriage'
@@ -284,7 +293,7 @@ const count = () => (session === 'story' || session === 'field' ? 1 : online() ?
 const callingCrew = () =>
   selected !== 'surge' && grouped() && count() > 1 && (!online() || !!wire.room?.desk) && !game?.dojo
 const scene = () =>
-  ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end', 'carriage', 'crate'].includes(screen)
+  ['prologue', 'story', 'quest', 'date', 'dial', 'mods', 'people', 'end', 'carriage', 'crate'].includes(screen)
     ? 'night'
     : screen === 'play'
     ? 'battle'
@@ -999,6 +1008,7 @@ const views: Record<Screen, () => string> = {
   cup: () => cupView(midnight),
   crate: album,
   carriage: () => lounge.markup(),
+  prologue: () => opening.markup(),
   world: portMarkup,
   quest: () => quest(session === 'field'),
   home,
@@ -1071,6 +1081,7 @@ function render(reset = false) {
   }
   if (screen === 'arcade' || screen === 'room' || screen === 'result') show.print()
   if (screen === 'home') frequency.mount()
+  if (screen === 'prologue') opening.mount()
   const request = $<HTMLSelectElement>('#air-vote')
   if (request)
     request.onchange = () => {
@@ -1172,6 +1183,7 @@ function go(next: Screen, words = '') {
   if (next !== 'result') still.clear()
   if (next !== 'result' && next !== 'play') bout.unload()
   if (next !== 'result' && next !== 'play') film.unload()
+  if (screen === 'prologue' && next !== 'prologue') opening.dispose()
   if (screen === 'world' && next !== 'world') quitPort()
   if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
   if (next !== 'play') {
@@ -1182,6 +1194,7 @@ function go(next: Screen, words = '') {
   paused = false
   screen = next
   render(true)
+  if (screen === 'prologue') return
   say(words || (screen === 'world' ? portWords : '') || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
 }
 function launch(seed = Math.floor(Math.random() * 1e8)) {
@@ -1408,6 +1421,7 @@ function frame(now: number) {
   }
   if (screen === 'result' && online()) show.updateWrap()
   if (screen === 'home') frequency.frame(elapsed / 1000)
+  if (screen === 'prologue') opening.frame(elapsed / 1000)
   if (screen === 'pit') pit.frame(elapsed / 1000)
   if (bout.active) bout.showFrame(elapsed)
   else if (film.active) film.show(elapsed)
@@ -1538,6 +1552,7 @@ function back() {
     say(t('Результат', 'Ergebnis', 'Results'))
     return
   }
+  if (screen === 'prologue') return go('home', 'Dead Air')
   if (screen === 'pit') return go(pitFromField ? 'world' : 'arcade')
   if (screen === 'world') {
     portBack()
@@ -1655,6 +1670,11 @@ function action(el: HTMLElement) {
       return launch(midnight.seed)
     }
   }
+  if (screen === 'prologue' && opening.action(act)) return
+  if (screen === 'home' && act === 'prologue') {
+    opening.open(tape.hero, firstArrival())
+    return go('prologue')
+  }
   if (screen === 'home' && frequency.action(act, i, render)) return
   if (film.active && film.action(act)) return
   if (screen === 'result' && act === 'reviewbout') {
@@ -1712,17 +1732,19 @@ function action(el: HTMLElement) {
         hideStereo()
         showStereo()
       }
+      if (screen === 'prologue' && !stereo) return
       say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':
       mute()
       bar()
+      if (screen === 'prologue' && !stereo) return opening.resume()
       say(t('Звук включён', 'Ton an', 'Sound on'))
       break
     case 'full':
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
       else void document.documentElement.requestFullscreen().catch(() => {})
-      say(el.title)
+      if (screen !== 'prologue') say(el.title)
       break
     case 'radio':
       if (stereo) hideStereo()
@@ -2090,9 +2112,11 @@ function hideStereo() {
   $('#player').hidden = true
   clearKeys()
   if (screen === 'world') resetInput()
+  if (screen === 'prologue' && !document.hidden) opening.resume()
 }
 function showStereo() {
   if (screen === 'world') resetInput()
+  if (screen === 'prologue') opening.suspend()
   if (!online()) feed.quiet()
   clearKeys()
   film.suspend()
@@ -2181,6 +2205,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
   if (screen === 'carriage') lounge.key(e)
   if (screen === 'home') frequency.key(e)
+  if (screen === 'prologue') opening.key(e)
 })
 bindControls(() => !stereo && (inGame() || bout.live), publish)
 window.addEventListener('blur', () => {
@@ -2192,6 +2217,7 @@ document.addEventListener('visibilitychange', () => {
     single.stop()
     hideStereo()
     feed.quiet()
+    if (screen === 'prologue') opening.suspend()
     lounge.suspend()
     film.suspend()
     bout.suspend()
@@ -2202,12 +2228,14 @@ document.addEventListener('visibilitychange', () => {
   } else {
     bar()
     if (screen !== 'home') activate()
+    if (screen === 'prologue') opening.resume()
   }
 })
 window.addEventListener('pagehide', () => {
   single.stop()
   hideStereo()
   frequency.close()
+  if (screen === 'prologue') opening.suspend()
   lounge.dispose()
   feed.close()
   film.stop()

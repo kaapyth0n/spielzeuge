@@ -1,5 +1,6 @@
 import { LANG_LABEL, loadLang, nextLang, saveLang } from '../languages'
 import { delivery } from './delivery'
+import { playRecording, recordedLine, stopRecording, timeLeft, type Reading } from './voice-track'
 import { ToySpeech } from '../speech'
 import { Synth } from './synth'
 import { records } from './turntable'
@@ -54,36 +55,55 @@ let waiting: number | undefined
 // A fading source can release its own voice without cutting off a new call.
 export let speechRevision = 0
 export function cancelLine() {
+  speechRevision++
+  stopRecording()
+  sound.narration(false)
   delivery.cancel()
   clearTimeout(waiting)
   waiting = undefined
 }
 export function hush() {
-  speechRevision++
   cancelLine()
   try {
     sound.narration(false)
     voice?.silence()
   } catch {}
 }
-export function say(text: string, after = 0) {
-  speechRevision++
-  cancelLine()
-  if (after > 0 && text && !muted && !document.hidden && sound.speech && sound.output && sound.hasEffects) {
-    hush()
+export function say(text: string, after = 0, reading?: Reading) {
+  // The first incoming call can arrive before the previous station ID
+  // has finished, particularly in German. Let it play under the cue.
+  const tail = after > 0 ? timeLeft('check') : 0
+  if (after > 0 && text && !muted && !document.hidden && sound.speech && sound.output && (sound.hasEffects || tail)) {
+    if (!tail) hush()
+    else clearTimeout(waiting)
     const language = lang
     waiting = window.setTimeout(() => {
-      if (lang === language) say(text)
-    }, after * 1000)
+      if (lang === language) say(text, 0, reading)
+    }, Math.max(sound.hasEffects ? after : 0, tail + 0.085) * 1000)
     return
   }
-  if (text && sound.speech && !muted && !document.hidden)
+  cancelLine()
+  if (!text || !sound.speech || muted || document.hidden) return
+  const mark = speechRevision,
+    language = lang
+  const current = () => mark === speechRevision && language === lang && !muted && !document.hidden && !!sound.speech
+  const fallback = () => {
+    if (!current()) return
     try {
-      sound.narration(false)
-      voice?.speak(text, lang, sound.speech, (active) => sound.narration(active), delivery.begin(text))
+      voice?.speak(text, language, sound.speech, (active) => sound.narration(active), delivery.begin(text))
     } catch {
       delivery.cancel()
     }
+  }
+  const id = recordedLine(text, language)
+  if (id && sound.dialogueOutput) {
+    try {
+      voice?.silence()
+    } catch {
+      /* native speech is optional */
+    }
+    void playRecording(id, text, language, sound, reading, current, fallback)
+  } else fallback()
 }
 export function fx(s: Fx) {
   if (!muted && !document.hidden) sound.fx(s)

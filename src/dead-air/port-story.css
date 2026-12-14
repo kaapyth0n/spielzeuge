@@ -282,7 +282,7 @@
     margin-top: 4px;
     line-height: 1.23;
   }
-  #port.pr-listen #pr-stick {
+  #port.pr-listen #pr-stick:not(.pr-grip) {
     left: calc(min(36vw, 280px) + 15px);
     width: 73px;
   }
@@ -308,8 +308,8 @@
   #pr-rec {
     width: 205px;
   }
-  #port.pr-listen #pr-stick {
-    left: calc(100vw - 245px);
+  #port.pr-listen #pr-stick:not(.pr-grip) {
+    left: 221px; /* 8px gutter on each side of the 205px receiver */
     width: 62px;
   }
 }

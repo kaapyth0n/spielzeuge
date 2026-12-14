@@ -256,6 +256,16 @@ The everyday effects bank has 58 takes across twelve actions, including a differ
 
 **Late finish.** Production room 212560537 put P1 and P3 within one displayed millisecond. Both read 43.573. Interpolated crossing ticks 2614.383141894559 and 2614.397256253437 now display 43.573052 and 43.573288, with 0.235 ms difference computed from the original timestamps. The car behind had 19.8 mm left. Timing switches to six places for these near ties. Equal raw times still share a rank. The simulation rate is unchanged. The precision refers to the model’s interpolation, not the speed of a physical clock or network.
 
+## 25 · The last bus before the flood
+
+Players lost time trying to hit a fixed stick, fought automatic camera movement and arrived at East Pier without knowing who was calling. [Dynamic thumbstick](https://create.roblox.com/docs/reference/engine/enums/DevTouchMovementMode), [camera controls](https://create.roblox.com/docs/workspace/camera) and [onboarding](https://github.com/Roblox/creator-docs/blob/main/content/en-us/production/game-design/onboarding-techniques.md) informed this pass.
+
+The left thumb now starts anywhere in the lower left sixth. The steering finger cannot join the zoom gesture. Looking around holds off recentering while on foot, on a motorcycle and in combat. Sweeps through 33,120 camera positions caught the feet falling outside the frame in the metro and on the roofs. Phone tests also exposed a conflict between the FM receiver and the sprint control in short landscape layouts.
+
+The same handset links the last bus of 2086 and the floodwater of 2089. The player reserves a window seat, finds the frequency and picks the first walk. The prologue gives the player a reason to remember the voice and a way to recognise it later. The source of the third knock and the fate of the caller stay open.
+
+Browser checks isolate dialogue at the final Web Audio bus with music and effects at zero. They verify the welcome, incoming call, first visits to the Works, bus, studio door and window, interruption on a language change, silence on pause and mute, and the handoff back to the city. The physical speaker and thumb reach of a real handset still need a field check. Later scenes retain system voices.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

@@ -7,7 +7,7 @@ import { contacts } from './story'
 import { radioObjective } from './port-probe-scan'
 import { gaps } from './port-leap'
 import { packs } from './quay-types'
-import { meetStatus, partner, portStatus } from './world'
+import { meetStatus, partner, portStatus, firstArrival } from './world'
 import type { FrequencyStage } from './frequency-stage'
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -16,6 +16,7 @@ const preference = matchMedia('(prefers-reduced-motion: reduce)')
 const coarse = () => matchMedia('(pointer:coarse)').matches
 const choose = () => t('Выбрать героя', 'Figur wählen', 'Choose character')
 const station = () => t('Перехваты', 'Funksprüche', 'Intercepts')
+const prologue = () => t('Пролог', 'Prolog', 'Prologue')
 const port = () => t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')
 const last = () => t('Последний рейс', 'Letzte Fahrt', 'Last bus')
 const labels = () => [
@@ -62,7 +63,7 @@ function menu() {
  <img class="fq-logo" src="/dead-air/art/logo.svg" alt="DEAD AIR 89.9">
  <p class="fq-log">${display(log)}<span>${log.saved} / 42</span></p>
  <nav class="menu fq-list" aria-label="Dead Air">
- ${item('world', 'radio', port(), '1P', 0)}
+ ${firstArrival() ? item('prologue', 'radio', port(), prologue(), 0) : item('world', 'radio', port(), '1P', 0)}
  ${item('signals', 'cassette', station(), '05', 1)}
  ${item('arcade', 'pad', t('Аркада', 'Arcade', 'Arcade'), '1–3P', 2)}
  ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P', 3)}
@@ -198,7 +199,11 @@ function programme(i: number) {
  <div class="fq-tape">${btn('offAir', icon('back') + station())}<b>${two(i + 1)} / 05</b></div>
  <div class="fq-screen" aria-hidden="true">
  <img src="${path}.webp?cast=12" alt="">
- ${preference.matches ? '' : `<video muted playsinline loop autoplay preload="metadata" src="${path}.mp4?cast=12"></video>`}
+ ${
+   preference.matches
+     ? ''
+     : `<video muted playsinline loop autoplay preload="metadata" src="${path}.mp4?cast=12"></video>`
+ }
  <span>● 89.9</span></div>
  <div class="fq-tuning">${arrow(
    'freqLeft',
@@ -293,6 +298,14 @@ export class Frequency {
     if (caption) caption.textContent = legends()[row]
   }
   tools() {
+    if (this.index < 0) {
+      const first = firstArrival()
+      const name = first ? t('Сразу в порт', 'Direkt zum Hafen', 'Skip to port') : prologue()
+      $('#bar .utilities').insertAdjacentHTML(
+        'beforebegin',
+        btn(first ? 'world' : 'prologue', icon(first ? 'radio' : 'play') + name, 'fq-film', `title="${name}"`)
+      )
+    }
     if (this.unavailable) return
     const label = coverLabel(!!this.canvas)
     $('#footer .age').insertAdjacentHTML('beforebegin', btn('scenery', label, 'fq-mode', `title="${label}"`))

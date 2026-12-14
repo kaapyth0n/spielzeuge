@@ -4,6 +4,18 @@
 
 Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. Start in **Port Aurora** for the free-roaming, single-player story. Explore a coastal city and a flooded underground railway in third person. The earlier eight chapters, depot cat, three radio puzzles and six illustrated dates remain available in **Archive**. Arcade and Online are separate multiplayer modes.
 
+## The night of the flood
+
+The first trip to Port Aurora starts on the last bus of 2086. Save a seat for Vera. Listen for her voice three years later by sliding the receiver to **89.9 FM**, using left and right or pressing **Auto tune**. The second call contains two knocks and a late reply. These also appear in the captions. Answer as the character chosen on the title screen, then decide whether to trace the call with Nika or head for the eleven people at the Works. The walk begins at East Pier with that destination on the compass. Nothing expires while you decide.
+
+Use **Next**, **Replay line** or **Pause** during speech. Enter or Space selects the primary action, P pauses, 1 and 2 choose a destination. **Skip to port** on the title and **Skip** in the film go straight to the city. Returning players see **Prologue** on the title and can replay it without moving their character or changing the active route. **Back** from the film returns to the title.
+
+The scene runs in Three.js. In the absence of WebGL2 or on a slow device it uses frames rendered by the same camera. Regenerate the landscape and portrait views with `node scripts/dead-air-first-light-plates.mjs`. The script only needs a local browser. Reduced motion limits camera movement.
+
+The six voices of Ruslan, Nika, Vera, Lada, Vega and Kira were generated locally with [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) and [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). The 20 recorded lines per language cover the introduction, first call, Works, bus, studio entrance and the initial conversation at the window. Later lines and missing files use the device's speech synthesis when available. Voice volume is independent of music and effects. The main mute button controls all three. No microphone, account or model is required to play.
+
+The recordings and captions share `src/dead-air/first-light-lines.ts`. See `scripts/dead-air-voices.py` for the local rendering process and individual retakes. Run `npm run test:dead-air-first-light` with Chrome and repeat with `ENGINE=webkit` to check sound output, controls, replays and route selection. Run `npm run test:dead-air-thumb` for the phone camera and simultaneous controls. Set `BASE_URL` to test a built or deployed copy.
+
 ## Title and radio intercepts
 
 The port keeps your character, place, time of day and number of evacuees. Use left and right on the title to switch between Vega's faster bike, Ruslan's armour and Kira's extended pulse. The character walking with you stays in the city. Up and down select a channel, Enter opens it. On a controller use the D-pad and A, B to return. The cover control switches to the painted sleeve, even when WebGL is available.
@@ -60,7 +72,9 @@ On a controller, move and look with the two sticks, interact with A and back out
 | Radio log | H |
 | Close panel or return to menu | Escape |
 
-Touch uses a left stick, a right-side camera drag and on-screen controls. Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
+Touch the lower half of the left third of the screen to put the stick under your thumb. Pull past the ring to sprint. The base follows long strokes. Drag on the open view with another finger to turn or tilt the camera, pinch to zoom and double-tap the view to return behind your character. The thumb on the stick stays in control when it crosses the screen. On-screen buttons take priority.
+
+Standard gamepads use the sticks, bottom button for interaction, right button for pulse, left button for bike or group, right shoulder for sprint and Start for map. Use the directional pad up and down to select panel actions.
 
 ### People of the port
 

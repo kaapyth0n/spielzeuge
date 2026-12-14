@@ -45,7 +45,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   const hud = style === 'hud',
     city = style === 'city'
   const reception = style === 'flat' ? boardingZoom(g) : 1
-  const scale = city ? w / (p.below ? 128 : 202) : hud ? w / 76 : (Math.min(w, h) / 49) * reception
+  const scale = city ? w / (p.below ? 128 : 202) : hud ? w / 76 : ((Math.min(w, h) / 49) * reception) / g.cameraDistance
   const a = city ? 0 : p.bearing
   const center = city ? pt(0, 0) : p
   c.fillStyle = city ? '#100f27' : '#12112c'

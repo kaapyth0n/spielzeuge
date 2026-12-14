@@ -1,3 +1,4 @@
+import { script } from './first-light-lines'
 import { departures, phone } from './cab-ui'
 import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
 import { fieldLabel } from './port-strike'
@@ -31,11 +32,7 @@ export const voices = () => [
     'Wir schlafen auf Türen. Die Klinke neben dem Kissen. So schläft man besser. Als gäbe es einen Weg hinaus.',
     'We sleep on doors. Handles next to our pillows. Makes it easier to sleep, like there’s a way out.'
   ),
-  t(
-    'Маршрут семь. Билеты больше не нужны. Я посчитаю всех по именам.',
-    'Linie sieben. Heute ohne Fahrkarte. Ich zähle alle mit Namen.',
-    'Route seven. No tickets tonight. I’ll count everyone by name.'
-  ),
+  script.bus[lang],
   t(
     'Соль оставила ключ под ковриком. Если запитать второй приёмный пункт, северянам не придётся идти через канал.',
     'Sol hat den Schlüssel unter die Matte gelegt. Mit Strom hier kann der Norden den Kanal meiden.',
@@ -51,11 +48,7 @@ export const voices = () => [
     'Drei Jahre verschluckte das Ding ihre Stimmen. Ein Phasenwechsel bremst die Patrouillen im ganzen Hafen.',
     'This thing buried their voices for three years. Reverse the phase to slow patrols across the port.'
   ),
-  t(
-    'Сегодня сестра позвонила с остановки на дне залива. Нас слышат в трёх укрытиях. Выведи хотя бы 25 человек, и я включу передатчик.',
-    'Heute rief meine Schwester von der Haltestelle am Meeresgrund an. Drei Schutzräume hören uns. Bring mindestens 25 Menschen raus, dann gehe ich auf Sendung.',
-    'My sister called from a bus stop on the seabed. Three shelters can hear us. Bring out at least 25 people and I’ll go live.'
-  ),
+  script['studio-door'][lang],
   t(
     'Видишь эти вмятины? Так я узнала, сколько здесь переулков. Бери байк. На нём тебя услышат издалека.',
     'Siehst du die Dellen? So habe ich die Gassen gezählt. Nimm das Motorrad. Man hört es von Weitem.',
@@ -186,11 +179,7 @@ export function atSite(g: Tide, id: number) {
       )
     else if (!busy) {
       words = [
-        t(
-          'Там Лада и ещё десять человек. Два удара по трубе, и она откроет. Третий стук слышу впервые.',
-          'Da sind Lada und zehn andere. Klopf zweimal ans Rohr, dann öffnet sie. Der dritte Schlag ist neu.',
-          'Lada and ten others are in there. Tap twice on the pipe and she’ll open up. I’ve never heard that third knock before.'
-        ),
+        script.gate[lang],
         t(
           'Майя просит подождать до конца сцены. Играют эвакуацию. Слушай, по-моему, они и правда идут к выходу.',
           'Maya will noch die Szene zu Ende spielen. Sie proben die Evakuierung. Hör mal, ich glaub, sie gehen wirklich zum Ausgang.',
@@ -449,9 +438,9 @@ export function guideBook(g: Tide) {
  ${desc(
    touch
      ? t(
-         'Стик слева под пальцем. Для бега отклони его до края. Веди пальцем по улице, чтобы повернуть камеру. Коснись радара, чтобы раскрыть карту.',
-         'Der Stick ist links. Zum Sprinten bis an den Rand ziehen. Wische über die Straße, um dich umzusehen. Tippe auf das Radar für die Karte.',
-         'The stick is on the left. Push to the rim to sprint. Drag over the street to look around. Tap the radar for the map.'
+         'Коснись экрана внизу слева. Под пальцем появится стик. Выйди за круг, чтобы бежать. Справа веди пальцем, чтобы оглядеться. Разведи два пальца для приближения. Двойное касание вернёт камеру за спину. На радаре откроется карта.',
+         'Tippe unten links, um den Stick zu platzieren. Zieh ihn zum Sprinten über den Rand. Wische rechts, um dich umzusehen. Spreize dort zwei Finger zum Zoomen. Doppeltippen setzt die Kamera hinter dich. Das Radar öffnet die Karte.',
+         'Touch anywhere at the lower left to place the stick. Pull past the ring to sprint. Swipe on the right to look around. Spread two fingers there to zoom in. Double-tap to bring the camera back behind you. Tap the radar for the map.'
        )
      : t(
          'WASD или стрелки — ход. Тяни за вид или жми Q/R, чтобы повернуть камеру. E — действие. Shift — бег. M — карта.',
@@ -503,6 +492,13 @@ export function guideBook(g: Tide) {
      'Вега быстрее на байке. Руслан держит удар. У Киры шире импульс.',
      'Vega fährt schneller. Ruslan ist zäher. Kiras Puls reicht weiter.',
      'Vega rides faster. Ruslan resists damage. Kira has a wider pulse.'
+   )
+ )}
+ ${desc(
+   t(
+     'В прологе и первых разговорах звучат голоса, созданные нейросетью. Остальные реплики читает устройство.',
+     'Im Prolog und in den ersten Gesprächen hörst du KI-Stimmen. Die übrigen Texte liest dein Gerät vor.',
+     'The prologue and early conversations use AI-generated voices. Your device reads the remaining lines.'
    )
  )}
  <small>♫　${echoCount(g)}/3　 ·　ϟ　${countBits(p.cleared)}/8</small>

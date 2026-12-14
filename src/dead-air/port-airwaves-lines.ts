@@ -1,4 +1,5 @@
-import { t } from './ui'
+import { t, lang } from './ui'
+import { script } from './first-light-lines'
 import type { Tide } from './tide'
 import { roll, type Recording } from './port-airwaves'
 
@@ -83,6 +84,7 @@ export function studioVoice(g: Tide) {
           'Jede Minute hebt jemand am Sender ab. Sie warten auf eine vertraute Stimme. Wem geben wir das Mikro?',
           'Someone picks up the phone at the transmitter every minute. They’re waiting for a familiar voice. Who gets the mic?'
         )
+  if (!p.berth && !p.radio.vera && !p.radio.bus && !p.radio.relay) return script['studio-door'][lang]
   const ask = t(
     'Выведи хотя бы 25 человек, и я включу передатчик.',
     'Bring mindestens 25 Menschen raus, dann gehe ich auf Sendung.',
@@ -100,16 +102,10 @@ export function studioVoice(g: Tide) {
         'Vera lebt. Aus Gewohnheit wähle ich immer noch ihre Nummer.',
         'Vera’s alive. I still dial her number out of habit.'
       )
-    : p.radio.bus || p.radio.relay
-    ? t(
+    : t(
         'Повторять чужие слова умеет и автомат. Я хочу дать людям слово.',
         'Sätze nachsprechen kann auch ein Automat. Ich will die Leute selbst hören.',
         'A machine can repeat a message. I want to hear people speak for themselves.'
-      )
-    : t(
-        'Кто-то просит место у окна голосом моей сестры. Плёнка в студии.',
-        'Jemand mit der Stimme meiner Schwester bittet um einen Fensterplatz. Das Band ist im Studio.',
-        'Someone with my sister’s voice is asking for a window seat. The tape’s in the studio.'
       )
   return now + ' ' + ask
 }

@@ -173,7 +173,7 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     zoom = 2.61
   function follow(g: Tide, id: RoomId, pitch: number, dt: number) {
     const p = g.p
-    const max = camera.aspect < 0.9 ? 2.54 : 2.84
+    const max = (camera.aspect < 0.9 ? 2.54 : 2.84) * g.cameraDistance
     const s = Math.sin(p.ra),
       c = Math.cos(p.ra)
     const shoulder = camera.aspect < 0.9 ? 0.2 : 0.5
@@ -199,7 +199,8 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     )
     camera.fov = (camera.aspect < 1 ? 72 : 62) + lift * 12
     camera.updateProjectionMatrix()
-    camera.lookAt(p.rx + s * 1.25 + c * shoulder * arm, 1.38 - 0.42 * lift, p.rz - c * 1.25 + s * shoulder * arm)
+    const gaze = 1.38 - 0.42 * lift - clamp(pitch, -0.56, 1.32) * 0.57
+    camera.lookAt(p.rx + s * 1.25 + c * shoulder * arm, gaze, p.rz - c * 1.25 + s * shoulder * arm)
   }
   function draw(g: Tide, id: RoomId, hero: Rig, dt: number, dark: number, pitch: number, take?: Take) {
     if (!art || current !== id) {

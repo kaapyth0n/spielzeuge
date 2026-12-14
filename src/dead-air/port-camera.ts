@@ -230,16 +230,23 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const address = mix(base, shoulder * (portrait ? 1.44 : 1.75), meet)
     const offset = mix(address, flank * width, study) + bank + reveal * (portrait ? 0.42 : 1.35)
     lane = damp(lane, offset, 8)
+    // Change the length of the boom *before* testing it against the scene.
+    // Contract its horizontal projection when looking down over the street.
+    const overhead = ease(rise, 0.62, 1.32)
+    const skylineView = ease(-rise, 0.17, 0.56) * (1 - brawl) * (1 - reveal)
+    const framing = mix(game.cameraDistance, 1, Math.max(reveal, brawl))
     const wanted =
-      (portrait ? 4.56 : 4.08) -
-      Math.max(meet * 0.81, study * 1.08) +
-      ride * 0.72 +
-      inertia * 0.73 +
-      brawl * (portrait ? 3.5 : 2.55) +
-      crossing * 0.79 -
-      giant * 0.08 -
-      street * (portrait ? 1.03 : 1.55) +
-      reveal * (portrait ? 0.13 : 0.63)
+      ((portrait ? 4.56 : 4.08) -
+        Math.max(meet * 0.81, study * 1.08) +
+        ride * 0.72 +
+        inertia * 0.73 +
+        brawl * (portrait ? 3.5 : 2.55) +
+        crossing * 0.79 -
+        giant * 0.08 -
+        street * (portrait ? 1.03 : 1.55) +
+        reveal * (portrait ? 0.13 : 0.63)) *
+      framing *
+      (1 - overhead * (p.below ? 0.36 : 0.2))
     const signal = !p.below && p.fitted ? installSite(p, 0) : undefined
     let free = wanted
     for (let depth = 0.28; depth <= wanted + 0.12; depth += 0.12) {
@@ -302,11 +309,17 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       (awning(x, z) || awning(x - s * zoom + c * side, z + c * zoom + s * side))
     )
       y = Math.min(y, 2.77)
-    camera.position.set(x - s * zoom + c * side, clamp(y + kick, 1.04, p.below ? 4.23 : 9.5), z + c * zoom + s * side)
+    camera.position.set(
+      x - s * zoom + c * side,
+      clamp(y + kick, 1.04 - 0.51 * skylineView, p.below ? 4.23 : 9.5),
+      z + c * zoom + s * side
+    )
     const interest = 0.87 + brawl * 0.68 + 1.23 * crossing
     const cy = camera.position.y
     const look =
       1.665 +
+      0.85 * skylineView -
+      overhead * 0.32 +
       (portrait ? 0 : opening * 0.074) -
       0.3 * ride +
       0.07 * inertia +
@@ -322,11 +335,12 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const crown = Math.atan2(cy - 23.56, zoom + range + 1)
     const axis = (floor + crown) * 0.5
     let tilt = mix(Math.atan2(cy - look, zoom + interest), axis, reveal)
-    if (!p.below && !p.ride && !game.loft.active) {
-      // The Red Market canopy forces a low ceiling. Compensate for the
-      // reduced boom length rather than letting the feet leave the frame.
+    if (!p.ride && !game.loft.active) {
+      // The market canopy and metro ceiling shorten the boom. Keep both
+      // ends of the silhouette in frame while orbiting at close range.
       const pane = Math.tan((camera.fov * Math.PI) / 360)
-      const minTilt = floor - Math.atan(pane * (0.76 + 0.12 * reveal - 0.17 * lift * brawl * (1 - reveal)))
+      const minTilt =
+        floor - Math.atan(pane * (p.below ? 0.88 : 0.76 + 0.12 * reveal - 0.17 * lift * brawl * (1 - reveal)))
       const head = Math.atan2(cy - airborne.y - 2.02, zoom)
       tilt = Math.max(minTilt, Math.min(tilt, head + Math.atan(pane * 0.82)))
     }

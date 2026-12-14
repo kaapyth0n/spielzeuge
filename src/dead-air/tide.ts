@@ -34,7 +34,7 @@ import {
 import { line, type Text } from './story'
 import type { Fx } from './engine'
 
-import { readDaywalk } from './street-life'
+import { neighbours, readDaywalk } from './street-life'
 import { lightHere, remember, noticeWork, stationEffects, tidyStreet, clipsEquipment } from './street-work'
 export { patrol, reach, type Guard } from './port-patrol'
 export const PORT_SAVE = 'dead-air.port.1'
@@ -44,6 +44,7 @@ export const fresh = () => ({
   yaw: Math.PI,
   bearing: 0,
   clock: 0,
+  visitedPort: false,
   ride: false,
   out: -1,
   memories: 0,
@@ -291,6 +292,7 @@ export class Tide {
   overdrive = 0
   impact = 0
   cameraFree = 0
+  cameraDistance = 1
   vx = 0
   vz = 0
   walk = 0
@@ -310,6 +312,8 @@ export class Tide {
     if (bit(p.victory, 3)) this.battle.restoreDredger()
     for (const g of this.guards) Object.assign(g, patrol(g.id, p.clock))
     if ((p.escort >= 0 || p.out >= 0) && !p.van.length) p.van.push(pt(p.x, p.z))
+    // Initialise street positions before either camera or map samples the save.
+    neighbours(this)
   }
   private record(e: QuayEvent) {
     const p = this.p

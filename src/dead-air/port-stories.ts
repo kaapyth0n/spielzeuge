@@ -1,3 +1,4 @@
+import { script } from './first-light-lines'
 import { dist, sites } from './port'
 import { line, type Text } from './story'
 import { bit, hour, night, rescued, type Tide } from './tide'
@@ -227,13 +228,7 @@ export const calls: Call[] = [
     'Ich hab den Appell gehört. Gib der Klinik im Norden Strom. Ich kann die Leute dort aufnehmen.',
     'I heard roll call. Get power to the clinic up north. I can take people in right there.'
   ),
-  call(
-    30,
-    nika,
-    'Цех на связи. Лада стучит дважды. А третий удар чей?',
-    'Das Werk meldet sich. Lada klopft zweimal. Von wem ist der dritte Schlag?',
-    'The works are on the line. Lada taps twice. Where did the third knock come from?'
-  ),
+  { id: 30, person: nika, line: script.knock },
 ]
 const friendly: Record<number, Call> = {
   17: call(

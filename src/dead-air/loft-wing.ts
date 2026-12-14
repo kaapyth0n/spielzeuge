@@ -127,7 +127,7 @@ export class Loft {
     p.z = mix(p.z, a.z, k)
     g.vx = g.vz = g.speed = 0
     g.sprint = false
-    p.bearing = turn(p.bearing, a.angle, k)
+    if (!g.cameraFree) p.bearing = turn(p.bearing, a.angle, k)
     p.yaw = turn(p.yaw, Math.PI - a.angle, k)
     l.y = this.from + height * (t + t * t - t * t * t)
     l.vy = (height / span) * (1 + 2 * t - 3 * t * t)

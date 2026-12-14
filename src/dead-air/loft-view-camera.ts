@@ -57,7 +57,7 @@ export function loftCamera(camera: T.PerspectiveCamera, reduced: boolean) {
     level = blend(level, pitch, 13)
     bank = blend(bank, reduced ? 0 : clamp(loft.pitch, -0.48, 0.46), 7.52)
     const shift = (0.26 * (1 - flight) + lean * 0.36) * (1 - portrait * 0.76)
-    const desired = 4.18 + flight * 0.93 + portrait * 1.58 + 0.29 * run
+    const desired = (4.18 + flight * 0.93 + portrait * 1.58 + 0.29 * run) * g.cameraDistance
     let free = desired
     // Keep tips in frame in narrow streets. In the last few metres a soft
     // cutaway replaces the wall behind the lens, rather than looking almost
@@ -77,12 +77,17 @@ export function loftCamera(camera: T.PerspectiveCamera, reduced: boolean) {
     zoom = reset || weight < 0.02 ? free : Math.min(free, blend(zoom, free, 4.57))
     const push = 1 - zoom / desired
     const lift = 2.57 + 1.191 * flight + 0.284 * portrait + 0.284 * run + push * 0.89
-    const above = clamp(lift + level * zoom * 0.87 - bank * 0.6, 2.15, 7.63)
+    const up = clamp(-level * 2.4, 0, 1)
+    const above = clamp(lift + level * zoom * 0.87 - bank * 0.6, 2.15 - up * 1.28, 7.63)
     const ahead = 1.46 + flight * 0.58
     const fx = p.x + s * ahead + c * shift,
       fz = p.z - c * ahead + s * shift
     eye.set(p.x - s * zoom + c * shift, leap.y + above, p.z + c * zoom + s * shift)
-    target.set(fx, leap.y + 1.43 - 0.63 * push + 0.177 * flight + bank * 0.29, fz)
+    const fov = 56.5 + portrait * 14.64 + flight * 5.4 + push * 16 + run * 1.8
+    // At arm's length the roof line would otherwise hide the landing.
+    const bottom = Math.atan2(above, zoom) - Math.atan(Math.tan((fov * Math.PI) / 360) * 0.89)
+    const aim = leap.y + 1.43 + up * 0.85 - 0.63 * push + 0.177 * flight + bank * 0.29
+    target.set(fx, Math.min(aim, eye.y - Math.tan(bottom) * (zoom + ahead)), fz)
     if (weight < 0.996) {
       camera.getWorldDirection(to)
       to.multiplyScalar(zoom + ahead).add(camera.position)
@@ -91,7 +96,6 @@ export function loftCamera(camera: T.PerspectiveCamera, reduced: boolean) {
     } else camera.position.copy(eye)
     camera.lookAt(target)
     camera.rotateZ(-lean * 0.076 * weight)
-    const fov = 56.5 + portrait * 14.64 + flight * 5.4 + push * 16 + run * 1.8
     camera.fov = mix(camera.fov, fov, weight)
     camera.updateProjectionMatrix()
   }
@@ -151,6 +155,5 @@ export function loftCut(group: T.Object3D) {
         )
     }
   })
-  return (g: Tide) =>
-    pilot.value.set(g.p.x, g.leap.y + 1.07, g.p.z, g.loft.active ? (g.loft.gliding ? 2.36 : 0.52) : 0)
+  return (g: Tide) => pilot.value.set(g.p.x, g.leap.y + 1.07, g.p.z, g.loft.active ? (g.loft.gliding ? 2.36 : 0.52) : 0)
 }

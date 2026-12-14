@@ -617,6 +617,7 @@ function protect(ctx: AudioContext) {
 export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'> {
   private ctx?: AudioContext
   private master?: GainNode
+  private dialogue?: GainNode
   private voice?: GainNode
   private bed?: GainNode
   private score?: GainNode
@@ -666,6 +667,11 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
   get output(): AudioNode | undefined {
     return this.ctx?.state === 'running' ? this.master : undefined
   }
+  // Independent of both the music and effects faders. The speech level is
+  // applied here, downstream of the radio processing, once per speaking part.
+  get dialogueOutput(): GainNode | undefined {
+    return this.dialogue
+  }
   get musicOutput(): AudioNode | undefined {
     return this.output ? this.bed : undefined
   }
@@ -679,6 +685,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
         const ctx = (this.ctx = new Audio())
         const sum = bus(protect(ctx), 0.39)
         this.master = bus(sum, level(this.levels.effects))
+        this.dialogue = bus(sum, this.speech)
         this.kit = drumKit(ctx)
         this.meter = ctx.createAnalyser?.()
         if (this.meter) {
@@ -717,6 +724,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     if (this.pending) this.scene = this.pending
     this.pending = undefined
     try {
+      this.dialogue?.disconnect()
       this.master?.disconnect()
       this.score?.disconnect()
       this.station?.close()
@@ -734,7 +742,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     } catch {
       /* Already closed. */
     }
-    this.ctx = this.kit = this.bed = this.master = this.deck = undefined
+    this.ctx = this.kit = this.bed = this.master = this.deck = this.dialogue = undefined
     this.meter = this.spectrum = this.station = this.voice = this.score = undefined
     this.live = 'off'
     this.duckUntil = 0
@@ -797,6 +805,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     const v = (this.levels[f] = Math.max(0, Math.min(100, Math.round(value))))
     this.save()
     if (f === 'effects') fade(this.master, level(v))
+    if (f === 'speech') fade(this.dialogue, v / 100)
     if (f === 'score') {
       fade(this.score, level(v))
       this.reconcile()
