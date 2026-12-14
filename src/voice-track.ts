@@ -112,7 +112,9 @@ export class VoiceTrack {
     const clip = this.load(ctx, lang, id)
     // Playback has a shorter deadline than a background preload.
     const cutoff = setTimeout(() => clip.cancel?.(), 1400)
+    let cancelWake: (() => void) | undefined
     const cancel = () => {
+      cancelWake?.()
       clearTimeout(cutoff)
       clip.cancel?.()
     }
@@ -120,6 +122,22 @@ export class VoiceTrack {
     const buffer = await clip.ready
     clearTimeout(cutoff)
     if (this.pending !== cancel) return
+    // The owner calls resume during the gesture. WebKit can deliver a cached
+    // buffer a few milliseconds before the new context becomes audible.
+    // Never resume a paused or muted mixer here. Listen briefly for its owner.
+    if (buffer && ctx.state === 'suspended' && ctx.addEventListener) {
+      await new Promise<void>((resolve) => {
+        const timeout = setTimeout(done, 360)
+        function done() {
+          clearTimeout(timeout)
+          ctx.removeEventListener('statechange', done)
+          resolve()
+        }
+        cancelWake = done
+        ctx.addEventListener('statechange', done)
+      })
+      if (this.pending !== cancel) return
+    }
     this.pending = undefined
     if (options.current && !options.current()) return
     if (!buffer || ctx.state !== 'running') return options.fallback()

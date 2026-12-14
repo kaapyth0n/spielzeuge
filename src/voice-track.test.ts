@@ -253,6 +253,33 @@ describe('VoiceTrack', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it.each(['resume', 'leave', 'blocked'])('waits for the mixer on a cache hit · %s', async (outcome) => {
+    const { ctx, destination, start, fetch } = browser()
+    const events = new EventTarget()
+    Object.assign(ctx, {
+      addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events),
+    })
+    const track = new VoiceTrack('forest')
+    const fallback = vi.fn()
+    track.prepare(destination.context, 'de', 'one')
+    await flush()
+    ctx.state = 'suspended'
+    const ready = track.play('one', 'de', destination, { fallback })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(start).not.toHaveBeenCalled()
+    expect(fallback).not.toHaveBeenCalled()
+    if (outcome === 'leave') track.stop()
+    if (outcome === 'blocked') await vi.advanceTimersByTimeAsync(400)
+    ctx.state = 'running'
+    events.dispatchEvent(new Event('statechange'))
+    await ready
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(start).toHaveBeenCalledTimes(outcome === 'resume' ? 1 : 0)
+    expect(fallback).toHaveBeenCalledTimes(outcome === 'blocked' ? 1 : 0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('suppresses playback and fallback when a scene changed during load', async () => {
     const { destination, start } = browser()
     const track = new VoiceTrack('forest')

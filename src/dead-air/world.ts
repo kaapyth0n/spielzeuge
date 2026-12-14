@@ -12,7 +12,7 @@ import {
   signalBase,
 } from './port-script'
 import { script } from './voice-lines'
-import { timeLeft } from './voice-track'
+import { prepareDialogue, timeLeft } from './voice-track'
 import {
   clearMouse,
   replayMouse,
@@ -550,11 +550,23 @@ function message() {
   if (p.room) return sites[p.room].name[lang]
   return p.clock < 1.3 && !p.inbox ? script.check[lang] : mapTitle(game)
 }
+// Fetch short exchanges while approaching, before the player taps. Only
+// warm the current stop and language. VoiceTrack coalesces duplicate loads.
+function prepareStop(id: number) {
+  if (p.below || !sound.speech) return
+  if (p.room === 7) prepareDialogue(sound, lang, 'windowroom')
+  else if (id === 0 && !(p.saved & 1)) prepareDialogue(sound, lang, 'lada-gate', 'lada-lead')
+  else if (id === 3) {
+    prepareDialogue(sound, lang, 'bus')
+    if (p.escort === 0 && !p.saved && !p.radio.vera) prepareDialogue(sound, lang, 'cue-lada', 'nika-answer')
+  } else if (id === 7) prepareDialogue(sound, lang, 'studio-door', 'windowroom')
+}
 export function mountPort(onExit: typeof leave) {
   enabled = true
   answerAt = 0
   p.visitedPort = true
   primePassage(sound.output)
+  prepareStop(game.nearest())
   riderLine = ''
   padButtons = 0
   try {
@@ -1532,13 +1544,15 @@ function perform(raw: string, label: string, onAir = false) {
       game.remember(i)
       modal('talk')
       return
+    // Dismiss the old dialogue before the new line starts. Closing it
+    // afterwards also cancels the freshly requested recording.
     case 'lead':
-      game.escort(site)
       modal('', false)
+      game.escort(site)
       return
     case 'drop':
-      game.deposit(site)
       modal('', false)
+      game.deposit(site)
       return
     case 'supply':
       game.switch(site)
@@ -2043,7 +2057,9 @@ function refresh() {
   set('.ws-chapter', chapterLabel(p))
   set('#pr-tip', tip)
   $('[data-port=mount]').hidden = p.below && p.escort < 0
+  const previousSite = near
   near = game.nearest()
+  if (previousSite !== near && near >= 0) prepareStop(near)
   const prop = game.leap.elevated || game.battle.active ? undefined : things.nearby()
   const sample = !game.loft.active && nearestSong(game)
   const pet = catNearby(game)

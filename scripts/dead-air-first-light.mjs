@@ -269,10 +269,6 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
 async function soundcheck() {
   const page = await browser.newPage({ viewport: { width: 840, height: 460 }, hasTouch: true })
   monitor(page)
-  const files = new Set()
-  page.on('response', (resp) => {
-    if (resp.url().includes('/dead-air/voices/') && resp.ok()) files.add(new URL(resp.url()).pathname)
-  })
   await page.addInitScript(() => {
     localStorage.setItem(
       'dead-air.mix.1',
@@ -287,6 +283,26 @@ async function soundcheck() {
     const samples = new Float32Array(4096)
     window.monitors = []
     window.recordings = []
+    // Follow the actual bytes through decoding and playback. The opening
+    // preloads several takes, so a successful request alone proves little.
+    const paths = new WeakMap()
+    function track(result, path) {
+      if (path)
+        result.then(
+          (value) => paths.set(value, path),
+          () => {}
+        )
+      return result
+    }
+    const bytes = Response.prototype.arrayBuffer
+    Response.prototype.arrayBuffer = function (...args) {
+      const path = this.url.includes('/dead-air/voices/') && new URL(this.url).pathname
+      return track(bytes.apply(this, args), path)
+    }
+    const decode = BaseAudioContext.prototype.decodeAudioData
+    BaseAudioContext.prototype.decodeAudioData = function (data, ...args) {
+      return track(decode.call(this, data, ...args), paths.get(data))
+    }
     const sources = new WeakMap()
     const stop = AudioBufferSourceNode.prototype.stop,
       disconnect = AudioNode.prototype.disconnect
@@ -328,8 +344,15 @@ async function soundcheck() {
       return original.call(this, destination, ...args)
     }
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (!this.loop && this.buffer?.duration > 1 && this.buffer.numberOfChannels === 1) {
-        const row = { ended: false, duration: this.buffer.duration, lang: document.documentElement.lang }
+      const path = paths.get(this.buffer)
+      if (path) {
+        const row = {
+          path,
+          beat: document.querySelector('.fl[data-beat]')?.dataset.beat,
+          ended: false,
+          duration: this.buffer.duration,
+          lang: document.documentElement.lang,
+        }
         sources.set(this, row)
         this.addEventListener('ended', () => (row.ended = true))
         window.recordings.push(row)
@@ -353,13 +376,20 @@ async function soundcheck() {
         .locator('[data-action="' + act + '"]')
         .first()
         .click()
-    const audible = async (lang, count) => {
+    const audible = async (lang, count, id = 'ticket') => {
       await page.waitForFunction(
-        ([lang, n]) =>
-          window.recordings.length === n && window.recordings[n - 1].lang === lang && window.peak() > 0.012,
-        [lang, count],
+        ([n, ticket]) =>
+          (ticket && window.nativeLines.length) || (window.recordings.length >= n && window.peak() > 0.012),
+        [count, id === 'ticket'],
         { polling: 25 }
       )
+      const { rows, plain } = await page.evaluate(() => ({ rows: window.recordings, plain: window.nativeLines }))
+      if (id === 'ticket') assert.deepEqual(plain, [], 'unexpected native speech during ticket')
+      assert.equal(rows.length, count)
+      const row = rows[count - 1]
+      assert.equal(row.lang, lang)
+      assert.equal(row.path, '/dead-air/voices/' + lang + '/' + id + '.mp3')
+      if (id === 'ticket') assert.equal(row.beat, 'ticket')
     }
     await hit('prologue')
     await audible('ru', 1)
@@ -371,9 +401,6 @@ async function soundcheck() {
     // WebKit can stop processing a detached node before it dispatches ended.
     assert.ok(lines.slice(0, 2).every((line) => line.stopped && line.disconnected))
     assert.ok(!lines[2].stopped && !lines[2].ended)
-    assert.deepEqual(await page.evaluate(() => window.nativeLines), [])
-    for (const lang of ['ru', 'de', 'en'])
-      assert.ok(files.has('/dead-air/voices/' + lang + '/ticket.mp3'), lang + ' voice pack')
     await hit('flPause')
     await page.waitForTimeout(280)
     assert.equal(await page.evaluate(() => window.peak()), 0)
@@ -386,17 +413,15 @@ async function soundcheck() {
     await hit('mute')
     await audible('en', 5)
     await hit('flSkip')
-    await audible('en', 6)
-    assert.ok(files.has('/dead-air/voices/en/check.mp3'))
-    await audible('en', 7)
-    assert.ok(files.has('/dead-air/voices/en/knock.mp3'))
+    await audible('en', 6, 'check')
+    await audible('en', 7, 'knock')
     assert.ok(!(await page.evaluate(() => window.recordings[5].stopped)), 'station ID cut off by first call')
     console.log(engine, 'voice-only PCM at final output, language cancellation, pause, mute and port handoff passed')
     for (const [lang, id, position] of [
       ['ru', 'lada-gate', { x: -31, z: 49 }],
       ['de', 'studio-door', { x: 10, z: 50 }],
       ['ru', 'windowroom', { x: 10, z: 48, room: 7, rx: -3.35, rz: -1.1 }],
-      ['en', 'bus', { x: 13, z: 39 }],
+      ['en', 'bus', { x: 13, z: 39, escort: 0, target: 3, van: [{ x: 11, z: 39 }] }],
     ]) {
       if (await page.locator('.pr-sheet').count()) await hit('closeport')
       await hit('back')
@@ -416,8 +441,20 @@ async function soundcheck() {
       const voice = await page.locator('#pr-dialog [data-voice]').first().innerText()
       assert.ok(voice)
       console.log(lang, id, voice.slice(0, 40))
-      await audible(lang, before + 1)
-      assert.ok(files.has('/dead-air/voices/' + lang + '/' + id + '.mp3'))
+      await audible(lang, before + 1, id)
+      if (id === 'lada-gate') {
+        await hit('lead')
+        await audible(lang, before + 2, 'lada-lead')
+        await page.keyboard.press('KeyB')
+        await audible(lang, before + 3, 'lada-halt')
+        await page.keyboard.press('KeyB')
+        await audible(lang, before + 4, 'lada-go')
+      } else if (id === 'bus') {
+        await hit('drop')
+        await audible(lang, before + 2, 'cue-lada')
+        await audible(lang, before + 3, 'nika-answer')
+        assert(!(await page.evaluate(() => window.recordings.at(-2).stopped)), 'Nika interrupted Lada')
+      }
     }
   } catch (e) {
     console.error(
