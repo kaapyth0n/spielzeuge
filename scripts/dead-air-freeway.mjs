@@ -46,6 +46,7 @@ async function run(lang, width, height, n, flat) {
   try {
     await page.addInitScript((flat) => {
       localStorage.setItem('dead-air.mute', '1')
+      localStorage.setItem('dead-air.cuts', 'off') // Replay input starts on an exact simulation tick.
       const queue = []
       let now = 0
       window.requestAnimationFrame = (cb) => queue.push(cb)

@@ -1,4 +1,5 @@
-import { t, fx, say } from './ui'
+import { t, fx, say, lang } from './ui'
+import { cycleScenes, settings, frequency } from './cut-list'
 import { sleeve } from './studio-sleeve'
 import type { Mixer, MixState, Fader, MusicPick } from './studio-mix'
 import './studio-player.css'
@@ -73,7 +74,7 @@ function controls() {
     synth = t('Синт', 'Synth', 'Synth')
   const online = t('Матч идёт', 'Spiel läuft', 'Match live')
   return `<header class="sp-header">
- <span class="sp-station" aria-hidden="true"><i></i>89.9<span>FM</span></span>
+ <button class="sp-scenes" type="button" aria-live="polite">${settings[frequency][lang]}</button>
  <span class="sp-heading" id="sp-name">${group}</span>
  <span class="sp-warning">${online}</span>
  <button type="button" class="sp-close" data-action="stop" aria-label="${close}" aria-keyshortcuts="Escape" title="${close} · Esc">${icon(
@@ -348,6 +349,13 @@ export function studioPanel(host: HTMLElement, mixer: Mixer) {
           easing: 'ease-out',
         })
       if (key.dataset.action === 'stop') return close()
+      if (key.classList.contains('sp-scenes')) {
+        cycleScenes()
+        key.textContent = settings[frequency][lang]
+        fx('select')
+        say(key.textContent)
+        return
+      }
       if (key === power) return select(mixer.read().pick === 'off' ? resume : 'off')
       if (key.dataset.skip) return skip(Number(key.dataset.skip))
       if (key.dataset.pick) select(key.dataset.pick as MusicPick)

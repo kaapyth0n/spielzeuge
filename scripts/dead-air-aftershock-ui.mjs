@@ -31,6 +31,7 @@ async function run(mode, count, choice, lang, width, height, quiet) {
   page.setDefaultTimeout(9500)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() => {
+    localStorage.setItem('dead-air.cuts', 'off') // Match the recorded input and impact ticks.
     let time = 0
     const queue = []
     window.requestAnimationFrame = (cb) => queue.push(cb)

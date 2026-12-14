@@ -46,6 +46,7 @@ async function play(lang, width, height) {
     await page.addInitScript((seed) => {
       Math.random = () => (seed + 0.5) / 1e8
       localStorage.setItem('dead-air.mute', '1')
+      localStorage.setItem('dead-air.cuts', 'off') // Keep the jump inputs on their recorded ticks.
       const queue = []
       let now = 0,
         tick = -120,

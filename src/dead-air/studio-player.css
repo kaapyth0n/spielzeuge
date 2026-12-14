@@ -100,54 +100,6 @@
   padding-left: calc(var(--sp-left) - max(16px, env(safe-area-inset-left)));
   padding-right: var(--sp-keys);
 }
-.sp-station {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  transform: skewX(-11deg);
-  font: 400 29px/1 var(--face);
-  letter-spacing: -0.04em;
-  white-space: nowrap;
-  text-shadow: 0 0 18px #ffa98f4a;
-}
-.sp-station i {
-  width: 35px;
-  height: 23px;
-  margin-right: 4px;
-  background: repeating-linear-gradient(90deg, transparent 0 4px, #141126 4px 6px),
-    linear-gradient(90deg, var(--sp-red), var(--sp-amber));
-  clip-path: polygon(
-    0 42%,
-    14% 42%,
-    14% 21%,
-    34% 21%,
-    34% 60%,
-    50% 60%,
-    50% 0,
-    66% 0,
-    66% 32%,
-    84% 32%,
-    84% 9%,
-    100% 9%,
-    100% 80%,
-    84% 80%,
-    84% 95%,
-    66% 95%,
-    66% 75%,
-    50% 75%,
-    50% 100%,
-    34% 100%,
-    34% 86%,
-    14% 86%,
-    14% 100%,
-    0 100%
-  );
-}
-.sp-station span {
-  font-size: 0.53em;
-  letter-spacing: 0;
-  color: var(--sp-amber);
-}
 .sp-heading,
 .sp-warning {
   font: 600 14px/1.1 var(--mono);
@@ -746,14 +698,6 @@
   .sp-machine:after {
     display: none;
   }
-  .sp-station {
-    font-size: 23px;
-  }
-  .sp-station i {
-    width: 24px;
-    height: 20px;
-    margin-right: 1px;
-  }
   .sp-screen {
     --dish: 12px;
   }
@@ -984,19 +928,12 @@
   #player.studio-deck .sp-mode-key {
     font-size: 13px;
   }
-  [data-online='true'] .sp-station {
-    display: none;
-  }
 }
 @media (max-width: 374px) {
   #shell.studio-open {
     --sp-side: 9px;
     --sp-key: 38px;
     --sp-pad: 4px;
-  }
-  .sp-station {
-    font-size: 21px;
-    gap: 3px;
   }
   #player.studio-deck .sp-song {
     padding: 6px 3px;
@@ -1084,9 +1021,6 @@
   }
   .sp-header {
     gap: 14px;
-  }
-  .sp-station {
-    font-size: 22px;
   }
   .sp-heading,
   .sp-warning {
@@ -1226,5 +1160,29 @@
   }
   #player.studio-deck button:active {
     translate: 0;
+  }
+}
+
+#player.studio-deck .sp-scenes {
+  min-height: var(--sp-key);
+  min-width: 0;
+  padding: 4px 10px;
+  max-width: 155px;
+  border: 1px solid #fcb88085;
+  border-radius: 4px;
+  background: #291931;
+  color: var(--sp-amber);
+  font: 600 13px/1.2 var(--mono);
+  text-align: center;
+  white-space: normal;
+}
+@media (max-width: 620px), (max-height: 420px) {
+  #player.studio-deck .sp-scenes {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .sp-header .sp-heading,
+  .sp-header .sp-warning {
+    display: none;
   }
 }

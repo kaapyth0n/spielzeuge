@@ -103,6 +103,7 @@ async function session(lang, width, height, flat, full = false, garage = false) 
         if (garage) localStorage.setItem('dead-air.port.1', JSON.stringify({ x: 75, z: 41, clock: 0, target: 8 }))
       }
       localStorage.setItem('dead-air.mute', '1')
+      localStorage.setItem('dead-air.cuts', 'off') // Keep each grid start aligned with the manual tick clock.
       const queue = []
       let now = 0
       window.requestAnimationFrame = (cb) => queue.push(cb)

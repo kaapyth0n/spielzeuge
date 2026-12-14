@@ -59,6 +59,7 @@ async function run(lang, width, height, flat, full = false, field = false) {
   await p.addInitScript(
     ({ port, flat, field }) => {
       localStorage.setItem('dead-air.mute', '1')
+      localStorage.setItem('dead-air.cuts', 'off') // Keep the dam pilot aligned with the manual tick clock.
       if (!localStorage.getItem(port))
         localStorage.setItem(
           port,

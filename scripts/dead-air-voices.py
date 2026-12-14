@@ -65,6 +65,29 @@ DESIGN = {
     "ruslan": "A low resonant male voice, aged 36, a friendly capable bus driver. Natural inflections, confident and reassuring.",
 }
 
+# The crossing tapes use the same cast as the bus. Keep the studio
+# neighbours and seeds fixed so re-rendering a single take is deterministic.
+CROSSINGS = (
+    (241, "in-brawl in-duel in-fly in-jump"),
+    (155, "in-surge door-studio door-cinema down-metro"),
+    (342, "bus-home all-home live-air dispatch"),
+    (507, "meet-night new-day out-ring out-sky out-help"),
+    (42, "in-drive in-top in-side in-run"),
+    (71, "door-garage door-diner start-job out-road"),
+    (702, "cat-tape first-call return-pier open-road"),
+    (42, "lift-wing"),
+    (342, "after-brawl after-side after-jump after-top after-fly"),
+    (42, "after-duel after-run after-drive"),
+)
+CLOSE_MIC = {
+    "ru": {
+        42: "in-jump dispatch open-road out-ring live-air after-jump after-brawl",
+        448: "in-duel in-surge out-sky new-day down-metro door-cinema",
+    },
+    "de": {448: "after-jump after-brawl in-surge down-metro in-jump out-road in-side in-drive door-garage meet-night lift-wing"},
+    "en": {448: "after-drive down-metro new-day in-drive in-side bus-home out-ring door-garage"},
+}
+
 
 def project(lang):
     """Yield the chosen take of each line and the casting needed for its seed."""
@@ -150,6 +173,48 @@ def sessions(rows, cast, lang, name):
             ids,
             dict(texts=texts, voices=voices, prompts=prompts, seed=seed, **sampling),
             {key: mix_settings(rows[key], lang) for key in takes},
+        )
+
+    close = {key: seed for seed, group in CLOSE_MIC[lang].items() for key in group.split()}
+    for seed, group in CROSSINGS:
+        ids = group.split()
+        export = {key: {"pause": 265} for key in ids if key not in close}
+        if not export:
+            continue
+        parts = [rows[key] for key in ids]
+        roles = [row["speaker"] for row in parts]
+        design = lang == "ru" and all(role in DESIGN for role in roles)
+        prompts = [
+            f"Native {name} speaker. {DESIGN[role] if design else cast[role]['description']} {row['direction']}"
+            for role, row in zip(roles, parts)
+        ]
+        yield (
+            ids,
+            dict(
+                texts=[row[lang] for row in parts],
+                voices=None if design else [cast[role]["voice"] for role in roles],
+                prompts=prompts,
+                seed=seed,
+                temperature=0.65,
+                top_k=34,
+                max_tokens=125,
+            ),
+            export,
+        )
+    for key, seed in close.items():
+        row = rows[key]
+        yield (
+            [key],
+            dict(
+                texts=[row[lang]],
+                voices=[cast[row["speaker"]]["voice"]],
+                prompts=[f"Speak naturally in native {name}, conversationally, with a warm low tone. Normal speed."],
+                seed=seed,
+                temperature=0.64,
+                top_k=34,
+                max_tokens=125,
+            ),
+            {key: {"pause": 265}},
         )
 
 

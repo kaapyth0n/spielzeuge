@@ -43,6 +43,7 @@ async function run(lang, width, height, flat = false) {
   try {
     await page.addInitScript((flat) => {
       localStorage.setItem('dead-air.mute', '1')
+      localStorage.setItem('dead-air.cuts', 'off') // Advance only bout and replay ticks.
       const queue = []
       let now = 0,
         previous = 0

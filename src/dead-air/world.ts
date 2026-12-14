@@ -68,7 +68,9 @@ import { readout, dial, handBook, recPanel } from './port-receiver'
 import { listen, radioToggle, tune, radioObjective, selectSignal } from './port-probe'
 import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
-import { contacts } from './story'
+import { contacts, line } from './story'
+import { portScene, rollCall, roomShots } from './cut-list'
+import { dissolve, passage, playingScene } from './cut-player'
 import { passengers } from './port-passengers'
 import { beat, advanceGrate, nearGrate, tapGrate, undertow, grates } from './undertow'
 import { afterValve, pointToTicketOffice, tapeNotes, grateControl, surfaceAnswer } from './underpass-log'
@@ -900,7 +902,35 @@ export function portAction(raw: string, label: string) {
   }
   return false
 }
+function safeArrival() {
+  const count = rescued(p)
+  if (count === 42 || !(p.saved & (p.saved - 1)))
+    passage(portScene(count === 42 ? 'everyone' : 'safe', rollCall(count)))
+}
+// Check the committed state, never the button alone. A denied job, a
+// missed train or a group still too far from the bus has no victory shot.
 function command(raw: string, label = '') {
+  if (playingScene()) return
+  const room = p.room,
+    below = p.below,
+    job = p.job,
+    saved = p.saved,
+    train = p.train,
+    bridge = game.bridge
+  perform(raw, label)
+  if (!enabled || playingScene()) return
+  if (room !== p.room) {
+    if (p.room) passage(portScene(roomShots[p.room], sites[p.room].name))
+    else dissolve()
+  } else if (p.below !== below) {
+    if (p.below && !p.trainUsed && !p.drained) passage(portScene('metro', sites[site].name))
+    else dissolve()
+  } else if (train < 0 && p.train >= 0) passage(portScene('dispatch', sites[26].name))
+  else if (saved !== p.saved) safeArrival()
+  else if (!bridge && game.bridge) passage(portScene('bridge', sites[5].name))
+  else if (job < 0 && p.job >= 0) passage(portScene('delivery', sites[9].name))
+}
+function perform(raw: string, label: string, onAir = false) {
   if (raw === 'film' && view && ready && !remote && !p.room && (!scene || scene === 'map' || scene === 'photo')) {
     fx('select')
     modal(scene === 'photo' ? '' : 'photo')
@@ -1133,6 +1163,7 @@ function command(raw: string, label = '') {
         pitch = 0
         modal('', false)
         fx('boost')
+        dissolve()
         refresh()
         say(sites[i].name[lang])
       }
@@ -1342,6 +1373,17 @@ function command(raw: string, label = '') {
       const door = scene === 'talk' && site === 7
       const desk = scene === 'inspect' && p.room === 7 && furniture(game)?.id === 'mixer'
       if (scene !== 'broadcast' && !door && !desk) return
+      if (
+        !onAir &&
+        i === 8 &&
+        scene === 'broadcast' &&
+        p.airwaves.draft &&
+        $('.pr-sheet [data-action=cast8]:enabled')
+      ) {
+        const send = () => perform(raw, label, true)
+        passage(portScene('broadcast', sites[7].name, String(p.airwaves.draft.mode)), send)
+        return
+      }
       let lead = 0
       const spoken = pressDesk(game, i, (speak, after) => {
         lead = after
@@ -1507,7 +1549,7 @@ function pad() {
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
   const controller = pad()
-  if (!enabled || !thumbs) return
+  if (!enabled || !thumbs || playingScene()) return
   if (scene) {
     if (scene === 'cabride') {
       taxiTime += Math.min(0.1, elapsed / 1000)
@@ -1566,9 +1608,18 @@ export function runPort(elapsed: number) {
     if (p.room) p.ra += angle
     else p.bearing += angle
   }
+  const boarded = p.saved,
+    flying = game.loft.active
   const beforeFinish = game.battle.outcome
   const kicked = game.leap.kicked
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  if (boarded !== p.saved || (!flying && game.loft.active)) {
+    checkpoint()
+    resetInput()
+    if (boarded !== p.saved) safeArrival()
+    else passage({ ...portScene('wing', line('Небесная почта', 'Luftpost', 'Sky mail')), actor: tape.hero })
+    if (playingScene()) return
+  }
   if (advanceGrate(game) === 'answer') {
     checkpoint()
     say(afterValve(p, undertow(game).at), 0.32)

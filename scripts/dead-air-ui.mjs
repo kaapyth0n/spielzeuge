@@ -73,6 +73,8 @@ async function check(index, missing = false) {
       .first()
       .tap()
   const screen = async (name) => {
+    const skip = page.locator('[data-cut=skip]')
+    if (await skip.isVisible()) await skip.tap()
     await page.locator('#shell[data-screen="' + name + '"]').waitFor()
     const excess = await page.locator('#stage').evaluate((el) => el.scrollWidth - el.clientWidth)
     assert.ok(excess < 3, lang + ' ' + name + ' horizontal overflow ' + excess + 'px')

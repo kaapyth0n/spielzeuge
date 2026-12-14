@@ -1,3 +1,15 @@
+import {
+  bindScenes,
+  dissolve,
+  passage,
+  playingScene,
+  resumeScene,
+  scenePad,
+  sceneStep,
+  suspendScene,
+  warmScenes,
+} from './cut-player'
+import { dawnTitle, eventScene, harbourTitle, portScene } from './cut-list'
 import { FirstLight } from './first-light'
 import { PitLane, roadSwitch } from './pit-lane'
 import { seawall, beamCue, lightOn, connected, crossings } from './breakwater-copy'
@@ -223,6 +235,7 @@ function toggleTeam() {
 }
 
 let fighter = 0
+let sceneHero = 0
 const isRing = () => selected === 'brawl' || selected === 'duel'
 function movesHelp() {
   const player = session === 'local' ? fighter : online() ? wire.room?.slot ?? 0 : tape.hero
@@ -1174,6 +1187,32 @@ function depart(exit: Exit, i = 0) {
   }
 }
 function go(next: Screen, words = '') {
+  const arrive = () => showScreen(next, words)
+  if (next === 'world' && screen === 'result') {
+    const port = harbour()
+    if (!port.below && !port.room) return passage(portScene('return', harbourTitle), arrive)
+  }
+  if (next === 'date' && (screen === 'people' || screen === 'world'))
+    return passage(portScene('date', contacts[contact][0]), arrive)
+  if (next === 'quest' && screen !== next && !tape.clue)
+    return passage(portScene('quest', line('Рыжий', 'Kater', 'Ginger')), arrive)
+  if (next === 'end' && screen !== next && tape.ending < 0 && tape.chapter >= chapters.length)
+    return passage(portScene('finale', dawnTitle), arrive)
+  if (
+    screen !== next &&
+    !online() &&
+    (next === 'world' ||
+      next === 'carriage' ||
+      screen === 'world' ||
+      screen === 'carriage' ||
+      screen === 'result' ||
+      screen === 'quest')
+  )
+    dissolve()
+  arrive()
+}
+
+function showScreen(next: Screen, words: string) {
   hideStereo()
   if (screen === 'pit' && next !== 'pit') pit.dispose()
   if (!['play', 'result', 'pit'].includes(next)) pitFromField = false
@@ -1194,10 +1233,17 @@ function go(next: Screen, words = '') {
   paused = false
   screen = next
   render(true)
+  warmScenes(next)
   if (screen === 'prologue') return
   say(words || (screen === 'world' ? portWords : '') || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
 }
+const sceneContext = () => (inCup ? 'cup' : session)
 function launch(seed = Math.floor(Math.random() * 1e8)) {
+  if (online() || count() > 1 || screen === 'result') return startGame(seed)
+  const actor = pitFromField ? pit.driver : inCup || session !== 'local' ? tape.hero : isRing() ? fighter : driverId()
+  passage(eventScene(selected, 'in', sceneContext(), actor, track()[0]), () => startGame(seed))
+}
+function startGame(seed: number) {
   const story = session === 'story' || session === 'field'
   const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && trial()
   if (personal) seed = club
@@ -1225,6 +1271,7 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
     fx,
   }
   if (['drive', 'side', 'top'].includes(selected)) loadRoster()
+  sceneHero = config.hero
   game = make(selected, config)
   bout.unload()
   if (isRing()) bout.load(game, selected === 'duel', config)
@@ -1297,7 +1344,10 @@ function finish(result: Result) {
   }
   save()
   fx(result.won ? 'clear' : 'loss')
-  go('result', result.transmission?.[lang])
+  const reveal = () => go('result', result.transmission?.[lang])
+  if (online() || count() > 1) return reveal()
+  feed.quiet()
+  passage(eventScene(selected, result.won ? 'win' : 'loss', sceneContext(), sceneHero, track()[0]), reveal)
 }
 function advance(input: number[]) {
   if (!game || paused) return
@@ -1405,6 +1455,12 @@ let lastFrame = 0,
 function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
+  if (playingScene()) {
+    menuPad.step('cut', false, false, back, pause, scenePad)
+    if (playingScene()) sceneStep(elapsed / 1000)
+    requestAnimationFrame(frame)
+    return
+  }
   const blocked = !!stereo
   menuPad.step(
     bout.live ? 'play' : screen,
@@ -1431,7 +1487,7 @@ function frame(now: number) {
     if (online()) publish()
     else {
       time += elapsed
-      while (time >= 1000 / 60 && game) {
+      while (time >= 1000 / 60 && game && !playingScene()) {
         advance(keys(game.dojo ? 1 : count()))
         time -= 1000 / 60
       }
@@ -1989,7 +2045,10 @@ function action(el: HTMLElement) {
         tape.unlocked = tape.chapter + 1
         tape.cash += 50
         save()
-        go('story', t('Сигнал принят', 'Signal empfangen', 'Signal received'))
+        const signal = line('Сигнал принят', 'Signal empfangen', 'Signal received')
+        const tuned = () => go('story', signal[lang])
+        if (tape.chapter === 0) passage(portScene('dial', signal), tuned)
+        else tuned()
       }
       break
     case 'collar':
@@ -2130,7 +2189,12 @@ function showStereo() {
   )
   publish()
 }
+bindScenes((language) => {
+  if (language) render()
+  else bar()
+})
 shell.addEventListener('click', (event) => {
+  if (playingScene()) return
   const el = (event.target as Element).closest<HTMLElement>('[data-action]')
   if (el) action(el)
 })
@@ -2214,6 +2278,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    suspendScene()
     single.stop()
     hideStereo()
     feed.quiet()
@@ -2221,17 +2286,19 @@ document.addEventListener('visibilitychange', () => {
     lounge.suspend()
     film.suspend()
     bout.suspend()
-    if (inGame() && !online()) pause()
+    if (inGame() && !online() && !playingScene()) pause()
     clearKeys()
     publish()
     stop()
   } else {
     bar()
     if (screen !== 'home') activate()
+    resumeScene()
     if (screen === 'prologue') opening.resume()
   }
 })
 window.addEventListener('pagehide', () => {
+  suspendScene()
   single.stop()
   hideStereo()
   frequency.close()

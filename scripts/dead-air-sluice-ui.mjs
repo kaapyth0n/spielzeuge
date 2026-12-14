@@ -32,6 +32,7 @@ async function check(lang, w, h, flat = false, missing = false) {
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.addInitScript(
     ({ flat, missing }) => {
+      localStorage.setItem('dead-air.cuts', 'off') // Preserve the fixed tide clock across the metro stairs.
       const frames = []
       let t = 0
       window.requestAnimationFrame = (f) => frames.push(f)

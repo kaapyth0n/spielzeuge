@@ -46,6 +46,12 @@ try {
   const button = (action) => page.locator('[data-action="' + action + '"]').first()
   const click = (action) => (mobile ? button(action).tap() : button(action).click())
   const screen = () => page.locator('#shell').getAttribute('data-screen')
+  // The animation clock is paused between inputs. Use the player's skip
+  // button for each new scene. Repeat visits may go straight through.
+  const skipScene = async () => {
+    const skip = page.locator('[data-cut=skip]')
+    if (await skip.isVisible()) await (mobile ? skip.tap() : skip.click())
+  }
 
   async function tune(freq) {
     await click('dial')
@@ -57,6 +63,7 @@ try {
       for (let k = 0; k < Math.min(step, 10 - step); k++) await click((step < 6 ? 'plus' : 'minus') + i)
     }
     await click('tuned')
+    await skipScene()
     assert.equal((await save()).cash, before + 50)
   }
 
@@ -80,6 +87,7 @@ try {
 
   async function mission(mode) {
     await click('launch')
+    await skipScene()
     assert.equal(await screen(), 'play')
     if (mobile) {
       const combat = ['idle', 'brawl', 'duel'].includes(mode)
@@ -111,7 +119,7 @@ try {
         prior = mask
       }
       const at = (t) => record[t] || 0
-      while (document.querySelector('#game') && tick < 16000) {
+      while (document.querySelector('#game') && !document.querySelector('[data-cut=skip]') && tick < 16000) {
         const mask = at(tick)
         set(mask)
         // The game caps catch-up at 120 ms, so combine at most 7 identical ticks.
@@ -123,6 +131,10 @@ try {
       set(0)
       return tick
     }, record)
+    const closing = page.locator('.cut:not(.cut-finished)')
+    assert.equal(await closing.getAttribute('data-shot'), mode === 'idle' ? 'brawl' : mode)
+    assert.equal(await closing.getAttribute('data-phase'), mode === 'idle' ? 'loss' : 'win')
+    await skipScene()
     assert.equal(await screen(), 'result', mode)
     const result = await page.locator('.result h1').innerText()
     const saved = await save()
@@ -144,6 +156,7 @@ try {
   async function bond(id) {
     await click('people')
     await click('date' + id)
+    await skipScene()
     await click('place' + ((id + 1) % 3))
     await click('talk')
     await click('place' + (id % 3))
@@ -194,6 +207,7 @@ try {
     await click('story')
   }
   await click('end')
+  await skipScene()
   const endings = []
   for (const i of [0, 1, 2]) {
     if (i) await click('choose')

@@ -134,6 +134,7 @@ async function visit(base, lang, width, height, hero, trip, film) {
     await sheet()
     await snap('door' + room)
     await touch('inside')
+    if (await page.locator('[data-cut=skip]').isVisible()) await touch('skip', 'cut')
     await step()
     await step()
     assert.equal((await state()).room, room)

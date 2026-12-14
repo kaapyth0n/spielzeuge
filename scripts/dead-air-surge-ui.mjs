@@ -45,6 +45,7 @@ async function run(lang, width, height, count, flat = false) {
   try {
     await page.addInitScript((flat) => {
       localStorage.setItem('dead-air.mute', '1')
+      localStorage.setItem('dead-air.cuts', 'off') // Count shift ticks from launch, including solo games.
       const queue = []
       let now = 0,
         previous = [0, 0, 0]

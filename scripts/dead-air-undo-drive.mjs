@@ -50,6 +50,7 @@ async function run(lang, width, height, n, flat, reduce = false) {
     await page.addInitScript((flat) => {
       try {
         localStorage.setItem('dead-air.mute', '1')
+        localStorage.setItem('dead-air.cuts', 'off') // The rewind is measured in exact simulation ticks.
       } catch {}
       window.calls = []
       const fill = CanvasRenderingContext2D.prototype.fillText

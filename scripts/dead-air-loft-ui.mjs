@@ -161,6 +161,8 @@ async function check(base, lang, width, height, flat, missing = false) {
     if (missing) await fly(fromStart.clips, 'walk')
     await grab('updraft')
     await fly(first.slice(1, 2), 'lift')
+    // Resume on the next recorded flight tick even when storage is unavailable.
+    if (await page.locator('[data-cut=skip]').isVisible()) await click('skip', 'cut')
     await fly([{ ticks: 127, input: first[2].input }], 'air')
     await fly([{ ticks: 9, input: first[2].input }, ...first.slice(3)], 'Lina')
     assert.ok(
