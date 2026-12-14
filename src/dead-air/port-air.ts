@@ -114,7 +114,7 @@ export function atmosphere(mix: AudioNode, noise: AudioBufferSourceNode) {
     else if (p.below) {
       // A low roar grows before the water rises at each platform, then
       // drains with the actual 24-second tide. Pumped corridors stay drier.
-      const tide = g.swell * (g.flooded(p) ? 1 : 0.76)
+      const tide = g.swell * (g.airPocket > p.clock ? 0.26 : g.flooded(p) ? 1 : 0.76)
       const flow = p.drained ? 0.022 : 0.039 + 0.108 * tide
       wind.move(t, flow * (0.75 + 0.35 * breath), 146 + 147 * tide, 0, 0.2)
       detail.move(
@@ -217,7 +217,7 @@ export function atmosphere(mix: AudioNode, noise: AudioBufferSourceNode) {
     const { p, leap, loft } = g
     const hard = leap.deck >= 0 || loft.active || p.room === 8 || (!p.below && !p.room && Math.abs(p.z) < 8)
     const cloth = p.room === 7 || p.room === 1
-    const wet = p.below ? g.flooded(p) : !p.room && night(p) > 0.6
+    const wet = p.below ? g.airPocket <= p.clock && g.flooded(p) : !p.room && night(p) > 0.6
     // Ruslan's long planted step rolls through the sole. Kira lands
     // further forward on a lighter shoe. Let concrete, cloth and grating
     // soften or lengthen each contact without a separate looping foot track.

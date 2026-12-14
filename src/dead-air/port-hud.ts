@@ -1,3 +1,4 @@
+import { undertow, grates } from './undertow'
 import { localMap, localNames } from './street-overlay'
 import { boardingZoom, passengerMap } from './port-passenger-map'
 import { finishGlass } from './port-strike-finale'
@@ -92,6 +93,18 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
       c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, 0.41)
     }
   }
+  if (p.below && g.airPocket > p.clock) {
+    const tail = g.tail ?? p
+    c.save()
+    c.strokeStyle = '#ffcb54'
+    c.lineCap = 'round'
+    c.lineWidth = 5.28 * Math.min(1, (g.airPocket - p.clock) / 0.41)
+    c.beginPath()
+    c.moveTo(p.x, p.z)
+    c.lineTo(tail.x + 0.01, tail.z)
+    c.stroke()
+    c.restore()
+  }
   c.strokeStyle = '#21142d'
   c.lineWidth = hud ? 1.53 : 1.23
   c.lineJoin = 'round'
@@ -131,6 +144,26 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     streets(c, g, style)
     aerials(c, g, city)
     if (!p.below && !p.room) {
+      const { age, found, ring, at, index, press } = undertow(g)
+      for (const [i, q] of grates.entries()) {
+        const active = at === i ? ring : index === i ? press : age - [1.15, 2.45, 3.45][i]
+        const lit = active >= 0 && active < 1.17
+        if (!found && !lit && !g.scan && style !== 'flat') continue
+        if (found === 7 && !lit && style !== 'flat') continue
+        c.beginPath()
+        c.arc(q.x, q.z, hud ? 0.94 : 1.35, 0, Math.PI * 2)
+        c.fillStyle = found & (1 << i) ? '#86ffea' : '#ffc352'
+        c.fill()
+        if (lit) {
+          c.beginPath()
+          c.arc(q.x, q.z, 1.5 + active * 4.3, 0, Math.PI * 2)
+          c.globalAlpha = 1 - active / 1.17
+          c.strokeStyle = '#ffde94'
+          c.lineWidth = 0.61
+          c.stroke()
+          c.globalAlpha = 1
+        }
+      }
       for (const [id, q] of listens.entries()) {
         if (!onMap(p, q, p.course, g.scan, id, tape.sleeve.found)) continue
         const size = city ? 2.36 : hud ? 1.18 : 1.55

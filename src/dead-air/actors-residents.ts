@@ -1,3 +1,4 @@
+import type { Body } from './actors-motion'
 import type { Bone } from 'three'
 import { Pattern, black, ink, sides, silver } from './actors-mesh'
 import { cast } from './actors-head'
@@ -32,14 +33,14 @@ const shell = [
 ]
 const longCoat = (look: number) => [1, 4, 6, 9, 10, 14].includes(look)
 
-export function streetCoat(g: Pattern, id: number, look: number) {
+export function streetCoat(g: Pattern, id: number, look: number, body: Body) {
   const [skin, , , , coat, stripe, glow, big] = cast[id]
   const w = big ? 1.18 : 1
   const p = fabrics[look],
     over = longCoat(look),
     zip = shell[look]
-  const hem = look === 10 ? -23 : look === 4 ? -18 : look === 9 ? -9 : look === 18 ? -17 : over ? -15 : zip ? -6 : 4,
-    width = look === 10 || look === 4 ? 23.53 : over ? 21.6 : zip ? 17.6 : 15.8
+  const hem = look === 10 ? -3 : look === 4 ? -18 : look === 9 ? -9 : look === 18 ? -17 : over ? -15 : zip ? -6 : 4,
+    width = look === 4 ? 23.53 : over ? 21.6 : zip ? 17.6 : 15.8
   const courier = look === 2 || look === 5 || look === 12 || look === 17
   const scarf = look === 4 || look === 7 || look === 3 || look === 13
   g.rim = big ? -4 : -3
@@ -327,6 +328,99 @@ export function streetCoat(g: Pattern, id: number, look: number) {
       )
     }
   }
+  if (look === 10) {
+    // Split rain shell over the medic's hips. Each leaf follows its own
+    // thigh near the vent. The high yoke stays on the shoulders.
+    const teal = 0x21818c
+    for (const s of sides) {
+      const hip = body.limbs[s === 1 ? 1 : 0].hip
+      const panel = (tint: number, from: number, to: number, offset: number) => {
+        g.patch(
+          tint,
+          10,
+          3,
+          (u, v) => {
+            const a = Math.PI * u
+            const t = from + (to - from) * v
+            const split = 2.7 * t * t
+            return [
+              s * ((19.9 + 3.46 * t + offset) * Math.sin(a) + split),
+              -0.74 - 22.8 * t + 2.36 * Math.cos(a * 4.3) * t,
+              (16.16 + 1.41 * t + offset) * Math.cos(a) - 1.21 - 2 * t,
+            ]
+          },
+          (_, v) => {
+            const t = from + (to - from) * v
+            const leg = t * 0.77
+            return [
+              [body.pelvis, 1 - leg],
+              [hip, leg],
+            ]
+          }
+        )
+      }
+      panel(coat, 0, 1, 0)
+      panel(teal, 0.76, 0.9, 0.42)
+      g.line(
+        teal,
+        [
+          [s * 6, 7.6, -13.21],
+          [s * 10.47, 20.44, -12.86],
+          [s * 16.46, 33.2, -9.41],
+        ],
+        1.24,
+        [0, 0, -1],
+        0.46
+      )
+      g.line(
+        ink,
+        [
+          [s * 16.16, 18.42, 8.75],
+          [s * 9.56, 13.43, 12.41],
+          [s * 8.76, 8.32, 12.97],
+        ],
+        [0.17, 1.08, 0.54]
+      )
+      g.line(
+        teal,
+        [
+          [s * 5.61, 29, 12.31],
+          [s * 6.14, 22.4, 15.48],
+          [s * 0.21, 14.33, 14.68],
+        ],
+        0.93
+      )
+    }
+    g.loft(
+      black,
+      [
+        [1.11, 4.7, 3.8, -12.44, 15.42],
+        [11, 4.3, 3.84, -11.72, 14.75],
+      ],
+      8,
+      0.61
+    )
+    g.line(
+      0x71fff2,
+      [
+        [11, 8.5, -15.53],
+        [17.71, 8.5, -16.3],
+      ],
+      0.83
+    )
+    g.panel(teal, [-2.15, 10, -13.86], [2.15, 10, -13.86], [2.15, 23.34, -13.96], [-2.15, 23.34, -13.96])
+    g.panel(teal, [-6.74, 14.29, -14.15], [6.74, 14.29, -14.15], [6.74, 18.78, -14.15], [-6.74, 18.78, -14.15])
+    g.line(
+      ink,
+      [
+        [0, 31, 13],
+        [0, 19, 15.31],
+        [0, 10, 14.32],
+      ],
+      0.96
+    )
+    g.gem(0x82ede2, [0, 21, 15.65], 1.22, 1.61, 0.62, 5)
+  }
   if (look === 18) {
     g.loft(
       0xf4dac4,
@@ -446,6 +540,76 @@ export function streetCoat(g: Pattern, id: number, look: number) {
         0.68
       )
     }
+    if (look === 2 || look === 12) {
+      g.loft(
+        black,
+        [
+          [24.12, 14.19, 7.3, -17.35],
+          [32.31, 13.44, 7.12, -17.27],
+        ],
+        8,
+        0.46
+      )
+      g.stamp(2, (u, v) => [6.1 - 12.2 * u, 29.06 - 11.78 * v, -25.13], 2, 2)
+      for (const s of sides) {
+        const x = 11.66 * s
+        g.line(
+          ink,
+          [
+            [x, 3.64, -23.48],
+            [x, 19, -24.86],
+            [x, 30.52, -24.66],
+            [s * 12.33, 35.18, -15.75],
+          ],
+          [1.84, 1.89, 1.72, 1.37]
+        )
+        g.line(
+          silver,
+          [
+            [x, 14.11, -26.44],
+            [x, 17.1, -26.42],
+          ],
+          1.67,
+          [0, 0, 1],
+          0.39
+        )
+        g.line(
+          stripe,
+          [
+            [x, 6.51, -25.86],
+            [x, 10.19, -26.11],
+          ],
+          0.64
+        )
+        g.line(
+          silver,
+          [
+            [s * 11.37, 25.61, 16.5],
+            [s * 12.4, 30.84, 14.38],
+          ],
+          1.84,
+          [0, 0, 1],
+          0.46
+        )
+      }
+      g.line(
+        ink,
+        [
+          [15.88, 19, -20.47],
+          [18.44, 31.61, -18.54],
+          [17.84, 45.21, -17.55],
+        ],
+        0.77
+      )
+      g.line(
+        glow,
+        [
+          [17.85, 44.82, -17.56],
+          [17.78, 47.78, -17.31],
+        ],
+        1.01
+      )
+    }
   } else if (look === 9 || look === 8 || look === 16) {
     g.line(
       ink,
@@ -514,6 +678,24 @@ export function streetLimbs(
         [
           [-20, 7.5 * w, 7.36 * w],
           [-15, 7.31 * w, 7.91 * w],
+        ],
+        8
+      )
+    }
+    if (look === 10) {
+      g.loft(
+        ink,
+        [
+          [-16, 7.61, 8.52],
+          [-8.37, 8.92, 9.12],
+        ],
+        8
+      )
+      g.loft(
+        0x20cfc2,
+        [
+          [-14, 8.64, 9.04],
+          [-11.12, 8.93, 9.49],
         ],
         8
       )

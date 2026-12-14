@@ -471,6 +471,80 @@ export function trousers(g: Pattern, id: number, b: Body, l: Limb) {
       0.32
     )
   }
+  if (g.pilot) {
+    // Wide, tapered darts on the trailing thigh, plus the narrow piping on
+    // either side of the Achilles strap seen during the upstroke.
+    const inset = loose ? 0x282436 : 0x161335
+    const light = loose ? 0x877363 : id === 2 ? 0x7067a6 : 0x63557c
+    strip(
+      inset,
+      [
+        [0.542, -1, 0.008],
+        [0.57, -13, 0.069],
+        [0.67, -28, 0.036],
+        [0.58, -36, 0.003],
+      ],
+      0.48,
+      3
+    )
+    strip(
+      light,
+      [
+        [0.596, -6, 0.002],
+        [0.653, -15, 0.016],
+        [0.718, -29, 0.004],
+      ],
+      0.62
+    )
+    strip(
+      id === 1 ? 0x99713b : accent,
+      [
+        [0.53, -6, 0.013],
+        [0.528, -20, 0.021],
+        [0.63, -33, 0.001],
+      ],
+      0.77
+    )
+    strip(
+      inset,
+      [
+        [0.525, -33, 0.008],
+        [0.718, -38, 0.021],
+        [0.904, -36, 0.001],
+      ],
+      0.54
+    )
+    strip(
+      light,
+      [
+        [0.536, -32, 0.004],
+        [0.721, -36, 0.012],
+        [0.855, -35, 0.002],
+      ],
+      0.64
+    )
+    g.rim = 0.392
+    const at = (u: number, v: number, o: number) => p(u, heel - 1 - (73.61 + heel) * v, o)
+    patch(inset, 5, 8, (u, v) => at(0.662 + 0.176 * u, v, 0.91))
+    patch(id === 2 ? ink : accent, 1, 8, (u, v) => at(0.635 + 0.027 * u, v, 1.04))
+    g.rim = 4.08
+    patch(id === 1 ? 0xff855d : 0x68fff1, 3, 7, (u, v) =>
+      at(0.75 + (u - 0.5) * (0.068 - v * 0.041), 0.13 + 0.84 * v, 1.26)
+    )
+    // A faceted roadside reflector. The facets catch the neon on the
+    // outside of the boot even when its heel has already left the ground.
+    g.rim = 0.392
+    patch(ink, 6, 3, (u, v) => p(0.455 + u * 0.231, -64.54 - 4.81 * v - u * 1.83, 1.19))
+    const reflect = id === 2 ? 0x29ffe1 : 0xff7c3d
+    for (let i = 0; i < 2; i++) {
+      const lo = 0.476 + i * 0.102
+      g.rim = 4.047
+      patch(reflect, 3, 2, (u, v) => p(lo + u * 0.072 - 0.024 * v, -65.43 - 2.85 * v - (i + u) * 0.73, 1.47))
+      g.rim = 0.392
+      patch(pearl, 3, 1, (u, v) => p(lo + u * 0.072, -65.41 - 0.8 * v - (i + u) * 0.73, 1.59))
+    }
+    g.rim = 0.86
+  }
   g.rim = 1.02
 
   band(id === 2 ? ink : accent, heel + 0.33, heel - 1.65, 0.68)

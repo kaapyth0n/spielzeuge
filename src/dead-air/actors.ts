@@ -1,3 +1,4 @@
+import { deckRig } from './body-deck'
 import { rigHair } from './hair-dynamics'
 import { rider, workSleeve } from './port-riders'
 import { residentHead, residentTones, stature } from './actors-neighbours'
@@ -81,8 +82,12 @@ const uniforms = [
 ]
 export const residentCount = 16
 
-export function createActor(id: number) {
-  return humanoid(cast[id] ? id : 0)
+export function createActor(id: number, pilot = false) {
+  return humanoid(cast[id] ? id : 0, undefined, false, false, false, pilot && id >= 0 && id < 3)
+}
+
+export function pilotMeter(level: number) {
+  material.uniforms.level.value = level
 }
 
 // Street fights and the ring share opponents, including the compact rig.
@@ -114,8 +119,8 @@ export function createResident(look: number, close = false) {
 
 export type Gesture = Pose | 'talk' | 'hail' | 'listen'
 
-function humanoid(id: number, look?: number, street = false, close = false, compact = false) {
-  const key = street ? fighterKey(id, compact) : look === undefined ? id : (close ? 64 : 10) + look
+function humanoid(id: number, look?: number, street = false, close = false, compact = false, pilot = false) {
+  const key = pilot ? 96 + id : street ? fighterKey(id, compact) : look === undefined ? id : (close ? 64 : 10) + look
   const big = cast[id][7]
   const root = new Group()
   const bones: Bone[] = []
@@ -157,6 +162,7 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
   let geometry = models.get(key)
   if (!geometry) {
     const g = new Pattern(bones)
+    g.pilot = pilot
     g.civilian = look !== undefined && !close
     if (look !== undefined) {
       g.dye = new Map([...residentTones(look), ...uniforms[look].slice(1)].map((tone, i) => [cast[id][i], tone]))
@@ -184,7 +190,7 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
         10
       )
       g.at(chest)
-      streetCoat(g, id, look)
+      streetCoat(g, id, look, body)
     }
     if (!street && look === undefined) sculptHead(g, id, head, locks, eyes, pupils, face)
     else if (look !== undefined) {
@@ -228,6 +234,7 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
     g.bindSeam(chest, pelvis, (y) => (12 - y) * 0.043)
     g.bindSeam(locks, ends, (y) => (-y - 6) / 15)
     g.bindSeam(pelvis, ribbon, (y, x, z) => (x < -10 && z < -13.1 ? -y / 9 : 0))
+    if (pilot) deckRig(g, id, body)
     geometry = g.finish()
     models.set(key, geometry)
   }

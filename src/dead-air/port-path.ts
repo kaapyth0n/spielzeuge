@@ -72,7 +72,9 @@ export function directions(g: Tide) {
     '/' +
     g.bridge +
     '/' +
-    g.p.below
+    g.p.below +
+    '/' +
+    g.p.ride
   if (key !== last || dist(sample, g.p) > 1.3) {
     sample = pt(g.p.x, g.p.z)
     last = key

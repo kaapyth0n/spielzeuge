@@ -1,3 +1,4 @@
+import { passageAudio } from './underpass-audio'
 import { yard } from './port-impact'
 import { release } from './quay-types'
 import { clearAction, receiverAudio } from './port-probe-audio'
@@ -36,6 +37,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
   noise.buffer = tape
   noise.loop = true
   const streets = bus(mix, 0)
+  const passage = passageAudio(mix)
   const soundscape = atmosphere(streets, noise)
   const fight = yard(mix, tape)
   const receiver = receiverAudio(mix, noise)
@@ -110,6 +112,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
     const t = ctx.currentTime
     const { p, speed, scan } = game
     projector(game, t)
+    const listen = passage(game)
     if (!p.room && !p.below) fight(game, t)
     if (t >= updateAt) {
       // Thin the scene under a critical sound. Listening to the receiver
@@ -117,7 +120,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
       const finish = game.battle.outcome
       const hush =
         finish && (finish.kind === 'fail' ? !finish.recovered : finish.pack === 3 && finish.elapsed < release.blast)
-      const ambient = hush ? 0.07 : p.radio.on || scan ? 0.33 : game.battle.active ? 0.49 : 1
+      const ambient = hush ? 0.07 : listen ? 0.19 : p.radio.on || scan ? 0.33 : game.battle.active ? 0.49 : 1
       set(streets.gain, ambient, t, hush ? 0.035 : 0.092)
       set(outside.gain, p.room || p.below ? 0 : p.ride ? 0.41 : 1, t, 0.029)
       soundscape.update(game, t)

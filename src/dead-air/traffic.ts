@@ -17,7 +17,7 @@ export function motor() {
     [0.34, 0.92, 0.127],
   ]) {
     const tyre = new Batch()
-    wheel(tyre, 0, 0, 0, radius, width, aqua, 24)
+    wheel(tyre, 0, 0, 0, radius, width, aqua, 32, true)
     const disk = model(tyre)
     disk.position.set(0, radius, z)
     disk.userData.radius = radius

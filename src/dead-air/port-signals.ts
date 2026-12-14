@@ -5,6 +5,7 @@ import { contacts } from './story'
 import { play, tone, bus } from './synth'
 import { bit, type Tide, type Port } from './tide'
 import './port-signals.css'
+import { grateBook } from './underpass-log'
 
 export const passengerName = (id: number) =>
   [t('Лада', 'Lada', 'Lada'), t('Майя', 'Maya', 'Maya'), t('Егор', 'Egor', 'Egor')][id]
@@ -189,7 +190,9 @@ export function diary(g: Tide) {
         }</small></span></button>`
     )
     .join('')}</div>${received.length ? logEntry(g, received[0].id) : ''}
- ${received.length > 1 ? btn('logcalls', t('Все звонки', 'Alle Anrufe', 'All calls') + ' · ' + received.length) : ''}`
+ ${
+   received.length > 1 ? btn('logcalls', t('Все звонки', 'Alle Anrufe', 'All calls') + ' · ' + received.length) : ''
+ }${grateBook(g)}`
 }
 export function allCalls(g: Tide) {
   const items = calls.filter((q) => bit(g.p.inbox | g.p.heard, q.id))

@@ -110,9 +110,10 @@ export function motors(scene: T.Scene) {
   let active: Tide | undefined
   let lastX = 0,
     lastZ = 0
-  function free(x: number, z: number) {
-    return !active || flow.free(x, z, active.p, active.p.ride, active.p.yaw)
+  function free(x: number, z: number, yaw?: number) {
+    return !active || flow.free(x, z, active.p, active.p.ride || yaw !== undefined, yaw ?? active.p.yaw)
   }
+  free.contact = flow.contact
   function detach() {
     if (active?.trafficFree === free) active.trafficFree = undefined
     active = undefined
@@ -132,7 +133,7 @@ export function motors(scene: T.Scene) {
     local.set(sx, 0, 0, x, 0, c * sy, -s * sz, y, 0, s * sy, c * sz, z, 0, 0, 0, 1)
     mesh.setMatrixAt(mesh.count++, transform.multiplyMatrices(matrix, local))
   }
-  function lights(moto: boolean, speed: number, braking: boolean, turn: number, strength: number) {
+  function lights(moto: boolean, speed: number, braking: boolean, turn: number, strength: number, reversing = false) {
     const floor = -Math.PI * 0.5
     function flare(x: number, y: number, z: number, w: number, h: number, tint: number, gain: number, angle = floor) {
       glow.setColorAt(glow.count, color.setHex(tint).multiplyScalar(gain * strength))
@@ -143,7 +144,7 @@ export function motors(scene: T.Scene) {
     const head = moto ? 0.95 : 0.53
     const width = moto ? 0.11 : 0.59
     const trail = 1 + Math.min(3.2, speed * 0.3)
-    const lamp = braking ? 0xff172c : 0xff2e61
+    const lamp = reversing ? 0xe7f3ff : braking ? 0xff172c : 0xff2e61
     flare(0, 0.026, length + 2.35, moto ? 2.54 : 3.71, 7.36, 0x7ad4ff, 0.52)
     flare(0, 0.027, -length - 0.41, moto ? 1.54 : 2.79, braking ? 3.77 : 2.64, lamp, braking ? 1.14 : 0.45)
     for (const f of sides) {
@@ -203,6 +204,8 @@ export function motors(scene: T.Scene) {
     residents ??= scene.getObjectByName('Port residents')
     people.length = 0
     people.push(p)
+    // The steam valve vents across the southbound lane on the opening shot.
+    if (p.clock < 4.8) people.push({ x: 1.86, z: 61 })
     if (p.out >= 0 && game.tail) people.push(game.tail)
     for (const q of passengers(game).members) if (q.y < 0.29) people.push(q)
     for (const fighter of game.battle.street.leaving.values()) people.push(fighter)
@@ -229,7 +232,8 @@ export function motors(scene: T.Scene) {
       spin: number,
       brake: boolean,
       turn: number,
-      parked = false
+      parked = false,
+      reversing = false
     ) {
       const dx = p.x - x,
         dz = p.z - z
@@ -257,15 +261,20 @@ export function motors(scene: T.Scene) {
           const u = f * (moto ? 0.77 : 1.37) + (f === 1 ? speed * 0.043 : 0)
           stopped.push({ x: x + s * u, z: z + c * u, radius: moto ? 1.02 : 1.55 })
         }
-      lights(moto, speed, brake, turn, Math.min(1, (65 - Math.sqrt(d2)) / 28))
+      lights(moto, speed, brake, turn, Math.min(1, (65 - Math.sqrt(d2)) / 28), reversing)
     }
-    for (const m of flow.cars) if (!m.hidden) vehicle(m.x, m.z, m.yaw, m.kind, m.speed, m.spin, m.brake, m.turn)
+    for (const m of flow.cars)
+      if (!m.hidden) vehicle(m.x, m.z, m.yaw, m.kind, m.speed, m.spin, m.brake, m.turn, false, m.reverse > 0)
     for (const m of parking) vehicle(m.x, m.z, m.yaw, m.kind, 0, 0, false, 0, true)
     if (p.ride) {
       bike ??= scene.getObjectByName('Runner bike')
-      if (bike) for (const m of bike.children) if (m.userData.radius) m.rotation.x = game.walk / m.userData.radius
+      if (bike)
+        for (const m of bike.children)
+          if (m.userData.radius) {
+            m.rotation.set(game.roll / m.userData.radius, m.position.z > 0 ? game.bars : 0, 0, 'YXZ')
+          }
       matrix.makeRotationY(p.yaw).setPosition(p.x, 0.018, p.z)
-      lights(true, game.speed, game.speed < 1, 0, 1)
+      lights(true, game.speed, game.braking || game.speed < 1 || game.impact > 0, 0, 1)
     }
     for (const mesh of batches) {
       mesh.visible = mesh.count > 0

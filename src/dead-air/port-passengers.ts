@@ -71,7 +71,9 @@ export function seat(group: number, i: number, place: number) {
   }
   if (place === 1) {
     const x = [-32.39, -29.62, -35.13][group] + [0.09, -0.67, 0.82][i]
-    return { ...ground(x, [-37.86, -36.79, -37.17][i]), yaw: Math.PI + [0.25, -0.68, 0.7][i] }
+    // Leave room for the clinic taxi call box beside Egor's group.
+    const z = [-37.86, -36.79, group === 2 ? -36.82 : -37.17][i]
+    return { ...ground(x, z), yaw: Math.PI + [0.25, -0.68, 0.7][i] }
   }
   if (place === 2) {
     const x = [
@@ -89,7 +91,11 @@ export function seat(group: number, i: number, place: number) {
   const q = sites[group],
     d = Math.sign(q.z)
   return {
-    ...ground(q.x + [-1.42, -2.36, -1.89][i], q.z + d * [0.04, 0.42, 1.31][i]),
+    // Keep the rear passenger clear of the north dock phone.
+    ...ground(
+      q.x + [-1.42, -2.36, group === 2 ? -1.65 : -1.89][i],
+      q.z + d * [0.04, 0.42, group === 2 ? 0.9 : 1.31][i]
+    ),
     yaw: d > 0 ? Math.PI * 0.78 : 0.71,
   }
 }

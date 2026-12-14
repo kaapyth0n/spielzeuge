@@ -37,6 +37,7 @@ try {
     const { races } = await import('/src/dead-air/races.ts')
     const { Feed } = await import('/src/dead-air/race-feed.ts')
     const { launch, roofs } = await import('/src/dead-air/loft-plan.ts')
+    const { primePassage } = await import('/src/dead-air/underpass-audio.ts')
     const { streetScene } = await import('/src/dead-air/port-audio.ts')
     const { Tide, fresh } = await import('/src/dead-air/tide.ts')
     const { circulation } = await import('/src/dead-air/port-flow.ts')
@@ -201,6 +202,7 @@ try {
       return (out) => {
         const p = fresh()
         if (id === 'bike') p.ride = true
+        if (id === 'spawn') p.clock = 7 // Measure the ambient bed after the one-time valve event.
         if (id === 'rain') p.clock = 108
         if (id === 'soar') Object.assign(p, { x: launch[0].x, z: launch[0].z, bearing: launch[0].angle })
         if (id === 'cinema') p.room = 1
@@ -248,7 +250,10 @@ try {
     rows.push(await record('repeat', 31, race('drive')))
     rows.push(await record('crew', 12, race('side', 3)))
     rows.push(await record('net', 12, race('side', 3, 2)))
+    rows.push(await record('underFallback', 7, port('under')))
+    await primePassage(new OfflineAudioContext(2, 2400, sampleRate).destination)
     for (const [scene, n] of Object.entries({
+      under: 7,
       spawn: 60,
       rain: 12,
       walk: 12,
@@ -284,6 +289,8 @@ try {
   assert.ok(m.repeat.delta < -80, 'same inputs should null below -80 dBFS')
   assert.ok(m.net.delta > -45, 'online listener')
   assert.ok(m.spawn.rms < -40 && m.spawn.peak < -18, 'parked at first spawn')
+  assert.ok(m.under.p90 > m.spawn.p90 + 5, 'the third knock must stand above the street')
+  assert.ok(m.under.rms > m.underFallback.rms, 'long rail sample present')
   assert.ok(m.bike.p90 > m.spawn.p90 + 3, 'audible ride')
   assert.ok(m.rain.rms > m.spawn.rms, 'weather')
   assert.ok(m.metro.p90 > m.dry.p90 + 5, 'tide')

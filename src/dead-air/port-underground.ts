@@ -1,6 +1,6 @@
 import { btn, lang, t } from './ui'
 import { sites, stations, pumps } from './port'
-import { bit, cells, type Tide } from './tide'
+import { bit, cells, trainWindow, type Tide } from './tide'
 
 export const waterName = (g: Tide) =>
   g.p.drained
@@ -9,7 +9,16 @@ export const waterName = (g: Tide) =>
     ? t('Прилив', 'Flut', 'Surge')
     : t('До прилива', 'Flut in', 'Surge in')
 export const subwayLabel = () => t('Нижняя линия', 'Untergrund', 'Lower line')
-export const waterTip = (g: Tide) => waterName(g) + (g.p.drained ? '' : ' ' + g.surgeIn + ' s')
+export const waterTip = (g: Tide) =>
+  g.airPocket > g.p.clock
+    ? t('Шлюз', 'Schleuse', 'Sluice') + ' ' + (g.airPocket - g.p.clock).toFixed(1) + ' s'
+    : g.p.sluice === 7 &&
+      g.inWater &&
+      g.swell > 0.58 &&
+      g.cooldown <= 0 &&
+      g.vented !== Math.floor((g.p.clock + 12) / 24)
+    ? t('Импульс открывает шлюз', 'Puls öffnet Schleuse', 'Pulse opens sluice')
+    : waterName(g) + (g.p.drained ? '' : ' ' + g.surgeIn + ' s')
 export const entranceLabel = (g: Tide) =>
   g.p.below ? t('Наверх', 'Nach oben', 'Surface') : t('Спуститься', 'Hinabsteigen', 'Descend')
 export const pumpState = (g: Tide) => t('Помпы', 'Pumpen', 'Pumps') + ' ' + g.circuit + '/3'
@@ -22,6 +31,7 @@ export function stationInfo(g: Tide, id: number) {
 }
 export function undergroundPanel(g: Tide, id: number) {
   const p = g.p
+  const secs = trainWindow(p)
   let text = '',
     choices = ''
   const option = (action: string, name: string, ok = true) => {
@@ -69,9 +79,17 @@ export function undergroundPanel(g: Tide, id: number) {
           'One last station announcement. Now the fish live here.'
         )
       : t(
-          'Две помпы дадут один пуск. Можно осушить всё метро навсегда. Или отправить поезд за одной группой и успеть встретить её у выхода за 29 секунд. Второго пуска не будет.',
-          'Zwei Pumpen erlauben einen Start. Lege die Metro für immer trocken. Oder schick den Zug zu einer Gruppe und erreiche in 29 Sekunden ihren Ausgang. Es gibt keinen zweiten Start.',
-          'Two pumps give us one start. Drain the entire subway for good. Or send a train to one group and reach its exit in 29 seconds. There won’t be a second start.'
+          'Две помпы дадут один пуск. Можно осушить всё метро навсегда. Или отправить поезд за одной группой и успеть встретить её у выхода за ' +
+            secs +
+            ' ' +
+            (secs === 29 || secs === 30 ? 'секунд' : secs === 31 ? 'секунду' : 'секунды') +
+            '. Второго пуска не будет.',
+          'Zwei Pumpen erlauben einen Start. Lege die Metro für immer trocken. Oder schick den Zug zu einer Gruppe und erreiche in ' +
+            secs +
+            ' Sekunden ihren Ausgang. Es gibt keinen zweiten Start.',
+          'Two pumps give us one start. Drain the entire subway for good. Or send a train to one group and reach its exit in ' +
+            secs +
+            ' seconds. There won’t be a second start.'
         )
     if (!p.drained && !p.trainUsed && p.train < 0) {
       const ok = g.circuit >= 2 && p.escort < 0
@@ -86,6 +104,12 @@ export function undergroundPanel(g: Tide, id: number) {
       'Am Koffer hängt ein Zettel. „Nika, im Zug ist Platz für alle. Am Südschalter habe ich dir Licht hinterlassen.“ Eine Zelle und ein undatiertes Ticket.',
       'A suitcase tag reads “Nika, there’s room on that train for everyone. I left you a light at the south ticket office.” Inside, a cell and an undated ticket.'
     )
+    if (p.sluice === 7)
+      text += t(
+        ' На обороте билета чертёж знакомой решётки. «Ника, в детстве ты не умела задерживать дыхание. Я всё ещё считаю за тебя. Раз, два…»',
+        ' Auf dem Ticket ist das Gitter skizziert. „Nika, als Kind konntest du nie die Luft anhalten. Ich zähle immer noch für dich. Eins, zwei…“',
+        ' A sketch of the grate on the back of the ticket. “Nika, you never could hold your breath as a kid. I still count for you. One, two…”'
+      )
     if (!bit(p.found, id)) option('keep', t('Забрать', 'Nehmen', 'Collect') + ' +1 ϟ')
   }
   return { choices, text }

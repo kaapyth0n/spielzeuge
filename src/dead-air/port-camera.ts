@@ -1,3 +1,4 @@
+import { stillOnGrid } from './undertow-motion'
 import type { PerspectiveCamera } from 'three'
 import { release } from './quay-types'
 import { buoy } from './port-leap'
@@ -71,7 +72,9 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     flank = 1,
     setup = -1,
     room = 0,
-    shoulder = 1
+    shoulder = 1,
+    opening = 0,
+    start = true
   return function follow(game: Tide, pitch: number, dt: number, neighbour?: Point) {
     const { p } = game
     const reset = p.clock < last || p.clock - last > 0.35 || (x - p.x) ** 2 + (z - p.z) ** 2 > 9
@@ -218,7 +221,12 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     setup = selected
     inspect *= room < 0.62 ? 0 : room
     study = damp(study, inspect, inspect > study ? 3.2 : 7.7)
-    const base = (portrait ? 0.105 : 0.46) * (1 - ride) * (1 - 0.8 * brawl)
+    // The first drain lies behind the player's shoulders in a centred view.
+    // Compose once at spawn. Never pan to a clue or reacquire it from a walker.
+    if (reset) start = p.clock < 1.32
+    if (start && !stillOnGrid(game, pitch)) start = false
+    opening = damp(opening, start ? 1 : 0, reduced ? 11 : 5.7)
+    const base = mix(portrait ? 0.105 : 0.46, portrait ? 1.18 : 1.37, opening) * (1 - ride) * (1 - 0.8 * brawl)
     const address = mix(base, shoulder * (portrait ? 1.44 : 1.75), meet)
     const offset = mix(address, flank * width, study) + bank + reveal * (portrait ? 0.42 : 1.35)
     lane = damp(lane, offset, 8)
@@ -276,6 +284,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const vibration = stagger * Math.sin(p.clock * 67)
     let y =
       1.69 +
+      opening * (portrait ? 0.72 : 0.26) +
       zoom * (0.115 + rise) +
       Math.max(close * (portrait ? 1.12 : 0.45), study * 0.52) * (1 - lift) +
       lift * 1.63 +
@@ -297,7 +306,8 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const interest = 0.87 + brawl * 0.68 + 1.23 * crossing
     const cy = camera.position.y
     const look =
-      1.665 -
+      1.665 +
+      (portrait ? 0 : opening * 0.074) -
       0.3 * ride +
       0.07 * inertia +
       bounce * 0.42 +
@@ -321,7 +331,10 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       tilt = Math.max(minTilt, Math.min(tilt, head + Math.atan(pane * 0.82)))
     }
     const ahead = zoom + interest
-    const aim = 1.22 - 0.65 * reveal - Math.max(1.02 * meet, (portrait ? 0.916 : 1.02) * study)
+    const aim =
+      mix(1.22, portrait ? 0.17 : 0.54, opening) -
+      0.65 * reveal -
+      Math.max(1.02 * meet, (portrait ? 0.916 : 1.02) * study)
     camera.lookAt(x + s * interest + c * side * aim, cy - Math.tan(tilt) * ahead, z - c * interest + s * side * aim)
     camera.rotateZ(roll + stagger * Math.cos(p.clock * 83) * 0.113 + pressure * 0.014)
     altitude(game, pitch, dt, reset)

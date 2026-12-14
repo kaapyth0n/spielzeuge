@@ -1,3 +1,4 @@
+import { bikeLine } from './port-bike-route'
 import { fieldObjects } from './port-probe-state'
 import { parkedObstacles } from './port-parking'
 import type { Block, Prop } from './architecture'
@@ -247,7 +248,7 @@ function grid(bridge: boolean, below: boolean) {
   }
   return m
 }
-export function route(a: Point, b: Point, bridge: boolean, below = false) {
+export function route(a: Point & { ride?: boolean }, b: Point, bridge: boolean, below = false) {
   const m = grid(bridge, below)
   function nearest(p: Point) {
     const center = Math.round((p.z + 84) / 2) * width + Math.round((p.x + 94) / 2)
@@ -265,8 +266,13 @@ export function route(a: Point, b: Point, bridge: boolean, below = false) {
     return i
   }
   const start = nearest(a),
-    end = nearest(b),
-    prev = new Int16Array(m.length).fill(-1)
+    end = nearest(b)
+  if (a.ride && !below) {
+    const path = bikeLine(m, width, start, end).map((i) => pt((i % width) * 2 - 94, Math.floor(i / width) * 2 - 84))
+    path.push(pt(b.x, b.z))
+    return path
+  }
+  const prev = new Int16Array(m.length).fill(-1)
   const queue = [start]
   prev[start] = start
   for (let i = 0; i < queue.length && prev[end] < 0; i++) {

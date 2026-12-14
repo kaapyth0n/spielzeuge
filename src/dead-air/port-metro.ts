@@ -11,6 +11,7 @@ import {
   PointsMaterial,
   ShaderMaterial,
   SRGBColorSpace,
+  Vector2,
   type Scene,
 } from 'three'
 import { Batch, aqua, gold, sides, white, type Vec } from './architecture-mesh'
@@ -262,7 +263,10 @@ function gallery(work: Work, zone: Channel, center: Center, index: number) {
       for (let j = 0; j < 5; j++) s.beam(point(j / 5), point((j + 1) / 5), 0.041, shade)
     }
   }
-  water.top(0, 1, 0, 8.04, 28, white)
+  // A shallow grid lets the valves physically draw water away from a
+  // moving group. Keep the 12 galleries in the same four draw calls.
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 56; j++) water.top(((i - 7.5) * 8.04) / 16, 1, (j - 27.5) * 0.5, 8.04 / 16, 0.5, white)
   for (const dir of sides) {
     water.front(0, 0, dir * 14, 8, 1, white)
     s.box(0, 3.17, dir * 13.96, 2.06, 0.54, 0.092, shade)
@@ -277,12 +281,27 @@ function gallery(work: Work, zone: Channel, center: Center, index: number) {
 
 const waveVertex = `
   varying vec3 v;
+  varying float rim;
+  uniform vec2 guide, last;
+  uniform float pressure, time;
   void main(){
     v=(modelMatrix*vec4(position,1.)).xyz;
+    rim=0.;
+    if(pressure>0.){
+      vec2 path=last-guide;
+      vec2 point=v.xz-guide;
+      float u=clamp(dot(path,point)/max(.001,dot(path,path)),0.,1.);
+      float range=length(point-u*path);
+      float drift=.08*sin(v.x*6.+time*3.)+.073*cos(v.z*7.-time*2.7);
+      float d=range-pressure*2.68+drift;
+      rim=(1.-smoothstep(.0,.68,abs(d)))*min(1.,pressure*3.);
+      v.y*=smoothstep(-.78,.13,d)+rim*.68;
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
   }`
 const waveFragment = `
 varying vec3 v;
+varying float rim;
 uniform float time;
 uniform float level;
 uniform vec3 signal;
@@ -312,7 +331,8 @@ void main(){
   float runnel=noise(vec2(p.x*24.+n,v.y*6.+time*3.1));
   wet=mix(wet,vec3(.008,.142,.239)+vec3(.07,.46,.54)*runnel*runnel,edge);
   wet=mix(wet,vec3(.094,.208,.341),1.-exp(-.000729*dot(cameraPosition-v,cameraPosition-v)));
-  gl_FragColor=sRGBTransferEOTF(vec4(wet,clamp(.27+.5*level+.26*shine+.5*foam,.0,.94)));
+  wet=mix(wet, vec3(1.,.51,.045)+vec3(.09,.48,.77)*m, rim);
+  gl_FragColor=sRGBTransferEOTF(vec4(wet,clamp(.27+.5*level+.26*shine+.5*foam+.32*rim,.0,.94)));
   #include <colorspace_fragment>
 }`
 
@@ -404,7 +424,14 @@ export function metro(scene: Scene) {
   const tracks = channels.map(({ water, lamps, glow, bit }) => {
     const leds = bake(lamps),
       bloom = bake(glow, true)
-    const uniforms = { time: { value: 0 }, level: { value: 0 }, signal: { value: leds.color } }
+    const uniforms = {
+      guide: { value: new Vector2() },
+      last: { value: new Vector2() },
+      pressure: { value: 0 },
+      time: { value: 0 },
+      level: { value: 0 },
+      signal: { value: leds.color },
+    }
     const mat = new ShaderMaterial({
       uniforms,
       vertexShader: waveVertex,
@@ -445,7 +472,9 @@ export function metro(scene: Scene) {
   group.add(motes)
   scene.add(group)
   return {
-    update(time: number, tide: number, power = 0) {
+    update(time: number, tide: number, power = 0, g?: import('./tide').Tide) {
+      const remaining = g ? g.airPocket - g.p.clock : 0
+      const pressure = Math.max(0, Math.min(1, (4.5 - remaining) / 0.28, remaining / 0.41))
       for (const { rotor, side, flag } of fans) {
         const running = !!(power & flag)
         rotor.rotation.z = running ? side * time * 2.7 : side * 0.19
@@ -460,6 +489,12 @@ export function metro(scene: Scene) {
         const alert = !pumped && tide > 0.4
         flood.visible = !pumped && tide > 0.018
         flood.scale.y = 0.55 * tide
+        uniforms.pressure.value = pressure
+        if (pressure && g) {
+          uniforms.guide.value.set(g.p.x, g.p.z)
+          const end = g.tail ?? g.p
+          uniforms.last.value.set(end.x, end.z)
+        }
         uniforms.time.value = time
         uniforms.level.value = tide
         leds.color.setHex(pumped ? 0x47ff81 : alert ? 0xff263c : 0x43ccff)

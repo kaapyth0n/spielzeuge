@@ -182,7 +182,7 @@ export function tailoredArm(g: Pattern, id: number, b: Body, l: Limb) {
   })
   function limb(color: number, start: number, end: number, reflection: number) {
     const count = end - start
-    g.rim = reflection
+    g.rim = g.pilot && start === 0 && id !== 1 ? 0.392 : reflection
     sheet(color, 12, count, (u, v) => surface(rows[start + Math.round(count * v)], u))
   }
   function band(color: number, top: number, bottom: number, pad: number, from = 0, to = 1, count = 12) {
@@ -204,6 +204,28 @@ export function tailoredArm(g: Pattern, id: number, b: Body, l: Limb) {
   }
   if (id === 0 || id === 1 || id === 2) {
     g.rim = 0.82
+    if (g.pilot) {
+      const offset = id === 1 ? -6 : -5
+      for (const [a, b, color] of [
+        [-0.35, 1.1, ink],
+        [1.1, 2.4, id === 0 ? 0xf27d49 : pearl],
+      ]) {
+        band(color, offset + a, offset + b, 0.68, 0.362, 0.68, 7)
+      }
+      if (s > 0 || id === 1) {
+        const y = id === 2 ? -8.9 : -11.73
+        sheet(ink, 5, 3, (u, v) => pos(0.426 + 0.162 * u, y - 4.28 + 9.81 * v, 0.88))
+        g.rim = 0.392
+        sheet(steel, 5, 1, (u, v) => pos(0.437 + 0.141 * u, y + 2.67 + 1.81 * v, 1.02))
+        for (let i = 0; i < 3; i++) {
+          g.rim = 4.036 + i * 0.357
+          sheet(i === 2 ? 0xffb551 : 0x45fff2, 4, 1, (u, v) =>
+            pos(0.446 + 0.128 * u, y - 3.78 + 2.11 * i + 1.34 * v, 1.16)
+          )
+        }
+        g.rim = 0.82
+      }
+    }
     const y = id === 1 ? -17.1 : id === 2 ? -12.4 : -18.64
     if (id !== 1) band(id === 2 ? pearl : edge, id === 2 ? 3.56 : 2.33, id === 2 ? 1.12 : -0.68, 0.37)
     for (let j = 0; j < 2; j++) {

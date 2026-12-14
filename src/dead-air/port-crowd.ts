@@ -1,3 +1,4 @@
+import { crowdBeat, streetHabits } from './port-aftershock'
 import { installSite } from './street-work'
 import type { Neighbour } from './street-life'
 import { Group, type Scene } from 'three'
@@ -10,7 +11,7 @@ import { packs, release } from './quay-types'
 
 type Stop = [x: number, z: number, wait?: number, yaw?: number]
 type Moment = Point & { yaw: number; pose: Gesture; pace: number }
-type Shift = { look: number; sample: (game: Tide) => Moment | undefined }
+type Shift = { look: number; sample: (game: Tide, delay?: number) => Moment | undefined }
 
 const tau = Math.PI * 2
 const bearing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
@@ -23,20 +24,39 @@ function circuit(look: number, stops: Stop[], phase: number, speed: number, expr
     const [u, v] = stops[(i + 1) % stops.length]
     const from = pt(x, z),
       to = pt(u, v)
-    return { from, to, wait, yaw, face: bearing(from, to), length: dist(from, to) / speed }
+    const length = dist(from, to) / speed
+    const leave = wait > 0 ? Math.min(0.72, length * 0.22) : 0,
+      stop = stops[(i + 1) % stops.length][2] ? Math.min(0.58, length * 0.22) : 0
+    return { from, to, wait, yaw, face: bearing(from, to), length, leave, stop }
   })
   const duration = legs.reduce((seconds, leg) => seconds + leg.length + leg.wait, 0)
   return {
     look,
-    sample(game) {
+    sample(game, delay = 0) {
       // At night, couriers sprint the exposed last stretch between shelters.
       const rush = express && night(game.p) > 0.52
-      let time = (game.p.clock + phase) % duration
-      for (const { from, to, wait, yaw, face, length } of legs) {
-        if (time < wait) return onDuty(from, yaw ?? face, time < wait * 0.58 ? 'listen' : 'idle')
+      let time = (game.p.clock + phase + duration - (delay % duration)) % duration
+      for (const { from, to, wait, yaw, face, length, leave, stop } of legs) {
+        if (time < wait) {
+          const start = clamp((time - wait + 0.64) / 0.61, 0, 1)
+          return onDuty(
+            from,
+            turn(yaw ?? face, face, start * start * (3 - 2 * start)),
+            time < wait * 0.58 ? 'listen' : 'idle'
+          )
+        }
         time -= wait
         if (time <= length) {
-          const f = time / length
+          // Integrate a short start and stop into the same schedule. Weight
+          // travels over the planted shoe before the next step gets longer.
+          const span = length - (leave + stop) * 0.5
+          const tail = length - time
+          const f =
+            time < leave
+              ? (time * time) / (2 * leave * span)
+              : tail < stop
+              ? 1 - (tail * tail) / (2 * stop * span)
+              : (time - 0.5 * leave) / span
           return {
             x: mix(from.x, to.x, f),
             z: mix(from.z, to.z, f),
@@ -172,12 +192,12 @@ function routines() {
     circuit(
       0,
       [
-        [4, 54],
+        [3.48, 56.9],
         [4, 40.2],
         [10, 40.2, 4.8, Math.PI],
         [4, 40.2],
       ],
-      4.8,
+      0.11,
       1.34
     )
   )
@@ -190,7 +210,7 @@ function routines() {
         [-26, 45, 4.4],
         [-4.14, 45],
       ],
-      11,
+      8.67,
       1.45
     )
   )
@@ -217,7 +237,32 @@ function detour(from: Point, goal: Point, avoid: Space[], bridge: boolean): Poin
   }
 }
 
-export function crowd(scene: Scene) {
+// Wide detours give a walkable goal, but must never become a single
+// stride. At the inside of a corner, turn onto a tangent of the obstacle.
+// If someone walked into the pedestrian's space, step out gradually.
+function advance(from: Point, next: Point, heading: number, avoid: Space[], bridge: boolean) {
+  const legal = (q: Point) =>
+    open(q.x, q.z, bridge, 0.38) && avoid.every((o) => dist(q, o) >= o.radius || dist(q, o) > dist(from, o))
+  if (legal(next)) return next
+  const reach = dist(from, next)
+  if (reach < 1e-6) return from
+  const dir = bearing(from, next)
+  let best = from,
+    score = -Infinity
+  for (const a of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+    const yaw = dir + (Math.PI * a) / 6
+    const cost = Math.cos(yaw - dir) + 0.48 * Math.cos(yaw - heading)
+    if (cost <= score) continue
+    const point = pt(from.x + reach * Math.sin(yaw), from.z + reach * Math.cos(yaw))
+    if (legal(point)) {
+      best = point
+      score = cost
+    }
+  }
+  return best
+}
+
+export function crowd(scene: Scene, reduced = false) {
   const group = new Group()
   group.name = 'Port residents'
   scene.add(group)
@@ -238,7 +283,10 @@ export function crowd(scene: Scene) {
 
   // Residents run to cover along the nearest open pavement. Keep the
   // chosen spot even if their normal itinerary has crossed the arena.
-  const live = new Map<Shift, { pos: Point; yaw: number; look: number; cover?: Point; returning?: boolean }>()
+  const live = new Map<
+    Shift,
+    { pos: Point; yaw: number; look: number; cover?: Point; returning?: boolean; delay: number }
+  >()
   function refuge(from: Point, center: Point, pier: boolean, index: number, bridge: boolean) {
     const radius = (pier ? 10.1 : 5.3) + (index % 4) * 0.61
     const base = pier ? (from.x < center.x ? -1 : 1) * Math.PI * 0.5 : bearing(center, from)
@@ -283,18 +331,29 @@ export function crowd(scene: Scene) {
     const reserved = new Set(passengersOnly)
     for (const n of residents) if (n.look < residentCount) reserved.add(n.look)
     for (const a of live.values()) reserved.add(a.look)
-    const candidates: { shift: Shift; target: Moment; d: number; index: number }[] = []
+    const candidates: {
+      shift: Shift
+      target: Moment
+      d: number
+      index: number
+      delay: number
+      beat: ReturnType<typeof crowdBeat>
+    }[] = []
     for (const [index, shift] of shifts.entries()) {
-      const target = shift.sample(game)
+      const actor = live.get(shift)
+      const beat =
+        actor && !focus && !actor.returning && !actor.cover ? crowdBeat(game, actor.pos, index, reduced) : undefined
+      const delay = (actor?.delay ?? 0) + dt * (beat?.wait ?? 0)
+      const target = shift.sample(game, delay)
       if (!target) continue
       const d = dist(p, target)
       const previous = live.get(shift)
       const range = previous?.cover ? Math.min(d, dist(p, previous.pos)) : d
-      if (range < 32) candidates.push({ shift, target, d: range - (previous ? 2 : 0), index })
+      if (range < 32) candidates.push({ shift, target, d: range - (previous ? 2 : 0), index, delay, beat })
     }
     candidates.sort((a, b) => a.d - b.d)
     const seen = new Set<Shift>()
-    for (const { shift, target, index } of candidates) {
+    for (const { shift, target, index, delay, beat } of candidates) {
       if (seen.size >= Math.min(7, 11 - nearby)) break
       const old = live.get(shift)
       // Let the actual building occlude close pedestrians. The chase camera
@@ -313,16 +372,20 @@ export function crowd(scene: Scene) {
         })
       }
       if (!cover && !returning && dist(p, target) > (old ? 15 : 13) && !lineOfSight(p, target)) continue
-      const wanted = detour(old?.pos ?? target, target, avoid, game.bridge)
+      const wanted =
+        old && !cover && !returning && target.pace > 0.3 && dist(old.pos, target) < 3
+          ? target
+          : detour(old?.pos ?? target, target, avoid, game.bridge)
       if (!wanted) continue
       let q = wanted,
         yaw = target.yaw
       const step = old ? dist(old.pos, wanted) : 0
-      if (old && (step < 3 || cover || returning)) {
+      if (old && (step < 3 || cover || returning || dist(p, here) < 13)) {
         const k = Math.min(1, (dt * Math.max(target.pace * 1.25, 2.1)) / Math.max(0.001, step))
         const next = pt(mix(old.pos.x, wanted.x, k), mix(old.pos.z, wanted.z, k))
-        q = detour(old.pos, next, avoid, game.bridge) ?? old.pos
-        if (step > 0.16 && dist(q, old.pos) > 0.026) yaw = bearing(old.pos, q)
+        q = advance(old.pos, next, old.yaw, avoid, game.bridge)
+        if (step > 0.16 && dist(q, old.pos) > dt * 0.34) yaw = bearing(old.pos, q)
+        if (beat && beat.wait > 0.08) yaw = turn(yaw, beat.yaw, beat.wait * beat.attention)
         yaw = turn(old.yaw, yaw, 1 - Math.exp(-dt * 9))
       }
       let pose = returning ? ('walk' as Gesture) : target.pose
@@ -351,10 +414,13 @@ export function crowd(scene: Scene) {
       person.animate(pose, p.clock * 60 + index * 17, {
         dt,
         speed,
-        look: close < 3.75 ? p : undefined,
+        look: beat?.spot ?? (close < 3.75 ? p : undefined),
+        respond:
+          beat?.respond ??
+          (!cover && close < 18 && !reduced ? streetHabits(p.clock, pose, look, index, close) : undefined),
       })
       avoid.push({ ...pt(q.x, q.z), radius: 0.88 })
-      live.set(shift, { pos: q, yaw, look, cover, returning })
+      live.set(shift, { pos: q, yaw, look, cover, returning, delay })
       seen.add(shift)
     }
     for (const shift of live.keys()) if (!seen.has(shift)) live.delete(shift)

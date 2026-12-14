@@ -1,0 +1,95 @@
+.pr-sheet .pr-sluice {
+  margin: 1em 0;
+  padding: 0.8em 1em;
+  border-left: 3px solid #ffbc64;
+  background: linear-gradient(115deg, #492038aa, #0f1329b8);
+  color: #fff5e3;
+}
+.pr-sheet .pr-sluice strong {
+  color: var(--honey);
+}
+.pr-sheet .pr-sluice p {
+  margin: 0.38em 0;
+  font-size: 0.94em;
+}
+.pr-sheet .pr-sluice div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.pr-use .pr-control.pr-under {
+  position: relative;
+  border: 1px solid #ffd89a;
+  color: #ffe8b0;
+  background: #240f20ea;
+  box-shadow: inset 4px 0 #ffb74c, 0 1px 14px #280c18d4;
+}
+.pr-use .pr-control.pr-under.pr-listen {
+  min-width: min(214px, 70vw);
+  justify-content: center;
+}
+.pr-use .pr-control.pr-under.pr-answer {
+  background: #ffdf89;
+  color: #180e26;
+  box-shadow: 0 0 25px #ffae449e;
+}
+.pr-meter:not([hidden]) {
+  display: block;
+  position: absolute;
+  height: 7px;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  border: 1px solid #21112b;
+  background: linear-gradient(to right, #462835 var(--start), #ffc048 var(--start));
+  overflow: hidden;
+}
+.pr-meter::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--fill);
+  background: #6afff4;
+  border-right: 3px solid white;
+}
+.pr-hush .pr-goal {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pr-goal {
+    transition: opacity 0.32s ease-out;
+  }
+  .pr-hush .pr-goal {
+    transition: none;
+  }
+}
+
+/* Do not slide the control away from a finger on the downbeat. */
+#port .pr-use button.pr-under {
+  transition: none;
+  min-width: min(212px, 65vw);
+  justify-content: center;
+}
+#port .pr-use button.pr-under.pr-answer {
+  background: #ffdf89;
+  color: #180e26;
+  border-color: #fff9cb;
+  box-shadow: 0 0 25px #ffae449e;
+}
+@media (orientation: landscape) {
+  #port .pr-use:has(button.pr-under) {
+    bottom: max(115px, 20%);
+  }
+}
+@media (orientation: portrait) and (min-width: 741px) {
+  #port:has(button.pr-under) #pr-air {
+    bottom: auto;
+    top: 30%;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 740px) and (min-height: 760px) {
+  #port #pr-air[data-cue^='30'] {
+    top: max(224px, 26.8vh);
+  }
+}

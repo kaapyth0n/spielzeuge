@@ -68,7 +68,11 @@ import type { Take } from './port-stage'
 import { inviteWalk } from './port-walks'
 import { contacts } from './story'
 import { passengers } from './port-passengers'
-import { strikeSign, callSign, stopSign, routeLabel, passengerPage, allCalls } from './port-signals'
+import { beat, advanceGrate, nearGrate, tapGrate, undertow, grates } from './undertow'
+import { afterValve, pointToTicketOffice, tapeNotes, grateControl, surfaceAnswer } from './underpass-log'
+import { primePassage } from './underpass-audio'
+import { turn as turnToValve } from './port'
+import { strikeSign, callSign, stopSign, passengerPage, allCalls } from './port-signals'
 import { callFrom, eventFor, receiveCall } from './port-stories'
 import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
@@ -183,6 +187,8 @@ function air() {
     (!p.below && buoy(p) >= 0) ||
     (!p.below && p.radio.on) ||
     things.nearby() ||
+    undertow(game).index >= 0 ||
+    !!surfaceAnswer(game) ||
     expires > now ||
     near >= 0 ||
     game.flash > 0 ||
@@ -212,8 +218,9 @@ function air() {
       receiveCall(game, cue)
       shown = 0
       box.dataset.cue = ''
-      if (cue.id === 30) callSign(0)
-      say(cue.line[lang], cue.id === 30 ? 0.78 : 0)
+      const atGrate = cue.id === 30 && now < 2.45
+      if (cue.id === 30 && !atGrate) callSign(0)
+      say(cue.line[lang], atGrate ? 1.48 : cue.id === 30 ? 0.78 : 0)
       logLight()
       checkpoint()
     }
@@ -242,9 +249,7 @@ function air() {
       contacts[cue.person][0][lang] +
       '　/　89.9</small><span>' +
       cue.line[lang] +
-      '</span>' +
-      (cue.id === 30 ? btn('trace', routeLabel(), 'pr-trace') : '') +
-      '</div>'
+      '</span></div>'
   }
 }
 const pressed = new Set<string>()
@@ -353,7 +358,9 @@ export function resetInput(preserveVelocity = !!camera, keepKeys = false) {
   if (!preserveVelocity && (!game.loft.active || game.loft.roof >= 0)) game.vx = game.vz = 0
 }
 function button(act: string, key: string, label: string, attrs = '') {
-  return `<button type="button" class="pr-control" data-port="${act}" ${attrs}><kbd>${key}</kbd><span>${label}</span></button>`
+  return `<button type="button" class="pr-control" data-port="${act}" ${attrs}><kbd>${key}</kbd><span>${label}</span>${
+    act === 'interact' ? '<i class="pr-meter" aria-hidden="true" hidden></i>' : ''
+  }</button>`
 }
 const foot = () => t('Идти', 'Gehen', 'Move')
 const guide = () => t('Журнал', 'Logbuch', 'Log')
@@ -395,7 +402,11 @@ export function portMarkup() {
  <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
  ${recPanel()}
  <div class="pr-use" hidden>${button('interact', 'E', '')}${button('chat', 'U', '')}</div>
- <div id="pr-speed" hidden><i id="pr-velocity"></i> <small>${t('км/ч', 'km/h', 'km/h')}</small></div>
+ <div id="pr-speed" hidden><div id="pr-reverse" role="status"></div><i id="pr-velocity"></i> <small>${t(
+   'км/ч',
+   'km/h',
+   'km/h'
+ )}</small></div>
  <div id="pr-stick" role="group" aria-label="${foot()}"><i></i></div>
  ${shortcuts()}
  ${kitHud()}
@@ -418,6 +429,7 @@ function message() {
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
+  primePassage(sound.output)
   riderLine = ''
   padButtons = 0
   try {
@@ -780,6 +792,18 @@ function interact() {
     modal('tail')
     return
   }
+  if (i < 0 && nearGrate(game) >= 0) {
+    const action = tapGrate(game)
+    if (action === 'answer') {
+      const at = undertow(game).at
+      checkpoint()
+      say(afterValve(p, at), 0.32)
+    } else if (action === 'start') say(t('На свет.', 'Bei Licht.', 'Tap on the flash.'))
+    else if (action === 'early') say(t('Чуть позже.', 'Etwas später.', 'A little later.'))
+    refresh()
+    return
+  }
+  if (i < 0 && undertow(game).ring >= 0 && undertow(game).ring < 0.65) return
   if (i < 0 && speaker.open()) {
     modal('neighbour')
     return
@@ -808,6 +832,8 @@ export function portAction(raw: string, label: string) {
   }
   if (
     [
+      'underlisten',
+      'undertrack',
       'backrider',
       'payphone',
       'cabride',
@@ -877,7 +903,7 @@ function command(raw: string, label = '') {
     }
     return
   }
-  if (act !== 'sprint' && act !== 'converse') fx('select')
+  if (act !== 'sprint' && act !== 'converse' && !(act === 'interact' && !scene && nearGrate(game) >= 0)) fx('select')
   if (
     game.visiting >= 0 &&
     ['sky', 'vent', 'trackscore', 'busride', 'path', 'trace', 'way', 'receiver', 'catstart', 'untrack'].includes(act)
@@ -1102,6 +1128,16 @@ function command(raw: string, label = '') {
     case 'field':
       modal('field')
       return
+    case 'underlisten':
+      if (scene === 'guide') say(tapeNotes(p))
+      return
+    case 'undertrack':
+      if (scene !== 'guide' || !pointToTicketOffice(game)) return
+      transmission = undefined
+      modal('', false)
+      refresh()
+      say(sites[p.target].name[lang])
+      return
     case 'trace':
       p.course = 0
       if (p.room || p.out >= 0 || p.job >= 0 || p.escort >= 0 || p.train >= 0) return
@@ -1180,6 +1216,10 @@ function command(raw: string, label = '') {
     case 'pulse':
       if (p.room) {
         modal('manual')
+        return
+      }
+      if (nearGrate(game) >= 0 && undertow(game).index >= 0 && beat(game).ready) {
+        interact()
         return
       }
       game.pulse()
@@ -1494,6 +1534,15 @@ export function runPort(elapsed: number) {
   const beforeFinish = game.battle.outcome
   const kicked = game.leap.kicked
   for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  if (advanceGrate(game) === 'answer') {
+    checkpoint()
+    say(afterValve(p, undertow(game).at), 0.32)
+  }
+  const openGrate = undertow(game)
+  if (openGrate.index >= 0 && game.speed < 0.12 && !input.x && !input.z) {
+    const q = grates[openGrate.index]
+    if (dist(p, q) > 0.1) p.yaw = turnToValve(p.yaw, Math.atan2(q.x - p.x, q.z - p.z), 1 - Math.exp(-elapsed * 0.011))
+  }
   endMix(game, fx, duck)
   if (!kicked && game.leap.kicked) fx('sling')
   if (game.battle.outcome !== beforeFinish) {
@@ -1546,7 +1595,14 @@ function repaint() {
     return
   }
   glass(glassCanvas.getContext('2d')!, game, view, w, h)
-  if (p.clock - display > 0.075 || display === 0 || p.clock < display || game.nearest() !== near) refresh()
+  if (
+    p.clock - display > 0.075 ||
+    display === 0 ||
+    p.clock < display ||
+    game.nearest() !== near ||
+    undertow(game).index >= 0
+  )
+    refresh()
 }
 function refresh() {
   display = p.clock
@@ -1562,12 +1618,36 @@ function refresh() {
   )
   dial(game)
   $('#port').classList.toggle('pr-interior', !!p.room)
+  $('#port').classList.toggle(
+    'pr-hush',
+    p.clock < 2.45 &&
+      p.target === 0 &&
+      p.x === 0 &&
+      p.z === 58 &&
+      !p.ride &&
+      !p.below &&
+      !p.room &&
+      !p.saved &&
+      !game.loft.active
+  )
   set('#pr-district', p.room ? sites[p.room].name[lang] : p.below ? subwayLabel() : names[district(p)][lang])
   set('#pr-relief', rescued(p) + '/42')
   set('#pr-stock', String(cells(p)))
   set('#pr-sound', echoCount(game) + '/3')
   $('#pr-speed').hidden = !p.ride
   if (p.ride) {
+    const reverse = game.reverseHint
+    set(
+      '#pr-reverse',
+      reverse
+        ? t(
+            'Отпусти газ. ↓ Назад, потом поверни',
+            'Gas loslassen. ↓ Zurück, dann lenken',
+            'Ease off. ↓ Reverse, then turn'
+          )
+        : ''
+    )
+    $('#pr-speed').classList.toggle('pr-stuck', !!reverse)
     set('#pr-velocity', String(Math.round(game.speed * 3.6)))
     $('#pr-speed').style.setProperty('--rpm', Math.round(Math.min(1, game.speed / 21) * 100) + '%')
   }
@@ -1650,7 +1730,12 @@ function refresh() {
   const sample = !game.loft.active && nearestSong(game)
   const pet = catNearby(game)
   const guest = speaker.near()
-  const mainUse = sample || prop || near >= 0 || pet
+  const grate = grateControl(
+    game,
+    $('[data-port=interact]'),
+    !sample && !prop && near < 0 && !pet && nearGrate(game) >= 0
+  )
+  const mainUse = sample || prop || near >= 0 || pet || grate
   $('.pr-use').hidden = !mainUse && !guest
   $('[data-port=chat]').hidden = !(mainUse && guest)
   if (mainUse && guest) set('[data-port=chat] span', people[guest.id].name[lang])
@@ -1658,6 +1743,7 @@ function refresh() {
   else if (prop) set('.pr-use span', prop.label)
   else if (near >= 0) set('.pr-use span', signature(p, near) || sites[near].name[lang])
   else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
+  else if (grate) set('.pr-use span', grate)
   else if (guest) set('.pr-use span', people[guest.id].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01
@@ -1700,7 +1786,7 @@ function refresh() {
     : !game.waiting && game.range > 13
     ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
     : ''
-  set('.pr-alert', msg)
+  set('.pr-alert', msg || surfaceAnswer(game))
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
   fieldMusic(

@@ -209,15 +209,15 @@ export function workpiece(actor: ReturnType<typeof createResident>, id: number) 
   chest.add(item)
   const grip = new Vector3()
   let lifted = 0
-  return function show(n: Neighbour, age: number, dt: number, reduced: boolean, take?: Take) {
+  return function show(n: Neighbour, age: number, dt: number, reduced: boolean, take?: Take, alarm = 0) {
     const lean = service(n, dt, reduced, take)
-    const cue = take?.human && take.listen ? lean : 0
+    const cue = take?.human && take.listen ? lean : id === 0 ? alarm : 0
     const show = !!take && take.elapsed < take.duration
     const talk = show && !take?.human
     const phase = take ? take.elapsed : age
     const beat = Math.pow(Math.max(0, Math.sin(phase * 3.1 - 0.71)), 4)
     const lift = take ? (talk ? 0.76 + 0.24 * beat : 0.57) : n.work ? 0.38 + 0.15 * beat : n.gaze ? 0.29 : 0
-    lifted = mix(lifted, lift, reduced ? 1 : 1 - Math.exp(-dt * 5.34))
+    lifted = mix(lifted, Math.max(lift, alarm * 0.72), reduced ? 1 : 1 - Math.exp(-dt * 5.34))
     const f = clamp(lifted, 0, 1)
     const bounce = reduced ? 0 : Math.sin(age * 3.8) * 0.49
     // In rib-cage space. Solve the arm first, then attach the grip to the
@@ -238,7 +238,7 @@ export function workpiece(actor: ReturnType<typeof createResident>, id: number) 
       -0.23 + 0.16 * f + lean * bounce * 0.33,
       0.07 - 0.16 * f + lean * (id === 0 ? 0.19 : id === 2 ? 0.22 : 0.41) - cue * (id === 3 ? 0.29 : 0)
     )
-    if (handle) handle.rotation.x = reduced ? 0 : Math.PI * 4 * smooth((phase - 0.13) / 1.14) * Number(cue > 0)
+    if (handle) handle.rotation.x = reduced || !take ? 0 : Math.PI * 4 * smooth((phase - 0.13) / 1.14) * Number(cue > 0)
     if (halo) {
       halo.visible = cue > 0.001
       halo.material.uniforms.intensity.value = cue * (reduced ? 0.74 : 0.97 + 0.19 * Math.sin(phase * 12))

@@ -202,6 +202,19 @@ export function atSite(g: Tide, id: number) {
           'Egor took every door off its hinges at the dock. Quiet now, the night shift is sleeping on them.'
         ),
       ][id]
+      if (id === 0 && p.sluice)
+        words =
+          p.sluice === 7
+            ? t(
+                'Лада узнала стук. «Они опять открыли шлюз? Тогда скажи им, нас тут одиннадцать. Мы идём».',
+                'Lada kennt das Klopfen. „Die Schleuse ist wieder offen? Sag ihnen, wir sind elf. Wir kommen.“',
+                'Lada knows that knock. “They opened the sluice again? Tell them there are eleven of us. We’re coming.”'
+              )
+            : t(
+                '«Это ты сверху? — слышно за дверью. — Я Лада. Нас одиннадцать. Пока ты стучишь, вода стоит».',
+                '„Bist du da oben?“, ruft es durch die Tür. „Ich bin Lada. Wir sind elf. Solange du klopfst, steigt das Wasser nicht.“',
+                '“Is that you up there?” A voice behind the door. “I’m Lada. Eleven of us here. While you knock, the water stays still.”'
+              )
       option(
         'lead',
         t('Вывести группу', 'Gruppe führen', 'Lead group') + ' · ' + counts[id] + ' / 1 ϟ',

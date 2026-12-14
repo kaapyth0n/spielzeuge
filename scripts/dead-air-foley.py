@@ -345,6 +345,50 @@ def flag():
     s.save('chequer', .79)
 
 
+def third_rail():
+    """A valve lifts, a flooded train passes the vents under the street.
+    The two enamel knocks happen separately in the game. The gap after
+    the first one allows the rail to give its own, much lower answer."""
+    global rnd, u
+    rnd = np.random.default_rng(7053)
+    u = rnd.uniform
+    s = Stage(4.29)
+    for at, vol, pan in [(.005, 1, .10), (.57, .46, .06), (1.3, .65, -.37),
+                         (2.3, .43, -.69), (3.02, .27, -.69)]:
+        s.thump(at, vol*1.14, 340, 69, .008, .119, pan)
+        s.wind(at+.001, vol*.52, 124, 680, .0005, .033, pan)
+        s.plate(at, vol*.32, 219, .32, pan)
+        s.plate(at+.016, vol*.112, 657, .12, pan-.07)
+        s.plate(at+.042, vol*.135, 161, .226, pan+.08)
+        s.thump(at+.053, vol*.71, 142, 49, .053, .261, pan)
+        if at == .57: continue
+        s.wind(at+.072, vol*.228, 1400, 6200, .029, .21, pan, 25)
+        s.wind(at+.102, vol*.46, 247, 690, .075, .392, pan, 17)
+        for _ in range(16):
+            p = u(-.21, .21) + pan
+            f = u(360, 770)
+            s.thump(at+u(.081,.38),vol*u(.04,.1),f,2.4*f,.011,.021,p)
+
+    # Train bogies and wheel flanges pass at increasing intervals.
+    for j, at in enumerate([.242,.333,.639,.755,1.103,1.244,1.673,1.825,2.349,2.51]):
+        pan = .11-j*.092
+        vol = (.24+.48*math.sin(math.pi*j/10))*(.8 if j%2 else 1)
+        s.wind(at, .32*vol, 97, 377, .012, .036, pan)
+        s.plate(at, .085*vol, 471-j*11.4, .152, pan)
+        s.thump(at, .55*vol, 213, 91-j*3,.009,.094,pan)
+    t = axis(3.83)
+    for j, f in enumerate([55,82.4,110,220,329.63,659.26,988.0]):
+        wheel = f*(t+.094*(1-np.exp(-2*t))-.018*t*t)
+        squeal = np.sin(TAU*wheel + .099*np.sin(16.08*t+(j*4)))
+        a = env(t, .35, 1.12) * np.sin(.82*t)**1.39
+        y = (.35+.55*j/6) * (.93 + .07*np.sin(TAU*t*4.45))
+        s.put(.21, a*squeal * y * (2 if j<3 else .79), u(-.78,-.31))
+    for j in range(2):
+        s.wind(.195+j*.14, .256, 63, 209, .28, 1.04, .52-j*1.23, 24)
+    s.room(.29,.57)
+    s.save('underpass', .68)
+
+
 if __name__ == "__main__":
     seam()
     detonation()
@@ -367,3 +411,4 @@ if __name__ == "__main__":
     neighbours()
     ring()
     flag()
+    third_rail()

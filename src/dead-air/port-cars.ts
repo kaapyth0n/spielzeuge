@@ -8,19 +8,45 @@ const circle = Math.PI * 2
 
 // Tyre, rim, recessed turbine spokes and hub are a single rotating unit.
 // Local X is the axle, w is the half-width of the tyre.
-export function wheel(b: Batch, x: number, y: number, z: number, r: number, w: number, accent = edge, count = 16) {
+export function wheel(
+  b: Batch,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  w: number,
+  accent = edge,
+  count = 16,
+  runner = false
+) {
   function at(s: number, i: number, k: number): Vec {
     const a = (circle * i) / count
     return [x + s, y + r * k * Math.cos(a), z + r * k * Math.sin(a)]
   }
   for (let i = 0; i < count; i++) {
-    b.quad(at(-w * 0.8, i, 1), at(w * 0.8, i, 1), at(w * 0.8, i + 1, 1), at(-w * 0.8, i + 1, 1), i % 3 ? rubber : ink)
+    if (!runner)
+      b.quad(at(-w * 0.8, i, 1), at(w * 0.8, i, 1), at(w * 0.8, i + 1, 1), at(-w * 0.8, i + 1, 1), i % 3 ? rubber : ink)
     for (const f of sides) {
       const l = f * w
       function ring(a: number, k: number, t: number, d: number, color: number) {
         b.quad(at(l * a, i, k), at(l * a, i + 1, k), at(l * t, i + 1, d), at(l * t, i, d), color)
       }
-      ring(0.8, 1, 1, 0.84, dark)
+      if (runner) {
+        // Crown the tyre for cornering. Mirrored chevrons run outwards
+        // from the centre channel and rotate with the individual axle.
+        ring(0, 0.986, 0.045, 0.986, 0x151128)
+        const tread = (a: number, ka: number, t: number, kt: number, col: number) => {
+          const p = i + a * 0.86,
+            q = i + t * 0.86
+          b.quad(at(l * a, p, ka), at(l * a, p + 0.74, ka), at(l * t, q + 0.74, kt), at(l * t, q, kt), col)
+          b.quad(at(l * a, p + 0.74, ka), at(l * a, p + 1, ka), at(l * t, q + 1, kt), at(l * t, q + 0.74, kt), 0x0d0a1f)
+        }
+        tread(0.045, 1, 0.39, 0.992, i % 8 ? 0x3e395a : 0x565573)
+        tread(0.39, 0.992, 0.78, 0.924, i % 8 ? 0x2a2847 : 0x42426a)
+        tread(0.78, 0.924, 0.95, 0.878, 0x4a466a)
+        ring(0.95, 0.878, 1, 0.84, dark)
+        ring(1.002, 0.826, 1.002, 0.8, i % 12 === 1 || i % 12 === 2 ? gold : 0x514f76)
+      } else ring(0.8, 1, 1, 0.84, dark)
       ring(1, 0.84, 1, 0.72, rubber)
       ring(1, 0.72, 1.035, 0.64, accent)
       ring(1.035, 0.64, 0.98, 0.2, i % 2 ? iron : ink)
@@ -166,6 +192,24 @@ export function fairing(b: Batch, player: boolean, moving: boolean) {
     b.box(f * 0.223, 0.601, 0.2, 0.04, 0.055, 0.35, ink)
     b.box(f * 0.222, 0.682, 0.24, 0.05, 0.021, 0.34, aqua)
     if (player) {
+      // Twin coolant scoops, three recessed light louvres and a
+      // split tail rack. Keep the centre plate visible at full lean.
+      const rail = f * 0.255
+      b.beam([x, 0.654, -0.63], [rail, 0.833, -1.099], 0.052, ink, 8)
+      b.beam([rail, 0.816, -1.099], [f * 0.31, 0.819, -0.91], 0.044, edge, 8)
+      b.beam([rail, 0.844, -1.099], [f * 0.31, 0.846, -0.91], 0.022, aqua, 8)
+      b.beam([rail, 0.69, -1.072], [f * 0.266, 0.713, -1.139], 0.112, 0x4e506d, 12)
+      b.beam([f * 0.266, 0.714, -1.138], [f * 0.266, 0.718, -1.164], 0.098, ink, 12)
+      b.beam([f * 0.266, 0.718, -1.162], [f * 0.266, 0.724, -1.177], 0.074, aqua, 12)
+      b.beam([f * 0.266, 0.724, -1.176], [f * 0.266, 0.725, -1.183], 0.05, 0x342538, 12)
+      for (let j = 0; j < 3; j++) {
+        const a = f * (0.145 + j * 0.03)
+        b.beam([a, 0.898, -1.12], [a + 0.044 * f, 0.954, -1.108], 0.019, ink, 6)
+        b.beam([a, 0.898, -1.136], [a + 0.044 * f, 0.954, -1.124], 0.011, j === 2 ? gold : white, 6)
+        b.box(f * 0.269, 0.59 + j * 0.052, -0.584 - j * 0.093, 0.051, 0.035, 0.149, j === 1 ? iron : dark)
+      }
+      b.beam([x, 0.379, -0.84], [f * 0.287, 0.379, -0.84], 0.073, ink, 9)
+      b.beam([f * 0.287, 0.379, -0.84], [f * 0.297, 0.379, -0.84], 0.052, gold, 9)
       b.beam([f * 0.23, 0.49, 0.051], [f * 0.255, 0.492, 0.051], 0.13, edge, 12)
       b.box(f * 0.241, 0.334, -0.099, 0.14, 0.043, 0.19, iron)
       for (let j = 0; j < 4; j++) b.box(f * 0.22, 0.84 + j * 0.02, -0.77 - j * 0.056, 0.051, 0.038, 0.029, ink)

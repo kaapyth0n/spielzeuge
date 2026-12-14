@@ -16,6 +16,9 @@ export type ActorMotion = {
   look?: { x: number; z: number; y?: number }
   /** Moving floor. Both cadence and attachment points are relative to its travel. */
   support?: { id: number; x: number; z: number }
+  /** Layer a live response after locomotion, before solving the planted feet.
+   * May return lateral wind for the secondary joints. */
+  respond?: (r: Body, feet: GroundFoot[], quiet: number, travel: number) => number
   performance?: ActorPerformance
 }
 
@@ -376,6 +379,7 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
 
     // Cinematic moves overwrite every chain. Keep the oscillator clocks
     // running, release old anchors, and avoid solving each limb twice.
+    let draft = 0
     if (walk && !overridden) {
       // Counter-rotate the hips and rib cage. The walking weight shift leads
       // the leg going into contact, while the head keeps a stable horizon.
@@ -535,6 +539,7 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       previousHeight = pelvis.position.y
       if (walking) rest?.apply(pose === 'idle' && !landing, now, dt, reset, breath, load * run, drive)
       else rest?.clear()
+      if (walking && input.respond && !landing) draft = input.respond(r, feet, quiet, travel)
       inv.copy(pelvis.quaternion).invert()
       for (let i = 0; i < 2; i++) reach(limbs[i], feet[i], pelvis, scratch, inv)
       if (pivotYaw) {
@@ -569,6 +574,11 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       d * flick * 1.31,
       (-9 + flick * 0.53) * d
     )
+    if (draft) {
+      locks.rotation.z += 0.19 * draft
+      ends.rotation.z += 0.36 * draft
+      ribbon.rotation.z += 0.89 * draft
+    }
     if (action) stage!.play(action, dt, reset)
     comb(dt, reset || !!action?.reduced)
   }

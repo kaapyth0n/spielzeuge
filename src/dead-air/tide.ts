@@ -1,3 +1,4 @@
+import { parkAngle, roomForBike, steerBike } from './port-chassis'
 import { guard, patrol, patrols, Patrol } from './port-patrol'
 import { emptyAirwaves, readAirwaves, repair } from './port-airwaves'
 import { berth } from './port-reunion'
@@ -58,6 +59,8 @@ export const fresh = () => ({
   daywalk: [] as number[],
   landing: 0, // 2 bits per group. 0 bus (incl. legacy saves), 1 clinic, 2 ferry, 3 metro
   knocks: 0,
+  synchrony: 0,
+  sluice: 0, // Each of the three pressure valves can answer once.
   favours: 0,
   found: 0,
   power: 0,
@@ -131,6 +134,8 @@ export function readPort(): Port {
       : 0
     obj.landing &= 63
     obj.knocks &= 7
+    obj.sluice = Number.isInteger(obj.sluice) && obj.sluice >= 0 && obj.sluice <= 7 ? obj.sluice : 0
+    obj.synchrony = Number.isInteger(obj.synchrony) ? obj.synchrony & obj.sluice : 0
     obj.favours &= obj.saved & 7
     obj.radio = readRadioSave(obj.radio)
     obj.loft = readLoft(obj.loft)
@@ -209,6 +214,7 @@ export const countBits = (n: number) => {
   for (; n; n = n & (n - 1)) b++
   return b
 }
+export const trainWindow = (p: Port) => 29 + countBits(p.synchrony || 0)
 export const night = (p: Port) => Math.max(0, Math.sin((p.clock * Math.PI) / 230)) ** 2
 export const hour = (p: Port) => (18 + (p.clock * 12) / 230) % 24
 export const relays = [4, 5, 6, ...pumps]
@@ -232,7 +238,10 @@ export type DriverInput = {
   guard?: boolean
 }
 export class Tide {
-  trafficFree?: (x: number, z: number) => boolean
+  trafficFree?: {
+    (x: number, z: number, yaw?: number): boolean
+    contact?(x: number, z: number, yaw: number): Point | undefined
+  }
   p: Port
   crew: Crew
   inform: (note: Notice) => void
@@ -263,8 +272,17 @@ export class Tide {
   damage = 0
   sprint = false
   lean = 0
+  bars = 0
+  braking = false
+  roll = 0
+  private pinned = 0
+  get reverseHint() {
+    return this.p.ride && this.pinned >= 0.68
+  }
   bank = 0
   companionTide = 0
+  airPocket = 0
+  vented = -1
   overdrive = 0
   impact = 0
   cameraFree = 0
@@ -446,7 +464,7 @@ export class Tide {
     return true
   }
   get inWater() {
-    if (this.p.clock < this.companionTide || !this.p.below) return false
+    if (this.p.clock < Math.max(this.companionTide, this.airPocket) || !this.p.below) return false
     return (
       (!this.kit.protectedWater(this) && this.flooded(this.p)) ||
       (this.tail && !this.kit.protectedWater(this, true) && this.flooded(this.tail))
@@ -470,7 +488,8 @@ export class Tide {
     this.waiting = false
     this.grace = 3
     this.vx = this.vz = 0
-    if (p.below && p.escort < 0) p.target = this.circuit >= 2 ? 26 : p.x < 0 ? 23 : 24
+    if (p.below && p.sluice === 7 && p.target === 19 && i === 19 && !bit(p.found, 27) && p.escort < 0) p.target = 27
+    else if (p.below && p.escort < 0) p.target = this.circuit >= 2 ? 26 : p.x < 0 ? 23 : 24
     else if (p.target === i || (p.target >= 23 && !p.below)) p.target = this.goal()
     this.inform(
       p.below
@@ -498,7 +517,7 @@ export class Tide {
       )
     } else if (!bit(p.saved, id)) {
       p.train = id
-      p.crossing = 29
+      p.crossing = trainWindow(p)
       this.inform(
         report('Успей к последнему вагону!', 'Erreiche den letzten Wagen!', 'Reach the last carriage!', 'boost')
       )
@@ -625,10 +644,26 @@ export class Tide {
       return
     }
     if (this.p.below) return
+    if (!this.p.ride) {
+      const yaw = parkAngle(this, Math.PI - this.p.bearing)
+      if (yaw === undefined) {
+        this.inform(
+          report(
+            'Здесь тесно. Выйди на дорогу.',
+            'Zu eng. Geh auf die Straße.',
+            'Too tight. Step into the street.',
+            'select'
+          )
+        )
+        return
+      }
+      this.p.yaw = yaw
+    }
     this.p.ride = !this.p.ride
     this.kit.releaseBike()
     this.vx = this.vz = this.lean = this.cameraFree = this.bank = this.overdrive = 0
-    if (this.p.ride) this.p.yaw = Math.PI - this.p.bearing
+    this.pinned = this.bars = 0
+    this.braking = false
     this.inform(
       this.p.ride
         ? report('Мотор запущен', 'Motor an', 'Engine online', 'boost')
@@ -750,9 +785,9 @@ export class Tide {
     p.moves = 0
     this.inform(
       report(
-        'Доставь три посылки по меткам.',
-        'Drei Pakete an den Markierungen abliefern.',
-        'Three drops. Follow the markers.',
+        'Три посылки. На байке от 22 км/ч без удара — +3 с за каждую из первых двух.',
+        'Drei Pakete. Mit dem Bike ab 22 km/h ohne Aufprall gibt es an den ersten zwei Zielen je +3 s.',
+        'Three parcels. Ride through the first two markers at 22 km/h or faster without crashing for +3 s each.',
         'boost'
       )
     )
@@ -813,6 +848,20 @@ export class Tide {
     if (this.cooldown > 0 && !this.kit.second(this, night(this.p))) return
     this.cooldown = this.pulsePeriod
     this.scan = 0.75
+    const tideNo = Math.floor((this.p.clock + 12) / 24)
+    if (this.p.below && this.p.sluice === 7 && this.swell > 0.58 && this.vented !== tideNo && this.inWater) {
+      this.vented = tideNo
+      this.airPocket = this.p.clock + 4.5
+      this.inform(
+        report(
+          'Шлюз держит воду · 4,5 с',
+          'Schleuse hält die Flut · 4,5 s',
+          'Sluice holding the water · 4.5 s',
+          'splash'
+        )
+      )
+      return
+    }
     if (this.kit.deploy(this)) return
     this.bursting = true
     let n = 0
@@ -875,6 +924,11 @@ export class Tide {
       return
     }
     this.leap.start(this, dt, !!input.jump && (!this.battle.active || this.battle.speed > 0.1))
+    if (p.ride && !roomForBike(p.x, p.z, p.yaw, this.bridge)) {
+      const yaw = parkAngle(this, p.yaw)
+      if (yaw === undefined) this.ride()
+      else p.yaw = yaw
+    }
     const len = Math.hypot(input.x, input.z)
     this.sprint = input.sprint && len > 0.1 && !this.exhaustion
     // League parts only affect the city bike, never the spec motors on the grid.
@@ -939,23 +993,33 @@ export class Tide {
         this.takeOff = 0.5
       }
       if (!this.sprint || this.impact || throttle <= 0 || this.tune !== 0) this.takeOff = 0
-      const rate = throttle !== 0 && target * forward >= 0 ? (this.takeOff > 0 ? 5.3 : 2.65) : 6.5
+      // Rolling off the throttle carries momentum. Reverse first brakes,
+      // then backs the bike out with steering reversed at the handlebar.
+      const rate = !throttle ? 2.55 + 1.9 * Math.abs(steer) : target * forward < 0 ? 6.5 : this.takeOff > 0 ? 5.3 : 2.65
       this.takeOff = Math.max(0, this.takeOff - dt)
       const velocity = this.kit.coast
         ? Math.hypot(this.vx, this.vz) * Math.exp(-dt * 0.24)
-        : mix(forward, target, 1 - Math.exp(-dt * rate))
+        : forward + clamp((target - forward) * (1 - Math.exp(-dt * rate)), -dt * 59, dt * 85)
       if (this.tune === 1 && !this.impact && throttle < -0.32 && forward > 6 && !this.kit.coast) {
         this.stamina = Math.min(100, this.stamina + Math.max(0, forward - Math.max(6, velocity)) * 1.45)
         this.recharging = true
       }
       const turnRate = this.kit.coast ? 3.35 : 2.76 - clamp(Math.abs(velocity) / 16, 0, 1) * 0.86
-      p.yaw -= steer * turnRate * dt
+      const delta = -steer * turnRate * dt * (velocity < -0.3 ? -1 : 1)
+      if (steerBike(this, delta)) p.yaw += delta
+      this.bars = mix(this.bars, -steer * (0.46 - 0.26 * clamp(Math.abs(velocity) / 17, 0, 1)), 1 - Math.exp(-dt * 16))
+      this.braking = throttle * forward < -0.12 || Math.abs(velocity) < Math.abs(forward) - dt * 22
       this.lean = mix(this.lean, steer * clamp(velocity / 25, -0.13, 0.37), 1 - Math.exp(-dt * 7))
       const grip = 1 - Math.exp(-dt * (this.kit.coast ? 4.3 : this.sprint ? 6 : 11))
       const slip = (this.vx * Math.cos(p.yaw) - this.vz * Math.sin(p.yaw)) * (1 - grip)
-      // On an unpowered slide the side-slip comes out of the remaining
-      // momentum. Steering by itself cannot accelerate the bike.
-      const drive = this.kit.coast ? Math.sqrt(Math.max(0, velocity ** 2 - slip ** 2)) : velocity
+      // The tyres share their grip between turning and acceleration. A
+      // powered turn cannot add speed by stacking slip on the straight-line
+      // limit. Preserve a little rear-wheel drift after closing the throttle.
+      const cap = this.kit.coast ? velocity : Math.max(Math.abs(forward), Math.abs(target))
+      const drive =
+        this.kit.coast || (throttle && velocity ** 2 + slip ** 2 > cap ** 2)
+          ? Math.sign(velocity) * Math.sqrt(Math.max(0, cap ** 2 - slip ** 2))
+          : velocity
       this.vx = drive * Math.sin(p.yaw) + slip * Math.cos(p.yaw)
       this.vz = drive * Math.cos(p.yaw) - slip * Math.sin(p.yaw)
       this.cameraFree = Math.max(0, this.cameraFree - dt)
@@ -972,18 +1036,49 @@ export class Tide {
     let yielded = false
     const free = (x: number, z: number) => {
       if (p.below) return tunnel(x, z)
-      if (!this.leap.free(this, x, z) || clipsEquipment(this, x, z)) return false
+      if (p.ride ? !roomForBike(x, z, p.yaw, this.bridge) : !this.leap.free(this, x, z)) return false
+      if (clipsEquipment(this, x, z)) return false
       if (!this.trafficFree || this.trafficFree(x, z)) return true
       yielded = true
       return false
     }
-    if (free(p.x + dt * this.vx, p.z)) p.x += dt * this.vx
-    else this.vx = 0
-    if (free(p.x, p.z + dt * this.vz)) p.z += dt * this.vz
-    else this.vz = 0
+    const steps = p.ride ? Math.max(1, Math.ceil((before * dt) / 0.18)) : 1
+    for (let i = 0; i < steps; i++) {
+      const x = p.x + (this.vx * dt) / steps,
+        z = p.z + (this.vz * dt) / steps
+      if (p.ride && free(x, z)) {
+        p.x = x
+        p.z = z
+      } else {
+        const n = p.ride && yielded ? this.trafficFree?.contact?.(x, z, p.yaw) : undefined
+        if (n) {
+          const inward = this.vx * n.x + this.vz * n.z
+          const vx = this.vx - 1.06 * inward * n.x,
+            vz = this.vz - 1.06 * inward * n.z
+          const tx = p.x + (vx * dt) / steps,
+            tz = p.z + (vz * dt) / steps
+          if (inward < 0 && inward > -0.97 * Math.hypot(this.vx, this.vz) && free(tx, tz)) {
+            p.x = tx
+            p.z = tz
+            this.vx = vx
+            this.vz = vz
+            continue
+          }
+        }
+        if (free(x, p.z)) p.x = x
+        else this.vx = 0
+        if (free(p.x, z)) p.z = z
+        else this.vz = 0
+      }
+    }
+    if (p.ride) this.roll += (p.x - prev.x) * Math.sin(p.yaw) + (p.z - prev.z) * Math.cos(p.yaw)
     this.speed = dist(p, prev) / dt
+    if (p.ride && yielded && before - this.speed > 2) this.braking = true
+    if (!p.ride || this.speed >= 1.1 || input.z > 0.1) this.pinned = 0
+    else if (input.z < -0.23 && this.speed < 0.35) this.pinned += dt
+    else this.pinned = Math.max(0, this.pinned - dt * 0.4)
     this.impact = Math.max(0, this.impact - dt)
-    if (p.ride && !yielded && before - this.speed > 6 && this.impact <= 0) {
+    if (p.ride && !yielded && before - Math.hypot(this.vx, this.vz) > 6 && this.impact <= 0) {
       this.overdrive = this.bank = 0
       this.impact = 0.38
       this.kit.crash()
@@ -1030,6 +1125,9 @@ export class Tide {
           this.inform(
             report('Посылки доставлены! +100 ₡', 'Alle Pakete zugestellt! +100 ₡', 'Delivery complete! +100 ₡')
           )
+        } else if (p.ride && !this.impact && Math.round(this.speed * 3.6) >= 22) {
+          p.seconds += 3
+          this.inform(report('Передача с ходу! +3 с', 'Übergabe in Fahrt! +3 s', 'Rolling delivery! +3 s', 'boost'))
         } else this.inform(report('Есть! Дальше.', 'Weiter!', 'Delivered. Next stop.'))
       }
     }

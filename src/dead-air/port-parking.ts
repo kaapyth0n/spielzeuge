@@ -22,5 +22,5 @@ export const parking = [
 ].map(([x, z, kind]) => ({ x, z, kind, yaw: (Math.sign(z) * (Math.abs(z) < 40 ? -1 : 1) * Math.PI) / 2 }))
 
 export const parkedObstacles = parking.map(({ x, z, kind }) =>
-  kind === 3 ? { x, z, a: 1.29, b: 0.49 } : { x, z, a: 2.21, b: 1.02 }
+  kind === 3 ? { x, z, a: 1.29, b: 0.49 } : { x, z, a: 2.21, b: 1.075 }
 )

@@ -1,3 +1,5 @@
+import { pressure } from './undertow-view'
+import { leadResponse, needle } from './port-aftershock'
 import { tape as profile } from './profile'
 import { gingerStage } from './ginger-stage'
 import { isCat, catClose } from './ginger-link'
@@ -24,6 +26,7 @@ import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
 import { payphones } from './cab-booths'
 import { cabRide } from './cab-ride'
+import { stepAside } from './port-chassis'
 import { crowd } from './port-crowd'
 import { neighbours } from './street-life'
 import { streetScene } from './port-street'
@@ -34,7 +37,7 @@ import { metro } from './port-metro'
 import * as T from 'three'
 import { buildArchitecture } from './architecture'
 import { loftView, terraces } from './loft-view'
-import { createActor, type Gesture } from './actors'
+import { createActor, pilotMeter, type ActorMotion, type Gesture } from './actors'
 import { horizon } from './horizon'
 import { canal, motor, van } from './traffic'
 import { blocks, clamp, open, dist, props, sites, turn, tunnel, lineOfSight, type Point } from './port'
@@ -58,8 +61,8 @@ function circle(r: number, color: string, opacity: number, width = 0) {
     mat
   )
 }
-function unit(id: number) {
-  const rig = createActor(id)
+function unit(id: number, pilot = false) {
+  const rig = createActor(id, pilot)
   const shadow = contact(1.37, 1.04)
   rig.root.add(shadow)
   rig.root.userData.shadow = shadow
@@ -74,11 +77,12 @@ function stand(
   dt: number,
   look?: Point,
   speed?: number,
-  support?: Deck
+  support?: Deck,
+  respond?: ActorMotion['respond']
 ) {
   actor.root.position.set(q.x, 0.045, q.z)
   actor.root.rotation.y = yaw
-  actor.animate(pose, tick, { dt, look, speed, support })
+  actor.animate(pose, tick, { dt, look, speed, support, respond })
 }
 // A new escort has just one breadcrumb, directly under the player.
 // Spread the visible figures until their own footsteps separate. Never
@@ -138,7 +142,7 @@ export function createView(canvas: HTMLCanvasElement) {
   lower.fog = new T.FogExp2(0x183557, 0.027)
   let sub: ReturnType<typeof metro> | undefined
   let ginger: ReturnType<typeof gingerStage> | undefined
-  const people = crowd(scene)
+  const people = crowd(scene, reduced)
   const street = streetScene(scene, camera, reduced)
   const witness = witnessLights(scene)
   const traffic = motors(scene)
@@ -188,7 +192,7 @@ export function createView(canvas: HTMLCanvasElement) {
   bus.rotation.y = -Math.PI * 0.5
   let vera: ReturnType<typeof unit> | undefined
   let ferry: ReturnType<typeof barge> | undefined
-  const heroes = [0, 1, 2].map(unit)
+  const heroes = [0, 1, 2].map((id) => unit(id, true))
   for (const h of heroes) scene.add(h.root)
   const light = heroes.map((h) => castLight(h.root))
   const markers = sites.map((s, i) => {
@@ -198,10 +202,11 @@ export function createView(canvas: HTMLCanvasElement) {
     if (npc) scene.add(npc.root)
     return { ...marker, npc }
   })
-  const partners = [0, 1, 2, 6, 7, 8].map(unit)
+  const partners = [0, 1, 2, 6, 7, 8].map((id) => unit(id))
   for (const a of partners) scene.add(a.root)
   const welcome = boarding(scene, bus, reduced)
   const drones = patrolView(scene, reduced)
+  const recoil = pressure(scene, city.group, reduced)
   const arrowPath = guideLights()
   const weather = squall(scene)
   const vec = new T.Vector3()
@@ -225,6 +230,7 @@ export function createView(canvas: HTMLCanvasElement) {
     if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
     if (camera.view?.enabled) camera.clearViewOffset()
     camera.aspect = width / height
+    pilotMeter(needle(game, reduced))
     const hero = heroes[crew.hero]
     for (const h of heroes) h.root.visible = h === hero
     if (take?.street === undefined || p.room || p.below) street.reset()
@@ -247,7 +253,7 @@ export function createView(canvas: HTMLCanvasElement) {
     if (hero.root.parent !== set) set.add(hero.root)
     if (p.below) {
       sub ??= metro(lower)
-      sub.update(t, game.swell, p.power)
+      sub.update(t, game.swell, p.power, game)
       witness.tunnel(game, lower)
     } else {
       people.update(game, residents)
@@ -310,11 +316,13 @@ export function createView(canvas: HTMLCanvasElement) {
       },
       visitor ? take : undefined
     )
+    const quiet = !p.below && recoil.update(game, low, pitch)
     arrowPath(
       game,
       set,
       reduced,
-      greeting ||
+      quiet ||
+        greeting ||
         !!isCat(game) ||
         catClose(game) ||
         game.loft.active ||
@@ -354,7 +362,8 @@ export function createView(canvas: HTMLCanvasElement) {
     if (acrobatics) skirmish.pose(game, hero, dt, reduced)
     else if (!speaking) {
       const deck = game.leap.deck
-      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed, deck >= 0 ? floatAt(deck, t, p) : undefined)
+      const response = !take && !p.ride && !p.below && !game.loft.active ? leadResponse(game, reduced) : undefined
+      stand(hero, p, p.yaw, pose, t * 60, dt, look, game.speed, deck >= 0 ? floatAt(deck, t, p) : undefined, response)
       hero.root.position.y += game.leap.y
     }
     const contact = hero.root.userData.shadow as T.Mesh
@@ -421,13 +430,14 @@ export function createView(canvas: HTMLCanvasElement) {
         if (npc.root.visible && speaking && !rider && take && i === take.site) {
           npc.root.position.set(q.x, 0.045, q.z)
           stage.exchange(npc, q, hero, p, take, t, dialogueSight)
-        } else if (npc.root.visible)
+        } else if (npc.root.visible) {
+          const spot = p.ride && d < 4 ? stepAside(q, npc.root.position, p, game.bridge) : q
           stand(
             npc,
-            q,
+            spot,
             turn(
               npc.root.rotation.y,
-              d < 6 ? Math.atan2(p.x - q.x, p.z - q.z) : Math.atan2(-q.x * 0.14, Math.round(q.z / 14) * 14 - q.z),
+              d < 6 ? Math.atan2(p.x - spot.x, p.z - spot.z) : Math.atan2(-q.x * 0.14, Math.round(q.z / 14) * 14 - q.z),
               1 - Math.exp(-dt * 5.4)
             ),
             d < 4.2 ? 'listen' : d < 6 && Math.sin(t * 1.6 + i) > 0.36 ? 'hail' : 'idle',
@@ -435,9 +445,10 @@ export function createView(canvas: HTMLCanvasElement) {
             dt,
             d < 7 ? p : undefined
           )
+        }
       }
     })
-    drones(game, low, !!take)
+    drones(game, low, !!take, camera)
     if (arrived(p) && !p.below) {
       ferry ??= barge(scene)
       ferry.update(t, dark, p.berth, p.keepsakes)
@@ -537,6 +548,7 @@ export function createView(canvas: HTMLCanvasElement) {
       equipment.dispose()
       records.dispose()
       people.dispose()
+      recoil.dispose()
       witness.dispose()
       ginger?.dispose()
       for (const m of markers) m.dispose()

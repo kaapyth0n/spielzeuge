@@ -803,3 +803,20 @@
   background-size: cover;
   background-position: 25% 35%;
 }
+
+#pr-speed.pr-stuck {
+  background: #130b26ed;
+  border-right: 2px solid #ffc06d;
+  padding: 7px 10px;
+  max-width: min(36vw, 214px);
+}
+#pr-speed.pr-stuck :is(i, small) {
+  display: none;
+}
+#pr-reverse:empty {
+  display: none;
+}
+#pr-reverse {
+  color: #ffdf91;
+  font: 700 clamp(12px, 1.3vw, 15px) / 1.32 'Manrope Variable', sans-serif;
+}

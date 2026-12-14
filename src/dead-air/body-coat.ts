@@ -364,7 +364,19 @@ function collar(g: Pattern, id: number, s: number) {
       return [x * (1 - 0.64 * v), y - 1.6 * v, z * (1 - 0.51 * v)]
     })
     strip(g, color, clip, top, [s * 0.04, 0.32, 0.1])
-    const outside = strip(g, color, base, top, [s * (field ? 1.5 : 0.65), 0.37, 0.46])
+    const outside = strip(g, color, base, top, [s * (field && !g.pilot ? 1.5 : 0.65), 0.37, 0.46])
+    if (g.pilot && field) {
+      g.line(
+        inside[id],
+        [p(0.25, 34.21, -14.42), p(0.25, 43.56, -15.5), p(0.25, 53.79, -16.72)],
+        1.26,
+        [0, 0, 1],
+        0.64,
+        4
+      )
+      g.line(0x958853, [p(0, 51.58, -16.86), p(10, 51.39, -15.94), p(17.91, 51.06, -11.82)], [0.48, 0.67, 0.34])
+      g.line(0x33352d, [p(4, 44.06, -15.67), p(12, 46.79, -14.32), p(16.58, 49.34, -12.34)], [0.19, 1.19, 0.13])
+    }
     g.line(gloss, top, field ? 0.34 : 0.24)
     g.line(lining, base, 0.46)
     g.line(ink, [base[0], top[0], clip[0]], field ? 0.52 : 0.35)
@@ -487,8 +499,9 @@ export function outer(g: Pattern, id: number, body: Body) {
         ((cs >= 0 ? f : b) + o + fold) * signed(cs, arc)
       )
     }
-    g.rim = id === 1 ? 0.4 : id === 7 ? 0.64 : 1
+    g.rim = g.pilot && id !== 1 ? 0.392 : id === 1 ? 0.4 : id === 7 ? 0.64 : 1
     g.patch(yoke, 16, cut.length - 1, (u, v) => point(u, v))
+    if (g.pilot) g.rim = id === 1 ? 0.4 : 1
     // Return the fabric into the lining at each opening and connect the
     // yoke right across the clavicle. No open edge into the chest in profile.
     g.patch(lining, 1, cut.length - 1, (u, v) => {
@@ -557,6 +570,31 @@ export function outer(g: Pattern, id: number, body: Body) {
       const dart = (u: number, v: number, o = 0.39) => point(u, v, o)
       g.line(lining, [dart(0.72, tip), dart(0.69, 0.46), dart(0.65, 0.73)], [0.12, 0.74, 0.36])
       g.line(gleam, [dart(0.76, tip - 0.041), dart(0.71, 0.34), dart(0.697, 0.49)], [0.03, 0.34, 0.02])
+    }
+    if (g.pilot && id !== 1) {
+      // The lacquered yoke and piping follow the full arc over both blades.
+      const blaze = id === 0 ? 0xffbe76 : 0xfff6d2
+      const crop = id === 2
+      const stripe = (color: number, from: number, to: number, a: number, b: number, w: number, offset: number) => {
+        g.patch(color, 8, 1, (u, v) =>
+          point(mix(from, to, u), a + (b - a) * u + Math.sin(u * Math.PI) * 0.022 + v * w, offset)
+        )
+      }
+      stripe(ink, 0.55, 0.88, crop ? 0.71 : 0.78, crop ? 0.76 : 0.81, 0.072, 0.59)
+      stripe(blaze, 0.58, 0.87, crop ? 0.735 : 0.799, crop ? 0.78 : 0.83, 0.032, 0.71)
+      stripe(lining, 0.58, 0.746, crop ? 0.27 : 0.22, crop ? 0.33 : 0.304, 0.064, 0.65)
+      for (let j = 0; j < 3; j++) {
+        const a = 0.601 + j * 0.034
+        stripe(
+          blaze,
+          a,
+          a + 0.015,
+          crop ? 0.356 - j * 0.007 : 0.318 - j * 0.011,
+          crop ? 0.4 - j * 0.007 : 0.354 - j * 0.011,
+          0.086,
+          0.81
+        )
+      }
     }
     if (id === 7) {
       // Grom keeps his rescue overalls after leaving the harbour workshops.

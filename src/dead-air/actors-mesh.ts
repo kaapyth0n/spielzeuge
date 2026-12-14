@@ -36,6 +36,7 @@ export class Pattern {
   private joints: number[] = []
   private weights: number[] = []
   civilian = false
+  pilot = false
   private bind = new Vector3()
   private index = 0
   private color = new Color()
@@ -267,7 +268,7 @@ export class Pattern {
 // the dark city and the orthographic sprite pass. Use the scene's own fog.
 export function celMaterial() {
   return new ShaderMaterial({
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), inkTransfer: { value: insignia() } },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), inkTransfer: { value: insignia() }, level: { value: 0 } },
     fog: true,
     side: DoubleSide,
     forceSinglePass: true,
@@ -308,6 +309,7 @@ export function celMaterial() {
       ${illustration}
       ${hairLighting}
       uniform sampler2D inkTransfer;
+      uniform float level;
       varying vec4 vPaint;
       varying vec3 vN;
       varying vec2 vPatch;
@@ -368,6 +370,12 @@ export function celMaterial() {
         paint=unvarnish(paint,pigment,vBind,n,abs(n.z),key,vPaint.a,vPatch);
         if(vPatch.x>1.5)paint=hairSurface(pigment,vPatch,n,
           normalize(mix(vec3(-.49,.64,.59),lamp,.38)),normalize(-vHairPoint),rim,vec3(.99,.88,1.),0.);
+        // The clipped deck and its shoulder repeaters share this draw.
+        // Each luminous segment carries its threshold in the finish channel.
+        if(vPaint.a>=4.0){
+          float t=vPaint.a-4.;
+          paint=pigment*mix(.096,1.82,smoothstep(t-.06,t+.04,level));
+        }
         gl_FragColor = vec4(paint, 1.0);
         #include <colorspace_fragment>
         #include <fog_fragment>

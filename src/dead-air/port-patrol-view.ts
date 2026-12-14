@@ -68,11 +68,18 @@ export function patrolView(scene: T.Scene, reduced: boolean) {
   const scouts = patrols.map(() => {
     const shell = drone.clone()
     const lamp = shell.children[0] as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
-    lamp.material = lamp.material.clone()
+    // Fade only the shell when it passes right through the chase camera.
+    // The projected warning and floor marker remain legible at all times.
+    const shells = [shell, ...(shell.children as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[])]
+    const parts = shells.map((part) => {
+      const mat = (part.material = part.material.clone())
+      mat.alphaHash = true
+      return mat
+    })
     const sweep = scanner(),
       mark = ring(0.075, 0x68d2fd, 0.35)
     scene.add(shell, sweep.cone, mark)
-    return { shell, lamp, mark, ...sweep }
+    return { shell, parts, lamp, mark, ...sweep }
   })
   const edge = ring(0.043, 0xff5569, 0.94)
   const countdown = ring(0.086, 0xffe6ad, 0.82)
@@ -84,14 +91,14 @@ export function patrolView(scene: T.Scene, reduced: boolean) {
   )
   scene.add(edge, countdown, beam)
 
-  return (game: Tide, low: boolean, dialogue: boolean) => {
+  return (game: Tide, low: boolean, dialogue: boolean, camera?: T.PerspectiveCamera) => {
     const { p } = game
     const duty = game.patrol.scanning && !game.battle.active && !game.loft.active
     const t = reduced ? 0 : p.clock
     edge.visible = countdown.visible = beam.visible = false
     // Also called for a cat's camera with zero guards. Never leave parts
     // of a previous view visible when switching feeds or entering a room.
-    scouts.forEach(({ shell, lamp, mark, cone, aim }, i) => {
+    scouts.forEach(({ shell, parts, lamp, mark, cone, aim }, i) => {
       const d = game.guards[i]
       const range = d ? dist(p, d) : Infinity
       shell.visible = !!d && !d.offline && range < 45 && !dialogue
@@ -103,6 +110,13 @@ export function patrolView(scene: T.Scene, reduced: boolean) {
         charging = d.phase === 'charge'
       const height = on ? 3.34 - 0.8 * d.alert + Math.sin(t * 2 + i) * 0.117 : 0.46
       shell.position.set(d.x, height, d.z)
+      if (camera) {
+        const narrow = T.MathUtils.clamp((1.1 - camera.aspect) * 1.5, 0, 1)
+        const distance = camera.position.distanceTo(shell.position)
+        const opacity = T.MathUtils.smoothstep(distance, 2.1 + narrow, 3.8 + 1.4 * narrow)
+        shell.visible = opacity > 0.012
+        for (const m of parts) m.opacity = opacity
+      }
       shell.rotation.set(0, d.yaw, 0)
       shell.rotateX(on ? (alert ? 0.19 : 0.035) + d.wind * 0.28 : 0.31)
       shell.rotateZ(on ? 0.038 * Math.sin(t * 3 + i) : 0.51)

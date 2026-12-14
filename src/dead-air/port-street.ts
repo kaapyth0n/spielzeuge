@@ -1,3 +1,4 @@
+import { crowdBeat } from './port-aftershock'
 import { delivery } from './delivery'
 import { type PerspectiveCamera, type Scene } from 'three'
 import { createResident, type createActor, type ActorMood } from './actors'
@@ -120,11 +121,16 @@ export function streetScene(scene: Scene, camera: PerspectiveCamera, reduced: bo
         plane = shot.aim(n, talk, theirEyes, ourEyes)
         age += clamp(talk.dt, 0, 0.1)
       } else {
-        root.rotation.y = turn(root.rotation.y, n.yaw, 1 - Math.exp(-dt * 12.7))
+        const beat =
+          !(n.work && n.stop === n.choice && n.choice >= 2) && !take
+            ? crowdBeat(game, n, n.id, reduced, true)
+            : undefined
+        const heading = beat ? turn(n.yaw, beat.yaw, beat.attention * (n.pace > 0.2 ? 0.16 : 0.86)) : n.yaw
+        root.rotation.y = turn(root.rotation.y, heading, 1 - Math.exp(-dt * 12.7))
         const station = n.work && n.stop === n.choice && n.choice >= 2 ? destinations[n.id][n.choice - 2] : undefined
         const look = station ? { ...station, y: [1.46, 0.92, 1.08, 0.85][n.id] } : n.gaze
-        actor.animate(n.pose, p.clock * 60 + 17 * n.id, { dt, speed: n.pace, look })
-        carry(n, p.clock, dt, reduced)
+        actor.animate(n.pose, p.clock * 60 + 17 * n.id, { dt, speed: n.pace, look, respond: beat?.respond })
+        carry(n, p.clock, dt, reduced, undefined, beat?.attention)
       }
     }
     return plane
