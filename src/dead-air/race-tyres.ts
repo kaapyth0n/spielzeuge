@@ -36,7 +36,28 @@ export function apronLimit(p: Driver, x: number) {
   if (!p.apron) return x
   return p.apron * Math.min(p.apron * x, besideRamp(p, p.apron))
 }
-export function driveTyres(p: Driver, steering: number, bend: number, braking: boolean, lift: boolean) {
+export function driveTyres(
+  p: Driver,
+  steering: number,
+  bend: number,
+  braking: boolean,
+  lift: boolean,
+  breakwater = false
+) {
+  if (p.arc) {
+    // The rack and body can still yaw slightly in flight, but the
+    // launch vector cannot change direction until a physical contact.
+    p.rack = (p.rack ?? 0) * 0.8 + steering * 0.021
+    const yaw = p.arc.heading + 0.045 * steering
+    const heading = p.heading ?? 0
+    p.heading = heading + bound((yaw - heading) * 0.098, -0.004, 0.004)
+    p.roll = (p.roll ?? 0) * 0.92 + steering * 0.0007
+    p.vx *= 0.99948
+    p.x += p.vx
+    p.slip = p.slide = 0
+    railContact(p, p.vx)
+    return
+  }
   // Road frame. Positive yaw points right. The rear axle travels along
   // its own velocity vector and takes time to follow the steering rack.
   const rain = rainfall(p.s),
@@ -44,7 +65,7 @@ export function driveTyres(p: Driver, steering: number, bend: number, braking: b
   const into = Math.sign(bend) * steering
   const fast = weight(v, 0.88, 1.66)
   const load = bound(Math.abs(bend) * v * v * 1030, 0, 1)
-  const traction = (1 - rain * 0.15) * (1 - 0.14 * fast - 0.125 * load)
+  const traction = (1 - (p.water ?? 0) * 0.32) * (1 - rain * 0.15) * (1 - 0.14 * fast - 0.125 * load)
   const air = p.flight > 1.82
   const target = steering * (braking ? 0.208 : lift ? 0.169 : 0.149) * (1 - 0.22 * fast)
   const steer = p.rack ?? 0
@@ -59,11 +80,20 @@ export function driveTyres(p: Driver, steering: number, bend: number, braking: b
     p.heading = bound(p.heading, -Math.max(0.074, Math.abs(angle) - 0.027), Math.max(0.074, Math.abs(angle) - 0.027))
   // Contact patches saturate sooner when loaded or wet. Vary load with
   // steering speed and drive torque, then transfer braking weight forwards.
-  const grip = air ? 0.124 : (braking ? 0.403 : lift ? 0.33 : 0.27) * traction
+  // The ribbed take-off panel trades steering lock for longitudinal
+  // stability. A longer press while on it sets the departure angle.
+  const ramp = breakwater && p.jumpLine
+  const grip = ramp ? 0.41 : air ? 0.124 : (braking ? 0.403 : lift ? 0.33 : 0.27) * traction
   const radius = braking ? 0.0355 : lift ? 0.029 : 0.026
   const effectiveTurn = (p.rack * 0.65 + p.heading * 0.35) / (braking ? 0.208 : lift ? 0.169 : 0.149)
-  const lateral = radius * effectiveTurn * (1 - 0.09 * load) * (1 - 0.048 * rain)
-  const inertia = bound(-bend * 6.3 * v * v * (braking ? 0.36 : lift ? 0.62 : 1) * (1 + rain * 0.14), -0.0116, 0.0116)
+  const lateral = ramp
+    ? (0.0122 * v * effectiveTurn) / (1 - 0.22 * fast)
+    : radius * effectiveTurn * (1 - 0.09 * load) * (1 - 0.048 * rain)
+  const inertia = bound(
+    (1 + (p.water ?? 0) * 0.22) * -bend * 6.3 * v * v * (braking ? 0.36 : lift ? 0.62 : 1) * (1 + rain * 0.14),
+    -0.0116,
+    0.0116
+  )
   const flow = (p.slide ?? 0) + (inertia - (p.slide ?? 0)) * (air ? 0.082 : 0.25)
   p.slide = flow
   const impulse = bound((lateral - p.vx) * grip, -0.0085, 0.0085)
@@ -80,6 +110,9 @@ export function driveTyres(p: Driver, steering: number, bend: number, braking: b
     p.heading *= 0.87
     p.x = guarded
   }
+  railContact(p, dx)
+}
+function railContact(p: Driver, dx: number) {
   const limit = edgeOfRoad(p, Math.sign(p.x))
   const edge = Math.abs(p.x) - limit
   if (edge > 0) {
@@ -91,8 +124,8 @@ export function driveTyres(p: Driver, steering: number, bend: number, braking: b
     const impact = force > 0.007 && !p.rail
     p.v *= impact ? 1 - Math.min(0.105, force * 2.7) : 0.9994
     p.vx = -outward * Math.min(0.009, Math.abs(p.vx) * (impact ? 0.23 : 0.04))
-    p.rack *= 0.53
-    p.heading *= 0.82
+    p.rack = (p.rack ?? 0) * 0.53
+    p.heading = (p.heading ?? 0) * 0.82
     p.rail = 9
     if (!p.jumpLine) p.scrape = 8
     p.drift = 0

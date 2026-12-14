@@ -1,3 +1,6 @@
+import { lighthouse } from './viaduct-beacon'
+import { breakwater } from './viaduct-breakwater'
+import { seaWalls } from './viaduct-surf'
 import { tunnels } from './viaduct-tunnels'
 import { searchlights } from './viaduct-search'
 import { harbourFlight } from './viaduct-salvage'
@@ -28,17 +31,22 @@ export function viaduct(race: Race, scene: T.Scene, low: boolean) {
   const sweep = searchlights(scene, race, day)
   const weather = squall(scene, race, day, low, wet)
   const road = ribbon(scene, race, day, low, wet)
-  const labels = signage(low)
+  const spray = race.breakwater ? seaWalls(scene, race, day, low, road.floor) : null
+  const labels = signage(low, race.breakwater)
   const structure = new Kit(race),
     moves = new Kit(race)
   deck(structure, moves, low)
-  tunnels(structure, moves, low)
+  if (!race.breakwater) tunnels(structure, moves, low)
   gallery(structure, moves, low)
   const finish = streamers(scene, race, low)
   const rail = district(scene, day, structure, labels, 'Aurora • viaduct', false, wet)
-  quarter(structure, low)
-  port(structure, moves, low)
+  if (race.breakwater) breakwater(structure, moves, low)
+  else {
+    quarter(structure, low)
+    port(structure, moves, low)
+  }
   harbourFlight(moves, low)
+  const lamp = race.breakwater ? lighthouse(structure, scene, day, low) : null
   const blocks = district(scene, day, structure, labels, 'Aurora • east bank', !low, wet)
   const animation = district(scene, day, moves, labels, 'Aurora • tide', !low, wet)
   function update(s: number, t: number, reverse = false, pilot?: Driver) {
@@ -46,6 +54,8 @@ export function viaduct(race: Race, scene: T.Scene, low: boolean) {
     day.update(s, t)
     sweep.update(s)
     weather.update(s, reverse, pilot)
+    spray?.update(s, reverse)
+    lamp?.update(s, pilot)
     finish?.update(s, t, pilot)
     atmosphere.color.copy(day.uniforms.fog.value)
     road.update(s, reverse, pilot)
@@ -63,6 +73,8 @@ export function viaduct(race: Race, scene: T.Scene, low: boolean) {
     dispose() {
       finish?.dispose()
       sweep.dispose()
+      spray?.dispose()
+      lamp?.dispose()
       weather.dispose()
       roadMirrors.delete(scene)
       wet?.dispose()

@@ -39,6 +39,7 @@ export type Fx =
   | 'catapult'
   | 'swallow'
 export interface Setup {
+  breakwater?: boolean
   splice?: boolean
   league?: boolean
   pick?: number

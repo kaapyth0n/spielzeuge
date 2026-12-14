@@ -41,9 +41,14 @@ const crank = {
   top: { pulses: 74, pitch: 89, gap: [0.94, 1.06, 1], hiss: 0.52 },
 }
 export type Motor = keyof typeof crank
-function exhaust(ctx: BaseAudioContext, kind: Motor) {
-  return tape(ctx, kind, () => {
-    const { gap, pulses, pitch, hiss } = crank[kind]
+const roadVoices = [
+  crank.drive,
+  { pulses: 72, pitch: 79, gap: [0.791, 1.187, 0.875, 1.147], hiss: 0.21 },
+  { pulses: 102, pitch: 122, gap: [0.93, 1.07, 1.01, 0.99, 0.96, 1.04], hiss: 0.32 },
+]
+function exhaust(ctx: BaseAudioContext, kind: Motor, car: number) {
+  return tape(ctx, kind + ':' + car, () => {
+    const { gap, pulses, pitch, hiss } = kind === 'drive' ? roadVoices[car] ?? crank.drive : crank[kind]
     const random = rng(7483 * pulses)
     const samples = ctx.createBuffer(1, rate * 3, rate)
     const data = samples.getChannelData(0)
@@ -101,11 +106,11 @@ export function fabric(out: AudioNode, shape: BiquadFilterType = 'bandpass', q =
   return { filter, move }
 }
 
-export function vehicle(out: AudioNode, kind: Motor) {
+export function vehicle(out: AudioNode, kind: Motor, car = 0) {
   const ctx = out.context
   const cone = fabric(out, 'lowpass', -3)
   const motor = ctx.createBufferSource()
-  motor.buffer = exhaust(ctx, kind)
+  motor.buffer = exhaust(ctx, kind, car)
   motor.loop = true
   motor.connect(cone.filter)
   function drive(t: number, rate: number, load: number, hz: number, pan = 0, ramp = 0.057) {

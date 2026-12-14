@@ -21,7 +21,64 @@ export function lineUp(cars: Driver[]) {
   for (const p of cars) p.place = 1 + cars.filter((q) => ahead(q, p) < 0).length
 }
 export const flagAge = (r: Race, p: Driver) => (p.arrived === undefined ? -1 : r.t - Math.ceil(p.arrived))
+// Read the transponder instant independently of the delayed celebration.
+// Key by the race, not the view. A remote camera can select any finisher.
+const negatives = new WeakMap<Race, Map<number, Driver[]>>()
+
+function copyCar(p: Driver): Driver {
+  const q = { ...p }
+  if (p.branch) q.branch = { ...p.branch, track: p.branch.track.map((dot) => ({ ...dot })) }
+  if (p.rival) q.rival = { ...p.rival }
+  if (p.arc) q.arc = { ...p.arc }
+  if (p.call) q.call = { ...p.call }
+  if (p.field) q.field = { ...p.field }
+  if (p.touch) q.touch = { ...p.touch }
+  return q
+}
+
+export function atStripe(r: Race, id: number): Driver[] | undefined {
+  const frame = negatives.get(r)?.get(id)
+  const time = frame?.[id]?.arrived
+  // A splice can rewind past a rival's arrival before the human finishes.
+  if (time === undefined || time > r.t || time !== r.cars[id]?.arrived) return
+  return frame?.map(copyCar)
+}
+
+function expose(r: Race, trigger: Driver, previous: Driver[]) {
+  const instant = trigger.arrived!
+  const fraction = Math.max(0, Math.min(1, instant - (r.t - 1)))
+  const lerp = (a: number, b: number) => a + (b - a) * fraction
+  const shot = r.cars.map((p) => {
+    const a = previous[p.id]
+    const q = copyCar(p)
+    // Each car advances by the SAME fraction of its actual axle travel.
+    // Throttle times dt would discard the last bumper contact.
+    q.s = p.arrived === instant ? r.finish : lerp(a.s, p.s)
+    q.x = lerp(a.x, p.x)
+    q.vx = lerp(a.vx, p.vx)
+    q.v = lerp(a.v, p.v)
+    q.flight = lerp(a.flight, p.flight)
+    q.pitch = lerp(a.pitch, p.pitch)
+    q.swing = lerp(a.swing, p.swing)
+    if (Math.abs(p.jump - a.jump) <= 3) q.jump = lerp(a.jump, p.jump)
+    for (const key of ['heading', 'roll', 'rack', 'slide', 'slip'] as const) {
+      if (p[key] !== undefined) q[key] = lerp(a[key] ?? 0, p[key])
+    }
+    if (a.branch && p.branch && q.branch) {
+      q.branch.lean = lerp(a.branch.lean, p.branch.lean)
+      q.branch.roll = lerp(a.branch.roll, p.branch.roll)
+    }
+    if (q.arrived !== undefined && q.arrived > instant) q.arrived = undefined
+    return q
+  })
+  lineUp(shot)
+  let frames = negatives.get(r)
+  if (!frames) negatives.set(r, (frames = new Map()))
+  frames.set(trigger.id, shot)
+}
+
 export class Stripe {
+  private exposure?: Driver[]
   private before: number[] = []
   private brake: number[] = []
   private crew: Driver[]
@@ -36,7 +93,12 @@ export class Stripe {
     this.fx = fx
   }
   capture(r: Race) {
-    for (const p of r.cars) this.before[p.id] = p.s
+    let near = false
+    for (const p of r.cars) {
+      this.before[p.id] = p.s
+      if (p.arrived === undefined && r.finish - p.s <= 4) near = true
+    }
+    this.exposure = near && !r.relay ? r.cars.map(copyCar) : undefined
   }
   frozen(r: Race) {
     // Let the rest of the field race one another in the finish shot.
@@ -101,10 +163,12 @@ export class Stripe {
   step(r: Race): Result | undefined {
     const t = r.t
     let finishSound = false
+    let arrivals: Driver[] | undefined
     for (const p of r.cars) {
       if (p.arrived !== undefined || p.s < r.finish || (this.finishAt !== undefined && (p.human || r.t > limit)))
         continue
       this.register(t, p, r.finish)
+      if (this.exposure) (arrivals ??= []).push(p)
       if (p.human) {
         if (this.first === undefined) {
           this.first = t
@@ -114,6 +178,7 @@ export class Stripe {
       }
     }
     lineUp(r.cars)
+    if (arrivals && this.exposure) for (const driver of arrivals) expose(r, driver, this.exposure)
     if (finishSound) this.fx('chequer')
     if (this.first !== undefined) {
       const beat = t - this.first

@@ -1,3 +1,4 @@
+import { surfAt, swells } from './race-breakwater'
 import { paint, sprintCue, scoreboard, racingCall } from './race-photo'
 import { approachNeedle, pointer } from './race-sport-guide'
 import { relayBoard } from './relay-race-hud'
@@ -92,6 +93,27 @@ function tach(c: Ctx, w: number, p: Driver, lang: Lang) {
   write(c, lang === 'ru' ? 'A  НИТРО' : 'A  NITRO', a + 1, 317, narrow ? 8.7 : 10.4, heat)
   write(c, Math.round(p.charge) + '%', a + length, 317, narrow ? 10 : 12, ice, 'right', 33, true)
 }
+function seaCall(p: Driver, race: Race, lang: Lang) {
+  if (!race.breakwater || p.lock || p.hit > 18 || p.s > race.finish - 180) return ''
+  const well = swells.find((s) => p.s >= s.start - 115 && p.s <= s.end - 20)
+  if ((p.surfUntil ?? 0) > race.t) return say('НАКАТ', 'WELLENSCHUB', 'SURF BOOST')[lang] + ' ' + p.surfs + '/3'
+  if (well) {
+    const leave = well.side === 1 ? '◀' : '▶'
+    const enter = well.side === 1 ? '▶' : '◀'
+    if ((p.water ?? 0) > 0.65) return leave + ' ' + say('ГЛУБОКО', 'TIEF', 'TOO DEEP')[lang]
+    if ((p.towing ?? 0) > 0 && (p.towing ?? 0) < 1) return say('ДЕРЖИ ПЕНУ', 'GISCHT HALTEN', 'RIDE FOAM')[lang]
+    if (p.s < well.start + 12) return say('ПЕНА', 'GISCHT', 'FOAM')[lang] + ' ' + enter
+  }
+  const ramp = forkNear(p.s)
+  if (ramp) {
+    const toward = ramp.sign > 0 ? '◀' : '▶'
+    if (p.flight > 0 && p.s < ramp.entry + 19 && p.jumpLine)
+      return toward + ' ' + say('К КОЛЬЦУ', 'ZUM RING', 'TO RING')[lang]
+    if (p.s >= ramp.entry + 20 && p.jumpLine) return say('В ПОЛЁТЕ', 'IN DER LUFT', 'AIRBORNE')[lang]
+    if (p.s < ramp.entry - 18) return say('РУЛИ ДО ОТРЫВА', 'VORHER LENKEN', 'STEER BEFORE LIFT')[lang]
+  }
+  return ''
+}
 function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   const active = p.call && p.call.until >= race.t ? p.call.type : undefined
   const n: keyof typeof notices | undefined = p.lock
@@ -114,18 +136,22 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
         : p.key & B
         ? 'brake'
         : undefined)
+  const coast = seaCall(p, race, lang)
   const note =
     sprintCue(race, p, lang) ||
+    coast ||
     (p.ventUntil > race.t && !p.hit && !p.lock
       ? { ru: 'ПАРОВОЙ РЫВОК', de: 'DAMPFSCHUB', en: 'STEAM BOOST' }[lang]
       : n
       ? notices[n][lang]
       : '')
   if (!note && !p.chain) return
-  const shade = p.hit || p.lock ? pink : p.drift || n === 'ring' ? gold : ice
+  const shade = p.hit || p.lock || (p.water ?? 0) > 0.65 ? pink : p.drift || n === 'ring' ? gold : ice
   const label =
     note +
-    (n === 'ring'
+    (coast
+      ? ''
+      : n === 'ring'
       ? ' ×' + p.rings
       : p.chain > 1 && n === 'charge'
       ? ' ×' + p.chain
@@ -140,7 +166,8 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   plate(c, u, v, width, 16, ink + 'ce')
   line(c, shade, 1.3, u + 1, v + 16, u + width - 4, v + 16)
   write(c, label, w / 2, v + 8.8, narrow ? 9 : 10.5, shade, 'center', width - 9)
-  if (p.drift) line(c, gold, 2, u + 1, v + 18, u + (width * p.drift) / 28, v + 18)
+  if (coast && p.towing && !p.hit) line(c, gold, 2.4, u + 1, v + 16, u + 1 + (width - 5) * p.towing, v + 16)
+  else if (p.drift) line(c, gold, 2, u + 1, v + 18, u + (width * p.drift) / 28, v + 18)
 }
 const carLabel = say('АВТО', 'AUTO', 'CAR')
 const pathLabel = say('ИНЕРЦИЯ', 'TRÄGHEIT', 'INERTIA')
@@ -167,13 +194,28 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   const center = left + width / 2
   const px = (a: number) => center + a * width * 0.47
   const lane = width * 0.136
-  const ahead = almost ? approach : airborne ? approach + target : gap
+  const surge = race.breakwater && swells.find((s) => s.start <= p.s + 134 && s.end >= p.s)
+  const edge = surge ? surfAt(Math.max(surge.start, p.s)) : undefined
+  const toFoam = surge ? Math.max(0, surge.start - p.s) : Infinity
+  const ahead = almost ? approach : airborne ? approach + target : Math.min(gap, toFoam)
   if (ahead > 138 || ahead < 0) return
   const y = compact ? 13 : 14
   plate(c, left - 6, y - 5, width + 12, 32)
   for (let j = -1; j < 2; j++) {
     const mid = px(0.64 * j)
     plate(c, mid - lane, y, 2 * lane, 12, '#45405c', 1)
+  }
+  if (edge && surge && !airborne && !almost && toFoam <= gap) {
+    const x = px(edge.side * edge.line)
+    const r = width * 0.47 * 0.19
+    plate(c, x - r, y, r * 2, 12, '#0eb9ca', 1)
+    for (let i = 0; i < 5; i++) {
+      const a = x - r * 0.8 + r * 0.4 * i
+      line(c, paper, 1.3, a - r * 0.2, y + 5 + (i % 2) * 2, a, y + 7 + (i % 2) * 2, a + r * 0.2, y + 5 + (i % 2) * 2)
+    }
+    const wash = px(edge.side * edge.foam),
+      end = px(edge.side)
+    plate(c, Math.min(wash, end), y, Math.abs(wash - end), 12, '#281b60', 0)
   }
   const cue = (x: number, tint: string) => {
     const u = px(x)
@@ -187,11 +229,11 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
     c.lineWidth = 2
     c.stroke()
     const arrow = p.x + fork.sign * centre
-    if (Math.abs(arrow) > 0.285)
+    if (Math.abs(arrow) > 0.285 && (!race.breakwater || approach > -20))
       write(c, arrow > 0 ? '◀' : '▶', px(Math.sign(arrow) * 0.64), y + 5.9, 10, gold, 'center')
   } else {
     for (const g of race.gates)
-      if (g.s === next?.s) {
+      if (g.s === next?.s && gap <= 138) {
         const x = px(g.x)
         if (g.type === 'block') {
           poly(c, pink, x - lane, y + 3, x + lane, y + 3, x + lane, y + 9, x - lane, y + 9)

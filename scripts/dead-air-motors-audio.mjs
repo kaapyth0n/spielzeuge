@@ -157,9 +157,9 @@ try {
     team.relay.crew[1].docked = true
     if (listener(team).id !== 2 || listener(team, 1).id !== 2 || listener(team, 0).id !== 0)
       throw Error('Stale relay listener')
-    function race(mode, count = 1, slot) {
+    function race(mode, count = 1, slot, breakwater = false, hero = 0) {
       return (out) => {
-        const g = races(mode, { ...setup, count, team: count > 1 })
+        const g = races(mode, { ...setup, count, team: count > 1, breakwater, hero })
         const audio = new Feed()
         const r = g.race,
           p = r.cars[0]
@@ -178,7 +178,16 @@ try {
                 else if (p.jump > 39) k |= 4
               } else {
                 const pad = gate && r.gates.find((a) => a.s === gate.s && a.type === 'pad')
-                const dx = (token?.x ?? pad?.x ?? 0) - p.x - 3 * p.vx
+                const water = breakwater
+                  ? p.s >= 411 && p.s < 755
+                    ? 0.5
+                    : p.s >= 1832 && p.s < 2225
+                    ? -0.44
+                    : p.s >= 2680 && p.s < 2850
+                    ? 0.47
+                    : undefined
+                  : undefined
+                const dx = (water ?? token?.x ?? pad?.x ?? 0) - p.x - 3 * p.vx
                 if (Math.abs(dx) > 0.058) k |= dx > 0 ? 2 : 1
                 const bend = (r.course(p.s + 6) + r.course(p.s - 6) - 2 * r.course(p.s)) / 36
                 if (mode === 'drive' && gate && Math.abs(dx) > 0.38 && bend * dx > 0.00013 && p.drift < 11) k |= 32
@@ -250,6 +259,7 @@ try {
     rows.push(await record('repeat', 31, race('drive')))
     rows.push(await record('crew', 12, race('side', 3)))
     rows.push(await record('net', 12, race('side', 3, 2)))
+    for (let i = 0; i < 3; i++) rows.push(await record('seawall' + i, 48, race('drive', 1, undefined, true, i)))
     rows.push(await record('underFallback', 7, port('under')))
     await primePassage(new OfflineAudioContext(2, 2400, sampleRate).destination)
     for (const [scene, n] of Object.entries({
@@ -294,7 +304,8 @@ try {
   assert.ok(m.bike.p90 > m.spawn.p90 + 3, 'audible ride')
   assert.ok(m.rain.rms > m.spawn.rms, 'weather')
   assert.ok(m.metro.p90 > m.dry.p90 + 5, 'tide')
-  for (const id of ['drive', 'top', 'side', 'crew', 'net']) {
+  assert.equal(new Set([m.seawall0.rms, m.seawall1.rms, m.seawall2.rms]).size, 3, 'engine colours')
+  for (const id of ['drive', 'top', 'side', 'crew', 'net', 'seawall0', 'seawall1', 'seawall2']) {
     const s = m[id]
     assert.ok(s.rms > -42 && s.rms < -25, id + ' overall balance')
     assert.ok(s.p90 - s.p10 > 2.5, id + ' dynamic range')

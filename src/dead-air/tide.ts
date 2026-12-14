@@ -100,6 +100,8 @@ export const fresh = () => ({
   victory: 0,
   ferries: 0,
   lifted: false,
+  rangeLights: 0,
+  damBest: 0,
   dispatch: 0,
   taxi: 0,
   radio: readRadioSave(undefined),
@@ -128,6 +130,9 @@ export function readPort(): Port {
     tidyStreet(obj)
     obj.daywalk = readDaywalk(obj.daywalk)
     obj.lifted = obj.lifted === true
+    obj.rangeLights = [1, 2].includes(obj.rangeLights) ? obj.rangeLights : 0
+    if (obj.rangeLights) obj.known |= 1 << 15
+    obj.damBest = Number.isSafeInteger(obj.damBest) && obj.damBest > 0 && obj.damBest < 100000000 ? obj.damBest : 0
     obj.dispatch = Number.isInteger(obj.dispatch) ? obj.dispatch & 511 : 0
     obj.taxi = Number.isInteger(obj.taxi)
       ? obj.taxi & 7 & (obj.dispatch | (obj.dispatch >> 3) | (obj.dispatch >> 6))
@@ -425,7 +430,7 @@ export class Tide {
     return bit(this.p.power, 5)
   }
   get cacheRadius() {
-    return repair(this.p, 1) ? 42 : 24
+    return (repair(this.p, 1) ? 42 : 24) + (this.p.rangeLights === 2 ? 10 : 0)
   }
   get radius() {
     return (
@@ -848,6 +853,28 @@ export class Tide {
     if (this.cooldown > 0 && !this.kit.second(this, night(this.p))) return
     this.cooldown = this.pulsePeriod
     this.scan = 0.75
+    if (
+      this.p.rangeLights === 1 &&
+      !this.p.below &&
+      !this.battle.active &&
+      this.p.job < 0 &&
+      this.p.escort < 0 &&
+      this.p.out < 0 &&
+      dist(this.p, sites[15]) <= 9
+    ) {
+      this.p.rangeLights = 2
+      this.gain(90, 60)
+      if (this.p.target === 15) this.p.target = this.goal()
+      this.inform(
+        report(
+          'Кира · Оба огня! Мама вела по ним паром домой. Поиск +10 м.',
+          'Kira · Beide Lichter! So fand Mama mit der Fähre heim. Suche +10 m.',
+          'Kira · Both lights! Mum used those to steer the ferry home. Scan +10 m.',
+          'clear'
+        )
+      )
+      return
+    }
     const tideNo = Math.floor((this.p.clock + 12) / 24)
     if (this.p.below && this.p.sluice === 7 && this.swell > 0.58 && this.vented !== tideNo && this.inWater) {
       this.vented = tideNo

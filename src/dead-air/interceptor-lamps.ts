@@ -293,6 +293,7 @@ export function prow(g: Panels, p: Plan) {
       g.rod(steel, [0.52 * s, 0.126, front - 0.124], [0.462 * s, 0.314, front - 0.096], 0.011, 5)
     }
     if (id === 0) {
+      if (p.parked) g.pivot = 48
       // Pop-up nacelles with inclined side cheeks. The outer lids follow
       // the hood curvature down to the pivot.
       const x = 0.672 * s
@@ -317,6 +318,7 @@ export function prow(g: Panels, p: Plan) {
         g.lens(chrome, x + a, y, -3.388, 0.226, 0.159, -0.012, 0.025)
         g.lens(white, x + a, y, -3.406, 0.176, 0.124, -0.01, 0.016)
       }
+      g.pivot = 0
       g.lens(white, s * 0.687, band, z - 0.016, 0.482, 0.065, -0.015, 0.009)
       g.lens(amber, s * 0.943, band, z - 0.018, 0.099, 0.085, -0.013, 0.018)
     } else if (id === 1 || id === 4) {
@@ -361,6 +363,7 @@ function hoodTrim(g: Panels, p: Plan) {
   }
   for (const s of sides) {
     if (id === 0) {
+      if (p.parked) g.pivot = 48
       const cover = (u: number, v: number, h = 0): V => [
         s * (0.394 + 0.556 * u),
         0.923 - 0.127 * v + h,
@@ -376,6 +379,7 @@ function hoodTrim(g: Panels, p: Plan) {
           screw(cover(u, 0.779, 0.004))
           g.grid(steel, 1, 1, (a, b) => cover(u - 0.026 + 0.052 * a, 0.924 + 0.051 * b, 0.008))
         }
+      g.pivot = 0
       const lid = (u: number, v: number, h = 0): V => deck(-3.487 + 0.856 * v, s * u, h)
       g.grid(carbon, 2, 9, (u, v) => lid(u * 0.062, v, 0.018))
       g.grid(lamp, 1, 9, (u, v) => lid(0.062 + u * 0.011, v, 0.018))

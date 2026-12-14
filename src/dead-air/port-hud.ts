@@ -182,11 +182,12 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     }
     sites.forEach((s, i) => {
       if (reception > 1.12 && (i === 3 || i === 4)) return
-      if (!g.visible(i) || (s.secret && bit(p.found, i))) return
+      const lights = i === 15 && p.rangeLights
+      if (!g.visible(i) || (s.secret && bit(p.found, i) && !lights)) return
       const target = g.visiting < 0 && !g.p.course && g.destination === i,
         safe = (i < 3 && bit(p.saved, i)) || g.active(i)
       const r = city ? 3.5 : hud ? 1.9 : 1.55
-      const color = safe ? '#63ffad' : tone(i)
+      const color = lights ? (lights === 2 ? '#8efffb' : '#ffcd68') : safe ? '#63ffad' : tone(i)
       if (target) dot(s, r + 1.1, '#fff')
       dot(s, r, color)
       c.save()
@@ -196,7 +197,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
       c.font = 'bold ' + r * 1.35 + 'px sans-serif'
       c.textAlign = 'center'
       c.textBaseline = 'middle'
-      c.fillText(safe ? '✓' : s.glyph, 0, 0.2)
+      c.fillText(lights ? (lights === 2 ? '✦' : '✧') : safe ? '✓' : s.glyph, 0, 0.2)
       c.restore()
     })
     kitMap(c, g, style)

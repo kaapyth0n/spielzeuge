@@ -1,3 +1,4 @@
+import { eclipse } from './viaduct-eclipse'
 import * as T from 'three'
 import { rng } from './engine'
 import type { Race } from './races'
@@ -14,16 +15,21 @@ export function daylight(race: Race, low: boolean) {
     Rain = { value: 0 },
     flood = { value: -17 },
     thunder = { value: 0 },
+    lens = { value: new T.Vector4() },
     beam = { value: new T.Vector4(0, 512, 0, 512) }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const colors = [new T.Color(0xcb4a87), new T.Color(0x2d4d9b), new T.Color(0xe27764)]
+  const colors = race.breakwater
+    ? [new T.Color(0xb64359), new T.Color(0x075779), new T.Color(0xf88771)]
+    : [new T.Color(0xcb4a87), new T.Color(0x2d4d9b), new T.Color(0xe27764)]
   const { smoothstep: s, lerp } = T.MathUtils
   // Each covered leg is a cut in time from sunset to midnight, then dawn.
-  const west = Math.atan(heading(race, 25)) - 0.04
+  const west = Math.atan(heading(race, 25)) - (race.breakwater ? 0.118 : 0.04)
   const east = Math.atan(heading(race, race.finish - 189)) + 0.096
   const midnight = 0.037
   return {
-    uniforms: { sun, light, fog, time, far, station, Rain, flood, thunder, beam },
+    coast: !!race.breakwater,
+    reduced,
+    uniforms: { sun, light, fog, time, far, station, Rain, flood, thunder, beam, lens },
     update(pos: number, ticks: number) {
       const dark = s(pos, 967, 1117)
       const dawn = s(pos, 2461, 2593)
@@ -36,7 +42,7 @@ export function daylight(race: Race, low: boolean) {
       Rain.value = rainfall(pos)
       // Water is high at the freight docks. Even at high tide the shallowest
       // part of the eastern causeway stays just clear of breaking waves.
-      flood.value = -17 + light.value.x * 10.32
+      flood.value = race.breakwater ? -7.06 : -17 + light.value.x * 10.32
       const pulse = s((time.value + 1.36) % 8.71, 0, 0.24) * (1 - s((time.value + 1.36) % 8.71, 0.24, 1.21))
       thunder.value = reduced ? 0 : Rain.value * pulse
     },
@@ -234,7 +240,7 @@ export function seascape(scene: T.Scene, day: Day, low: boolean) {
     new T.ShaderMaterial({
       uniforms: { ...day.uniforms, hills: { value: hills } },
       vertexShader,
-      fragmentShader,
+      fragmentShader: day.coast ? eclipse : fragmentShader,
       depthTest: true,
       depthWrite: false,
     })

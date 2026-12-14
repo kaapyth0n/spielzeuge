@@ -1,3 +1,5 @@
+import { PitLane, roadSwitch } from './pit-lane'
+import { seawall, beamCue, lightOn, connected, crossings } from './breakwater-copy'
 import { quickTip } from './ring-coach'
 import { styleName, styleHint } from './ring-style'
 import { pawLoadout } from './ginger-link'
@@ -43,6 +45,10 @@ import {
   portAction,
   fieldWin,
   rememberHand,
+  harbour,
+  damRecord,
+  markBeacon,
+  clearToSignal,
   rememberRoute,
   quitPort,
   resetInput,
@@ -98,6 +104,7 @@ import { MenuPad } from './menu-pad'
 import { studioPanel } from './studio-player'
 
 type Screen =
+  | 'pit'
   | 'cup'
   | 'carriage'
   | 'crate'
@@ -155,7 +162,16 @@ function chime(id: number, reply: boolean) {
   }
 }
 const bout = new FilmRoom(() => render())
-let clubTrack = !!feed.lap.best
+const pit = new PitLane()
+let pitFromField = false
+const drivingCoast = () =>
+  selected === 'drive' &&
+  !inCup &&
+  (online() ? !!wire.room?.breakwater : (session === 'local' || (pitFromField && session === 'field')) && pit.coast)
+const driverId = () => (selected === 'drive' && count() === 1 && !online() ? (pitFromField ? pit.driver : pit.hero) : 0)
+let clubTrack = !!feed.lap.best,
+  tideTrial = false
+const trial = () => (drivingCoast() ? tideTrial : clubTrack)
 let pair = false
 let redLine = false
 let fromBus = false
@@ -167,7 +183,7 @@ const team = () =>
   (selected === 'surge' || (pvp() && count() >= 2)) &&
   (online() ? !!wire.room?.team : selected === 'surge' ? redLine : pair)
 const freeDrive = () =>
-  selected === 'drive' && !online() && !inCup && count() === 1 && (session !== 'local' || !clubTrack)
+  selected === 'drive' && !online() && !inCup && count() === 1 && (session !== 'local' || !trial())
 const subtitle = () =>
   selected === 'surge'
     ? shiftHint(lang, count(), team())
@@ -258,7 +274,7 @@ const kicker = (text: string) => `<small>${text}</small>`
 const pla = (act: string, text: string, extra = '') => btn(act, icon('play') + text, 'hot', extra)
 const active = (value: boolean) => (value ? 'chosen' : '')
 const hint = (str: string) => `<p class="hint">${str}</p>`
-const track = () => tracks[selected]
+const track = () => (drivingCoast() ? seawall : tracks[selected])
 const inGame = () => screen === 'play' && !paused
 const online = () => session === 'net' && !!wire.room
 const help = () => hint(subtitle() + (pvp() && !team() ? ' ' + finishTrick() : ''))
@@ -601,7 +617,7 @@ function arcade() {
     <article class="air-local">
     ${kicker(t('Локально', 'Lokal', 'Local') + ' / ' + t('Игроки', 'Spieler', 'Players'))}
     <div class="air-bank">
-    ${airBooth({ lang, count: players, selected, hero: isRing() ? fighter : 0, names: [0, 1, 2].map(who) })}
+    ${airBooth({ lang, count: players, selected, hero: isRing() ? fighter : driverId(), names: [0, 1, 2].map(who) })}
     <div class="tabs">${[1, 2, 3].map((n) => btn('count' + n, n + 'P', active(n === players))).join('')}</div>
     </div>
     ${show.panel(players)}
@@ -613,11 +629,11 @@ function arcade() {
   </section>`
 }
 function clubPick() {
-  const best = feed.lap.best
-  const label = clubTrack
+  const best = (drivingCoast() ? feed.coast : feed.sunset).best
+  const label = trial()
     ? t('Клубная трасса', 'Clubstrecke', 'Club circuit')
     : t('Свободный заезд · ◀◀ ×1', 'Freie Fahrt · ◀◀ ×1', 'Free race · ◀◀ ×1')
-  return btn('course', label + ' ' + (clubTrack && best ? ' ◇ ' + stamp(best.time) : '') + ' ↻', 'club-switch')
+  return btn('course', label + ' ' + (trial() && best ? ' ◇ ' + stamp(best.time) : '') + ' ↻', 'club-switch')
 }
 function card(button: string, n: number) {
   return `<article class="card">
@@ -629,9 +645,13 @@ function card(button: string, n: number) {
           ? t('Спасены', 'Gerettet', 'Saved') + ' ' + tape.express + '/18'
           : team()
           ? '89.9 · 07'
-          : t('Рекорд', 'Rekord', 'Best') + ' ' + (tape.best[selected] || '—'))
+          : t('Рекорд', 'Rekord', 'Best') + ' ' + ((drivingCoast() ? harbour().damBest : tape.best[selected]) || '—'))
     )}
-    ${title(track()[0][lang])}${toggleTeam()}${help()}${controls(n)}${
+    ${title(track()[0][lang])}${
+    selected === 'drive'
+      ? roadSwitch(drivingCoast(), screen === 'arcade', !!wire.room?.coast && canSelect(wire.room!))
+      : ''
+  }${toggleTeam()}${help()}${controls(n)}${
     selected === 'drive' && screen === 'arcade' && n === 1
       ? clubPick()
       : isRing() && screen === 'arcade'
@@ -705,7 +725,7 @@ function lobby() {
           )}</div>`
         : ''
     }
-    ${show.requests(wire.room!, { mode: selected, team: team() })}
+    ${show.requests(wire.room!, { mode: selected, team: team(), breakwater: drivingCoast() })}
     </article>
     ${card(
       slot === 0
@@ -884,6 +904,22 @@ function results() {
     }</h1>
     ${report()}${race ? finalTimes(race) : ''}
     ${
+      lastRace?.breakwater
+        ? hint(
+            t('Накат', 'Wellenschub', 'Wave rides') +
+              '　' +
+              crossings(lastRace, wire.room?.slot)
+                .pilots.map((p) => 'P' + (p.id + 1) + ' · ' + (p.surfs || 0) + '/3')
+                .join('　')
+          )
+        : ''
+    }
+    ${
+      lastRace?.breakwater && !online() && clearToSignal()
+        ? btn('findBeam', icon('radio') + t('Ответить из порта', 'Vom Hafen antworten', 'Reply from the port'))
+        : ''
+    }
+    ${
       editedRace
         ? hint(
             t('С перемоткой · очки вне зачёта', 'Mit Rücklauf · Punkte außer Wertung', 'Rewind used · unranked score')
@@ -954,11 +990,12 @@ function results() {
     ${race && freeDrive() && !win ? btn('retrace', t('Эту же трассу', 'Gleiche Strecke', 'Same course')) : ''}
     ${bout.button()}
     ${grouped() && count() > 1 ? show.result() : ''}
-    ${online() ? show.requests(wire.room!, { mode: selected, team: team() }, true) : ''}
+    ${online() ? show.requests(wire.room!, { mode: selected, team: team(), breakwater: drivingCoast() }, true) : ''}
     ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
   </section>`)
 }
 const views: Record<Screen, () => string> = {
+  pit: () => pit.markup(),
   cup: () => cupView(midnight),
   crate: album,
   carriage: () => lounge.markup(),
@@ -1053,6 +1090,7 @@ function render(reset = false) {
     }
   if (screen === 'world') portWords = mountPort(depart)
   if (screen === 'carriage') lounge.mount()
+  if (screen === 'pit') pit.mount()
   stage.scrollTop = offset
   preview?.dispose?.()
   if ($('#preview')) {
@@ -1060,7 +1098,8 @@ function render(reset = false) {
       count: 1,
       level: 0,
       power: 0,
-      hero: screen === 'arcade' && isRing() ? fighter : 0,
+      hero: screen === 'arcade' && isRing() ? fighter : driverId(),
+      breakwater: drivingCoast(),
       seed: 42,
       fx: () => {},
     })
@@ -1085,6 +1124,13 @@ function openCup(garage = false) {
   go('cup')
 }
 function depart(exit: Exit, i = 0) {
+  if (exit === 'pitlane') {
+    selected = 'drive'
+    pitFromField = true
+    pit.coast = true
+    pit.start(1, true, tape.hero, feed.coast.best?.time ?? 0)
+    return go('pit', beamCue[lang])
+  }
   if (exit === 'midnight') return openCup(true)
   if (exit === 'lost') {
     clue()
@@ -1118,6 +1164,8 @@ function depart(exit: Exit, i = 0) {
 }
 function go(next: Screen, words = '') {
   hideStereo()
+  if (screen === 'pit' && next !== 'pit') pit.dispose()
+  if (!['play', 'result', 'pit'].includes(next)) pitFromField = false
   if (inCup && !['cup', 'play', 'result'].includes(next)) inCup = fromGarage = false
   if (screen === 'home' && next !== 'home') frequency.close()
   if (['home', 'online', 'world', 'story', 'cup'].includes(next)) show.reset()
@@ -1138,7 +1186,7 @@ function go(next: Screen, words = '') {
 }
 function launch(seed = Math.floor(Math.random() * 1e8)) {
   const story = session === 'story' || session === 'field'
-  const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && clubTrack
+  const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && trial()
   if (personal) seed = club
   if (grouped() && count() > 1) show.begin(count())
   raceSeed = seed
@@ -1150,7 +1198,14 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
     splice: freeDrive(),
     league: inCup,
     pick: inCup ? midnight.pick : undefined,
-    hero: story || inCup ? tape.hero : session === 'local' && isRing() ? fighter : 0,
+    hero: pitFromField
+      ? pit.driver
+      : story || inCup
+      ? tape.hero
+      : session === 'local' && isRing()
+      ? fighter
+      : driverId(),
+    breakwater: drivingCoast(),
     view: wire.room?.slot,
     team: team(),
     seed,
@@ -1172,10 +1227,11 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
 }
 function finish(result: Result) {
   if (grouped() && count() > 1 && !game?.dojo)
-    show.record(selected, team(), result, still.still ?? $<HTMLCanvasElement>('#game'))
+    show.record(selected, team(), result, still.still ?? $<HTMLCanvasElement>('#game'), drivingCoast())
   if (online() && wire.room?.desk) wire.send({ kind: 'results' })
   editedRace = !!game?.splice?.used
   lastRace = game && 'race' in game ? (game.race as Race) : undefined
+  still.finish(lastRace, wire.room?.slot)
   if (inCup && lastRace && midnight.finish(lastRace)) {
     result.transmission = answer(midnight)
     fitBike(midnight.tune, midnight.wins > 0)
@@ -1197,7 +1253,26 @@ function finish(result: Result) {
     shiftReceipt = report.text
     if (result.won) tape.express = Math.max(tape.express, report.total)
   }
-  if (!team() && !game?.splice?.used) tape.best[selected] = Math.max(localBest, tape.best[selected] || 0)
+  if (lastRace?.breakwater) {
+    const { reached, tally } = crossings(lastRace, wire.room?.slot)
+    damRecord(!team() && !editedRace ? localBest : 0, reached)
+    if (!result.transmission)
+      result.transmission = reached
+        ? harbour().rangeLights === 2
+          ? connected
+          : lightOn
+        : tally
+        ? {
+            ru: 'Вега · Контакт есть. Довези заряд до финиша.',
+            de: 'Vega · Kontakt. Bring die Ladung ins Ziel.',
+            en: 'Vega · Contact. Carry that charge to the finish.',
+          }
+        : {
+            ru: 'Вега · Видишь белую пену? Удержись на ней до вспышки. Так мы запустим дальний маяк.',
+            de: 'Vega · Bleib auf der weißen Gischt, bis es blitzt. So wecken wir das Fernlicht am Damm.',
+            en: 'Vega · Ride the white foam until it flashes. That’ll start the outer light.',
+          }
+  } else if (!team() && !game?.splice?.used) tape.best[selected] = Math.max(localBest, tape.best[selected] || 0)
   bonus = result.won ? (session === 'story' ? 200 : 100) : 40
   tape.xp += bonus
   tape.cash += Math.round(bonus * 0.75)
@@ -1333,6 +1408,7 @@ function frame(now: number) {
   }
   if (screen === 'result' && online()) show.updateWrap()
   if (screen === 'home') frequency.frame(elapsed / 1000)
+  if (screen === 'pit') pit.frame(elapsed / 1000)
   if (bout.active) bout.showFrame(elapsed)
   else if (film.active) film.show(elapsed)
   else if (screen === 'world') runPort(elapsed)
@@ -1362,7 +1438,8 @@ function frame(now: number) {
           count: 1,
           level: 0,
           power: 0,
-          hero: screen === 'arcade' && isRing() ? fighter : 0,
+          hero: screen === 'arcade' && isRing() ? fighter : driverId(),
+          breakwater: drivingCoast(),
           seed: 42,
           fx: () => {},
         })
@@ -1461,6 +1538,7 @@ function back() {
     say(t('Результат', 'Ergebnis', 'Results'))
     return
   }
+  if (screen === 'pit') return go(pitFromField ? 'world' : 'arcade')
   if (screen === 'world') {
     portBack()
     return
@@ -1533,6 +1611,25 @@ function action(el: HTMLElement) {
   if (act !== 'mute') activate()
   if (single.active && !['band', 'wav', 'saveSet', 'full', 'vote', 'undoVote'].includes(act)) single.stop()
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
+  if (screen === 'pit') {
+    if (act === 'pitgo') return launch()
+    if (pit.action(act, i)) return
+  }
+  if (screen === 'arcade' && selected === 'drive' && act === 'garage') {
+    pit.start(players, false, pit.hero, feed.coast.best?.time ?? 0)
+    return go('pit')
+  }
+  if (selected === 'drive' && act === 'seawall') {
+    if (screen === 'room' && wire.room?.coast && canSelect(wire.room)) {
+      wire.send({ kind: 'mode', mode: selected, breakwater: !!i, team: team() })
+    } else if (screen === 'arcade') {
+      pit.coast = !!i
+      render()
+      $('[data-action="seawall' + i + '"]')?.focus({ preventScroll: true })
+      say(track()[0][lang] + '. ' + subtitle())
+    }
+    return
+  }
   if (screen === 'arcade' && act === 'midnight') return openCup()
   if (inCup && screen === 'result' && act === 'nextcup') return go('cup')
   if (screen === 'cup') {
@@ -1681,6 +1778,11 @@ function action(el: HTMLElement) {
       }
       break
     }
+    case 'findBeam':
+      markBeacon()
+      session = 'field'
+      go('world', lightOn[lang])
+      break
     case 'world':
       session = 'field'
       go('world')
@@ -1733,7 +1835,7 @@ function action(el: HTMLElement) {
       const pick = show.request
       if (pick) {
         wire.send({ kind: 'request', ...pick })
-        say(label + '. ' + tracks[pick.mode][0][lang])
+        say(label + '. ' + (pick.breakwater ? seawall[0] : tracks[pick.mode][0])[lang])
       }
       break
     }
@@ -1782,6 +1884,13 @@ function action(el: HTMLElement) {
     case 'eject':
       back()
       break
+    case 'onLine':
+      if (screen === 'result') {
+        still.switchPhoto()
+        render()
+        $('[data-action="onLine"]')?.focus({ preventScroll: true })
+      }
+      break
     case 'snapshot':
       if (screen === 'result') still.save()
       break
@@ -1814,7 +1923,7 @@ function action(el: HTMLElement) {
       go('arcade', t('Аркада', 'Arcade', 'Arcade'))
       break
     case 'relay':
-      if (online()) wire.send({ kind: 'mode', mode: selected, team: !team() })
+      if (online()) wire.send({ kind: 'mode', mode: selected, team: !team(), breakwater: drivingCoast() })
       else {
         if (selected === 'surge') redLine = !redLine
         else pair = !pair
@@ -1823,7 +1932,8 @@ function action(el: HTMLElement) {
       }
       break
     case 'course':
-      clubTrack = !clubTrack
+      if (drivingCoast()) tideTrial = !tideTrial
+      else clubTrack = !clubTrack
       render()
       say($('.club-switch').innerText)
       break

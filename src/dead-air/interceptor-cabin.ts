@@ -1,3 +1,4 @@
+import { emblem } from './interceptor-enamel'
 import * as T from 'three'
 import {
   Panels,
@@ -134,27 +135,19 @@ function sideView() {
   return g.finish()
 }
 
-function charm() {
+function charm(pilot: number) {
   const g = new Panels()
-  // Small enameled gull with a split tail; it stays clear of the road.
-  const coral: Paint = [0xe22552, 13]
-  for (const s of sides) {
-    g.rod(steel, [s * 0.011, 0.016, 0], [0, -0.074, 0.003], 0.0014)
-    for (let i = 0; i < 2; i++) {
-      const z = 0.002 + i * 0.002,
-        d = i * 0.004
-      g.face(
-        i ? coral : chrome,
-        [0, -0.084, z],
-        [s * (0.049 - d), -0.072 - d, z],
-        [s * (0.022 - d), -0.099, z],
-        [0, -0.109 + d, z]
-      )
-    }
-    g.face(chrome, [0, -0.096, 0.005], [s * 0.024, -0.112, 0.004], [s * 0.009, -0.114, 0.005], [0, -0.109, 0.007])
-  }
-  g.lens(amber, 0, -0.077, 0.002, 0.008, 0.01, 0.004, 0.002, 0.001)
-  g.lens(metal, 0, -0.094, 0.004, 0.013, 0.028, 0.004, 0.005, 0.001)
+  for (const s of sides) g.rod(steel, [s * 0.011, 0.016, 0], [0, -0.074, 0.003], 0.0014)
+  g.ring(
+    chrome,
+    [0, -0.074, 0.002],
+    [
+      [0.006, 0],
+      [0.004, 0.003],
+    ],
+    9
+  )
+  emblem(g, pilot, (x, y, d) => [x * 0.035, y * 0.035 - 0.102, 0.003 + d * 0.029])
   return g.finish()
 }
 
@@ -162,6 +155,7 @@ const vertexShader = `
  attribute vec4 enamel;
  uniform vec4 gauge;
  uniform float speed;
+ uniform vec4 grip;
  varying vec3 color;
  varying vec3 at;
  varying vec3 N;
@@ -175,8 +169,31 @@ const vertexShader = `
    color=enamel.rgb;
    N=normalMatrix*normal;
    float code=enamel.w;
-   kind=code;
    vec3 p=position;
+   // Finger pressure and thumb travel are in wheel space. The same
+   // combined draw carries both hands; no additional cockpit pass.
+   if(code>=399.){
+     bool thumb=code>419.;
+     code-=thumb?420.:400.;
+     float s=sign(p.x);
+     float press=s<0.?grip.y:grip.x;
+     float squeeze=grip.w+.51*press+.48*max(0.,-s*grip.z);
+     if(thumb){
+       float flex=clamp((abs(p.x)-.303)*-13.,0.,1.)*smoothstep(.007,.081,p.y);
+       vec3 origin=vec3(s*.291,.007,.039);
+       vec3 reach=p-origin;
+       float a=flex*(press*.492+.067*squeeze);
+       float c=cos(a),b=sin(a);
+       reach.yz=mat2(c,-b,b,c)*reach.yz;
+       reach.x-=s*.013*press*flex;
+       p=origin+reach;
+     }else{
+       float finger=smoothstep(.04,.087,p.y);
+       p.y-=finger*squeeze*.0048;
+       p.z-=finger*(p.z-.028)*squeeze*.13;
+     }
+   }
+   kind=code;
    if(code>=21.&&code<=22.){
      bool tach=code<21.5;
      float x=tach?-.177:.177;
@@ -261,6 +278,7 @@ export function wheelhouse(reduced: boolean) {
   const uniforms = {
     state: { value: new T.Vector4() },
     gauge: { value: new T.Vector4() },
+    grip: { value: new T.Vector4() },
     speed: { value: 0 },
     neon: { value: new T.Color() },
     jacket: { value: new T.Color() },
@@ -280,18 +298,23 @@ export function wheelhouse(reduced: boolean) {
   part(upholstery(), 1.52)
   const side = part(sideView(), 1.4)
   const center = part(rearView(), 0.973)
-  const bird = part(charm(), 0.855)
+  const gloves = [steering(0)]
+  const pendants = [charm(0)]
+  const bird = part(pendants[0], 0.855)
   const dash = part(instruments(), 0.916)
-  const hands = part(steering(), 0.61)
+  const hands = part(gloves[0], 0.61)
   const pink = new T.Color(0xff47ad),
     blue = new T.Color(0x55caff),
     sky = new T.Color(0x8c7be2)
   function draw(renderer: T.WebGLRenderer, p: Driver, t: number, aspect: number, mirror: T.Texture, ride?: Ride) {
+    const pilot = p.chassis === 1 || p.chassis === 2 ? p.chassis : 0
+    hands.geometry = gloves[pilot] ??= steering(pilot)
+    bird.geometry = pendants[pilot] ??= charm(pilot)
     const g = gear(p.v)
     uniforms.gauge.value.set(g.rpm, g.i, p.charge * 0.01, p.heat * 0.01)
     uniforms.speed.value = Math.round(p.v * 216)
     uniforms.neon.value.set(playerColors[p.rival ? 3 + p.rival.index : p.id])
-    uniforms.jacket.value.setHex([0xd32b4c, 0x235583, 0x732f9d, 0x6935de, 0xd95623, 0x619c12][p.chassis] || 0xd32b4c)
+    uniforms.jacket.value.setHex([0xd32749, 0x4f704c, 0xfda52c, 0x6935de, 0xd95623, 0x619c12][p.chassis] || 0xd32b4c)
     uniforms.state.value.set(p.s, p.boost ? 0.98 : p.burst ? 0.7 : 0, (p.hit / 42) ** 3, rainfall(p.s))
     uniforms.wash.value.setHex(0xfca365).lerp(sky, midnight(p.s)).lerp(blue, blueTube(p.s)).lerp(pink, tintTube(p.s))
     uniforms.mirror.value = mirror
@@ -299,6 +322,12 @@ export function wheelhouse(reduced: boolean) {
       k = reduced ? 0 : 1
     const lean = (ride?.roll ?? p.roll ?? 0) * k
     const bounce = (ride?.heave ?? 0) * k
+    uniforms.grip.value.set(
+      k * (ride?.boost ?? Number(p.boost)),
+      k * (ride?.brake ?? 0),
+      turn * k,
+      k * ((ride?.shock ?? 0) * 0.62 + g.rpm * 0.113 * (1 + Math.sin(t * 0.73)))
+    )
     const narrow = aspect < 1.17
     const width = clamp(aspect / 1.26, 0.59, 1)
     const y = Math.pow(width, 0.47)
@@ -316,6 +345,8 @@ export function wheelhouse(reduced: boolean) {
     bird.position.y += bounce * 0.116
     dash.position.y += bounce * 0.149
     hands.position.y += bounce * 0.212
+    bird.rotation.y = k * (0.23 * Math.sin(t * 0.081 + pilot) + Math.min(0.64, Math.max(-0.64, lean * 9)))
+    bird.rotation.x = k * ((ride?.pitch ?? 0) * 8 + 0.06 * Math.sin(t * 0.063))
     bird.visible = !narrow
     side.visible = aspect > 1.41
     camera.aspect = aspect
@@ -329,7 +360,8 @@ export function wheelhouse(reduced: boolean) {
   return {
     draw,
     dispose() {
-      for (const obj of all) obj.geometry.dispose()
+      for (const obj of all) if (obj !== bird && obj !== hands) obj.geometry.dispose()
+      for (const item of [...gloves, ...pendants]) item?.dispose()
       material.dispose()
       scene.clear()
     },

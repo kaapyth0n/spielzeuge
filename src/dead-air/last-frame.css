@@ -267,3 +267,18 @@
     font-size: 11px;
   }
 }
+
+.frame-print .stripe-tab {
+  color: #8e163f;
+  font-weight: 800;
+  min-width: 0;
+}
+.frame-print .stripe-tab:before {
+  content: '◍';
+  margin-right: 0.25em;
+}
+@media (max-width: 440px) {
+  .frame-print:has(.stripe-tab) figcaption i {
+    display: none;
+  }
+}

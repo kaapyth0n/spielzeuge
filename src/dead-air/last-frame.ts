@@ -1,5 +1,8 @@
 import type { Game, Mode } from './engine'
 import { $, btn, icon, lang, say, t } from './ui'
+import type { Race } from './races'
+import { lineCard } from './stripe-print'
+import { seawall } from './breakwater-copy'
 import { tracks } from './story'
 import './last-frame.css'
 import { stamp } from './race-lap'
@@ -12,9 +15,16 @@ export class LastFrame {
   private clock?: number
   private moment = 0
   private mode?: Mode
+  private coast = false
+  private proof?: ReturnType<typeof lineCard>
+  private strip?: HTMLCanvasElement
+  private showing = false
   clear() {
     this.tick = 0
     this.photo = undefined
+    this.strip = undefined
+    this.proof = undefined
+    this.showing = false
     this.mode = undefined
   }
   step() {
@@ -31,6 +41,7 @@ export class LastFrame {
     this.clock = game.photoTime
     this.moment = this.tick
     this.mode = mode
+    this.coast = mode === 'drive' && 'race' in game && !!(game.race as Race).breakwater
     this.photo = frame
   }
   get still() {
@@ -41,6 +52,11 @@ export class LastFrame {
     const n = this.moment
     const pad = (v: number) => String(Math.floor(v)).padStart(2, '0')
     return pad(n / 3600) + ':' + pad((n / 60) % 60) + ':' + pad(n % 60)
+  }
+  finish(r?: Race, view?: number) {
+    if (!r || r.relay || r.mode !== 'drive' || this.clock === undefined) return
+    const slot = r.cars.find((p) => p.human && p.arrived === this.clock && (view === undefined || view === p.id))
+    if (slot) this.proof = lineCard(r, slot.id)
   }
   markup(stats: string) {
     if (!this.photo || !this.mode) return stats
@@ -53,13 +69,17 @@ export class LastFrame {
            'Решающий момент',
            'Entscheidender Moment',
            'Decisive moment'
-         )} · ${tracks[this.mode][0][lang]}"></div>
-         <figcaption>${btn(
-           'snapshot',
-           icon('cassette') + label,
-           '',
-           'title="PNG"'
-         )}<i aria-hidden="true">89<span>·</span>9</i></figcaption>
+         )} · ${(this.coast ? seawall[0] : tracks[this.mode][0])[lang]}"></div>
+         <figcaption>${btn('snapshot', icon('cassette') + label, '', 'title="PNG"')}${
+      this.proof
+        ? btn(
+            'onLine',
+            this.showing ? t('Камера', 'Kamera', 'Camera') : t('На линии', 'Ziellinie', 'On the line'),
+            'stripe-tab',
+            'aria-pressed="' + this.showing + '"'
+          )
+        : ''
+    }<i aria-hidden="true">89<span>·</span>9</i></figcaption>
        </div>
      </figure>
      ${stats}
@@ -68,14 +88,33 @@ export class LastFrame {
   print() {
     const slot = $('#frame-film')
     if (!slot || !this.photo) return
-    slot.append(this.photo)
+    if (!this.showing || !this.proof) {
+      slot.append(this.photo)
+      return
+    }
+    const canvas = (this.strip = document.createElement('canvas'))
+    canvas.style.imageRendering = 'auto'
+    slot.append(canvas)
+    slot.setAttribute('aria-label', this.proof.note)
+    void this.proof.draw(canvas)
+  }
+  switchPhoto() {
+    if (!this.proof) return
+    this.showing = !this.showing
+    say(this.showing ? this.proof.note : t('Камера', 'Kamera', 'Camera'))
   }
   save() {
     if (!this.photo) return
     try {
       const link = document.createElement('a')
-      link.href = this.photo.toDataURL('image/png')
-      link.download = 'DEAD-AIR-' + this.mode + '-' + this.time.replaceAll(':', '-') + '.png'
+      const view = this.showing && this.strip?.dataset.render ? this.strip : this.photo
+      link.href = view.toDataURL('image/png')
+      link.download =
+        (view === this.photo ? 'DEAD-AIR-' : 'DEAD-AIR-AXLE-') +
+        this.mode +
+        '-' +
+        this.time.replaceAll(':', '-') +
+        '.png'
       link.click()
       say(t('Снимок', 'Momentaufnahme', 'Snapshot'))
     } catch {

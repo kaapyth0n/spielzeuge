@@ -1,3 +1,4 @@
+import { surfAt, swells } from './race-breakwater'
 import { paint as paintCar } from './race-photo'
 import { carAngle, deckRise as height } from './race-tyres'
 import { tapeFlight } from './relay-race-pixels'
@@ -228,6 +229,22 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
   if (!reduced) c.rotate(p.vx * 0.48 - (p.roll ?? 0) * 0.39)
   c.translate(-cx, -cy)
   c.drawImage(sunset(false), Math.floor(cx - 560 - yaw * 185), cy - 170)
+  if (race.breakwater) {
+    panel(c, -10, -15, w + 20, cy + 18, grad(c, -10, cy, '#1b075f1c', '#ffab52a2', '#f66381c2', '#fdd57556'))
+    const sun = cx - yaw * 185 - 8
+    halo(c, sun, cy - 68, 87, '#ffec82bf')
+    for (let i = 0; i < 45; i++) {
+      const d = Math.sqrt(2025 - i * i)
+      panel(c, sun - d, cy - 68 - i, 2 * d, 1.3, '#211437')
+      panel(c, sun - d, cy - 68 + i, 2 * d, 1.3, '#352045')
+    }
+    panel(c, -15, cy + 2, w + 30, 245, grad(c, cy, 360, '#a74e89', '#31245a', '#110e2a'))
+    for (let n = 0; n < 170; n++) {
+      const z = ((n * 43) % 149) / 149
+      const x = ((n * 188.7 + Math.sin(n * 0.6 + (reduced ? 0 : t * 0.045)) * 5) % (w + 50)) - 35
+      panel(c, x, cy + 4 + z * z * 215, 3 + 34 * z, 1 + z * 0.75, n % 3 ? '#57e5f91f' : '#ffc19436')
+    }
+  }
   // Rotate each local mesh into the spline's frame, then into camera space.
   function model(s: number, offset = 0, steer = 0, rise = 0): Model {
     const turn = angle(s)
@@ -299,7 +316,42 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       face(ink, near(left, bottom), near(right, top), far(right, top), far(left, bottom))
     c.globalAlpha = j > start + 31 ? (43 + start - j) / 12 : 1
     const city = (j >= 74 && j < 175) || (j >= 287 && j < 415) || (j >= 582 && j < 662)
-    if (city && s > p.s + 1) {
+    if (race.breakwater && s > p.s + 1) {
+      if (j >= 106 && j <= 155) {
+        const d = Math.min(1, (j - 105) / 10)
+        const x = -12 - (1 - d) * 11
+        strip('#211d3d', x, x - 1.6, -2, 7)
+        strip('#f23658', x - 0.75, x - 1.7, 2, 6)
+        strip('#fff4ca', x - 1.66, x - 2.1, 7, 10)
+        if (j % 2 === 0) face('#cfffff', near(x - 1.82, 8), far(x - 1.82, 8), far(x - 1.88, 8.48), near(x - 1.88, 8.48))
+        if (j > 110 && j < 139) {
+          strip('#a67ea3', x - 3, x - 3.5, 10, 14)
+          strip('#291d49', x - 3.3, x - 3.4, 11.4, 12.6)
+          if (j % 7 === 0) strip('#ff734c', x - 4, x - 5, 14, 18)
+        }
+      }
+      if (j >= 368 && j < 447) {
+        strip('#181734', 14, 17, 0, 26)
+        strip('#ff5772', 17, 17.4, 25, 26)
+        if (j % 4 === 0) strip('#826295', 13.5, 15.5, 0, 27)
+        if (j % 4 === 1) strip('#92fdfe', 9.4, 16.3, -1, 18)
+      }
+      if (j === Math.floor((finish + 28) / 5)) {
+        const m = model(s, 29)
+        for (let f = 0; f < 6; f++)
+          face(
+            f % 2 ? '#cc3052' : '#fff0bf',
+            m(-4 + f * 0.24, f * 5),
+            m(4 - f * 0.24, f * 5),
+            m(3.76 - f * 0.24, f * 5 + 5),
+            m(-3.76 + f * 0.24, f * 5 + 5)
+          )
+        const on = race.relay ? race.cars.some((a) => a.human && a.surfs) : p.surfs
+        face(on ? '#fffbd9' : '#16172e', m(-2, 30), m(2, 30), m(2, 34), m(-2, 34))
+        face('#ff4c53', m(-3.5, 34), m(3.5, 34), m(0, 37))
+        if (on) face('#ffe6ae80', m(-1, 32), m(-63, 34), m(-63, 25), m(-1, 31))
+      }
+    } else if (city && s > p.s + 1) {
       if (j % 5 === 1) highrise(near, face, 1, j)
       if (j % 5 === 3) highrise(near, face, -1, j)
     }
@@ -323,7 +375,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       if (j % 4 === 0) strip('#ff706c1e', -4.9, 4.9)
     }
     if (tunnel) {
-      strip('#0d0a20', -7.05, 7.05, 7.65)
+      strip(race.breakwater && j > 450 ? '#206785' : '#0d0a20', -7.05, 7.05, 7.65)
       if (j % 4 === 0) {
         face('#573678', near(-7, 7.65), near(7, 7.65), near(7, 7.35), near(-7, 7.35))
         face('#fc52af', near(-6.9, 7.36), near(6.9, 7.36), near(6.9, 7.31), near(-6.9, 7.31))
@@ -339,7 +391,13 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       if (tunnel) {
         const wall = 7 * d,
           neon = j < 300 ? '#fc369e' : '#56e5ff'
-        strip(j % 2 ? '#27153e' : '#241440', wall, wall, 0, 7.66)
+        strip(
+          race.breakwater && j > 450 ? (j % 2 ? '#16537a' : '#164b7b') : j % 2 ? '#27153e' : '#241440',
+          wall,
+          wall,
+          0,
+          7.66
+        )
         strip(neon, wall, wall, 1.64, 1.78)
         strip('#a057d6', wall, wall, 6.14, 6.22)
         strip('#382568', 4.7 * d, wall, 7.64)
@@ -387,6 +445,27 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       }
     }
     if (j % 81 === 19 && s < finish - 35 && s > p.s - 4) checkpoint(near, false)
+    if (race.breakwater && !tunnel) {
+      const water = surfAt(s)
+      if (water) {
+        const { side, line, edge, foam } = water
+        const scale = side * halfWidth
+        const pulse = Math.sin(j * 2.7 + (reduced ? 0 : t * 0.19))
+        strip('#1d0e56e0', foam * scale, 6.65 * side)
+        strip(j % 3 ? '#167aa9d0' : '#1278adc4', edge * scale, foam * scale)
+        for (const x of [line - 0.19, line + 0.14]) {
+          strip('#c1fffa', (x + 0.017 * pulse) * scale, (x + 0.035 + 0.022 * pulse) * scale)
+        }
+        strip('#defff9ad', (foam + 0.07) * scale, (foam + 0.09 + 0.016 * pulse) * scale)
+        if (j % 3 === 0) {
+          const x = line * scale
+          face('#d2fff9', near(x - 0.61, 0.01), near(x, 0.01, 1.74), near(x + 0.61, 0.01), near(x, 0.01, 0.77))
+        }
+      } else {
+        const next = swells.find((a) => s < a.start && s >= a.start - 140)
+        if (next) strip(j % 4 ? '#159aa2' : '#bdfffb', next.side * 5.1, next.side * 5.65)
+      }
+    }
     if (finish >= s && finish < s + 5) {
       const m = model(finish)
       for (let row = -2; row < 2; row++)

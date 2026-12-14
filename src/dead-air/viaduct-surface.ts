@@ -1,3 +1,4 @@
+import { section, surfVertex, surfFragment } from './viaduct-surf'
 import { carAngle } from './race-tyres'
 import type { WetRoad } from './viaduct-mirror'
 import * as T from 'three'
@@ -44,16 +45,28 @@ function asphalt(low: boolean) {
   return map
 }
 const vertexShader = `
+#ifdef BREAKWATER
+${surfVertex}
+#endif
 varying vec2 road;
 varying vec3 world;
 varying vec4 lens;
 varying vec3 normalW;
 void main(){
+ #ifdef BREAKWATER
+ tide=wake;
+ ends=span;
+ #endif
  road=uv;world=position;normalW=normal;
  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
  lens=gl_Position;
 }`
 const fragmentShader = `
+#ifdef BREAKWATER
+uniform vec4 lensLight;
+varying vec4 tide;
+varying vec2 ends;
+#endif
 uniform float station;
 uniform float time;
 uniform float goal;
@@ -227,6 +240,9 @@ void main(){
    float checks=mod(floor(road.x/.79)+floor((s-goal)/.79),2.);
    tar=mix(tar,mix(vec3(.074,.05,.101),vec3(.991,.914,.793),checks),mask(s-goal,1.578,dz)*worn);
  }
+ #ifdef BREAKWATER
+ ${surfFragment}
+ #endif
  float mist=smoothstep(42.,far,depth);
  vec3 rgb=sRGBTransferEOTF(vec4(tar,1.)).rgb;
  gl_FragColor=vec4(mix(rgb,fog,mist*.73),1.);
@@ -236,12 +252,14 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
   const floor = asphalt(low),
     pos: number[] = [],
     normals: number[] = [],
+    water: number[] = [],
     uv: number[] = [],
     indices: number[] = []
   const start = -452,
     end = race.finish + 489
   const step = low ? 4 : 2.5
   for (let s = start; s < end; s += step) {
+    if (race.breakwater) section(s, water)
     const m = roadFrame(race, s).elements
     const i = pos.length / 3
     for (const x of [-railFace - 0.08, railFace + 0.08]) {
@@ -257,15 +275,21 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  if (race.breakwater) {
+    const cross = new T.InterleavedBuffer(new Float32Array(water), 6)
+    geo.setAttribute('wake', new T.InterleavedBufferAttribute(cross, 4, 0))
+    geo.setAttribute('span', new T.InterleavedBufferAttribute(cross, 2, 4))
+  }
   geo.setIndex(indices)
   const surface = new T.Mesh(
     geo,
     new T.ShaderMaterial({
-      defines: wet ? {} : { COMPACT: 1 },
+      defines: { ...(wet ? {} : { COMPACT: 1 }), ...(race.breakwater ? { BREAKWATER: 1 } : {}) },
       uniforms: {
         ...day.uniforms,
         ...wet?.asphalt,
         lamps: { value: lamps },
+        lensLight: day.uniforms.lens,
         gravel: { value: floor },
         goal: { value: race.finish },
       },
@@ -277,6 +301,7 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
   surface.frustumCulled = false
   scene.add(surface)
   return {
+    floor,
     update(s: number, reverse = false, pilot?: Driver) {
       if (low) {
         let count = 0

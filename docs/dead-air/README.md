@@ -150,6 +150,14 @@ Every handoff offers a choice. Tap up again as the exchange reaches gold to acce
 
 In the last 165 m, draft for ten consecutive ticks, then lift and press A with at least 14 charge to sprint once. The ready signal lasts 0.4 seconds after leaving the draft. On bikes land left, up and right over barriers in any order for a bonus before crashing or taking a rail. In a boat, riding behind a rival through a contested buoy preserves momentum. On the freeway, enter the water at 60+ heat and stay in the gutter for the extra push.
 
+### Breakwater and the lights
+
+Choose **Breakwater** on the Arcade 3D race card or at Vega's garage. Open the pits to rotate and inspect the three cars. In solo you can pick a driver. The selected drivers in multiplayer keep their seats. Both free racing and the club circuit have a dry line. For more speed take the white crests on the right, left and right. Stay in the foam long enough to get a kick and 24 charge. Deep water slows the car. Aim for each ring **before** leaving the ramp. Speed and direction at takeoff set the landing. The two club records stay separate. A room with an older client uses Sunset.
+
+In a 3D race outside the relay, finish and switch from the camera to **On the line** to check the rear-axle sensor at your recorded time. The dots are the transponders. Save either view as a PNG. A close rival may pass you after timing has stopped.
+
+Trigger a wave boost and cross the stripe to light the outer beacon. A relay crew can share the work. On the result screen return to the port, or use the log to find the old lighthouse behind the docks. Give it a pulse on foot. The two lamps keep working after you leave.
+
 ### Midnight league
 
 Enter at Vega’s garage or from the single-player Arcade card of any race. A season has three legs. Choose a remaining course and a rival you have yet to challenge each time. The podium grants 5, 3 and 1 points. Beat the selected rival for a bike part. An extra point is available when you first spend one second in their wake, 4–26 metres behind them. Leaving the wake drains the partial signal. Completing it restores 24 charge. Ties in the standings go to first places, then the most recent results. Finish a leg before leaving to save it. The series, personal parts, fitted part and cups are stored locally under `dead-air.midnight.1`. Changing the port bike cannot increase race performance.

@@ -32,7 +32,7 @@ const coral = 0xb33951,
 
 // World-aligned wind farm in the shallows beyond the first flyover. The
 // three blades share a hub, but each rotor has its own starting phase.
-function rotor(k: Kit, m: Kit, s: number, dx: number, h: number, r: number) {
+export function rotor(k: Kit, m: Kit, s: number, dx: number, h: number, r: number) {
   const x = k.race.course(s) * half + dx
   k.stage(s)
   m.stage(s)
@@ -74,7 +74,7 @@ function rotor(k: Kit, m: Kit, s: number, dx: number, h: number, r: number) {
 
 // Container piers below the racing deck. The crane runs on a pair of A
 // frames. These are never anchored to the deck, preserving the jump lanes.
-function crane(k: Kit, m: Kit, s: number, d: number, dist: number, h: number, low: boolean) {
+export function crane(k: Kit, m: Kit, s: number, d: number, dist: number, h: number, low: boolean) {
   const x = half * k.race.course(s) + d * dist
   const p = (u: number, y: number, z = 0): Vec => [u * d, y, z]
   const steelRed = 0x84334f

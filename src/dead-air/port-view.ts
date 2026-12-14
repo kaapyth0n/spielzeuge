@@ -27,6 +27,7 @@ import { contact, castLight } from './port-light'
 import { payphones } from './cab-booths'
 import { cabRide } from './cab-ride'
 import { stepAside } from './port-chassis'
+import { rangeLights } from './port-range'
 import { crowd } from './port-crowd'
 import { neighbours } from './street-life'
 import { streetScene } from './port-street'
@@ -137,6 +138,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const stage = performances(camera, reduced)
   const rooms = interiors(camera, stage, reduced)
   const sky = horizon(scene, renderer, camera)
+  const leading = rangeLights(scene, reduced)
   const lower = new T.Scene()
   lower.background = new T.Color(0x10213e)
   lower.fog = new T.FogExp2(0x183557, 0.027)
@@ -256,6 +258,7 @@ export function createView(canvas: HTMLCanvasElement) {
       sub.update(t, game.swell, p.power, game)
       witness.tunnel(game, lower)
     } else {
+      leading(p)
       people.update(game, residents)
       witness.update(game)
       traffic.update(game)

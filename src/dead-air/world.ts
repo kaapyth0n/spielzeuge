@@ -107,7 +107,18 @@ import { darkroom, photoName, help as photoHelp, photoLink } from './port-photo'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
 
-export type Exit = 'midnight' | 'lost' | 'carriage' | 'crate' | 'mods' | 'people' | 'archive' | 'date' | 'home' | Mode
+export type Exit =
+  | 'pitlane'
+  | 'midnight'
+  | 'lost'
+  | 'carriage'
+  | 'crate'
+  | 'mods'
+  | 'people'
+  | 'archive'
+  | 'date'
+  | 'home'
+  | Mode
 let receipt: Receipt
 let taxiTime = 0,
   picked = 0,
@@ -330,6 +341,36 @@ export function rememberRoute(mode: Mode, mask: number) {
   try {
     localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
   } catch {}
+}
+export const harbour = () => p
+export function damRecord(best = 0, light = false) {
+  const next = light ? Math.max(p.rangeLights, 1) : p.rangeLights
+  if (next === p.rangeLights && best <= p.damBest) return
+  p.rangeLights = next
+  if (next) p.known |= 1 << 15
+  p.damBest = Math.max(p.damBest, best)
+  try {
+    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
+  } catch {}
+}
+export function clearToSignal() {
+  return (
+    p.rangeLights === 1 &&
+    !p.room &&
+    !p.below &&
+    !game.loft.active &&
+    p.out < 0 &&
+    p.escort < 0 &&
+    p.train < 0 &&
+    p.job < 0 &&
+    !game.battle.active
+  )
+}
+export function markBeacon() {
+  if (!clearToSignal()) return
+  p.course = 0
+  p.target = 15
+  game.visiting = -1
 }
 export function rememberHand() {
   if (p.lifted) return
@@ -868,6 +909,7 @@ export function portAction(raw: string, label: string) {
       'keep',
       'contest',
       'rest',
+      'pitlane',
       'midnight',
       'archive',
       'people',
@@ -1244,6 +1286,7 @@ function command(raw: string, label = '') {
     case 'date':
     case 'mods':
     case 'people':
+    case 'pitlane':
     case 'midnight':
     case 'archive':
       scene = ''
@@ -1254,6 +1297,7 @@ function command(raw: string, label = '') {
       leave(sites[site].mode!)
       return
     case 'way':
+      if (i === 15) game.visiting = -1
       p.course = 0
       if (p.job < 0) p.target = i
       modal('')
@@ -1723,6 +1767,8 @@ function refresh() {
         ? labels.ticket[lang]
         : roomObjective(game)[lang]
   }
+  if (clearToSignal() && dist(p, sites[15]) <= 9)
+    tip = t('Дай импульс у маяка', 'Puls am Turm auslösen', 'Pulse by the lighthouse') + (touch ? '' : ' · Space')
   set('#pr-tip', tip)
   $('[data-port=mount]').hidden = p.below && p.escort < 0
   near = game.nearest()

@@ -1,5 +1,5 @@
 import type { Mode } from './engine'
-export type RequestSide = { mode: Mode; team: boolean }
+export type RequestSide = { mode: Mode; team: boolean; breakwater?: boolean }
 export type Desk = {
   lineup: number
   take?: number
@@ -8,6 +8,8 @@ export type Desk = {
   ending: boolean
 }
 export type Room = {
+  coast?: boolean
+  breakwater?: boolean
   desk?: Desk
   promoted?: boolean
   team?: boolean
@@ -43,7 +45,8 @@ export class Wire {
     const timer = setTimeout(() => {
       if (socket === this.socket && !this.room) socket.close()
     }, 9000)
-    socket.onopen = () => this.send(code ? { kind: 'join', code, desk: 1 } : { kind: 'create', mode, desk: 1 })
+    socket.onopen = () =>
+      this.send(code ? { kind: 'join', code, desk: 1, coast: 1 } : { kind: 'create', mode, desk: 1, coast: 1 })
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
       const msg = JSON.parse(event.data)

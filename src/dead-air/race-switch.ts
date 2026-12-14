@@ -1,5 +1,6 @@
 import { A, L, R, type Fx } from './engine'
 import type { Driver, Race } from './races'
+import { vault } from './race-vault'
 import { besideRamp } from './race-tyres'
 
 export const forks = [
@@ -60,7 +61,7 @@ export function guideFork(p: Driver) {
   }
 }
 export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot = p.heat >= 60 || p.lock > 0) {
-  const fork = forkNear(before)
+  const fork = p.arc ? forks.find((f) => f.entry === p.arc!.entry) : forkNear(before)
   if (!fork) return
   const d = p.s - fork.entry
   const sign = fork.sign
@@ -115,12 +116,20 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
   if (!p.jumpLine) return
   if (d < lip) {
     // The lip banks the car toward the centre of its lane over time.
-    if (before >= fork.entry && p.x * sign < 0.38) {
+    if (before >= fork.entry && p.x * sign < 0.38 && (!race.breakwater || d < lip - 6)) {
       p.x += sign * Math.min(0.015, 0.38 - p.x * sign)
       p.vx = sign * Math.max(-0.002, p.vx * sign)
     }
     p.flight = d * grade
     p.pitch = Math.atan(grade)
+    return
+  }
+  if (race.breakwater) {
+    if (!vault(p, race.t, fork.entry, lip, grade)) {
+      if (d < target) call(p, race.t, 'miss', 33)
+      if (p.human) fx('select')
+      return
+    }
   } else if (d < runout) {
     const u = (d - lip) / (runout - lip)
     p.flight = lip * grade * (1 - u) + 14.4 * u * (1 - u)
@@ -129,21 +138,24 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
     // would clip the asphalt during a nose-down landing.
     const pitch = Math.atan(Math.max(-p.flight * 0.209, grade + (slope - grade) * Math.min(1, (d - lip) * 0.16)))
     p.pitch = Math.max(p.pitch - 0.033, pitch)
-    if (before < fork.entry + target && d >= target) {
-      // The centre of the airborne ring sits over the inside lane. The
-      // pilot must deliberately steer away from the ramp in mid-air.
-      if (Math.abs(p.x + sign * centre) < 0.31) {
-        p.rings++
-        p.burst = 149
-        p.v = Math.max(1.67, p.v)
-        p.charge = Math.min(100, p.charge + 24)
-        call(p, race.t, 'ring', 70)
-        if (p.human) fx('coin')
-      } else call(p, race.t, 'miss', 33)
-    }
   } else {
     p.jumpLine = p.flight = p.pitch = 0
     if (p.human) fx('select')
+    return
+  }
+  if (before < fork.entry + target && d >= target) {
+    // On Breakwater the ring intersects the actual flight path.
+    // Sunset keeps its original arcade line and club ghosts.
+    const x = p.x + sign * centre
+    const scores = race.breakwater ? Math.hypot(x * 6.3, p.flight + 0.72 - 4.97) < 2.21 : Math.abs(x) < 0.31
+    if (scores) {
+      p.rings++
+      p.burst = 149
+      if (!race.breakwater) p.v = Math.max(1.67, p.v)
+      p.charge = Math.min(100, p.charge + 24)
+      call(p, race.t, 'ring', 70)
+      if (p.human) fx('coin')
+    } else call(p, race.t, 'miss', 33)
   }
 }
 
@@ -160,7 +172,7 @@ export function driverPlan(race: Race, p: Driver, rank: number, mask: number) {
   if (jump && p.s > jump.entry - 81) {
     const d = p.s - jump.entry
     const ramp = rank === 0 || (rank === 1 && jump.sign > 0 && p.heat < 66)
-    if (d < lip) aim = jump.sign * (ramp ? 0.6 : -0.6)
+    if (d < lip) aim = jump.sign * (ramp ? (race.breakwater && d > 5 ? -0.33 : 0.6) : -0.6)
     else if (d < target) aim = jump.sign * (ramp ? -0.29 : -0.6)
     if (!ramp && d > 0 && d < 81) mask |= A
     if (ramp && d > lip) mask &= ~A

@@ -1,3 +1,4 @@
+import { emblem } from './interceptor-enamel'
 import {
   Panels,
   type Paint,
@@ -243,7 +244,7 @@ export function instruments() {
   return g.finish()
 }
 
-function gauntlet(g: Panels, s: number) {
+function gauntlet(g: Panels, s: number, pilot: number) {
   const coral: Paint = [0xc12548, 13],
     silk: Paint = [0xdfd7c8, 12],
     shade: Paint = [0x6a2234, 13]
@@ -265,19 +266,61 @@ function gauntlet(g: Panels, s: number) {
   g.grid(leather, 22, 10, (u, v) => palm(u * 2, v))
   g.grid(shade, 13, 7, (u, v) => palm(0.236 + u * 0.653 + 0.073 * v, 0.19 + 0.729 * v, 0.002))
   g.grid(coral, 13, 7, (u, v) => palm(0.248 + u * 0.625 + 0.073 * v, 0.216 + 0.679 * v, 0.003))
-  for (let i = 0; i < 3; i++) {
-    const a = 0.404 + 0.118 * i
-    g.grid(silk, 3, 4, (u, v) => palm(a + 0.043 * u + 0.079 * v, 0.414 + 0.186 * v, 0.005))
+  const courier = pilot === 2
+  const veteran = pilot === 1
+  const crest = (x: number, y: number, d: number) => {
+    const u = 0.558 + x * 0.207,
+      v = 0.539 + y * 0.24
+    return palm(u + 0.076 * (v - 0.5), v, 0.008 + d * 0.015)
   }
-  for (const a of [0.172, 0.193, 0.825])
+  if (veteran) {
+    // Work gloves. An articulated brass knuckle rail protects the clutch hand.
+    g.grid(leather, 12, 4, (u, v) => palm(0.299 + 0.592 * u, 0.663 + v * 0.232, 0.005))
+    for (let i = 0; i < 4; i++) {
+      const gap = 0.148 * i
+      g.grid(metal, 4, 4, (u, v) =>
+        palm(0.311 + gap + 0.121 * u, 0.68 + 0.196 * v, 0.0054 + 0.007 * Math.sin(Math.PI * u))
+      )
+      g.grid([0xffb443, 1], 4, 1, (u, v) => palm(0.324 + gap + 0.077 * u, 0.8 + 0.018 * v, 0.015))
+    }
+    g.grid(ink, 11, 5, (u, v) => palm(0.338 + 0.446 * u, 0.276 + 0.433 * v, 0.005))
+  } else if (courier) {
+    for (let i = 0; i < 7; i++)
+      for (let j = 0; j < 2; j++) {
+        const c = (i + j) % 2 ? ink : silk
+        g.grid(c, 2, 2, (u, v) => palm(0.304 + 0.078 * (u + i), 0.704 + 0.089 * (v + j), 0.005))
+      }
+    g.grid(rose, 12, 1, (u, v) => palm(0.287 + 0.599 * u, 0.663 + 0.021 * v, 0.005))
+  } else {
+    for (let i = 0; i < 3; i++) {
+      g.grid(i === 0 ? amber : ink, 12, 1, (u, v) =>
+        palm(0.327 + 0.511 * u, 0.683 + 0.055 * i + 0.025 * v + 0.053 * u, 0.005)
+      )
+    }
+  }
+  if (s < 0) emblem(g, pilot, crest)
+  else {
+    // The throttle hand wears the battery repeater, driven from the
+    // same physical reserve as the instrument panel.
+    g.grid(ink, 9, 2, (u, v) => palm(0.348 + 0.379 * u, 0.341 + v * 0.268, 0.008))
+    for (let k = 0; k < 5; k++) {
+      const c: Paint = [k === 4 ? 0xffbd3b : 0x55ffff, 240 + k * 4]
+      g.grid(c, 2, 2, (u, v) => palm(0.371 + k * 0.069 + u * 0.049, 0.389 + 0.159 * v, 0.009))
+    }
+    for (const j of [0, 1]) {
+      g.grid(silk, 9, 1, (u, v) => palm(0.358 + 0.36 * u, 0.347 + j * 0.24 + 0.015 * v, 0.009))
+    }
+  }
+  for (const a of [0.172, 0.193, 0.881])
     g.grid(a === 0.193 ? silk : ink, 11, 1, (u, v) => palm(0.148 + 0.737 * u, a + 0.021 * v, 0.005))
   for (const side of [0.233, 0.902])
     g.grid(silk, 1, 7, (u, v) => palm(side + 0.019 * u + 0.072 * v, 0.27 + 0.569 * v, 0.005))
   for (let k = 0; k < 8; k++)
-    g.grid(metal, 1, 1, (u, v) => palm(0.756 + 0.013 * u, 0.258 + k * 0.08 + 0.024 * v, 0.005))
+    g.grid(metal, 1, 1, (u, v) => palm(0.797 + 0.013 * u, 0.258 + k * 0.06 + 0.024 * v, 0.006))
   function roll(c: Paint, a: V, b: V, r: number) {
     g.rod(c, at(...a), at(...b), r, 10, true)
   }
+  g.pivot = 400
   for (let i = 0; i < 4; i++) {
     const x = 0.27 + 0.0285 * i,
       y = 0.106 - 0.0116 * i,
@@ -289,13 +332,14 @@ function gauntlet(g: Panels, s: number) {
         outer = r * Math.sin(u * tau)
       return at(x + side - 0.017 * v, y + (0.032 + outer) * Math.sin(arc), z - 0.023 + (0.035 + outer) * Math.cos(arc))
     }
-    g.grid(i ? rubber : silk, 12, 10, (u, v) => finger(u, v))
+    g.grid(veteran ? leather : courier ? (i === 0 ? rose : ink) : i ? rubber : silk, 12, 10, (u, v) => finger(u, v))
     g.grid(i === 0 ? coral : leather, 7, 5, (u, v) => finger(-0.035 + 0.556 * u, 0.033 + 0.549 * v, 0.0016))
     g.grid(ink, 8, 2, (u, v) => finger(-0.094 + 0.66 * u, 0.61 + 0.092 * v, 0.0018))
     g.grid(i ? metal : silk, 5, 1, (u, v) => finger(0.126 + 0.238 * u, 0.297 + 0.064 * v, 0.0028))
     const [xa, ya, za] = finger(0.25, 0.97)
     roll(rubber, [xa * s, ya, za], [xa * s - 0.029, ya - 0.062, za - 0.052], 0.017)
   }
+  g.pivot = 420
   // Opposed thumb. Palm to first joint, then over the spoke and in.
   const thumb = (u: number, v: number, d = 0): V => {
     const a = tau * u,
@@ -313,6 +357,7 @@ function gauntlet(g: Panels, s: number) {
   g.grid(coral, 8, 3, (u, v) => thumb(0.493 * u, 0.642 + 0.337 * v, 0.002))
   roll(rubber, [0.236, 0.118, 0.026], [0.231, 0.121, -0.02], 0.023)
   roll(coral, [0.231, 0.121, -0.02], [0.237, 0.103, -0.041], 0.022)
+  g.pivot = 0
   roll(shade, [0.369, -0.184, 0.084], [0.331, -0.04, 0.024], 0.069)
   roll(coral, [0.39, -0.192, 0.085], [0.35, -0.055, 0.027], 0.064)
   roll(silk, [0.34, -0.065, 0.033], [0.337, -0.055, 0.03], 0.072)
@@ -322,7 +367,7 @@ function gauntlet(g: Panels, s: number) {
   g.lens(amber, 0.345 * s, -0.032, 0.104, 0.031, 0.005, 0.001, 0.001, 0)
 }
 
-export function steering() {
+export function steering(pilot = 0) {
   const g = new Panels()
   // Deep-dish open racing rim. A low arc keeps the active instruments
   // visible while the driver countersteers. The grip and hands move as one.
@@ -370,7 +415,7 @@ export function steering() {
       14
     )
     g.box(chrome, 0.124 * s, 0.011, 0.037, 0.004, 0.012, 0.004)
-    gauntlet(g, s)
+    gauntlet(g, s, pilot)
   }
   g.ring(
     ink,

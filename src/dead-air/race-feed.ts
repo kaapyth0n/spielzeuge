@@ -26,7 +26,9 @@ function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], riva
 // Loading WebGL, losing a context or discarding a preview never blocks a tick.
 export class Feed {
   driving = 0
-  lap = new Timelapse()
+  readonly sunset = new Timelapse()
+  readonly coast = new Timelapse(true)
+  lap = this.sunset
   private sound = new MotorMix()
   private pilot?: Driver
   private current?: Race
@@ -41,6 +43,7 @@ export class Feed {
     const race = g.race as Race
     this.current = race
     this.slot = slot
+    this.lap = race.breakwater ? this.coast : this.sunset
     this.lap.select(race, personal)
   }
   tick() {

@@ -28,6 +28,8 @@ function send(ws, msg) {
 // Friends on older builds still share the original quick lobby. The new
 // controls arrive only when every seat can draw the same desk.
 const hasDesk = (room) => room.players.every((player) => player.desk)
+const hasCoast = (room) => room.players.every((player) => player.coast)
+const course = (room, m) => m.mode === 'drive' && m.breakwater === true && hasCoast(room)
 const together = (mode, choice) => choice === true && ['drive', 'top', 'side', 'surge'].includes(mode)
 function resetDesk(room) {
   clearTimeout(room.ending)
@@ -64,12 +66,16 @@ function backToDesk(room) {
     if (room.take !== undefined && next.request) {
       room.mode = next.request.mode
       room.team = next.request.team
+      room.breakwater = course(room, next.request)
     }
   }
   lobby(room)
 }
 function lobby(room, aborted = false, promoted = false) {
   room.frame = -1
+  // A new seat can still have yesterday's client. Always put everyone
+  // on the same road, including after a handover or a mixed-version join.
+  room.breakwater = course(room, room)
   room.complete = false
   room.players.forEach((s, i) =>
     send(s, {
@@ -81,6 +87,7 @@ function lobby(room, aborted = false, promoted = false) {
       aborted,
       ...(hasDesk(room) ? { desk: desk(room), promoted } : {}),
       ...(room.team ? { team: true } : {}),
+      ...(hasCoast(room) ? { coast: true, breakwater: room.breakwater } : {}),
     })
   )
 }
@@ -131,6 +138,7 @@ sockets.on('connection', (ws, req) => {
       if (!room || room.players.length >= 3 || room.frame >= 0) return ws.close(4002, 'unavailable')
       ws.room = room
       ws.desk = m.desk === 1
+      ws.coast = ws.desk && m.coast === 1
       room.players.push(ws)
       resetDesk(room)
       return lobby(room)
@@ -142,7 +150,9 @@ sockets.on('connection', (ws, req) => {
       ws.held |= ws.keys
     }
     if (modern && m.kind === 'request' && (m.mode === null || modes.has(m.mode))) {
-      ws.request = m.mode ? { mode: m.mode, team: together(m.mode, m.team) } : undefined
+      ws.request = m.mode
+        ? { mode: m.mode, team: together(m.mode, m.team), ...(course(room, m) ? { breakwater: true } : {}) }
+        : undefined
       refresh(room)
       return
     }
@@ -168,6 +178,7 @@ sockets.on('connection', (ws, req) => {
     const picker = room.players[(room.take ?? 0) % room.players.length]
     if (m.kind === 'mode' && room.frame < 0 && modes.has(m.mode) && picker === ws) {
       room.mode = m.mode
+      room.breakwater = course(room, m)
       room.team = together(m.mode, m.team)
       lobby(room)
     }

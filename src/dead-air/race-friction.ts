@@ -20,7 +20,7 @@ export function clearance(p: Driver) {
 // Read the race clock for impulses so leaving a bend cannot replay a tap.
 export function friction(p: Driver, t: number) {
   const brake = p.arrived === undefined ? !!(p.key & B) : t - p.arrived > 37
-  const wet = rainfall(p.s)
+  const wet = Math.max(p.water ?? 0, rainfall(p.s))
   const speed = range(p.v, 0.14, 1.44)
   const heading = carAngle(p)
   const direction = Math.atan2((p.vx + (p.slide ?? 0)) * 6.3, Math.max(0.45, p.v)) - heading

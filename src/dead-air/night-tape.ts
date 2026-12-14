@@ -1,5 +1,6 @@
 import type { Mode, Result } from './engine'
 import type { Desk, RequestSide, Room } from './wire'
+import { seawall } from './breakwater-copy'
 import { modes, tracks } from './story'
 import { $, btn, icon, lang, say, t } from './ui'
 import { printSleeve, type Take } from './night-print'
@@ -10,11 +11,14 @@ import { lamps } from './night-lights'
 const catalogue: RequestSide[] = [
   ...modes.map((mode) => ({ mode, team: false })),
   ...(['drive', 'top', 'side', 'surge'] as const).map((mode) => ({ mode, team: true })),
+  { mode: 'drive', team: false, breakwater: true },
+  { mode: 'drive', team: true, breakwater: true },
 ]
 const title = (pick: RequestSide) =>
-  tracks[pick.mode][0][lang] +
+  (pick.breakwater ? seawall[0][lang] : tracks[pick.mode][0][lang]) +
   (pick.team ? ' · ' + (pick.mode === 'surge' ? t('Буря', 'Sturm', 'Storm') : t('Эстафета', 'Staffel', 'Relay')) : '')
-const find = (req: RequestSide) => catalogue.findIndex((c) => req.mode === c.mode && !!req.team === c.team)
+const find = (req: RequestSide) =>
+  catalogue.findIndex((c) => req.mode === c.mode && !!req.team === c.team && !!req.breakwater === !!c.breakwater)
 const cassette = () => t('Ночной эфир', 'Nachtsendung', 'Night show')
 export const atDial = (room: Room) => (room.desk?.take ?? 0) % room.count
 export const canSelect = (room: Room) => room.slot === atDial(room)
@@ -93,7 +97,7 @@ export class NightTape {
     return this.room ? this.room.desk?.take : this.local
   }
 
-  record(mode: Mode, team: boolean, result: Result, photo?: HTMLCanvasElement) {
+  record(mode: Mode, team: boolean, result: Result, photo?: HTMLCanvasElement, breakwater = false) {
     if (this.take === undefined || this.take !== this.takes.length) return
     let frame: HTMLCanvasElement | undefined
     if (photo?.width && photo.height) {
@@ -109,7 +113,7 @@ export class NightTape {
         g.drawImage(photo, (720 - w) / 2, (405 - h) / 2, w, h)
       }
     }
-    this.takes.push({ mode, team, frame, won: result.won, points: result.scores.slice() })
+    this.takes.push({ mode, team, breakwater, frame, won: result.won, points: result.scores.slice() })
     this.masks.push(modes.indexOf(mode) | ((result.scores.reduce((a, b) => a + b, 0) & 3) << 4) | (this.beat << 6))
     if (this.takes.length === 3 && this.hits >= 2) single.save(this.masks)
   }
@@ -144,7 +148,7 @@ export class NightTape {
        .map(
          (a, i) =>
            `<span class="${a.won ? 'night-on' : ''}">${a.won ? '◆' : '×'} P${1 + (i % this.count)} · ${
-             tracks[a.mode][0][lang]
+             (a.breakwater ? seawall[0] : tracks[a.mode][0])[lang]
            }</span>`
        )
        .join('')}</div>
@@ -218,11 +222,12 @@ export class NightTape {
     if (!desk || room.count < 2) return ''
     const ask = t('Предложить игру', 'Spiel vorschlagen', 'Suggest a game')
     const caption = t('Заявка', 'Wunsch', 'Request')
-    const chosen = this.cue ?? find(desk.requests[room.slot] ?? selection)
+    const offered = room.coast ? catalogue : catalogue.filter((c) => !c.breakwater)
+    const chosen = Math.min(offered.length - 1, this.cue ?? find(desk.requests[room.slot] ?? selection))
     return `<div class="night-line" data-can-pick="${!result && canSelect(room)}">
      ${
        result || !canSelect(room)
-         ? `<div class="vote-row"><select id="air-vote" aria-label="${ask}">${catalogue
+         ? `<div class="vote-row"><select id="air-vote" aria-label="${ask}">${offered
              .map((m, i) => `<option value="${i}" ${i === chosen ? 'selected' : ''}>${title(m)}</option>`)
              .join('')}</select>${btn('vote', caption)}</div>`
          : ''

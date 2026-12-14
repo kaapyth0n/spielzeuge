@@ -50,6 +50,20 @@ export function coachwork(drive: Vector4, engine: Vector2, low: boolean, windshi
       #else
         // A weighted turn at the neck and wrists. The driver leans
         // in advance of the chassis, following the front wheel input.
+        #ifdef INSPECTION
+        if(enamel.a>47.5){
+          // The two nacelles pivot about the pin line just behind
+          // the headlamp lids. The second catches up a beat later.
+          float lift=smoothstep(.02+.14*step(.0,p.x),.74,rig.w);
+          float angle=-.502*(1.-lift);
+          float c=cos(angle),s=sin(angle);
+          mat2 hinge=mat2(c,s,-s,c);
+          vec2 axle=vec2(.796,-2.945);
+          p.yz=hinge*(p.yz-axle)+axle;
+          n.yz=hinge*n.yz;
+          pigment.a-=48.;
+        } else
+        #endif
         if(enamel.a>15.5){
           vec3 q=p.xyz-rig.xyz;
           bool helmet=enamel.a<31.5;
@@ -145,6 +159,19 @@ ${reflections}
         vec3 ray=inverseTransformDirection(r,modelViewMatrix);
         vec3 objectN=inverseTransformDirection(n,modelViewMatrix);
         vec3 env=mirrored(ray,R);
+        #ifdef INSPECTION
+        // Pearlescent clearcoat under two long inspection lights. The
+        // reflected sun follows the viewing angle rather than the camera.
+        vec3 lamp=normalize(vec3(.837,.079,.55));
+        float distanceSun=length(R-lamp);
+        vec3 sunset=mix(vec3(1.,.43,.166),vec3(.195,.564,1.),district.x);
+        float sky=1.-smoothstep(.0,.44,abs(R.y-.12));
+        float overhead=(band(abs(R.x)-.431,.019,.012)+.5*band(abs(R.z)-.534,.009,.017))*
+          smoothstep(.49,.8,R.y);
+        vec3 lightbar=vec3(.91,.957,1.)*overhead;
+        env*=.644;
+        env+=lightbar*.734+sunset*(.206*sky+1.732*exp(-18.*distanceSun));
+        #endif
         if(carbon){
          #ifndef COMPACT
            vec2 weave=(local.xz+local.yy)*69.;
@@ -210,6 +237,12 @@ ${reflections}
           col+=drive.z*max(0.,local.z-.52)*vec3(.16,.003,.01);
         }
       }
+      #ifdef INSPECTION
+      if(mode>=5.&&mode<=8.){
+        float wait=local.z< -3.? (.39+.28*abs(local.x)) : .08+.26*abs(local.x);
+        col*=.046+.954*smoothstep(wait,wait+.27,engine.x);
+      }
+      #endif
       // A warm bounce from the actual scrape rolls across the nearby
       // panels. Tail taps should not light the front or the whole screen.
       if(flash.w>.001){

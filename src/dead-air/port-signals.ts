@@ -5,6 +5,7 @@ import { contacts } from './story'
 import { play, tone, bus } from './synth'
 import { bit, type Tide, type Port } from './tide'
 import './port-signals.css'
+import { lightOn, connected } from './breakwater-copy'
 import { grateBook } from './underpass-log'
 
 export const passengerName = (id: number) =>
@@ -190,9 +191,18 @@ export function diary(g: Tide) {
         }</small></span></button>`
     )
     .join('')}</div>${received.length ? logEntry(g, received[0].id) : ''}
- ${
-   received.length > 1 ? btn('logcalls', t('Все звонки', 'Alle Anrufe', 'All calls') + ' · ' + received.length) : ''
- }${grateBook(g)}`
+ ${received.length > 1 ? btn('logcalls', t('Все звонки', 'Alle Anrufe', 'All calls') + ' · ' + received.length) : ''}${
+    p.rangeLights
+      ? `<section class="pr-dam-log"><b>${t('Створные огни', 'Richtfeuer', 'Leading lights')} · ${p.rangeLights}/2</b>
+ <p>${(p.rangeLights === 1 ? lightOn : connected)[lang]}</p>${
+          p.rangeLights === 2
+            ? t('Поиск +10 м', 'Suche +10 m', 'Scan +10 m')
+            : !p.room && !p.below && p.out < 0 && p.escort < 0 && p.job < 0 && p.train < 0
+            ? btn('way15', t('К старому маяку', 'Zum alten Turm', 'To the old lighthouse'))
+            : ''
+        }</section>`
+      : ''
+  }${grateBook(g)}`
 }
 export function allCalls(g: Tide) {
   const items = calls.filter((q) => bit(g.p.inbox | g.p.heard, q.id))

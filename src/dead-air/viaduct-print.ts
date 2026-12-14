@@ -4,7 +4,7 @@ import { rng } from './engine'
 // All printed surfaces and glass share one atlas. Each tower maps an entire
 // floor stack, including blinds, fixtures and service shafts. The only image
 // read is the crew sheet already used for the pilot portraits in-game.
-export function signage(low: boolean) {
+export function signage(low: boolean, breakwater = false) {
   const sheet = document.createElement('canvas'),
     rand = rng(278903)
   sheet.width = sheet.height = low ? 1024 : 2048
@@ -378,6 +378,52 @@ export function signage(low: boolean) {
     shape('#351037', 239, 513, 270, 513, 257, 4, 252, 4)
     rim('#b34979', 4, 249, 515, 256, 33)
   })
+  if (breakwater) {
+    // A breaker crest at the approach buoys. Every warning panel survives
+    // the small split-screen cut without relying on type.
+    tile(1, () => {
+      box(0, 0, 512, 512, '#041831')
+      box(12, 9, 488, 493, '#37d5dc')
+      box(26, 26, 460, 460, '#092752')
+      c.fillStyle = '#beffff'
+      c.beginPath()
+      c.moveTo(53, 316)
+      c.bezierCurveTo(195, 298, 124, 44, 330, 74)
+      c.bezierCurveTo(422, 87, 437, 164, 436, 199)
+      c.bezierCurveTo(385, 150, 299, 149, 301, 217)
+      c.bezierCurveTo(323, 257, 386, 233, 452, 301)
+      c.lineTo(445, 344)
+      c.bezierCurveTo(377, 365, 333, 291, 264, 329)
+      c.bezierCurveTo(218, 366, 108, 327, 48, 348)
+      c.fill()
+      for (let i = 0; i < 3; i++) rim(frost, 17, 59 + i * 138, 405, 119 + i * 138, 383, 182 + i * 138, 404)
+    })
+    tile(4, () => {
+      box(0, 0, 512, 512, '#102637')
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 10; i++) {
+          const x = i * 51,
+            y = 22 + j * 124
+          box(x, y, 36, 65, '#08101d')
+          box(x + 3, y + 1, 30, 58, (i + j * 3) % 7 === 0 ? frost : (i * 2 + j) % 5 ? '#9a4341' : '#ffaf53')
+          box(x + 3, y + 1, 32, 14, '#613449')
+          box(x + 15, y, 4, 61, '#34283d')
+        }
+      for (let j = 0; j < 4; j++) {
+        box(0, 98 + j * 124, 512, 19, '#9b6681')
+        box(0, 98 + j * 124, 512, 4, '#ecd18c')
+      }
+    })
+    tile(3, () => {
+      box(0, 0, 512, 512, '#162447')
+      for (let i = 0; i < 20; i++) box(3 + i * 26, 0, 8, 512, i % 4 ? '#213a5a' : '#49607a')
+      box(18, 9, 476, 21, '#ef5037')
+      box(18, 485, 476, 20, '#ef5037')
+      type('07', 254, 203, 343, 442, milk, false)
+      type('89.9', 255, 419, 84, 390, frost)
+      scan()
+    })
+  }
   const map = new T.CanvasTexture(sheet)
   map.anisotropy = low ? 1 : 2
   let live = true

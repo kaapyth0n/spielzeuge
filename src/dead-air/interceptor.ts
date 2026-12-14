@@ -15,7 +15,7 @@ import { runningGear } from './interceptor-ride'
 import { friction } from './race-friction'
 import type { Driver } from './races'
 import { playerColors } from './race-art'
-import { Panels, sides, clamp } from './interceptor-mesh'
+import { Panels, sides, clamp, curve } from './interceptor-mesh'
 import { coachwork } from './interceptor-paint'
 import { axle, blueprint, cockpit, greenhouse, shell } from './interceptor-shell'
 import { bonnet, prow, tail } from './interceptor-lamps'
@@ -28,7 +28,12 @@ import { lights as exposure, spray, weather } from './interceptor-weather'
 function contact(drive: Vector4, color: string, suspension: Vector4) {
   const plane = new PlaneGeometry(4.6, 10.8).rotateX(-Math.PI / 2)
   const mat = new ShaderMaterial({
-    uniforms: { drive: { value: drive }, accent: { value: new Color(color) }, suspension: { value: suspension } },
+    uniforms: {
+      beams: { value: 1 },
+      drive: { value: drive },
+      accent: { value: new Color(color) },
+      suspension: { value: suspension },
+    },
     transparent: true,
     depthWrite: false,
     vertexShader: `
@@ -39,6 +44,7 @@ function contact(drive: Vector4, color: string, suspension: Vector4) {
     }`,
     fragmentShader: `
     uniform vec4 drive,suspension;
+    uniform float beams;
     uniform vec3 accent;
     varying vec2 ground;
     void main(){
@@ -57,12 +63,13 @@ function contact(drive: Vector4, color: string, suspension: Vector4) {
       float nitro=exp(-dot(vec2(rear.x,rear.y-1.11)*vec2(5.1,.94),vec2(rear.x,rear.y-1.11)));
       float ahead=smoothstep(3.,3.71,-y)*(1.-smoothstep(3.63,7.4,-y));
       float lens=1.-smoothstep(.13,1.28,abs(x-.71));
-      float beam=ahead*lens;
+      float beam=ahead*lens*beams;
       vec3 under=accent*(.049+.061*drive.y)*light;
       vec3 paint=under+stop*vec3(.55,.005,.046)*(.31+drive.z)+
         vec3(.03,.97,1.94)*nitro*drive.y+vec3(.26,.41,.61)*beam;
       float amount=clamp(.97*ao+.92*tread+.31*light+stop*(.38+.39*drive.z)+nitro*.78*drive.y+.34*beam,0.,.987);
-      gl_FragColor=vec4(vec3(.00076,.00021,.0031)+paint*(1.-.974*tread),amount*suspension.z);
+      float edge=(1.-smoothstep(4.63,5.398,abs(ground.y)))*(1.-smoothstep(1.95,2.299,abs(ground.x)));
+      gl_FragColor=vec4(vec3(.00076,.00021,.0031)+paint*(1.-.974*tread),amount*suspension.z*edge);
       #include <colorspace_fragment>
     }`,
   })
@@ -72,9 +79,9 @@ function contact(drive: Vector4, color: string, suspension: Vector4) {
   return mesh
 }
 
-export function interceptor(id: number, low: boolean, chassis = id, reduced = false) {
+export function interceptor(id: number, low: boolean, chassis = id, reduced = false, parked = false) {
   const color = playerColors[id]
-  const p = blueprint(chassis, color, low)
+  const p = blueprint(chassis, color, low, parked)
   const group = new Group(),
     sprung = new Group()
   const drive = new Vector4()
@@ -85,7 +92,7 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
   shell(panels, p)
   const glazing = new Panels()
   greenhouse(panels, p, glazing)
-  cockpit(panels, p)
+  cockpit(panels, p, parked)
   bonnet(panels, p)
   prow(panels, p)
   tail(panels, p)
@@ -122,6 +129,37 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
   // hull, rear-axle datum, shadow and tyre contact patches stay on the road.
   const pivotY = 0.811
   const pivotZ = p.wheel * 0.496
+  // Same shells and lacquer as the race. An unoccupied car has no
+  // simulated suspension, downforce or driver under its windscreen.
+  if (parked) {
+    let i = 0
+    for (const z of [0, p.wheel])
+      for (const side of sides) {
+        matrix.position.set(1.036 * side, axle, z)
+        matrix.rotation.set(0.44, z ? -0.087 : 0, side < 0 ? Math.PI : 0, 'YXZ')
+        matrix.updateMatrix()
+        tires.setMatrixAt(i++, matrix.matrix)
+      }
+    tires.instanceMatrix.needsUpdate = true
+    climate.chassis.value.set(0, 0, 1, 0)
+    climate.motion.value.set(0, 0, 1, 0)
+    shadow.layers.set(2)
+    for (const paint of [material, windows.material, hubs]) paint.defines.INSPECTION = 1
+    lights.material.defines.INSPECTION = 1
+    lights.material.uniforms.beams = shadow.material.uniforms.beams
+    climate.flash.value.w = 0
+  }
+  function display(t: number, course: number, age: number) {
+    // All four wheel-contact patches and road dimensions remain fixed.
+    // The stand tests the lamp circuit, then leaves it in the race state.
+    const power = curve((age - 0.16) / 0.82)
+    engine.x = power
+    climate.rig.value.w = power
+    shadow.material.uniforms.beams.value = curve((power - 0.44) * 2)
+
+    drive.set(t * 1.6, 0, 0.088 + 0.063 * Math.sin(t * 2.7), 0)
+    climate.district.value.set(course ? 0.78 : 0.28, 0.55, 0, 0)
+  }
   function update(pilot: Driver, t: number, cars?: Driver[]) {
     const road = friction(pilot, t)
     const ride = gear.advance(pilot, t, road)
@@ -165,6 +203,7 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
   return {
     group,
     ride: gear.state,
+    display,
     update,
     dispose() {
       skin.geometry.dispose()

@@ -68,6 +68,18 @@ void main(){
     p.y+=.439*sin(phase)+.113*v.y*cos(phase);
     p.x+=.317*cos(phase+v.y*2.);
     p.z+=1.392*sin(phase*.326);
+  #ifdef COAST
+  }else if(code==18.||code==19.){
+    float dir=code==18.?1.:-1.;
+    float aft=-v.x*dir;
+    float phase=time*1.96+pivot.z*.219;
+    float fluke=smoothstep(-1.,15.,aft);
+    p.y+=sin(phase-aft*.193)*fluke*1.46;
+    p.y+=sin(phase*.47)*.34+v.z*.046*cos(phase*.53);
+    p.y+=smoothstep(2.24,5.8,abs(v.z))*.33*sin(phase-aft*.09);
+    p.x+=dir*5.73*sin(phase*.237);
+    p.z+=.19*v.x+sin(phase*.51)*1.59;
+  #endif
   }else if(code==9.){
     float angle=time*.163;
     float c=cos(angle),s=sin(angle);
@@ -148,6 +160,23 @@ void main(){
   }else if(mode<5.5){
     float rider=sin(world.z*.79+time*16.);
     color*=.677+.47*smoothstep(.0,.68,rider);
+  #ifdef COAST
+  }else if(mode>10.5){
+    float caustic=sin(world.z*.417+world.x*.744+time*1.1+sin(world.y*.367+world.z*.191+time*.49));
+    float foam=sin(world.y*.79+world.z*.567+time*.913+sin(world.z*.61+world.x+time));
+    float lights=sin(world.x*.61+world.z*.13+world.y*.287+time*.37);
+    color=mix(vec3(.016,.052,.198),vec3(.009,.557,.724),smoothstep(.0,24.,world.y));
+    color+=vec3(.051,.217,.198)*smoothstep(.3,.995,lights);
+    color+=vec3(.06,.387,.355)*smoothstep(1.476,1.97,caustic+foam);
+  }else if(mode>9.5){
+    float flow=world.y*.242+time*5.87+sin(world.x*3.25+world.z*.43);
+    float seam=sin(world.x*4.77+world.z*1.369+sin(flow));
+    float wash=smoothstep(.03,1.,seam)*(.36+.2*cos(flow*3.));
+    float thin=sin(world.z*11.87+world.x*4.83+sin(world.y*.62+time*11.21)*.57);
+    float mist=smoothstep(.22,1.,thin*.47+seam*.61-.12*sin(flow*7.));
+    color+=vec3(.23,.317,.32)*(wash+.38*sin(flow)+.81*mist);
+    color+=vec3(.48,.49,.5)*smoothstep(.59,.997,thin)*(1.-smoothstep(-2.,4.,world.y));
+  #endif
   }else if(mode>8.5){
     float wav=sin(world.z*.91+world.x*1.32+time*1.34+sin(world.y*.86+world.z*.57+time*.67));
     float seam=sin(world.y*3.44+world.z*1.613+time*.718+sin(world.z+world.x));
@@ -198,7 +227,7 @@ export function district(
     blending: T.CustomBlending,
     blendSrc: T.SrcAlphaFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
-    defines: geo.hasAttribute('pivot') ? { MOVING: 1 } : {},
+    defines: { ...(geo.hasAttribute('pivot') ? { MOVING: 1 } : {}), ...(day.coast ? { COAST: 1 } : {}) },
     vertexShader,
     fragmentShader,
   })

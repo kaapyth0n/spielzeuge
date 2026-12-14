@@ -103,7 +103,7 @@ export class Cassette {
         if (g.result) list.push({ time: t, type: 'exit' })
       }
     this.film.push(cars.map((p) => ({ ...p })))
-    if (g.result) this.note = raceNote(this.film, this.slot, step)
+    if (g.result) this.note = raceNote(this.film, this.slot, step, !!this.road?.breakwater)
     this.until = t
   }
   trim(t: number) {

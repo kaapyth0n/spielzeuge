@@ -4,7 +4,9 @@ import { tracks } from './story'
 import { t, lang } from './ui'
 import { drawBoothSeat } from './air-booth'
 
+import { seawall } from './breakwater-copy'
 export type Take = {
+  breakwater?: boolean
   mode: Mode
   team: boolean
   won: boolean
@@ -17,7 +19,7 @@ export function printSleeve(items: Take[], hits: number) {
   out.width = 1800
   out.height = 792
   out.setAttribute('role', 'img')
-  out.setAttribute('aria-label', items.map((r) => tracks[r.mode][0][lang]).join(', '))
+  out.setAttribute('aria-label', items.map((r) => (r.breakwater ? seawall[0] : tracks[r.mode][0])[lang]).join(', '))
   const context = out.getContext('2d')
   if (!context) return out
   const c = context
@@ -69,7 +71,7 @@ export function printSleeve(items: Take[], hits: number) {
     label(q.won ? t('В ЭФИРЕ', 'AUF SENDUNG', 'ON AIR') : t('ПРОБА', 'PROBE', 'DEMO'), x + 267, 196, 40, 286, ink)
     rect(x + 14, 218, 540, 304, ink)
     if (q.frame) c.drawImage(q.frame, x + 14, 218, 540, 304)
-    label(tracks[q.mode][0][lang], x + 16, 582, 44, 532, ink)
+    label((q.breakwater ? seawall[0] : tracks[q.mode][0])[lang], x + 16, 582, 44, 532, ink)
     q.points.forEach((v, j) => {
       const px = x + 16 + j * 180
       rect(px, 616, 168, 88, ink)

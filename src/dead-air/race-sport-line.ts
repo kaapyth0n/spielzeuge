@@ -1,6 +1,7 @@
 import type { Driver, Gate, Race } from './races'
 import { A, B, D, L, R } from './engine'
 import { forkNear, lip, target } from './race-switch'
+import { firstPad, surfAt, swells } from './race-breakwater'
 import type { SportAction } from './race-sport'
 
 export type LinePlan = {
@@ -11,6 +12,8 @@ export type LinePlan = {
   action: SportAction
   rival: number
   line?: number
+  shore?: number
+  ride?: boolean
 }
 
 const bounded = (x: number, max = 0.714) => Math.max(-max, Math.min(x, max))
@@ -140,12 +143,73 @@ function safeLine(r: Race, p: Driver, d: LinePlan, aim: number, g: Gate | undefi
   return { aim: line, pace }
 }
 
+// Read the lamps, pick a side once, and commit. Kai chases short
+// launches, Ruta favours the dry charge streak. Zero dives for cooling
+// or follows a wheel into a long wave. None can reserve an occupied lane.
+function shoreLine(r: Race, p: Driver, d: LinePlan, g: Gate | undefined) {
+  const section = swells.find((q) => q.start - p.s < 105 && q.end >= p.s)
+  if (!section || (g && g.s < section.start)) return
+  const { start, end, side } = section
+  const peak = surfAt(Math.max(start, Math.min(end, p.s + 16)))!
+  if (d.shore !== start) {
+    d.shore = start
+    let blocked = 0,
+      draft = false
+    for (const q of r.cars) {
+      if (q === p || q.arrived !== undefined || q.s - p.s < -6 || q.s - p.s > 27) continue
+      const x = side * q.x
+      if (q.s - p.s > 12 && x > 0.24) draft = true
+      else if (Math.abs(x) > 0.26) blocked += Math.sign(x)
+    }
+    const hot = p.heat > 44 && p.charge > 20
+    const chase =
+      d.style === 0
+        ? peak.id !== 1 || r.league
+        : d.style === 1
+        ? false
+        : draft || hot || peak.id === 1 || (r.league && p.place > 1)
+    d.ride = blocked === 0 ? chase : blocked < 0
+  }
+  // In the fast class Kai can cut from the dry first pad onto the
+  // back of the breaker, but only with a clear lane and a clean exit.
+  if (r.league && d.style === 0 && !d.ride && peak.id === 0 && !p.hit && p.s > firstPad && p.s < firstPad + 13) {
+    d.ride = !r.cars.some((q) => q !== p && q.arrived === undefined && q.s - p.s > -7 && q.s - p.s < 26 && q.x > p.x)
+  }
+  // At the neck of the S, an early crest can be traded across the
+  // road for the *second* dry pad. No dive if a wheel is already there.
+  if (
+    p.swell === peak.id &&
+    d.ride &&
+    peak.id === 1 &&
+    g &&
+    g.s <= end &&
+    g.s - p.s > 86 &&
+    (r.league || d.style === 2)
+  ) {
+    const busy = r.cars.some(
+      (q) => q !== p && q.arrived === undefined && q.s - p.s > -6 && q.s - p.s < 20 && q.x * side < 0
+    )
+    if (!busy) d.ride = false
+  }
+  // With the bonus banked, leave early enough for the next turn.
+  if (p.swell === peak.id && (!g || g.s > end) && (g || p.s > end - 26)) return
+  if (!d.ride) return -side * 0.56
+  return side * peak.line
+}
+
 export function driveLine(r: Race, p: Driver, d: LinePlan, g: Gate | undefined, boost: boolean) {
   const pad = g && r.gates.find((t) => t.s === g.s && t.type === 'pad')
   const curve = bend(r, p.s)
   const f = forkNear(p.s)
   const fork = f && (!g || g.s >= f.entry) && p.s < f.entry + target + 12 ? f : undefined
   let aim = pad ? pad.x * 0.9 : bounded(p.x, 0.61)
+  if (r.breakwater && !fork) {
+    const target = shoreLine(r, p, d, g)
+    if (target !== undefined) {
+      aim = target
+      if (p.water && !p.lock && p.heat < 86 && p.charge > 16 && (r.league || d.style === 0)) boost = true
+    }
+  }
   if (fork) {
     const at = p.s - fork.entry
     if (d.fork !== fork.entry) {
@@ -159,11 +223,14 @@ export function driveLine(r: Race, p: Driver, d: LinePlan, g: Gate | undefined, 
     // If traffic forced us onto a different line, commit to the actual
     // route. Steer against the ramp before the lip takes the tyre load.
     if (at >= 0) d.ramp = !!p.jumpLine
-    aim = fork.sign * (d.ramp ? (at < lip - 6 ? 0.46 : -0.29) : -0.49)
+    const turn = r.breakwater ? Math.max(-4, 6 - d.interval * 0.71) : lip - 6
+    aim = fork.sign * (d.ramp ? (at < turn ? (r.breakwater ? 0.55 : 0.46) : -0.29) : -0.49)
     if (!d.ramp) {
       if (at < 0 && d.style === 1) boost = at > -81 && p.charge > 0 && !p.lock && p.heat < 86
       else if (at >= 0) boost = true
     }
+    if (r.breakwater && r.league && d.ramp && at > -40 && at < lip && !p.lock && p.heat < 82 && p.charge >= 14)
+      boost = true
     d.action = d.ramp ? 'launch' : 'cool'
   }
   let pace = 0

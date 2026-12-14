@@ -1,3 +1,5 @@
+import { breakwaterCourse, breakwaterGates, rideSurf, brine } from './race-breakwater'
+import type { Arc } from './race-vault'
 import { driveTyres } from './race-tyres'
 import { countPasses } from './race-contact'
 import { lockOn, type Hunt } from './race-cup'
@@ -29,6 +31,12 @@ import {
 } from './race-branches'
 
 export interface Driver {
+  arc?: Arc
+  water?: number
+  towing?: number
+  surfs?: number
+  surfUntil?: number
+  swell?: number
   field?: { tick: number; s: number; x: number; impact?: number }
   apron?: number
   channel?: number
@@ -97,6 +105,7 @@ export interface Gate {
   phase?: number
 }
 export interface Race {
+  breakwater?: boolean
   hunt?: Hunt
   closing?: number
   deadline?: number
@@ -120,10 +129,11 @@ export const nextGate = (race: Race, s: number) => race.gates.find((g) => g.s > 
 
 // Station is measured in ticks at cruising speed. All racers share the same
 // spatial course, including the fixed eddies and the moving pontoons.
-function circuit(mode: Mode, level: number, rand: () => number, relay = false) {
+function circuit(mode: Mode, level: number, rand: () => number, relay = false, breakwater = false) {
   const side = mode === 'side',
     drive = mode === 'drive'
   const finish = (side ? 3130 : drive ? 3500 : 3290) + level * 24 + (relay ? 1440 : 0)
+  if (breakwater) return { finish, course: breakwaterCourse, current: () => 0, gates: breakwaterGates(finish) }
   const phase = rand() * 6
   const course = drive
     ? (s: number) => 4 * Math.sin(s / 102) + 1.85 * Math.sin(s / 54 + phase) + 6 * Math.sin(s / 224)
@@ -182,7 +192,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     drive = mode === 'drive'
   const rand = rng(seed)
   const relay = !!setup.team && count >= 2 && count <= 3 && (side || drive || mode === 'top')
-  const track = circuit(mode, level, rand, relay)
+  const breakwater = drive && setup.breakwater === true
+  const track = circuit(mode, level, rand, relay, breakwater)
   const { gates, course } = track
   const grid = (Math.imul(seed, 0x9e3779b1) >>> 16) % 3
   const slot = (id: number) => (id - count + grid) % 3
@@ -234,6 +245,10 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     })
   )
   const race: Race = { ...track, mode, cars, t: 0, league: !!setup.league && !relay }
+  if (breakwater) {
+    race.breakwater = true
+    for (const p of cars) Object.assign(p, { water: 0, towing: 0, surfs: 0, surfUntil: 0, swell: -1 })
+  }
   if (!relay && setup.league && count === 1 && setup.pick !== undefined && setup.pick >= 0 && setup.pick < 3)
     race.hunt = { pick: setup.pick, ticks: 0, read: false, flashed: -1 }
   if (relay) race.relay = new Relay(count, seed)
@@ -318,7 +333,9 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     const bend = drive ? bendAt(race, s) : 0
     if (drive) {
       guideFork(p)
-      driveTyres(p, steering, bend, brake, !!(input & D))
+      const net = p.arc && !p.rail && Math.abs(p.vx) > 0.007
+      driveTyres(p, steering, bend, brake, !!(input & D), breakwater)
+      if (net && p.rail) p.touch = { tick: race.t, x: Math.sign(p.x), z: -1.3, force: 0.16 }
       if (brake && !p.jumpLine && steering && Math.abs(bend) > 0.00017 && steering * bend > 0 && p.v > 0.71) {
         p.drift = Math.min(28, p.drift + 1)
       } else if (!brake) {
@@ -357,14 +374,16 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     // The safety cut-out must cool and the driver must lift the boost button.
     if (p.lock > 0) p.lock = Math.max(input & A ? 1 : 0, p.lock - 1)
     const { s, human } = p
-    const brake = !side && !!(input & B)
+    const brake = !side && !p.arc && !!(input & B)
     const lift = drive && !!(input & D)
-    const boost = !brake && !lift && !p.lock && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 14)
+    const boost =
+      !p.arc && !brake && !lift && !p.lock && !!(input & A) && p.hit < 22 && (p.boost ? p.charge > 0 : p.charge >= 14)
     const ignition = boost && !p.boost
     p.boost = boost
     const recharge = (side ? 0.054 : 0.04) + (human ? 0.005 * power : 0)
     p.charge = clamp(p.charge + (boost ? -0.51 : brake ? 0.17 : recharge) + (p.draft ? 0.25 : 0), 0, 100)
-    p.heat = clamp(p.heat + (boost ? race.relay?.heat(p) ?? 1.12 : brake ? -1.57 : -0.98), 0, 100)
+    const warming = boost ? race.relay?.heat(p) ?? 1.12 : brake ? -1.57 : -0.98
+    p.heat = clamp(p.heat + warming - (p.water ? 1.42 : 0), 0, 100)
     if (p.heat >= 100) {
       p.boost = false
       p.lock = 100
@@ -376,19 +395,17 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     }
     const launch = !race.relay && sprint(race, p, input)
     if (ignition && human) fx(launch ? 'slipstream' : 'boost')
-    const cruise = p.pace
+    const rush = p.kickUntil > race.t ? 0.56 : p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0
     const aim = brake
       ? drive
         ? 0.72
         : 0.62
       : lift
       ? 0.86
-      : cruise +
-        (p.boost ? 0.38 : 0) +
-        (p.kickUntil > race.t ? 0.56 : p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0) -
-        (p.lock ? 0.16 : 0)
+      : p.pace + (p.boost ? 0.38 : 0) + (breakwater ? brine(p, race.t, rush) : rush) - (p.lock ? 0.16 : 0)
     const pull = race.relay?.crew[p.id]?.pull ?? 0
-    p.v += (aim + pull - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
+    if (p.arc) p.v *= 0.99948
+    else p.v += (aim + pull - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
     if (side) ride(p, input)
     else steer(p, input, brake)
     p.key = input
@@ -495,6 +512,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         for (const p of cars)
           if (approach[p.id] !== undefined) {
             crossing(p, approach[p.id])
+            if (breakwater) rideSurf(race, p, approach[p.id], fx)
             if (p.jumpLine) mounted = true
           }
         // On the single tick of mounting a ramp, bank projects the new

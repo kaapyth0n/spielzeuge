@@ -24,9 +24,9 @@ export function stamp(t: number) {
     String(ms % 1000).padStart(3, '0')
   )
 }
-function restore(): Tape | undefined {
+function restore(key: string): Tape | undefined {
   try {
-    const tape = JSON.parse(localStorage.getItem(personal) || 'null')
+    const tape = JSON.parse(localStorage.getItem(key) || 'null')
     if (
       !tape ||
       !Number.isFinite(tape.time) ||
@@ -64,7 +64,12 @@ function restore(): Tape | undefined {
   }
 }
 export class Timelapse {
-  best = restore()
+  best?: Tape
+  private readonly key: string
+  constructor(breakwater = false) {
+    this.key = breakwater ? 'dead-air.breakwater.1' : personal
+    this.best = restore(this.key)
+  }
   private take: Frame[] = []
   private headings: number[] = []
   private line = 0
@@ -121,7 +126,7 @@ export class Timelapse {
       this.best = { time: crossed, frames: this.take.slice(), headings: this.headings.slice() }
       this.record = true
       try {
-        localStorage.setItem(personal, JSON.stringify(this.best))
+        localStorage.setItem(this.key, JSON.stringify(this.best))
       } catch {
         /* In-memory best remains available. */
       }

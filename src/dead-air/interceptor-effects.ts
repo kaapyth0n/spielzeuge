@@ -55,6 +55,9 @@ export function halation(plan: Plan, drive: Vector4) {
     blending: AdditiveBlending,
     uniforms: { drive: { value: drive } },
     vertexShader: `
+    #ifdef INSPECTION
+    uniform float beams;
+    #endif
     attribute vec3 fixture;
     varying vec2 coord;
     varying vec3 tint;
@@ -68,6 +71,9 @@ export function halation(plan: Plan, drive: Vector4) {
       tint=head==0.?vec3(1.,.017,.061):head==1.?vec3(.713,.88,1.):vec3(.14,.66,1.);
       visibility=smoothstep(.04,.77,facing)*(1.-smoothstep(36.,96.,-lens.z));
       visibility*=head==0.?(.63+.62*drive.z):head==1.?.72:drive.y;
+      #ifdef INSPECTION
+      visibility*=beams;
+      #endif
       lens.xy+=fixture.xy*uv;
       gl_Position=projectionMatrix*lens;
     }`,

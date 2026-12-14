@@ -42,7 +42,21 @@ function edging(k: Kit, low: boolean) {
     k.stage(s)
     for (const d of sides) {
       const x = d * (railFace + 0.009)
-      const color = blue ? ice : launch ? lilac : tunnel ? pink : d < 0 ? ruby : pink
+      const color = blue
+        ? ice
+        : launch
+        ? lilac
+        : race.breakwater
+        ? tunnel
+          ? amber
+          : d > 0
+          ? lagoon
+          : gold
+        : tunnel
+        ? pink
+        : d < 0
+        ? ruby
+        : pink
       // Only a shallow rim occupies the apex. All vertical posts stand
       // outside a separate visibility envelope, even inside both tubes.
       const crown = (u: number) => 0.336 - 0.226 * Math.max(0, Math.min(1, d * bend(race, u) * 2480 + 0.32))
@@ -54,10 +68,10 @@ function edging(k: Kit, low: boolean) {
       k.rail(a, b, d * 7.156, h, d * 7.156, -1.23, night, 1, j2, -1.23)
       if (!low)
         k.rail(a, b, d * 6.782, h + 0.011, d * 6.921, h + 0.011, j % 2 ? steel : silver, 1, j2 + 0.011, j2 + 0.011)
-      if (!tunnel) continue
+      if (!tunnel || (race.breakwater && blue)) continue
       const water = tunnel && blue
       const module = water ? surf : iron
-      const bright = water ? ice : pink
+      const bright = water ? ice : race.breakwater ? gold : pink
       const bay = water ? art(10, 0xffffff, 9) : art(9)
       const surface = (x: number, y: number, u: number, v: number, p: Tint) => k.rail(a, b, d * x, y, d * u, v, p)
       surface(6.976, 0.061, 15.92, 0.061, night)
@@ -83,7 +97,7 @@ function edging(k: Kit, low: boolean) {
 
 function ribs(k: Kit, s: number) {
   const blue = s > 2000
-  const primary = blue ? ice : pink,
+  const primary = blue ? ice : k.race.breakwater ? amber : pink,
     secondary = blue ? cold : lilac
   const portal = [875, 1210, 2395, 2675].includes(s)
   k.place(s)
@@ -234,7 +248,7 @@ function arch(k: Kit, s: number, finish = false) {
 function startFinish(k: Kit, m: Kit) {
   const end = k.race.finish
   start(k)
-  for (const s of [288, 704, 1922, 2257]) arch(k, s)
+  if (!k.race.breakwater) for (const s of [288, 704, 1922, 2257]) arch(k, s)
   arch(k, end, true)
   for (const d of sides) {
     for (let j = 0; j < 13; j++) {
@@ -256,7 +270,8 @@ function startFinish(k: Kit, m: Kit) {
 export function deck(k: Kit, moving: Kit, low: boolean) {
   edging(k, low)
   for (let s = 875; s < 1210; s += 15) ribs(k, s)
-  for (let s = 2395; s < 2675; s += 14) ribs(k, s)
+  if (k.race.breakwater) for (const s of [2395, 2428, 2472, 2512, 2557, 2610, 2649]) ribs(k, s)
+  else for (let s = 2395; s < 2675; s += 14) ribs(k, s)
   ribs(k, 1210)
   ribs(k, 2675)
   shoal(moving)
@@ -273,7 +288,14 @@ export function deck(k: Kit, moving: Kit, low: boolean) {
         k.box(x, 0.179, 0, 0.316, 0.257, 0.261, ink)
         k.front(x, 0.334, 0.156, 0.247, 0.086, covered(s) ? lilac : snow)
       }
-      if (!covered(s) && !jumping(s) && s > 137 && Math.abs(s - k.race.finish) > 123 && j % (urban(s) ? 3 : 5) === 1) {
+      if (
+        !k.race.breakwater &&
+        !covered(s) &&
+        !jumping(s) &&
+        s > 137 &&
+        Math.abs(s - k.race.finish) > 123 &&
+        j % (urban(s) ? 3 : 5) === 1
+      ) {
         streetLamp(k, s, d)
       }
     }

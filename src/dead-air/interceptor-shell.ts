@@ -1,3 +1,4 @@
+import { crashHelmet, visorSuit } from './interceptor-helmet'
 import { Color } from 'three'
 import {
   Panels,
@@ -35,7 +36,7 @@ export const front = -3.494,
   arch = 0.439
 type Station = { z: number; bottom: number }
 
-export function blueprint(id: number, color: string, low: boolean) {
+export function blueprint(id: number, color: string, low: boolean, parked = false) {
   const [wheel, nose, tail, wind, hatch, rake, back, height, top, belt] = drawings[id]
   const hue = new Color(color)
   const paint: Paint = [id === 5 ? 0x29233f : id === 3 ? 0x8c52fe : id === 4 ? 0xf45524 : hue.getHex(), 2]
@@ -100,6 +101,7 @@ export function blueprint(id: number, color: string, low: boolean) {
   }
   return {
     id,
+    parked,
     wheel,
     nose,
     tail,
@@ -403,7 +405,7 @@ export function greenhouse(g: Panels, p: Plan, glazing: Panels) {
 // A seated driver, head restraints, steering rim and roll hoop behind the
 // smoked glass. These are solid surfaces, so the profile and hands shift
 // correctly as the chase camera passes along either side.
-export function cockpit(g: Panels, p: Plan) {
+export function cockpit(g: Panels, p: Plan, parked = false) {
   const { wind, hatch, rake, back, height, deck } = p
   const x = -0.348,
     y = height - 0.269,
@@ -424,70 +426,11 @@ export function cockpit(g: Panels, p: Plan) {
     g.rod(ink, [s * 0.716, floor, z + 0.312], [s * 0.593, height - 0.073, z + 0.296], 0.031)
     g.rod(p.dark, [s * 0.634, floor, wind + 0.272], [s * 0.701, floor + 0.024, z + 0.208], 0.038)
   }
-  // Scalloped helmet shell and the curved visor. The ambient reflection
-  // on the windscreen stays independent of the pilot's mirrored faceplate.
-  g.pivot = 16
-  const profile = [
-    [0.066, -0.153],
-    [0.124, -0.109],
-    [0.138, -0.036],
-    [0.142, 0.052],
-    [0.127, 0.106],
-    [0.091, 0.139],
-    [0.011, 0.168],
-  ]
-  g.grid(p.paint, count, profile.length - 1, (u, _v, _i, j) => {
-    const [r, h] = profile[j]
-    return [x + r * Math.cos(u * 2 * Math.PI), y + h, z + r * Math.sin(u * 2 * Math.PI) * 1.12]
-  })
-  const visor = (u: number, v: number, r: number): V => {
-    const a = (u - 0.5) * 2.87
-    return [x + Math.sin(a) * r, y + v * 0.097 - 0.028, z - Math.cos(a) * r * 1.14]
+  if (!parked) {
+    g.pivot = 16
+    crashHelmet(g, p, x, y, z)
   }
-  g.grid(ink, count, 3, (u, v) => visor(u, v, 0.148))
-  g.grid(glass, count, 2, (u, v) => visor(u, v * 0.7 + 0.093, 0.151))
-  g.grid(p.flash, count, 1, (u, v) => visor(u, v * 0.171 + 0.603, 0.154))
-  for (const s of sides) {
-    g.ring(
-      carbon,
-      [x + s * 0.131, y + 0.018, z],
-      [
-        [0.048, 0.001],
-        [0.039, s * 0.02],
-        [0.003, s * 0.021],
-      ],
-      9,
-      true
-    )
-    g.ring(
-      p.edge,
-      [x + s * 0.131, y + 0.018, z],
-      [
-        [0.028, s * 0.023],
-        [0.016, s * 0.024],
-      ],
-      9,
-      true
-    )
-  }
-  // Crown stripe, jaw grille and pivot locks follow the pilot's gaze.
-  if (!p.low) {
-    for (const s of sides) {
-      const visorArc = (u: number, v: number, h = 0): V => {
-        const angle = (u - 0.5) * Math.PI
-        const v0 = s * (0.038 + v * 0.025)
-        return [x + v0, y + Math.cos(angle) * (0.161 + h), z + Math.sin(angle) * (0.153 + h)]
-      }
-      g.grid(ink, 14, 1, (u, v) => visorArc(u, v, 0.001))
-      g.grid(p.edge, 14, 1, (u, v) => visorArc(u, v * 0.56, 0.002))
-      g.rod(chrome, [x + s * 0.149, y + 0.018, z], [x + s * 0.16, y + 0.018, z], 0.013, 8, true)
-      g.rod(carbon, [x + s * 0.137, y - 0.037, z], [x + s * 0.156, y - 0.037, z], 0.015, 7, true)
-      g.rod(metal, [x + s * 0.088, y - 0.044, z - 0.129], [x + s * 0.106, y - 0.071, z - 0.092], 0.012, 6)
-    }
-    g.lens(ink, x, y - 0.077, z - 0.125, 0.106, 0.039, -0.041, 0.009)
-    for (let i = -1; i < 2; i++) g.box(steel, x + i * 0.018, y - 0.077, z - 0.167, 0.005, 0.021, 0.005)
-  }
-  g.pivot = 32
+  g.pivot = parked ? 0 : 32
   const hub: V = [x, Math.max(floor + 0.024, y - 0.117), z - 0.405]
   g.ring(
     carbon,
@@ -500,12 +443,22 @@ export function cockpit(g: Panels, p: Plan) {
     ],
     count
   )
+  g.pivot = 0
+  g.rod(carbon, hub, [x, hub[1] - 0.08, hub[2] - 0.16], 0.037, 7, true)
+  if (parked) return
+  const suit = visorSuit(p.id)
+  g.pivot = 32
+  g.rod(ink, [x - 0.134, floor, z + 0.049], [x + 0.134, floor, z + 0.049], 0.112, 9, true)
   for (const s of sides) {
     const wrist: V = [x + s * 0.14, hub[1] + 0.045, hub[2] + 0.024]
     const elbow: V = [x + s * 0.196, floor, z - 0.169]
     const shoulder: V = [x + s * 0.151, y - 0.156, z + 0.047]
-    g.rod(ink, shoulder, elbow, 0.073, 7, true)
-    g.rod(p.dark, elbow, wrist, 0.054, 8, true)
+    g.rod(suit.enamel, shoulder, elbow, 0.073, 7, true)
+    const cuff: V = [x + s * 0.173, (elbow[1] + wrist[1]) * 0.5, z - 0.27]
+    g.rod(suit.signal, shoulder, [x + s * 0.169, (elbow[1] + shoulder[1]) * 0.5, z - 0.04], 0.074, 7)
+    g.rod(suit.enamel, elbow, cuff, 0.058, 7)
+    g.rod(suit.beam, cuff, [x + s * 0.167, cuff[1], z - 0.286], 0.058, 7)
+    g.rod(suit.enamel, elbow, wrist, 0.054, 8, true)
     g.rod(carbon, wrist, [x + s * 0.135, hub[1] + 0.075, hub[2] - 0.033], 0.05, 7, true)
     g.rod(
       p.edge,

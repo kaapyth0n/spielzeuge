@@ -152,10 +152,10 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
 // In an updated room the crew can pass the dial around. Old builds above
 // still see exactly the original, smaller packet set.
 async function studioCheck(connect) {
-  const players = [await connect({ kind: 'create', mode: 'jump', desk: 1 })]
+  const players = [await connect({ kind: 'create', mode: 'jump', desk: 1, coast: 1 })]
   const first = await players[0].next()
   const { code } = first
-  const enter = () => connect({ kind: 'join', code, desk: 1 })
+  const enter = (coast = 1) => connect({ kind: 'join', code, desk: 1, coast })
   async function read(kind, predicate = () => true) {
     return Promise.all(
       players.map(async (p, i) => {
@@ -179,6 +179,10 @@ async function studioCheck(connect) {
     await read('lobby', (m, i) => m.slot === i && m.desk.requests.length === n && !m.promoted)
   }
   const [a, b, c] = players
+  a.send({ kind: 'mode', mode: 'drive', breakwater: true, team: true })
+  await read('lobby', (m) => m.coast && m.breakwater && m.team)
+  a.send({ kind: 'mode', mode: 'jump', breakwater: true })
+  await read('lobby', (m) => m.coast && !m.breakwater && !m.team)
   a.send({ kind: 'set', active: true })
   await read('lobby', (m) => m.desk.take === 0)
   b.send({ kind: 'request', mode: 'side', team: true })
@@ -192,16 +196,16 @@ async function studioCheck(connect) {
     while (sample[2] === 0) sample = await p.next()
     assert.deepEqual(sample, [0, 0, 64])
   }
-  b.send({ kind: 'request', mode: 'top', team: true })
-  await read('desk', (m) => m.requests[1].mode === 'top' && !m.requests[2])
+  b.send({ kind: 'request', mode: 'drive', team: true, breakwater: true })
+  await read('desk', (m) => m.requests[1].mode === 'drive' && m.requests[1].breakwater && !m.requests[2])
   c.send({ kind: 'review', active: true })
   await read('desk', (m) => m.reviews[2] && !m.ending)
   a.send({ kind: 'end' })
   await read('desk', (m) => m.ending)
   c.send({ kind: 'review', active: false })
-  await read('lobby', (m) => m.desk.take === 1 && m.mode === 'top' && m.team)
+  await read('lobby', (m) => m.desk.take === 1 && m.mode === 'drive' && m.breakwater && m.team)
   b.send({ kind: 'mode', mode: 'run' })
-  await read('lobby', (m) => m.mode === 'run' && !m.team)
+  await read('lobby', (m) => m.mode === 'run' && !m.team && !m.breakwater)
   await start()
   a.send({ kind: 'end' })
   await read('lobby', (m) => m.desk.take === 2 && m.mode === 'run')
@@ -232,4 +236,10 @@ async function studioCheck(connect) {
   await read('lobby', (m) => m.count === 1 && m.promoted && m.slot === 0)
   players.push(await enter())
   await read('lobby', (m, i) => m.code === code && m.slot === i && m.count === 2 && !m.promoted)
+  players[0].send({ kind: 'mode', mode: 'drive', breakwater: true })
+  await read('lobby', (m) => m.coast && m.breakwater)
+  players.push(await enter(0))
+  await read('lobby', (m) => !m.coast && !m.breakwater && m.mode === 'drive')
+  players[0].send({ kind: 'mode', mode: 'drive', breakwater: true })
+  await read('lobby', (m) => !m.coast && !m.breakwater && m.mode === 'drive')
 }

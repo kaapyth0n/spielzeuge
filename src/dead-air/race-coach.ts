@@ -4,14 +4,14 @@ import { A } from './engine'
 export type Note = {
   time: number
   slot: number
-  type: 'gate' | 'lock' | 'follow' | 'rail' | 'ring' | 'start' | 'sprint'
+  type: 'undertow' | 'takeoff' | 'jumpSpeed' | 'gate' | 'lock' | 'follow' | 'rail' | 'ring' | 'start' | 'sprint'
   x: number
   aim: number
 }
 
 // Watch the same tape that the player sees, including their edits. Prefer
 // specific, replayable trouble to a score-based guess at what happened.
-export function raceNote(tape: Driver[][], slot: number, step: number) {
+export function raceNote(tape: Driver[][], slot: number, step: number, breakwater = false) {
   let chosen: Note | undefined,
     rank = 0
   const offer = (type: Note['type'], time: number, weight: number, p: Driver, aim = p.x) => {
@@ -24,6 +24,10 @@ export function raceNote(tape: Driver[][], slot: number, step: number) {
     const last = tape[i - 1][slot]
     const tick = i * step
     if (p.arrived !== undefined) break
+    if (breakwater && (p.water ?? 0) > 0.79 && (last.water ?? 0) > 0.79) {
+      const debt = Math.min(20, Math.max(0, 1.3 - p.v) * 36)
+      offer('undertow', tick, 43 + debt, p, 0)
+    }
     if (p.field && p.field.tick !== last.field?.tick) {
       const from = p.field.x
       const to = from > 0 ? from - 0.48 : from < 0 ? from + 0.48 : p.x >= 0 ? 0.49 : -0.49
@@ -31,7 +35,17 @@ export function raceNote(tape: Driver[][], slot: number, step: number) {
     }
     if (p.lock > last.lock && p.lock > 80) offer('lock', tick, 56 + (p.key & A ? 4 : 0), p)
     if (p.rail && !last.rail) offer('rail', tick, 14 + Math.max(0, last.v - p.v) * 90, p)
-    if (p.call?.type === 'miss' && p.call.until !== last.call?.until) offer('ring', tick, 41, p, -p.jumpLine * 0.32)
+    if (p.call?.type === 'miss' && p.call.until !== last.call?.until) {
+      if (breakwater) {
+        const shot = p.arc ?? last.arc
+        const lip = shot ? Math.max(0, Math.floor(shot.time / step)) : i
+        const jump = tape[lip][slot]
+        const side = jump.jumpLine || last.jumpLine || Math.sign(jump.x)
+        const aim = -side * 0.32
+        if (!p.jumpLine || p.flight < 1.6) offer('jumpSpeed', lip * step, 47, jump)
+        else offer('takeoff', lip * step, 47, p, aim)
+      } else offer('ring', tick, 41, p, -p.jumpLine * 0.32)
+    }
     if (
       p.touch &&
       p.touch.tick !== last.touch?.tick &&
@@ -50,6 +64,24 @@ export function raceNote(tape: Driver[][], slot: number, step: number) {
 export function tip(note: Note, t: (ru: string, de: string, en: string) => string) {
   const side = note.aim > note.x ? '→' : '←'
   switch (note.type) {
+    case 'undertow':
+      return t(
+        'Слишком глубоко. Вернись ' + side + ' на белую пену, пока не загорится накат.',
+        'Zu tief. Zurück ' + side + ' auf die weiße Gischt, bis der Schub einsetzt.',
+        'Too deep. Move ' + side + ' onto the white foam and hold until the boost kicks in.'
+      )
+    case 'takeoff':
+      return t(
+        'Мимо кольца. Доверни ' + side + ' ещё на подъёме. В воздухе руль уже не поможет.',
+        'Ring verpasst. Noch auf der Rampe ' + side + ' lenken. In der Luft ist es zu spät.',
+        'Missed ring. Steer ' + side + ' halfway up the ramp. Once you’re airborne it’s too late.'
+      )
+    case 'jumpSpeed':
+      return t(
+        'Не хватило высоты. Разгонись до края трамплина.',
+        'Zu niedrig. Nimm mehr Tempo auf die Rampe mit.',
+        'Too low. Carry more speed onto the ramp.'
+      )
     case 'gate':
       return t(
         'Красный луч. Раньше смести жёлтую метку ' + side + '.',

@@ -1,3 +1,4 @@
+import { seawallSound } from './breakwater-voice'
 import { rolling } from './race-rolling'
 import { clearance } from './race-friction'
 import { clamp, type Race, type Driver } from './races'
@@ -29,7 +30,7 @@ function surface(kind: Motor, p: Driver, wire: boolean, gate: boolean) {
 
 // One cab, one approaching rival and a stereo air recording. The same three
 // running sources cover one pilot, split screen, online play and replays.
-function engine(out: AudioNode, kind: Motor) {
+function engine(out: AudioNode, kind: Motor, car: number, coast: boolean) {
   const ctx = out.context
   const master = bus(out, 0)
   const side = kind === 'side',
@@ -41,12 +42,13 @@ function engine(out: AudioNode, kind: Motor) {
   const stone = ctx.createBiquadFilter()
   stone.frequency.value = 690
   inside.connect(delay).connect(stone).connect(reflection)
-  const mine = vehicle(inside, kind),
+  const mine = vehicle(inside, kind, car),
     other = vehicle(inside, kind)
   const air = ctx.createBufferSource()
   const tape = airTape(ctx)
   air.buffer = tape
   air.loop = true
+  const coastal = coast ? seawallSound(inside, air, tape) : undefined
   const asphalt = kind === 'drive' ? rolling(inside, air, tape) : undefined
   const slip = asphalt ? undefined : fabric(inside)
   const wind = fabric(master, 'lowpass', -3)
@@ -89,6 +91,8 @@ function engine(out: AudioNode, kind: Motor) {
   return {
     out,
     kind,
+    coast,
+    car,
     sound(p: Driver, race: Race, countdown: number) {
       const t = ctx.currentTime
       if (t - last < 0.02) return
@@ -159,6 +163,7 @@ function engine(out: AudioNode, kind: Motor) {
         ? 0
         : track * (flying ? 0.099 : canal ? 0.077 : 0.052) * quiet * (1 - 0.18 * focus + 0.12 * finish)
       wind.move(t, road, 340 + track * 290 + (flying ? 235 : 0), side ? -0.06 : clamp(p.vx * 5, -0.24, 0.24), 0.11)
+      coastal?.(t, race, p, first || grid)
       if (asphalt) asphalt.move(p, race.t, t, grid, first)
       if (slip) {
         const patch = surface(kind, p, wire, gate)
@@ -207,10 +212,19 @@ export class MotorMix {
   private silent = new WeakSet<AudioNode>()
   play(out: AudioNode | undefined, p: Driver, race: Race, countdown: number) {
     const kind = race.mode
-    if (!out || this.stream?.out !== out || this.stream?.kind !== kind) this.stop()
+    const car = kind === 'drive' && p.chassis >= 0 ? p.chassis % 3 : 0
+    const coast = !!race.breakwater
+    if (
+      !out ||
+      this.stream?.out !== out ||
+      this.stream?.kind !== kind ||
+      this.stream?.car !== car ||
+      this.stream?.coast !== coast
+    )
+      this.stop()
     if (!out || this.silent.has(out) || (kind !== 'top' && kind !== 'side' && kind !== 'drive')) return
     try {
-      this.stream ??= engine(out, kind)
+      this.stream ??= engine(out, kind, car, coast)
       this.stream.sound(p, race, countdown)
     } catch {
       this.silent.add(out)
