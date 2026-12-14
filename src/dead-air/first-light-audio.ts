@@ -77,6 +77,14 @@ export class FirstLightAudio {
     if (part === 'window') {
       impulse(this.node, 'handset', t, -0.35, 0.27)
       impulse(this.node, 'switch', t + 0.032, -0.36, 0.1, 0.76)
+    } else if (part === 'pane' || part === 'answerGlass') {
+      // Low thud through the bus window, thinner answering note travelling
+      // through the receiver. The same left-right split returns in 2089.
+      const reply = part === 'answerGlass'
+      const side = reply ? -0.44 : 0.28
+      impulse(this.node, reply ? 'handset' : 'oak', t, side, reply ? 0.68 : 0.56, reply ? 1.16 : 1.32)
+      impulse(this.node, 'ceramic', t + 0.003, side, reply ? 0.18 : 0.16, reply ? 0.89 : 0.61)
+      impulse(this.node, 'handset', t + 0.082, -side, 0.13, 0.72)
     } else if (part === 'ticket' || part === 'hold') {
       this.note(t, 553, 0.58, 0.075, -0.48)
       this.note(t + 0.14, 829, 0.82, 0.057, -0.46)

@@ -94,7 +94,7 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     const report = await page.evaluate(() => {
       const bad = []
       for (const node of document.querySelectorAll(
-        '.fl button,.fl-live p,.fl-caption,#fl-dial,#bar button,#bar .back'
+        '.fl button,.fl-live p,.fl-caption,.fl-beats,.fl-shelters,.fl-name,.fl-live .portrait,#fl-dial,#bar button,#bar .back'
       )) {
         const box = node.getBoundingClientRect()
         if (!box.width || !box.height) continue
@@ -127,6 +127,7 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     await step(2)
     if (!live) await page.waitForTimeout(100)
     await check('ticket')
+    assert.match(await page.locator('.fl-caption').textContent(), /Место у окна|Am Fenster|Window seat/)
     assert.match(
       await page.locator('.fl-live').textContent(),
       { ru: /Порт Аврора/, de: /Hafen Aurora/, en: /Port Aurora/ }[lang]
@@ -138,11 +139,52 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     await press('flReplay')
     await press('flNext')
     await check('sister')
+    assert.match(await page.locator('.fl-name').textContent(), /Вы|Du|You/)
     await press('flNext')
     await check('hold')
     await press('flHold')
     await check('window')
     await press('flNext')
+    await step(5)
+    await check('glass')
+    const rhythm = () => page.locator('.fl-rhythm').getAttribute('data-count')
+    assert.equal(await rhythm(), '0')
+    if (replay) {
+      await page.evaluate(() => {
+        let held = false
+        Object.defineProperty(navigator, 'getGamepads', {
+          value: () => [{ index: 0, buttons: [{ pressed: held }], axes: [0, 0] }],
+        })
+        window.knock = () => {
+          window.step()
+          held = true
+          window.step()
+          held = false
+          window.step()
+        }
+      })
+    }
+    const tap = () =>
+      replay ? page.evaluate(() => window.knock()) : mobile ? press('flKnock') : page.keyboard.press('Space')
+    await tap()
+    assert.equal(await rhythm(), '1')
+    if (!live) {
+      await step(80)
+      assert.equal(await rhythm(), '1', 'no timeout or forced knock')
+      await press('flPause')
+      await step(30)
+      await press('flPause')
+      assert.equal(await rhythm(), '1', 'preserve the player’s knock on pause')
+    }
+    await step(3)
+    await tap()
+    assert.equal(await rhythm(), '2')
+    await step(8)
+    assert.equal(await rhythm(), '3')
+    await check('glass')
+    await page.evaluate(() => {
+      for (let i = 0; i < 120 && document.querySelector('.fl').dataset.beat === 'glass'; i++) window.step()
+    })
     await check('flood')
     await press('flNext')
     await check('lost')
@@ -151,6 +193,7 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     if (live) await press('flNext')
     else await step(91)
     await check('morning')
+    assert.match(await page.locator('.fl-caption').textContent(), [/Вега|Vega/, /Руслан|Ruslan/, /Кира|Kira/][hero])
     await press('flNext')
     await step(1)
     await check('tune')
@@ -177,6 +220,10 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     }
     await press('flNext')
     await check('voice')
+    assert.equal(await rhythm(), '3', '2089 repeats the window code')
+    await press('flNext')
+    await check('tide')
+    assert.deepEqual(await page.locator('.fl-shelters b').allTextContents(), ['11', '14', '17'])
     await press('flNext')
     await check('works')
     await press('flNext')
@@ -184,6 +231,14 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     await press('flAnswer')
     await check('hero')
     assert.match(await page.locator('.fl-live').textContent(), [/Вега|Vega/, /Руслан|Ruslan/, /Кира|Kira/][hero])
+    assert.match(await page.locator('.fl-name').textContent(), /Вы|Du|You/)
+    await press('flNext')
+    await check('why')
+    assert.match(
+      await page.locator('.fl-live').textContent(),
+      [/бак|Tank|tank/, /билет|Fahrkarte|ticket/, /зонт|Schirm|umbrella/][hero]
+    )
+    assert.equal(await page.locator('.fl-live .portrait').count(), 1)
     await press('flNext')
     await check('choose')
     await press(hero === 1 ? 'flWorks' : 'flStudio')

@@ -50,7 +50,10 @@ async function run(lang, width, height, mode, missing = false) {
     if (mobile) await loc.tap()
     else await loc.click()
   }
-  const action = (i) => click('cast' + i)
+  const action = async (i) => {
+    await click('cast' + i)
+    if (i === 8 && (await p.locator('[data-cut=skip]').isVisible())) await click('skip', 'cut')
+  }
   const voice = () => p.locator('#pr-dialog [data-voice]').innerText()
   const capture = async (tag) => {
     if (shots) await p.screenshot({ path: shots + '/' + lang + '-' + width + '-' + tag + '.jpg', quality: 94 })

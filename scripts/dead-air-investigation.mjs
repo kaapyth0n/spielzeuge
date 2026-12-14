@@ -135,6 +135,7 @@ async function run(lang, width, height, flat) {
     await start({ x: 10, z: 48 })
     await encounter()
     await action('inside')
+    if (await page.locator('[data-cut=skip]').isVisible()) await click('[data-cut=skip]')
     assert.equal((await read()).room, 7)
     await shot('studio')
     await page.keyboard.down('w')
@@ -166,6 +167,7 @@ async function run(lang, width, height, flat) {
     await start({ x: -31, z: 39 })
     await encounter()
     await action('inside')
+    if (await page.locator('[data-cut=skip]').isVisible()) await click('[data-cut=skip]')
     assert.equal((await read()).room, 9)
     await shot('cafe')
     const letter = { rx: -5.22, rz: 4.47, ra: 2.4 }

@@ -157,11 +157,7 @@ export function windowReply(g: Tide, key: string): RadioTalk | undefined {
   if (key === 'knocks') {
     r.clues |= heard
     return atWindow(
-      line(
-        'Три коротких. Мы с сестрой так звали друг друга пить чай, когда мама спала после ночной смены.',
-        'Dreimal kurz. So haben meine Schwester und ich uns zum Tee gerufen, wenn Mama nach der Nachtschicht schlief.',
-        'Three short taps. How my sister and I called each other for tea when Mum was asleep after the night shift.'
-      ),
+      script['cue-glass'],
       again,
       ...(!(r.clues & entrusted) ? [vase] : [])
     )

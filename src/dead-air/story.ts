@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import type { Lang, Mode } from './engine'
 export const line = (ru: string, de: string, en: string) => ({ ru, de, en })
 export type Text = Record<Lang, string>
@@ -85,80 +86,127 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     ),
   ],
 }
-export const chapters: { mode: Mode; voice: number; story: Text }[] = [
+// The recording contains tomorrow's departure date, not tomorrow's voice.
+// Begin each chapter on something carried out of the previous one. These
+// are timestamps on the archive tapes, independent of the live port clock.
+export const chapters = [
   {
     mode: 'brawl',
-    voice: 5,
-    story: line(
-      'Три года после потопа. На линии со дна знакомый голос. «Ника, оставь место у окна». Запись моей сестры? Забери кассету у портовых.',
-      'Drei Jahre nach der Flut. Eine vertraute Stimme aus der Tiefe. „Nika, halt mir einen Fensterplatz frei.“ Eine Aufnahme meiner Schwester? Hol das Band von der Hafenbande.',
-      'Three years since the flood. A familiar voice from the deep. “Nika, save me a window seat.” A recording of my sister? Get the tape back from the dock gang.'
+    title: line('Голос на плёнке', 'Stimme auf Band', 'A voice on tape'),
+    story: script['archive-1'],
+    time: '21:06',
+    place: line('Вера у телефона', 'Vera am Telefon', 'Vera at the phone'),
+    clue: line(
+      'Порт Аврора. Три года со дня потопа. На затопленной остановке снова звонит телефон.',
+      'Hafen Aurora. Drei Jahre nach der Flut klingelt das Telefon an der versunkenen Haltestelle.',
+      'Port Aurora. Three years after the flood, the phone at the sunken bus stop rings again.'
     ),
+    action: line('Забрать кассету', 'Kassette holen', 'Get the tape'),
   },
   {
     mode: 'side',
-    voice: 2,
-    story: line(
-      'На плёнке завтрашняя дата. И шум моего мотора. Если это запись из будущего, давай хоть красиво в него въедем. В порту дают пропуск первым трём.',
-      'Morgen steht auf dem Band. Und ich höre meinen Motor. Wenn das die Zukunft ist, fahren wir mit Stil hinein. Nur die ersten drei dürfen in den Hafen.',
-      'The tape is dated tomorrow. That’s my engine on it. If this is the future, let’s make an entrance. First three get port access.'
+    title: line('Завтрашний рейс', 'Die Frühfahrt', 'Tomorrow’s bus'),
+    story: script['archive-2'],
+    time: '21:42',
+    place: line('Ворота депо', 'Depottor', 'Depot gates'),
+    clue: line(
+      'Сквозь наклейку виден штамп депо. Рейс 07, отправление в 06:00.',
+      'Unter dem Etikett kommt der Depotstempel durch. Linie 07, Abfahrt um 06:00 Uhr.',
+      'A depot stamp shows through the cassette label. Route 07, departure at 06:00.'
     ),
+    action: line('Выиграть пропуск', 'Pass gewinnen', 'Win a pass'),
   },
   {
     mode: 'jump',
-    voice: 1,
-    story: line(
-      'Автобус номер семь. Я был за рулём в ночь потопа. На крыше депо остался мой передатчик. Там последняя перекличка.',
-      'Bus sieben. Ich fuhr ihn in der Flutnacht. Mein Sender liegt auf dem Dach des Depots. Darauf ist der letzte Appell.',
-      'Bus number seven. I drove it the night the levee broke. My transmitter is on the depot roof. It holds the last roll call.'
+    title: line('Перекличка', 'Der Appell', 'Roll call'),
+    story: script['archive-3'],
+    time: '22:15',
+    place: line('Автобусное депо', 'Busdepot', 'Bus depot'),
+    clue: line(
+      'По пропуску вы попали в диспетчерскую. Рации внизу молчат.',
+      'Der Pass öffnet den Weg zur Leitstelle. Unten bleibt der Funk stumm.',
+      'The pass gets you to dispatch. The radios down here are silent.'
     ),
+    action: line('Добраться до антенны', 'Zur Antenne klettern', 'Reach the antenna'),
   },
   {
     mode: 'top',
-    voice: 3,
-    story: line(
-      'Сорок два имени. Все отвечают. Под городом жива целая линия метро. Мой катер проскочит к шлюзу, если не отстанем от патруля.',
-      'Zweiundvierzig Namen. Alle melden sich. Unter der Stadt lebt eine ganze U-Bahn-Linie. Bleib mit meinem Boot bei der Patrouille bis zur Schleuse.',
-      'Forty-two names. Forty-two answers. There’s an entire subway line alive down there. Keep my boat with the patrol and we’ll slip through the lock.'
+    title: line('Сорок два ответа', '42 Antworten', 'Forty-two answers'),
+    story: script['archive-4'],
+    time: '23:03',
+    place: line('Крыша депо', 'Depotdach', 'Depot roof'),
+    clue: line(
+      'Штурман Соль отметила на карте три укрытия. Из каждого люди вышли к метро.',
+      'Navigatorin Sol hat drei Bunker markiert. Alle Gruppen sind zur U-Bahn aufgebrochen.',
+      'Sol, the navigator, marked three shelters on her chart. All three groups have headed for the subway.'
     ),
+    action: line('Пройти к шлюзу', 'Zur Schleuse fahren', 'Race to the lock'),
   },
   {
     mode: 'duel',
-    voice: 4,
-    story: line(
-      'Я заварил шлюз снаружи. Думал, спасаю верхний город. Теперь ключ у чемпиона смены. Он признаёт только одно право. Два раунда из трёх.',
-      'Ich hab die Schleuse von außen zugeschweißt. Ich dachte, ich rette die Oberstadt. Der Schichtmeister trägt den Schlüssel. Er kennt nur ein Gesetz. Zwei von drei Runden.',
-      'I welded the lock shut from outside. Thought I was saving the upper city. The shift champion wears the key. He respects one law. Best of three.'
+    title: line('Старый шов', 'Die alte Naht', 'The old weld'),
+    story: script['archive-5'],
+    time: '00:26',
+    place: line('Верхний шлюз', 'Obere Schleuse', 'Upper lock'),
+    clue: line(
+      'Сварщик Гром ждёт у ворот. Ключ висит на шее у чемпиона смены.',
+      'Schweißer Grom steht am Tor. Der Champion trägt den Schlüssel um den Hals.',
+      'Grom, the welder, is at the gate. The shift champion wears the key around his neck.'
     ),
+    action: line('Выиграть ключ', 'Schlüssel erkämpfen', 'Win the key'),
   },
   {
     mode: 'run',
-    voice: 2,
-    story: line(
-      'Ключ подошёл. В тоннеле пахнет кофе. За стеной люди, а сверху уже ползёт Глушитель. Выведи его из строя, пока я кручу вентиль.',
-      'Der Schlüssel passt. Im Tunnel riecht es nach Kaffee. Hinter der Wand sind Menschen. Schalte den Störsender aus, während ich das Ventil drehe.',
-      'Key fits. The tunnel smells of coffee. There are people behind this wall. Take down the Jammer while I turn the valve.'
+    title: line('Запах кофе', 'Kaffeeduft', 'The smell of coffee'),
+    story: script['archive-6'],
+    time: '01:38',
+    place: line('Тоннель под шлюзом', 'Schleusentunnel', 'Lock tunnel'),
+    clue: line(
+      'Ключ повернулся. За дверью гул насосной. Патруль глушит рации.',
+      'Der Schlüssel dreht sich. Hinter der Tür brummt die Pumpstation. Die Patrouille stört den Funk.',
+      'The key turns. The pump room hums beyond the door. A patrol is jamming the radios.'
     ),
+    action: line('Прикрыть Киру', 'Kira Deckung geben', 'Cover Kira'),
   },
   {
     mode: 'drive',
-    voice: 0,
-    story: line(
-      'Насосы жрут ток всей станции. До рассвета успеем привезти один аккумулятор. Пристегнись. И не трогай кассетник, там моя лучшая сторона Б.',
-      'Die Pumpen brauchen den ganzen Strom. Vor Sonnenaufgang schaffen wir noch eine Batterie her. Anschnallen! Finger weg vom Deck, das ist meine beste B-Seite.',
-      'The pumps eat the whole station’s power. We can bring one battery before dawn. Buckle up. And hands off the deck, that’s my best B-side.'
+    title: line('Места у окна', 'Fensterplätze', 'Window seats'),
+    story: script['archive-7'],
+    time: '03:42',
+    place: line('Насосная', 'Pumpstation', 'Pump room'),
+    clue: line(
+      'Два билета на семёрку лежали под чашкой. На обороте Вериным почерком выведено «Нике».',
+      'Zwei Fahrkarten für die Sieben lagen unter der Tasse. Auf der Rückseite steht „Für Nika“ in Veras Schrift.',
+      'Two tickets for the seven were tucked under the cup. On the back, in Vera’s handwriting, “For Nika”.'
     ),
+    action: line('Доставить батарею', 'Batterie liefern', 'Deliver the battery'),
   },
   {
     mode: 'fly',
-    voice: 5,
-    story: line(
-      'Три коротких, как в детстве. Я так хочу, чтобы это была она. Над шлюзом висит последний Глушитель. Сними его, и весь город услышит их голоса.',
-      'Dreimal kurz. Wie früher. Ich hoffe so sehr, dass sie es ist. Der letzte Störsender hängt über der Schleuse. Hol ihn runter, dann hört die ganze Stadt zu.',
-      'Three short taps, just like when we were kids. I hope it’s really her. One last Jammer over the lock. Bring it down so the whole city hears them.'
+    title: line('Третий стук', 'Das dritte Klopfen', 'The third knock'),
+    story: script['archive-8'],
+    time: '05:18',
+    place: line('Виадук', 'Viadukt', 'Viaduct'),
+    clue: line(
+      'Насосы ожили. В небе над шлюзом остался один Глушитель. По трубе идёт детский сигнал сестёр.',
+      'Die Pumpen laufen. Über der Schleuse schwebt noch ein Störsender. Im Rohr klingt das alte Zeichen der Schwestern.',
+      'The pumps start. One Jammer still hovers over the lock. The pipes carry the sisters’ childhood signal.'
     ),
+    action: line('Вернуть связь', 'Funk wiederherstellen', 'Restore the signal'),
   },
-]
+] as const
+
+export const lastCall = {
+  story: script['archive-9'],
+  time: '05:56',
+  place: line('Небо над шлюзом', 'Über der Schleuse', 'Above the lock'),
+  clue: line(
+    'Один удар в ответ. Вера жива. Батареи хватит до рассвета, если оставить только одну линию.',
+    'Ein Klopfen zurück. Vera lebt. Bis zum Morgen reicht der Strom nur für eine Leitung.',
+    'One tap in reply. Vera is alive. The battery can only power one circuit until dawn.'
+  ),
+}
+
 export const contacts = [
   [
     line('Вега', 'Vega', 'Vega'),
@@ -298,20 +346,4 @@ export const places = [
   line('Ночное кафе', 'Nachtcafé', 'Night café'),
   line('Дискотека', 'Disco', 'Dance floor'),
 ]
-export const endings = [
-  line(
-    'Сорок два голоса впервые звучат в прямом эфире. Город спускает лодки. Усилитель сгорает на последнем имени. Утром на причале вас ждут сорок два новых диджея.',
-    '42 Stimmen gehen live. Die Stadt lässt Boote zu Wasser. Beim letzten Namen brennt der Verstärker durch. Am Morgen warten 42 neue DJs am Kai.',
-    'Forty-two voices go live. The city launches boats. The amp burns out on the last name. At dawn, forty-two new DJs wait on the pier.'
-  ),
-  line(
-    'Ты отдаёшь весь ток насосам. Вода уходит из метро, и люди выходят по рельсам. Впервые за три года над городом тишина. Потом кто-то на крыше начинает петь.',
-    'Du leitest den Strom zu den Pumpen. Die Menschen gehen auf den Gleisen ins Freie. Zum ersten Mal seit drei Jahren ist es still. Dann singt jemand auf dem Dach.',
-    'You divert all power to the pumps. The subway drains and people walk out along the tracks. For the first time in three years the city falls silent. Then someone starts singing on a roof.'
-  ),
-  line(
-    'Друзья заводят все моторы разом. Эфир не гаснет, насосы работают. В шесть утра из тоннеля выходит автобус номер семь. На табло — «Домой».',
-    'Alle Freunde starten zugleich die Motoren. Der Sender bleibt an, die Pumpen laufen. Um sechs rollt Bus sieben aus dem Tunnel. Auf der Anzeige steht „Nach Hause“.',
-    'Your friends start every engine at once. The signal holds and the pumps run. At six, bus seven rolls out of the tunnel. The destination sign says “Home”.'
-  ),
-]
+export const endings = [script['archive-live'], script['archive-drain'], script['archive-home']]

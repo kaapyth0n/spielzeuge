@@ -7,7 +7,8 @@ import { contacts } from './story'
 import { radioObjective } from './port-probe-scan'
 import { gaps } from './port-leap'
 import { packs } from './quay-types'
-import { meetStatus, partner, portStatus, firstArrival } from './world'
+import { actNumber, actTitle } from './port-script'
+import { meetStatus, partner, portStatus, firstArrival, harbour } from './world'
 import type { FrequencyStage } from './frequency-stage'
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -32,18 +33,20 @@ function face() {
   const id = tape.hero
   return `<div class="fq-swap">${arrow('heroLeft', false, choose() + ' ←')}
  <span>${portrait(id)}<b>${choose()}　${two(id + 1)} / 03</b>
- <strong>${member(id)}</strong><small>${labels()[id]}</small></span>
+ <strong>${member(id)}</strong><small>${contacts[id][1][lang]} · ${labels()[id]}</small></span>
  ${arrow('heroRight', true, choose() + ' →')}</div>`
 }
 const coverLabel = (live: boolean) =>
   live ? t('Обложка', 'Cover', 'Cover art') : t('Сцена 3D', '3D-Szene', '3D scene')
 const legends = () => [
-  t('Город, кварталы и крыши', 'Stadt, Viertel und Dächer', 'Districts and rooftops'),
+  firstArrival()
+    ? t('История · Место у окна', 'Geschichte · Am Fenster', 'Story · Window seat')
+    : actNumber(harbour()) + ' / ' + actTitle(harbour())[lang],
   t('Пять голосов с улиц', 'Fünf Stimmen der Stadt', 'Five voices from the streets'),
   t('Игра на одном экране', 'An einem Bildschirm', 'Local matches'),
   t('Создать комнату или войти', 'Raum eröffnen oder beitreten', 'Host or join a room'),
   t('Встречи и своя музыка', 'Treffen und eigene Musik', 'Dates and your own music'),
-  t('Восемь глав эфира', 'Acht Kapitel der Sendung', 'Eight chapters on air'),
+  t('Другая версия ночи · 8 глав', 'Dieselbe Nacht anders · 8 Kapitel', 'Another version of the night · 8 chapters'),
 ]
 
 const display = (status: ReturnType<typeof portStatus>) => {
@@ -63,7 +66,11 @@ function menu() {
  <img class="fq-logo" src="/dead-air/art/logo.svg" alt="DEAD AIR 89.9">
  <p class="fq-log">${display(log)}<span>${log.saved} / 42</span></p>
  <nav class="menu fq-list" aria-label="Dead Air">
- ${firstArrival() ? item('prologue', 'radio', port(), prologue(), 0) : item('world', 'radio', port(), '1P', 0)}
+ ${
+   firstArrival()
+     ? item('prologue', 'radio', port(), prologue(), 0)
+     : item('world', 'radio', port(), t('Дальше', 'Weiter', 'Resume'), 0)
+ }
  ${item('signals', 'cassette', station(), '05', 1)}
  ${item('arcade', 'pad', t('Аркада', 'Arcade', 'Arcade'), '1–3P', 2)}
  ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P', 3)}

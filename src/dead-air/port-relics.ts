@@ -6,6 +6,7 @@ import { venueCue, isVenue } from './room-stories'
 import { labels } from './port-indoors'
 
 export type Cue = {
+  aside?: Text
   preview?: number
   person: number
   title: Text

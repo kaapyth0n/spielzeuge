@@ -1,5 +1,6 @@
 import { $, activate, btn, fx, hush, icon, lang, portrait, say, sound, t } from './ui'
 import { contacts } from './story'
+import { counts, names as districts } from './port'
 import { script, type TakeId } from './voice-lines'
 import { prepareDialogue } from './voice-track'
 import { FirstLightAudio, taps } from './first-light-audio'
@@ -13,6 +14,7 @@ const events = [
   'sister',
   'hold',
   'window',
+  'glass',
   'flood',
   'lost',
   'cut',
@@ -20,9 +22,11 @@ const events = [
   'tune',
   'echo',
   'voice',
+  'tide',
   'works',
   'answer',
   'hero',
+  'why',
   'choose',
   'departure',
 ] as const
@@ -39,6 +43,22 @@ const names = () => ({
   vega: contacts[0][0][lang],
 })
 const heroIds = ['vega', 'ruslan', 'kira'] as const
+const motives = ['why-vega', 'why-ruslan', 'why-kira'] as const
+const chapter = () => t('Пролог · Место у окна', 'Prolog · Am Fenster', 'Prologue · Window seat')
+const you = () => t('Вы', 'Du', 'You')
+const knock = (count: number) =>
+  [
+    t('Стукни по стеклу дважды', 'Zweimal ans Fenster klopfen', 'Tap the window twice'),
+    t('Ещё раз', 'Noch einmal', 'One more tap'),
+    t('Слушай…', 'Hör hin…', 'Listen…'),
+    t('Вера ответила', 'Vera hat geantwortet', 'Vera tapped back'),
+  ][count]
+const pattern = (count: number) =>
+  `<span class="fl-rhythm" data-count="${count}" aria-hidden="true"><i></i><i></i><i></i></span>`
+const shelterCount = () => `<div class="fl-shelters">
+<span>${t('Цех', 'Werk', 'Works')} <b>${counts[0]}</b></span>
+<span>${t('Кино', 'Kino', 'Cinema')} <b>${counts[1]}</b></span>
+<span>${t('Док', 'Dock', 'Dock')} <b>${counts[2]}</b></span></div>`
 const receiver = () => t('Перетащи шкалу на 89,9', 'Stell den Regler auf 89,9', 'Slide the dial to 89.9')
 const seat = () => t('Оставить место Вере', 'Platz für Vera freihalten', 'Save Vera a seat')
 const role = (i: number) => contacts[i][1][lang]
@@ -71,6 +91,8 @@ export class FirstLight {
   private suspended = false
   private phase = 0
   private strikes = 0
+  private knocks: { x: number; y: number; time: number }[] = []
+  private answered = false
   private slow = 0
   private plate = -1
   private clock = 0
@@ -84,6 +106,8 @@ export class FirstLight {
     this.hero = hero
     this.fresh = fresh
     this.beat = 'ticket'
+    this.knocks = []
+    this.answered = false
     this.flood = this.future = this.time = this.age = this.path = this.locked = this.clock = this.slow = 0
     this.dial = 891
     this.paused = this.suspended = this.ran = false
@@ -97,6 +121,8 @@ export class FirstLight {
         return
       case 'hero':
         return heroIds[this.hero]
+      case 'why':
+        return motives[this.hero]
       case 'echo':
         return 'window'
       case 'departure':
@@ -106,13 +132,10 @@ export class FirstLight {
     }
   }
   markup() {
-    return `<section class="fl" aria-label="${t(
-      'Пролог. Ночь потопа',
-      'Prolog. Die Flutnacht',
-      'Prologue. The night of the flood'
-    )}">
+    return `<section class="fl" aria-label="${chapter()}">
     <div class="fl-view" aria-hidden="true"><div class="fl-still"></div></div>
     <div class="fl-shade"></div>
+    <div class="fl-pane"></div>
     <div class="fl-caption"></div>
     <div class="fl-box"></div>
     <div class="fl-actions">
@@ -154,9 +177,21 @@ export class FirstLight {
   private warm() {
     const i = events.indexOf(this.beat)
     const warm: TakeId[] =
-      i < 6
-        ? ['ticket', 'sister', 'window', 'flood', 'lost', 'morning']
-        : ['tune', 'window', 'voice', 'works', heroIds[this.hero], 'rescue', 'studio', 'check', 'knock']
+      i < events.indexOf('morning')
+        ? ['ticket', 'sister', 'window', 'glass', 'flood', 'lost', 'morning']
+        : [
+            'tune',
+            'window',
+            'voice',
+            'tide',
+            'works',
+            heroIds[this.hero],
+            motives[this.hero],
+            'rescue',
+            'studio',
+            'check',
+            'knock',
+          ]
     prepareDialogue(sound, lang, ...warm)
   }
   private flat(refresh = true) {
@@ -195,7 +230,7 @@ export class FirstLight {
   }
   private still() {
     const next =
-      this.beat === 'window' || this.beat === 'hold'
+      this.beat === 'window' || this.beat === 'glass' || this.beat === 'hold'
         ? 6
         : this.future > 0.4
         ? 5
@@ -222,54 +257,93 @@ export class FirstLight {
   private get answer() {
     return t('Ответить', 'Antworten', 'Answer')
   }
+  private get count() {
+    return this.answered ? 3 : this.knocks.length
+  }
+  private glassState() {
+    const count = this.count
+    const label = knock(count)
+    const area = $<HTMLButtonElement>('.fl-touch')
+    area.setAttribute('aria-label', label)
+    area.disabled = count >= 2
+    $('.fl-beats').innerHTML = `${pattern(count)}<span>${names().nika} · ${you()}</span> ${label}`
+  }
+  private glass() {
+    const area = $<HTMLButtonElement>('.fl-touch')
+    this.glassState()
+    // Let the whole pane accept a knock. A keyboard or controller strikes
+    // the same glass near the caller's free hand.
+    area.onclick = (event) => {
+      event.stopPropagation()
+      if (this.knocks.length >= 2 || this.paused || this.suspended) return
+      activate()
+      const box = $('.fl').getBoundingClientRect()
+      const x = event.detail ? unit((event.clientX - box.left) / box.width) : 0.29
+      const y = event.detail ? unit((event.clientY - box.top) / box.height) : 0.44
+      this.knocks.push({ x, y, time: this.time })
+      this.mix()
+      this.audio.cue('pane')
+      this.glassState()
+      if (!reduced.matches) {
+        const ripple = document.createElement('i')
+        ripple.style.left = x * 100 + '%'
+        ripple.style.top = y * 100 + '%'
+        $('.fl-pane').append(ripple)
+      }
+    }
+  }
+  private identity(now: boolean) {
+    if (this.beat === 'hero' || this.beat === 'why') return you() + ' · ' + role(this.hero)
+    if (this.beat === 'works') return t('Укрытие • Цех', 'Schutzraum • Werk', 'Shelter • The Works')
+    if (this.beat === 'echo') return t('Источник неизвестен', 'Quelle unbekannt', 'Unknown source')
+    if (now) return t('Ведущая · 89.9 FM', 'Moderatorin · 89.9 FM', 'Host · 89.9 FM')
+    if (this.beat === 'window' || this.beat === 'glass')
+      return t('Сестра Ники · Телефон', 'Nikas Schwester · Telefon', 'Nika’s sister · Payphone')
+    if (this.beat === 'ticket' || this.beat === 'flood')
+      return t('Водитель · Автобус 07', 'Fahrer · Bus 07', 'Driver · Bus 07')
+    return you() + ' · ' + t('Сестра Веры', 'Veras Schwester', 'Vera’s sister')
+  }
   private display() {
     const stage = $('.fl')
     const id = this.id,
       part = id && script[id],
-      now = events.indexOf(this.beat) >= 7
+      now = events.indexOf(this.beat) >= events.indexOf('morning')
     stage.dataset.beat = this.beat
     stage.dataset.era = now ? '2089' : '2086'
     stage.classList.toggle('fl-paused', this.paused)
     const era = now
       ? t('Три года спустя', 'Drei Jahre später', 'Three years later')
       : t('Ночь потопа', 'Die Flutnacht', 'The night of the flood')
-    $('.fl-caption').innerHTML = `<b>${now ? '2089' : '2086'}</b><div><strong>${t(
-      'Порт Аврора',
-      'Hafen Aurora',
-      'Port Aurora'
-    )}</strong><span>${era}</span></div>`
+    $('.fl-caption').innerHTML = `<b>${now ? '2089' : '2086'}</b><div><strong>${
+      now ? districts[0][lang] : t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')
+    }</strong><span>${era}</span></div><em>${
+      now ? you() + ' · ' + this.code + ' · ' + role(this.hero) : chapter()
+    }</em>`
     const pause = this.paused ? t('Продолжить', 'Weiter', 'Resume') : t('Пауза', 'Pause', 'Pause')
     const name = part ? names()[part.speaker] : ''
-    const context =
-      this.beat === 'hero'
-        ? t('Вы', 'Du', 'You')
-        : this.beat === 'works'
-        ? t('Укрытие • Цех', 'Schutzraum • Werk', 'Shelter • The Works')
-        : this.beat === 'echo'
-        ? t('Источник неизвестен', 'Quelle unbekannt', 'Unknown source')
-        : now
-        ? '89.9 FM'
-        : this.beat === 'window'
-        ? t('Телефон', 'Telefon', 'Payphone')
-        : t('Автобус 07', 'Bus 07', 'Bus 07')
+    const context = this.identity(now)
     const source = part ? `<div class="fl-name"><i></i>${name}<small>${context}</small></div>` : ''
     const words = part ? part[lang] : ''
-    const replay = part ? softButton('flReplay', '↺', again()) : ''
+    const replay = part && !this.paused ? softButton('flReplay', '↺', again()) : ''
     const tools = `<div class="fl-keys">${replay}${softButton('flPause', icon(this.paused ? 'play' : 'pause'), pause)}
     ${
-      this.beat !== 'tune' && (part || this.beat === 'cut') && !this.paused
+      this.beat !== 'tune' && this.beat !== 'glass' && (part || this.beat === 'cut') && !this.paused
         ? btn('flNext', advance() + '　›', 'fl-go hot')
         : ''
     }</div>`
     let prompt = ''
+    $('.fl-pane').innerHTML = ''
     if (!this.paused)
       switch (this.beat) {
         case 'hold':
           prompt = btn(
             'flHold',
-            `<b>07</b><span><small>${t('Билет у окна', 'Fensterplatz', 'Window seat')}</small>${seat()}</span><i></i>`,
+            `<b>07</b><span><small>${names().nika} · ${you()}</small>${seat()}</span><i></i>`,
             'hot fl-seat'
           )
+          break
+        case 'glass':
+          $('.fl-pane').innerHTML = btn('flKnock', '', 'fl-touch hot')
           break
         case 'tune':
           prompt = `<div class="fl-receiver"><div class="fl-frequency"><label for="fl-dial">${receiver()}</label><output for="fl-dial"></output></div>
@@ -291,7 +365,9 @@ export class FirstLight {
         case 'choose':
           prompt = `<div class="fl-choice"><strong>${choose()}</strong>${
             this.fresh
-              ? ''
+              ? '<small>' +
+                t('Ты успеешь помочь обеим.', 'Du kannst beiden helfen.', 'There’s time to help both.') +
+                '</small>'
               : '<small>' +
                 t(
                   'Повтор сохранит прежний маршрут.',
@@ -306,7 +382,7 @@ export class FirstLight {
           '<span>' +
           t('К Нике', 'Zu Nika', 'Find Nika') +
           '<small>' +
-          t('Студия • Найти звонок', 'Studio • Anruf orten', 'Studio • Trace the call') +
+          t('Студия • Найти след Веры', 'Studio • Veras Spur suchen', 'Studio • Trace Vera’s call') +
           '</small></span>',
         'fl-choice-a'
       )}
@@ -316,14 +392,37 @@ export class FirstLight {
           '<span>' +
           t('К Ладе', 'Zu Lada', 'Find Lada') +
           '<small>' +
-          t('Цех • Вывести 11 человек', 'Werk • Elf retten', 'Works • Rescue eleven') +
+          t('Цех • Вывести 11 человек', 'Werk • Elf zum Bus bringen', 'Works • Get 11 to the bus') +
           '</small></span>',
         'hot fl-choice-b'
       )}</div></div>`
           break
       }
-    $('.fl-box').innerHTML = `<div class="fl-live" role="status">${source}${words ? '<p>' + words + '</p>' : ''}</div>
+    const stamp =
+      this.beat === 'glass' && !this.paused
+        ? '<div class="fl-beats"></div>'
+        : this.beat === 'voice'
+        ? `<div class="fl-beats">${pattern(3)} ${t(
+            'Два и один. Как тогда, у окна.',
+            'Zwei, dann einer. Wie am Fenster.',
+            'Two, then one. Like at the window.'
+          )}</div>`
+        : this.beat === 'tide'
+        ? shelterCount()
+        : ''
+    const face =
+      this.beat === 'hero' || this.beat === 'why'
+        ? portrait(this.hero)
+        : part?.speaker === 'nika'
+        ? portrait(5)
+        : part?.speaker === 'ruslan'
+        ? portrait(1)
+        : ''
+    $('.fl-box').innerHTML = `<div class="fl-live" role="status">${face}${source}${
+      words ? '<p>' + words + '</p>' : ''
+    }${stamp}</div>
     ${prompt}${tools}`
+    if (this.beat === 'glass' && !this.paused) this.glass()
     if (this.beat === 'tune' && !this.paused) {
       const range = $<HTMLInputElement>('#fl-dial')
       range.oninput = () => {
@@ -362,7 +461,8 @@ export class FirstLight {
       const words = script[id][lang]
       this.length = Math.max(2.4, words.length * 0.069 + 1.1)
       say(words, 0, {
-        channel: this.beat === 'echo' ? 'water' : id === 'window' || id === 'works' ? 'phone' : 'clear',
+        channel:
+          this.beat === 'echo' ? 'water' : id === 'window' || id === 'glass' || id === 'works' ? 'phone' : 'clear',
         onStart: (d) => {
           if (phase !== this.phase) return
           this.spoken = this.age
@@ -378,14 +478,7 @@ export class FirstLight {
   private enter(beat: Beat) {
     this.beat = beat
     this.display()
-    if (beat === 'morning') {
-      this.warm()
-      // The reply is the first time we show the pilot in the film.
-      // Let the portrait sheet load while the receiver is being tuned.
-      const sheet = new Image()
-      sheet.fetchPriority = 'low'
-      sheet.src = '/dead-air/art/crew.webp'
-    }
+    if (beat === 'morning') this.warm()
     this.read()
   }
   private next() {
@@ -411,12 +504,16 @@ export class FirstLight {
     } else if (!this.paused) {
       if (act === 'flReplay' && this.id) {
         this.audio.stop()
+        if (this.beat === 'glass') {
+          this.knocks = []
+          this.answered = false
+        }
         this.display()
         this.read()
       } else if (act === 'flNext' && this.beat === 'cut') {
         this.flood = this.future = 1
         this.next()
-      } else if (act === 'flNext' && this.id && this.beat !== 'tune') this.next()
+      } else if (act === 'flNext' && this.id && this.beat !== 'tune' && this.beat !== 'glass') this.next()
       else if (act === 'flHold' && this.beat === 'hold') this.next()
       else if (act === 'flFind' && this.beat === 'tune') {
         this.ran = true
@@ -442,6 +539,7 @@ export class FirstLight {
       this.tune(Math.max(887, Math.min(911, this.dial + (e.code === 'ArrowRight' ? 1 : -1))))
       return
     }
+    if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault()
     if (e.repeat || e.target instanceof HTMLButtonElement) return
     const pick =
       this.beat === 'choose' && (e.code === 'Digit1' || e.code === 'Digit2')
@@ -469,6 +567,7 @@ export class FirstLight {
       return
     }
     const id = this.id
+    const last = this.beat === 'glass' ? this.knocks.at(-1) : undefined
     const shot: FirstLightFrame = {
       time: this.time,
       flood: this.flood,
@@ -480,6 +579,8 @@ export class FirstLight {
       spoken: Math.max(0, this.age - this.spoken),
       text: id ? script[id][lang] : '',
       duration: this.length,
+      touch: last && { x: last.x, y: last.y, age: this.time - last.time },
+      reply: last && this.knocks.length === 2 ? this.time - last.time - (taps[2] - taps[1]) : undefined,
     }
     try {
       this.view.draw(shot)
@@ -513,15 +614,25 @@ export class FirstLight {
       if (this.dial === 899) this.locked += step
     }
     const end = this.spoken + this.length + 0.38
+    // Let the player set the pace of the first two knocks. Vera always
+    // waits the same fraction of a second as the reply three years later.
+    const waiting =
+      this.beat === 'glass' && this.knocks.length === 2 ? this.time - this.knocks[1].time - (taps[2] - taps[1]) : -1
+    if (waiting >= 0 && !this.answered) {
+      this.answered = true
+      this.audio.cue('answerGlass')
+      this.glassState()
+    }
     if (this.beat === 'echo') {
       const at = end - 0.19
       if (prev < at && this.age >= at) this.audio.cue('knocks')
       if (this.strikes < taps.length && this.age >= at + taps[this.strikes]) {
         this.strikes++
-        $('.fl-live p').textContent =
-          t('[Стук по трубе]', '[Klopfen am Rohr]', '[Knocking on a pipe]') +
-          '　' +
-          ['∙', '∙ ∙', '∙ ∙　●'][this.strikes - 1]
+        $('.fl-live p').innerHTML = `<span class="fl-beats">${pattern(this.strikes)}${t(
+          '[Стук по трубе]',
+          '[Klopfen am Rohr]',
+          '[Knocking on a pipe]'
+        )}</span>`
       }
     }
     this.mix()
@@ -540,6 +651,8 @@ export class FirstLight {
       }
     } else if (this.beat === 'cut') {
       if (this.future > 0.54) this.next()
+    } else if (this.beat === 'glass') {
+      if (waiting >= 1.36 && this.age >= end) this.next()
     } else if (this.id && this.age >= end + (this.beat === 'echo' ? 1.39 : 0)) this.next()
   }
 }

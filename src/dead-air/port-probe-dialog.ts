@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import { studioQuestion, windowReply } from './window-seat'
 import { furniture } from './port-indoors'
 import { contacts, line, type Text } from './story'
@@ -6,7 +7,7 @@ import { fieldObjects, nextLine, switchLine, stage, type RadioSave } from './por
 import { clue, radioNear, radioObjective, traced } from './port-probe-scan'
 
 type Choice = { key: string; label: Text }
-export type RadioTalk = { title: Text; person: number; line: Text; choices: Choice[] }
+export type RadioTalk = { aside?: Text; title: Text; person: number; line: Text; choices: Choice[] }
 const choice = (key: string, ru: string, de: string, en: string): Choice => ({ key, label: line(ru, de, en) })
 const titles: Record<string, Text> = {
   mixer: line('Монтажный пульт', 'Mischpult', 'Mixing desk'),
@@ -190,21 +191,11 @@ function phone(g: Tide): RadioTalk {
             'The battery slot is empty. Two cups are etched into its lid. One has a broken handle.'
           )
     )
-  if (r.clues & clue.contact)
-    return page(
+  if (r.clues & clue.contact) {
+    const cue = page(
       g,
       id,
-      !(r.clues & clue.tape) || r.relay
-        ? line(
-            '«Ника, оставь место у окна». Смех. Щелчок. И снова тот же вдох до хрипа. Внутри трубки крутится крошечная катушка. На ней дата наводнения.',
-            '„Nika, halt mir einen Fensterplatz frei.“ Lachen. Klick. Wieder derselbe raue Atemzug. Im Hörer dreht sich eine winzige Spule. Darauf das Datum der Flut.',
-            '“Nika, save me a window seat.” A laugh. A click. The same ragged breath again. A tiny reel spins in the handset. It bears the date of the flood.'
-          )
-        : line(
-            '«Ника, оставь место у окна». Вера смеётся. Точно тот же вдох, что на плёнке. Телефон склеил ответ из старых звонков. Под трубкой застрял чек из «Соли».',
-            '„Nika, halt mir einen Fensterplatz frei.“ Vera lacht. Genau der Atemzug vom Band. Die Antwort besteht aus alten Anrufen. Unter dem Hörer steckt ein Bon aus dem Salz.',
-            '“Nika, save me a window seat.” Vera laughs. The exact breath from the tape. The phone spliced old calls into an answer. A Salt receipt is wedged under the cradle.'
-          ),
+      script['cue-phone'],
       choice(
         'bus',
         'Подключить автобус · защита группы',
@@ -213,6 +204,14 @@ function phone(g: Tide): RadioTalk {
       ),
       choice('cell', 'Забрать батарею · +1 в сеть', 'Zelle entnehmen · +1 fürs Netz', 'Take the cell · +1 for the grid')
     )
+    cue.title = contacts[2][0]
+    cue.aside = line(
+      'Дата на катушке — ночь потопа. Под трубкой застрял чек из «Соли».',
+      'Die Spule trägt das Datum der Flutnacht. Unter dem Hörer steckt ein Bon aus dem Salz.',
+      'The reel dates back to the flood. There’s a Salt Diner receipt under the handset.'
+    )
+    return cue
+  }
   return page(
     g,
     id,
@@ -345,14 +344,10 @@ function buoy(g: Tide): RadioTalk {
       choice('reply', 'Спросить, где она', 'Frag, wo sie ist', 'Ask where she is')
     )
   }
-  return page(
+  const reply = page(
     g,
     id,
-    line(
-      '«Я жива. На ремонтной барже. Три года патруль держит нас в заливе, а автомат глотал мои звонки». За стеклом Ника смеётся и плачет. Усилитель потянет одну линию.',
-      '„Ich lebe. Auf dem Reparaturschiff. Die Patrouille hält uns seit drei Jahren in der Bucht fest. Der Automat hat meine Anrufe geschluckt.“ Nika lacht und weint. Der Verstärker schafft eine Leitung.',
-      '“I’m alive. On the repair barge. Patrols have kept us in the bay for three years. The system swallowed my calls.” Nika laughs and cries. The amp can carry one line.'
-    ),
+    script['cue-line'],
     choice('cover', 'Вера прикроет эвакуацию', 'Vera deckt die Evakuierung', 'Vera covers the evacuation'),
     choice(
       'private',
@@ -361,6 +356,13 @@ function buoy(g: Tide): RadioTalk {
       'Private line · faster pulse'
     )
   )
+  reply.title = line('Вера', 'Vera', 'Vera')
+  reply.aside = line(
+    'Патруль удерживает ремонтную баржу в заливе. Усилитель потянет одну линию.',
+    'Die Patrouille hält den Reparaturkahn in der Bucht fest. Der Verstärker reicht für eine Leitung.',
+    'Patrols are holding the repair barge in the bay. The amp can carry one line.'
+  )
+  return reply
 }
 
 function horn(g: Tide): RadioTalk {
@@ -539,6 +541,16 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
   if (id === 'tape') {
     r.clues |= clue.tape
     r.on = true
+    if (key === 'play' && !r.bus) {
+      const tape = page(g, id, script['cue-tape'], close)
+      tape.title = contacts[5][0]
+      tape.aside = line(
+        'На обороте — «89,2 · телефон у западного склада».',
+        'Auf der Rückseite steht „89,2 · Telefon am Westlager“.',
+        'On the back, “89.2 · West warehouse phone”.'
+      )
+      return tape
+    }
     return key === 'flip'
       ? answer(
           'На обороте гравировка. «89,2. Телефон у склада. Три коротких удара. Не забудь ложку».',

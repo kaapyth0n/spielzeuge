@@ -106,8 +106,23 @@ export function caller(scene: T.Scene, quay: ReturnType<typeof pier>) {
         head.rotation.z += 0.116 * (1 - start)
         head.rotation.y += start * 0.43 - turnAway * 0.71
         const u = speaking ? smooth(photo, 0, 0.49) * (1 - smooth(photo, 1.28, 1.94)) : 0
-        const lift = (0.098 + u * 0.88) * (1 - start)
-        wave.actuate('stop', lift, 0, 10 + Math.sin(photo * 6) * 4, 6, -6, dt, false)
+        // On the second knock she raises her free hand, raps the booth
+        // once and nods. The timing follows the player, not the voice clip.
+        const reply = reduced ? -1 : frame.reply ?? -1
+        const hand = smooth(reply, -0.68, -0.23) * (1 - smooth(reply, 0.24, 0.8))
+        const contact = smooth(reply, -0.16, -0.04) * (1 - smooth(reply, 0.02, 0.18))
+        const lift = (0.098 + Math.max(u, hand) * 0.88) * (1 - start)
+        head.rotation.x += 0.12 * smooth(reply, 0.14, 0.35) * (1 - smooth(reply, 0.35, 0.64))
+        wave.actuate(
+          'stop',
+          lift,
+          0,
+          10 + Math.sin(photo * 6) * 4 * (1 - hand),
+          6 + hand * 5,
+          -6 + 14 * contact,
+          dt,
+          false
+        )
         // The wrist follows the voice actor's actual ear during head turns.
         head.localToWorld(grip.set(19, 1, 7))
         chest.worldToLocal(grip)

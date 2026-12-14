@@ -78,6 +78,12 @@ CROSSINGS = (
     (42, "lift-wing"),
     (342, "after-brawl after-side after-jump after-top after-fly"),
     (42, "after-duel after-run after-drive"),
+    (42, "archive-2 archive-4 archive-6 archive-7"),
+    (342, "archive-1 archive-3 archive-5 archive-8"),
+    (155, "archive-9 archive-live archive-drain archive-home"),
+    (342, "cue-glass cue-lada cue-tape cue-count"),
+    (155, "cue-last seat-two"),
+    (42, "tune-1 tune-2 tune-3"),
 )
 CLOSE_MIC = {
     "ru": {
@@ -175,13 +181,105 @@ def sessions(rows, cast, lang, name):
             {key: mix_settings(rows[key], lang) for key in takes},
         )
 
+    # Vera's window voice and Kira's first call carry through to the
+    # reunion. A session includes the neighbouring voices for its seed.
+    window = ["glass", "why-kira", "why-vega", "tide" if lang == "ru" else "why-ruslan"]
+    bridge = ["cue-line", "cue-phone", "seat-far", "seat-near"]
+    designs = {"vera": "window", "nika": "tune"}
+    window_count = {"ru": 3, "de": 2, "en": 1}[lang]
+    for ids, selected in ((window, window[:window_count]), (bridge, bridge)):
+        roles = [rows[key]["speaker"] for key in ids]
+        prompts = [
+            f"A native speaker of {name}. {DESIGN[designs.get(role, role)]} {rows[key]['direction']}"
+            for key, role in zip(ids, roles)
+        ]
+        export = {key: {"pause": 305} for key in selected}
+        if lang == "de" and "cue-phone" in export:
+            export["cue-phone"].update(floor=0.052, effects=["asetrate=25200", "aresample=24000", "atempo=1.09"])
+        yield (
+            ids,
+            {
+                "texts": [rows[key][lang] for key in ids],
+                "voices": None,
+                "prompts": prompts,
+                "seed": 42,
+                "temperature": 0.71,
+                "top_k": 32,
+                "max_tokens": 170,
+            },
+            export,
+        )
+
+    if lang == "en":
+        # Match the lower, unhurried register of Kira's first radio call.
+        ids = ["glass", "why-kira", "why-vega", "tide"]
+        yield (
+            ids,
+            {
+                "texts": [rows[key][lang] for key in ids],
+                "voices": None,
+                "prompts": [
+                    f"A native speaker of {name}. {DESIGN[role]} Conversational pace, studio quality audio."
+                    for role in ["window", "kira", "vega", "tune"]
+                ],
+                "seed": 71,
+                "temperature": 0.64,
+                "top_k": 34,
+                "max_tokens": 200,
+            },
+            {"why-kira": {"pause": 265}},
+        )
+
+    # Brisk radio pickups to keep the driver in time and to give Lada's
+    # longer German call enough room for the last word.
+    pickups = set()
+    for seed, group, keep in (
+        (
+            448,
+            "archive-3 why-ruslan archive-1 archive-5",
+            {"de": "archive-3 why-ruslan archive-1 archive-5", "en": "archive-3"},
+        ),
+        (42, "archive-2 archive-7 cue-lada", {"de": "cue-lada"}),
+    ):
+        if lang not in keep:
+            continue
+        ids = group.split()
+        pickups.update(keep[lang].split())
+        actors = [cast[rows[key]["speaker"]] for key in ids]
+        yield (
+            ids,
+            {
+                "texts": [rows[key][lang] for key in ids],
+                "voices": [actor["voice"] for actor in actors],
+                "prompts": [
+                    f"Native {name} speaker. {actor['description']} Speak briskly, naturally, without long pauses."
+                    for actor in actors
+                ],
+                "seed": seed,
+                "temperature": 0.64,
+                "top_k": 34,
+                "max_tokens": 200,
+            },
+            {key: mix_settings(rows[key], lang) | {"pause": 265} for key in keep[lang].split()},
+        )
+
     close = {key: seed for seed, group in CLOSE_MIC[lang].items() for key in group.split()}
     for seed, group in CROSSINGS:
         ids = group.split()
-        export = {key: {"pause": 265} for key in ids if key not in close}
+        export = {key: {"pause": 265} for key in ids if key not in close and key not in pickups}
+        if "archive-3" in export:
+            export["archive-3"].update(floor=0.04, effects=["atempo=1.12"])
+        if "cue-lada" in export:
+            export["cue-lada"] = mix_settings(rows["cue-lada"], lang)
         if not export:
             continue
         parts = [rows[key] for key in ids]
+        texts = [row[lang] for row in parts]
+        if lang == "ru" and "archive-2" in ids:
+            # Give the Russian model a vowel stress hint. Captions keep normal case.
+            seed = 71
+            texts[ids.index("archive-2")] = texts[ids.index("archive-2")].replace("депо", "депО")
+            texts[ids.index("archive-7")] = texts[ids.index("archive-7")].replace("места у", "местА у")
         roles = [row["speaker"] for row in parts]
         design = lang == "ru" and all(role in DESIGN for role in roles)
         prompts = [
@@ -190,30 +288,30 @@ def sessions(rows, cast, lang, name):
         ]
         yield (
             ids,
-            dict(
-                texts=[row[lang] for row in parts],
-                voices=None if design else [cast[role]["voice"] for role in roles],
-                prompts=prompts,
-                seed=seed,
-                temperature=0.65,
-                top_k=34,
-                max_tokens=125,
-            ),
+            {
+                "texts": texts,
+                "voices": None if design else [cast[role]["voice"] for role in roles],
+                "prompts": prompts,
+                "seed": seed,
+                "temperature": 0.65,
+                "top_k": 34,
+                "max_tokens": 218 if group.startswith(("archive-", "tune-")) else 125,
+            },
             export,
         )
     for key, seed in close.items():
         row = rows[key]
         yield (
             [key],
-            dict(
-                texts=[row[lang]],
-                voices=[cast[row["speaker"]]["voice"]],
-                prompts=[f"Speak naturally in native {name}, conversationally, with a warm low tone. Normal speed."],
-                seed=seed,
-                temperature=0.64,
-                top_k=34,
-                max_tokens=125,
-            ),
+            {
+                "texts": [row[lang]],
+                "voices": [cast[row["speaker"]]["voice"]],
+                "prompts": [f"Speak naturally in native {name}, conversationally, with a warm low tone. Normal speed."],
+                "seed": seed,
+                "temperature": 0.64,
+                "top_k": 34,
+                "max_tokens": 125,
+            },
             {key: {"pause": 265}},
         )
 

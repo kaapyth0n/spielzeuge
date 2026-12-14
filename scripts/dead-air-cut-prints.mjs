@@ -60,9 +60,11 @@ try {
         }
         list.push([mode, phase, phase === 'in' ? beat[mode] : phase === 'loss' ? 0.48 : 0.62])
       }
+    list.push(['seat', 'win', 0.32], ['seat', 'in', 0.32])
     return list
   })
   for (const [shot, phase, p] of cues) {
+    if (process.env.SHOT && process.env.SHOT !== shot) continue
     const data = await page.evaluate(
       async ({ shot, phase, p }) => {
         const view = await window.shoot({ shot, phase, actor: 0 }, () => true)
@@ -79,7 +81,7 @@ try {
     await writeFile(`${root}/${shot}-${phase}.webp`, Buffer.from(data.split(',')[1], 'base64'))
   }
   assert.deepEqual(errors, [])
-  console.log(cues.length, 'frames recorded')
+  console.log(cues.filter(([shot]) => !process.env.SHOT || process.env.SHOT === shot).length, 'frames recorded')
 } finally {
   await browser?.close()
   await server.close()

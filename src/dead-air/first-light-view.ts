@@ -14,6 +14,8 @@ export type FirstLightFrame = {
   spoken?: number
   text?: string
   duration?: number
+  touch?: { x: number; y: number; age: number }
+  reply?: number
 }
 
 const { smoothstep: smooth, lerp: mix, clamp } = T.MathUtils
@@ -109,6 +111,9 @@ export function firstLightView(canvas: HTMLCanvasElement) {
     u.storm.value = flood
     quay.uniforms.storm.value = collision
     u.still.value = +reduced
+    const tap = frame.touch
+    if (tap && !reduced) u.touch.value.set(tap.x, 1 - tap.y, tap.age)
+    else u.touch.value.z = -1
     u.level.value = quay.uniforms.water.value = water
     // The studio answers Nika and the factory's line comes alive for Lada.
     const calling = frame.speaker === 'lada' ? 1 : frame.speaker === 'nika' ? -0.82 : 0

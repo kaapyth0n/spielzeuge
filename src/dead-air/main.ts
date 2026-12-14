@@ -100,7 +100,8 @@ import { relayHint } from './relay-race'
 import './surge.css'
 import { tape, rank, power, crewCount, save } from './profile'
 import { greeting, bondLabel } from './sleeve-bonds'
-import { chapters, tracks, modes, contacts, places, endings, line, type Text } from './story'
+import { chapters, tracks, modes, contacts, places, endings, lastCall, line, type Text } from './story'
+import { castLabel, choice, dialHint, evidence, playback, tapeLabel } from './archive'
 import {
   $,
   sound,
@@ -348,18 +349,45 @@ function group() {
 }
 function story() {
   const ch = runAt()
-  const actor = ch?.voice ?? 5
-  const mission = ch ? track()[0][lang] : t('Последний эфир', 'Letzte Sendung', 'Final broadcast')
-  const call =
-    ch?.story[lang] ??
-    t(
-      'Выбирай. Тока хватит на один передатчик или на насосы.',
-      'Der Strom reicht für den Sender oder die Pumpen. Entscheide dich.',
-      'We have power for the transmitter or the pumps. Your call.'
-    )
+  const mission = ch ? ch.title[lang] : t('Последний эфир', 'Letzte Sendung', 'Final broadcast')
   const need = ch && [0, 3, 7].includes(tape.chapter) && tape.unlocked <= tape.chapter
-  return `<section class="hub">
-    <div class="station">${kicker(t('Архив • Реконструкция', 'Archiv • Rekonstruktion', 'Archive • Reconstruction'))}
+  return `<section class="hub arc">
+    ${evidence(tape.chapter)}
+    <article class="panel transmission">
+    ${tapeLabel(!tape.chapter ? ch.time : '')}
+    <div class="progress">${chapters
+      .map((_, i) => `<i class="${i < tape.chapter ? 'done' : i === tape.chapter ? 'here' : ''}"></i>`)
+      .join('')}</div>
+    ${kicker(ch ? two(tape.chapter + 1) + ' / 08　' + track()[1][lang] : t('Финал', 'Finale', 'Finale'))}${title(
+    mission
+  )}
+    ${playback((ch ?? lastCall).story, tape.hero)}
+    ${
+      tape.attempts
+        ? hint(
+            t(
+              'Опыт с прошлой попытки сохранён.',
+              'Deine Erfahrung bleibt erhalten.',
+              'You kept your experience from the last attempt.'
+            )
+          )
+        : ''
+    }
+    ${
+      ch
+        ? need
+          ? pla('dial', t('Поймать сигнал', 'Signal suchen', 'Find the signal'))
+          : pla('launch', ch.action[lang])
+        : pla(
+            'end',
+            tape.ending < 0
+              ? t('Распределить ток', 'Strom verteilen', 'Route the power')
+              : t('Посмотреть финал', 'Ende ansehen', 'View ending')
+          )
+    }
+    ${ch && !need ? `<div class="arc-guide">${help()}${controls(1)}</div>` : ''}
+    </article>
+    <aside class="station">${castLabel(tape.hero)}
     ${group()}<div class="tabs">
     ${btn('people', icon('heart') + t('Свидания', 'Dates', 'Dates'))}
     ${btn('mods', icon('disc') + t('Прокачка', 'Upgrades', 'Upgrades'))}
@@ -368,84 +396,22 @@ function story() {
       'quest',
       icon('radio') + t('Квест · Рыжий', 'Suche · Kater', 'Quest · Ginger') + '　' + tape.clue + '/5',
       'side-quest'
-    )}</div>
-    <article class="panel transmission">
-    <div class="progress">${chapters
-      .map((_, i) => `<i class="${i < tape.chapter ? 'done' : i === tape.chapter ? 'here' : ''}"></i>`)
-      .join('')}</div>
-    ${kicker(ch ? two(tape.chapter + 1) + ' / 08　' + track()[1][lang] : t('Финал', 'Finale', 'Finale'))}${title(
-    mission
-  )}
-    <div class="speech">${portrait(actor)}<div><strong>${who(actor)}</strong><p data-voice>${
-    !tape.chapter
-      ? '<span class="nt-channel">' +
-        t(
-          'Версия событий по записям 89,9.',
-          'Rekonstruiert aus den Mitschnitten von 89,9.',
-          'Reassembled from the 89.9 tapes.'
-        ) +
-        '</span> '
-      : ''
-  }${call}</p></div></div>
-    ${
-      tape.attempts
-        ? hint(
-            t(
-              'Слышу тебя снова. Опыт с прошлой попытки сохранился.',
-              'Du bist wieder da. Deine Erfahrung bleibt.',
-              'You’re back. You kept the experience from last time.'
-            )
-          )
-        : ''
-    }
-    ${ch && !need ? help() + controls(1) : ''}
-    ${
-      ch
-        ? need
-          ? pla('dial', t('Поймать сигнал', 'Signal suchen', 'Find the signal'))
-          : pla('launch', t('На задание', 'Mission starten', 'Start mission'))
-        : pla(
-            'end',
-            tape.ending < 0
-              ? t('Сделать выбор', 'Entscheiden', 'Choose')
-              : t('Посмотреть финал', 'Ende ansehen', 'View ending')
-          )
-    }
-    </article>
+    )}</aside>
   </section>`
 }
 function tuning() {
   const freq = tape.chapter === 0 ? '899' : tape.chapter === 3 ? '742' : '107'
   solved = dial.join('') === freq
-  const clue =
-    tape.chapter === 0
-      ? t(
-          'У Веги на кассете три цифры. Две петли, а за ними две девятки.',
-          'Vegas Band trägt drei Ziffern. Zwei Schlaufen, dann zweimal die Neun.',
-          'Three digits on Vega’s tape. A double loop followed by two nines.'
-        )
-      : tape.chapter === 3
-      ? t(
-          'Номер автобуса и число голосов на перекличке. В журнале — рейс 7 и 42 пассажира.',
-          'Busnummer und Anzahl der Stimmen. Im Logbuch stehen Linie 7 und 42 Fahrgäste.',
-          'Bus number and voices on the roll call. The log reads route 7, 42 riders.'
-        )
-      : t(
-          'Кто-то выцарапал «Сто семь» на ручке шлюза.',
-          'Jemand hat „Hundertsieben“ ins Rad geritzt.',
-          'Someone scratched “one hundred seven” on the valve.'
-        )
-  const text = solved
-    ? t(
-        'Сигнал чистый. Координаты получены.',
-        'Klarer Empfang. Koordinaten erhalten.',
-        'Signal clear. Coordinates received.'
-      )
-    : clue
-  return `<section class="panel middle">${kicker('FM / 0' + (tape.chapter + 1))}${title(
+  const hint = dialHint(tape.chapter)
+  const status = t(
+    'Сигнал чистый. Координаты получены.',
+    'Klarer Empfang. Koordinaten erhalten.',
+    'Signal clear. Coordinates received.'
+  )
+  return `<section class="panel middle arc-radio">${kicker('FM / 0' + (tape.chapter + 1))}${title(
     t('Радиоперехват', 'Funkempfang', 'Radio intercept')
   )}
-    <p data-voice>${text}</p>
+    ${solved ? `<p data-voice>${status}</p>` : playback(hint, tape.hero)}
     <div class="dial">${dial
       .map(
         (x, i) => `<div class="${x === +freq[i] ? 'tuned' : ''}">${btn(
@@ -590,10 +556,10 @@ function finale() {
   const allies = crewCount()
   const replay = allies < 2 && tape.homeTape
   const absent = tape.sleeve.scenes.findIndex((q) => q.trust === 1)
-  return `<section class="panel ending">
-    ${kicker(t('Архив', 'Archiv', 'Archive') + ' • 06.00 / 89.9 FM')}${title(
+  return `<section class="panel ending arc-ending">
+    ${tapeLabel()}${kicker((i < 0 ? lastCall.time : '06:00') + ' / 89.9 FM')}${title(
     i < 0
-      ? t('Решай', 'Deine Wahl', 'Your call')
+      ? t('Куда направить ток?', 'Wohin mit dem Strom?', 'Where should the power go?')
       : [
           t('Перекличка', 'Appell', 'Roll call'),
           t('А капелла', 'A cappella', 'A cappella'),
@@ -602,13 +568,40 @@ function finale() {
   )}
     ${
       i < 0
-        ? `<div class="choices">${btn('ending0', t('Дать людям слово', 'Alle zu Wort kommen lassen', 'Let them speak'))}
-      ${btn('ending1', t('Запустить насосы', 'Pumpen einschalten', 'Start the pumps'))}
+        ? `<div class="choices">${btn(
+            'ending0',
+            choice(
+              t('Включить передатчик', 'Sender einschalten', 'Power the radio'),
+              t(
+                'Провести лодки по голосам людей',
+                'Die Stimmen lotsen die Boote',
+                'Guide the boats by the sound of people’s voices'
+              )
+            )
+          )}
+      ${btn(
+        'ending1',
+        choice(
+          t('Запустить насосы', 'Pumpen einschalten', 'Start the pumps'),
+          t(
+            'Осушить пути и выйти пешком',
+            'Gleise trockenlegen und zu Fuß raus',
+            'Drain the tracks and get out on foot'
+          )
+        )
+      )}
       ${btn(
         'ending2',
         replay
           ? t('Домой • Повтор', 'Nach Hause • Wiederholung', 'Home • Replay')
-          : t('Позвать друзей', 'Freunde rufen', 'Call the crew') + ' · ◆ ' + Math.min(2, allies) + '/2',
+          : choice(
+              t('Позвать друзей', 'Freunde rufen', 'Call the crew') + ' · ◆ ' + Math.min(2, allies) + '/2',
+              t(
+                'От их моторов хватит тока на обе линии',
+                'Ihre Motoren liefern Strom für beides',
+                'Their engines can power both circuits'
+              )
+            ),
         '',
         allies < 2 && !replay ? 'disabled' : ''
       )}${
@@ -625,10 +618,7 @@ function finale() {
                 )
               : ''
           }</div>`
-        : `<p data-voice>${endings[i][lang]}</p><div class="tabs">${btn(
-            'choose',
-            t('Другой финал', 'Anderes Ende', 'Other ending')
-          )}
+        : `${playback(endings[i])}<div class="tabs">${btn('choose', t('Другой финал', 'Anderes Ende', 'Other ending'))}
       ${btn('again', t('Новый сезон +', 'Neue Saison +', 'New season +'), 'hot')}</div>`
     }
   </section>`
@@ -1726,6 +1716,7 @@ function action(el: HTMLElement) {
       return launch(midnight.seed)
     }
   }
+  if ((screen === 'story' || screen === 'end' || screen === 'dial') && act === 'replayArchive') return say($('[data-voice]').innerText)
   if (screen === 'prologue' && opening.action(act)) return
   if (screen === 'home' && act === 'prologue') {
     opening.open(tape.hero, firstArrival())

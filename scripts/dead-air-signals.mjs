@@ -208,6 +208,9 @@ async function check(base, lang, id, width, height, flat, missing = false) {
     })
     await command('interact')
     await action('drop')
+    // This test holds RAF between inputs. Use the same skip as a player.
+    const arrival = page.locator('[data-cut=skip]')
+    if (await arrival.isVisible()) await arrival.tap()
     await pass(50)
     const rolled = await get()
     assert.equal(rolled.landing, dest << (2 * id))

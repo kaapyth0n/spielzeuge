@@ -22,6 +22,7 @@
     "test:dead-air-aftermath": "node scripts/dead-air-ring-finale.mjs && node scripts/dead-air-aftershock.mjs && node scripts/dead-air-aftershock-ui.mjs && node scripts/dead-air-patrol.mjs && node scripts/dead-air-patrol-ui.mjs && node scripts/dead-air-quay-release.mjs && node scripts/dead-air-quay-view.mjs",
     "test:dead-air-studio": "node scripts/dead-air-studio.mjs && node scripts/dead-air-player-ui.mjs && node scripts/dead-air-motors-audio.mjs && node scripts/dead-air-motors-ui.mjs && node scripts/dead-air-foley-meter.mjs && node scripts/dead-air-foley-live.mjs",
     "test:dead-air-signals": "node scripts/dead-air-directory.mjs && node scripts/dead-air-passengers.mjs && node scripts/dead-air-airwaves.mjs && node scripts/dead-air-signals.mjs && node scripts/dead-air-airwaves-ui.mjs && node scripts/dead-air-connections.mjs",
+    "test:dead-air-window-seat": "node scripts/dead-air-window-seat.mjs",
     "test:dead-air-cuts": "node scripts/dead-air-cuts.mjs",
     "test:dead-air-first-light": "node scripts/dead-air-first-light.mjs",
     "test:dead-air-thumb": "node scripts/dead-air-thumb-camera.mjs && node scripts/dead-air-thumb.mjs",

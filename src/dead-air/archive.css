@@ -1,0 +1,511 @@
+.hub.arc {
+  display: grid;
+  align-items: start;
+  gap: 20px clamp(22px, 4vw, 64px);
+  grid-template-areas: 'photo call' 'station call';
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.56fr);
+  grid-template-rows: 1fr auto;
+  width: min(100%, 1160px);
+}
+.arc .station {
+  grid-area: station;
+  padding: 0;
+}
+.arc-proof {
+  grid-area: photo;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #caacd369;
+  background: #100d25;
+  box-shadow: 0 16px 54px #0401158c;
+}
+.arc-frame {
+  position: relative;
+  min-height: min(20vh, 185px);
+  background: center / cover no-repeat;
+  isolation: isolate;
+  overflow: hidden;
+}
+.arc-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(#10071810 0 1px, transparent 1px 3px),
+    linear-gradient(transparent 62%, #100d25e6);
+  z-index: -1;
+}
+.arc-proof figcaption div {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  inset: auto 16px calc(100% + 7px);
+  font: 600 clamp(13px, 1.1vw, 17px) / 1.2 var(--mono);
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px #090428;
+}
+.arc-proof time {
+  padding: 4px 7px;
+  margin-right: 10px;
+  background: var(--honey);
+  color: #281838;
+  text-shadow: none;
+  border-radius: 2px;
+}
+.arc-proof figcaption {
+  position: relative;
+  max-width: 62ch;
+  padding: 8px 16px 16px;
+  line-height: 1.45;
+  font-size: clamp(14px, 1.17vw, 18px);
+}
+.arc .transmission {
+  grid-area: call;
+  align-self: stretch;
+  margin: 0;
+  padding: clamp(20px, 2.4vw, 38px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.arc-label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font: 600 14px/1.3 var(--mono);
+  color: #ede5fa;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  margin-bottom: 12px;
+}
+.arc-label svg {
+  color: var(--pink);
+  width: 23px;
+  height: 23px;
+}
+.arc-label b {
+  font-size: 1em;
+  margin-left: auto;
+  color: var(--honey);
+}
+.arc .progress {
+  margin-bottom: clamp(16px, 2.1vh, 28px);
+}
+.arc-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.arc-hero .portrait {
+  width: 58px;
+}
+.arc-hero small {
+  color: var(--cyan);
+}
+.arc-hero strong {
+  display: block;
+  font: 400 22px/1.16 var(--face);
+}
+.arc .statusline {
+  margin: 8px 0 12px;
+}
+.speech.arc-call {
+  grid-template-columns: minmax(96px, 30%) 1fr;
+  grid-template-rows: auto auto;
+  gap: 5px 22px;
+  margin: clamp(12px, 2.5vh, 28px) 0;
+}
+.arc-call .portrait {
+  grid-row: span 2;
+  width: 100%;
+  max-width: 210px;
+  align-self: center;
+}
+.arc-actor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: end;
+}
+.arc-actor span {
+  color: #ded1e9;
+  font: 600 13px/1.2 var(--mono);
+}
+.panel button.arc-replay {
+  margin-left: auto;
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  flex-shrink: 0;
+  padding: 0;
+  background: #1c1434;
+  color: var(--cyan);
+  font: 600 22px/1 var(--mono);
+}
+.speech.arc-call p {
+  margin: 0;
+  align-self: start;
+  line-height: 1.47;
+  font-size: clamp(16px, 1.3vw, 20px);
+}
+.arc-guide .bindings {
+  margin: 4px 0 0;
+}
+.arc-guide .hint {
+  margin: 15px 0 5px;
+  font-size: 14px;
+}
+.arc-ending {
+  align-self: center;
+  margin: auto;
+}
+.arc-ending h1 {
+  font-size: clamp(23px, 3vw, 39px);
+}
+.arc-ending .choices button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.arc-ending em {
+  display: block;
+  font: 500 14px/1.4 'Manrope Variable', sans-serif;
+  color: #e6deef;
+  margin-top: 5px;
+}
+
+@media (max-width: 920px) and (min-height: 571px), (orientation: portrait) {
+  .hub.arc {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'photo' 'call' 'station';
+    gap: 12px;
+    max-width: 600px;
+  }
+  .arc-frame {
+    min-height: min(33vw, 17vh);
+  }
+  .arc .station {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    row-gap: 9px;
+  }
+  .arc-hero {
+    gap: 8px;
+  }
+  .arc-hero strong {
+    font-size: 17px;
+  }
+  .arc-hero .portrait {
+    width: 41px;
+  }
+  .arc-hero small,
+  .arc .statusline {
+    font-size: 12px;
+  }
+  .arc .statusline {
+    margin: 0;
+    flex-wrap: wrap;
+  }
+  .arc .station button {
+    padding: 10px;
+  }
+  .arc .station .tabs,
+  .arc .side-quest {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px), (max-height: 570px) {
+  .arc .transmission,
+  .panel.arc-ending {
+    padding: 12px 15px 15px;
+  }
+  .arc-label,
+  .arc-proof figcaption div {
+    font-size: 12px;
+    gap: 6px;
+    letter-spacing: 0;
+    margin-bottom: 6px;
+  }
+  .arc-proof figcaption div {
+    inset: auto 13px 100%;
+  }
+  .arc-proof time {
+    margin-right: 2px;
+  }
+  .arc-proof figcaption {
+    font-size: 13px;
+    padding: 5px 12px 10px;
+    line-height: 1.4;
+  }
+  .arc .progress {
+    margin-bottom: 10px;
+  }
+  .arc .progress i {
+    height: 3px;
+  }
+  .arc .transmission h1,
+  .arc-ending h1 {
+    font-size: clamp(19px, 5.3vw, 24px);
+  }
+  .speech.arc-call {
+    grid-template-columns: 55px 1fr;
+    column-gap: 12px;
+    margin: 7px 0 14px;
+  }
+  .arc-call .portrait {
+    grid-row: 1;
+  }
+  .arc-actor {
+    gap: 8px;
+    align-self: center;
+  }
+  .arc-actor strong {
+    font-size: 18px;
+  }
+  .arc-actor span {
+    font-size: 12px;
+  }
+  .speech.arc-call p {
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+  .arc .panel .hot {
+    padding: 10px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .arc .hint {
+    font-size: 13px;
+  }
+  .arc-guide .bindings {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  .hub.arc {
+    gap: 10px 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
+  }
+  .arc .station .tabs {
+    flex-direction: row;
+  }
+  .arc .station button {
+    padding: 7px 3px;
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .arc .station svg {
+    display: none;
+  }
+  .arc .transmission {
+    justify-content: flex-start;
+  }
+  .arc .statusline,
+  .arc .transmission small,
+  .arc-hero small,
+  .arc-label {
+    font-size: 11px;
+  }
+  .arc-hero .portrait {
+    width: 38px;
+  }
+  .arc-hero strong {
+    font-size: 15px;
+  }
+  .arc .progress {
+    margin-bottom: 5px;
+  }
+  .arc .transmission h1 {
+    margin: 3px 0;
+    font-size: 20px;
+  }
+  .speech.arc-call {
+    grid-template-columns: min(20%, 100px) 1fr;
+    gap: 0 10px;
+    margin: 0 0 8px;
+  }
+  .arc-call .portrait {
+    grid-row: span 2;
+  }
+  .speech.arc-call p {
+    grid-column: auto;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .arc .panel .hot {
+    min-height: 38px;
+    padding: 8px;
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  .hub.arc {
+    gap: 8px;
+  }
+  .arc .transmission {
+    padding: 8px 12px 12px;
+  }
+  .arc-proof {
+    grid-template-columns: 31% 1fr;
+    grid-template-rows: auto;
+  }
+  .arc-frame {
+    min-height: 80px;
+    background-position: center;
+  }
+  .arc-proof figcaption {
+    padding: 8px;
+    line-height: 1.32;
+  }
+  .arc .progress {
+    margin-bottom: 5px;
+  }
+  .speech.arc-call {
+    grid-template-columns: 42px 1fr;
+    margin: 3px 0 9px;
+  }
+  .speech.arc-call p {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .arc .transmission,
+  .panel.arc-ending {
+    padding: 5px 8px 8px;
+  }
+  .arc-ending .tabs button {
+    min-height: 38px;
+    padding: 6px;
+  }
+  .arc-label {
+    margin-bottom: 4px;
+  }
+  .arc-label svg {
+    width: 17px;
+    height: 17px;
+  }
+  .arc .transmission h1,
+  .arc-ending h1 {
+    font-size: 17px;
+    margin: 2px 0;
+  }
+  .speech.arc-call p {
+    font-size: 13px;
+  }
+  .arc-actor strong {
+    font-size: 16px;
+  }
+  .panel button.arc-replay {
+    width: 35px;
+    height: 35px;
+  }
+  .arc .panel .hot {
+    min-height: 36px;
+    padding: 6px;
+    font-size: 15px;
+  }
+}
+.arc-label b {
+  white-space: nowrap;
+}
+.arc-replay svg {
+  width: 20px;
+}
+.arc-radio .arc-call {
+  margin: 0;
+  grid-template-columns: 76px 1fr;
+  gap: 0 12px;
+}
+.arc-radio .arc-call p {
+  grid-column: 2;
+  font-size: 15px;
+}
+.arc-radio .portrait {
+  grid-row: span 2;
+}
+.arc-radio > p {
+  margin: 0;
+  min-height: 76px;
+}
+@media (orientation: portrait) and (max-height: 660px), (orientation: landscape) and (max-height: 350px) {
+  .arc-proof figcaption div {
+    position: static;
+    font-size: 11px;
+    color: var(--honey);
+    margin-bottom: 5px;
+  }
+  .arc-proof time {
+    padding: 3px;
+  }
+  .arc-proof figcaption {
+    padding: 6px 8px 8px;
+  }
+}
+@media (max-width: 460px), (max-height: 550px) {
+  .arc-radio {
+    gap: 6px;
+    padding: 14px;
+  }
+  .arc-radio .arc-call {
+    grid-template-columns: 52px 1fr;
+    column-gap: 8px;
+  }
+  .arc-radio .arc-call p {
+    font-size: 13px;
+  }
+}
+/* A landscape phone has room for the knobs beside the caller. Keep the
+   numbers and receiver together when the answer replaces the recording. */
+@media (orientation: landscape) and (max-height: 610px) {
+  .panel.arc-radio {
+    max-width: 780px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-areas: 'tape dial' 'name dial' 'voice dial' 'voice receive';
+    grid-template-rows: auto auto 1fr auto;
+    gap: 6px 20px;
+    padding: 14px;
+  }
+  .arc-radio > small {
+    grid-area: tape;
+  }
+  .arc-radio > h1 {
+    grid-area: name;
+    font-size: clamp(17px, 3.2vw, 23px);
+    margin-block: 0;
+  }
+  .arc-radio > p,
+  .arc-radio .arc-call {
+    grid-area: voice;
+    align-self: center;
+  }
+  .arc-radio .arc-call p {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+  .arc-radio .arc-call {
+    grid-template-columns: 44px 1fr;
+    column-gap: 9px;
+  }
+  .arc-radio .portrait {
+    grid-row: 1;
+  }
+  .arc-radio .dial {
+    grid-area: dial;
+    align-self: center;
+    gap: 6px;
+  }
+  .arc-radio .dial strong {
+    padding: 3px;
+    font-size: clamp(33px, 6vw, 49px);
+  }
+  .arc-radio .hot {
+    grid-area: receive;
+    padding: 8px;
+    font-size: 15px;
+  }
+}

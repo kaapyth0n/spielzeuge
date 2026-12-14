@@ -1,3 +1,16 @@
+import { LastRide } from './last-ride'
+import { chapterLabel, marker, pages, slate, taskHint } from './port-chapter'
+import {
+  actIndex,
+  canRoute,
+  followLead,
+  invite,
+  investigation,
+  leads,
+  onAir,
+  readyForSeat,
+  signalBase,
+} from './port-script'
 import { script } from './voice-lines'
 import {
   clearMouse,
@@ -144,9 +157,23 @@ type Page =
   | 'inbox'
   | 'rules'
   | 'guide'
+  | 'pages'
+  | 'ridehome'
   | 'talk'
   | 'broadcast'
   | ''
+const windowRide = new LastRide()
+let dossier = -1
+let presented = -1
+function presentAct() {
+  const node = $('#ws-slate')
+  if (scene || !ready || !node || presented === actIndex(p) || playingScene()) return
+  const title = slate(game)
+  if (!title) return
+  presented = actIndex(p)
+  node.innerHTML = title
+  node.onanimationend = () => node.replaceChildren()
+}
 let enabled = false,
   ready = false,
   loading = false
@@ -325,6 +352,10 @@ export function quitPort() {
   endCabSound()
   cancelLine()
   stopSign()
+  if (scene === 'ridehome') {
+    windowRide.close()
+    scene = ''
+  }
   if (scene === 'broadcast') {
     leaveDesk()
     scene = ''
@@ -457,7 +488,8 @@ export function portMarkup() {
  )}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 9v6m5-9v12m5-16v20m5-15v10m5-8v6"/></svg><b id="pr-sound"></b></span></div>
  <div class="pr-line"><i id="pr-life"></i></div><div class="pr-line pr-boost"><i id="pr-gas"></i></div>
  </div>
- <div class="pr-goal"><span id="pr-next" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 23 22 12 16 1 22Z"/></svg></span><div id="pr-hint"></div><div id="pr-tip"></div></div>
+ <div id="ws-slate" aria-hidden="true"></div>
+ <div class="pr-goal"><span class="ws-chapter"></span><button type="button" class="ws-press" data-port="pages" aria-labelledby="pr-hint" aria-describedby="pr-tip"></button><span id="pr-next" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 23 22 12 16 1 22Z"/></svg></span><div id="pr-hint"></div><div id="pr-tip"></div></div>
  <button data-port="map" class="pr-radar" aria-label="${mapLabel()}"><canvas id="pr-mini" width="300" height="300"></canvas><span>M　 /　 ${mapLabel()}</span></button>
  <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
  ${recPanel()}
@@ -567,6 +599,7 @@ export function mountPort(onExit: typeof leave) {
     repaint()
     refresh()
     modal(scene, false)
+    presentAct()
   }
   if (ready) show()
   else if (!loading) {
@@ -611,6 +644,7 @@ function mapHtml() {
   return `<div class="pr-atlas"><div class="pr-map">
  <h2 class="pic-head">${mapLabel()}　/　89.9 ${view ? photoLink() : ''}</h2>${stats(game)}
  <canvas id="pr-big" width="804" height="700"></canvas>
+ ${marker(p)}
  <div class="pr-tabs">${btn('pguide', guide())}${btn('mods', heroLabel())}${btn(
     'people',
     t('Команда', 'Crew', 'Crew')
@@ -653,6 +687,7 @@ function playRider(phrase?: string) {
 }
 function modal(next: Page, speak = true, after = 0) {
   gossip.reset()
+  if (scene === 'ridehome' && next !== scene) windowRide.close()
   if (next !== 'broadcast' && (speak || next !== scene)) cancelLine()
   endCabSound()
   riderLine = ''
@@ -679,6 +714,7 @@ function modal(next: Page, speak = true, after = 0) {
   const el = $('#pr-dialog')
   el.hidden = !scene
   $('#port').classList.toggle('pr-paused', !!scene)
+  if (next) $('#ws-slate')?.replaceChildren()
   $('#port').classList.toggle('pr-visit', scene === 'neighbour')
   $('#port').classList.toggle('tx-road', scene === 'cabride')
   $('#port').classList.toggle('pr-exposure', scene === 'photo')
@@ -715,6 +751,10 @@ function modal(next: Page, speak = true, after = 0) {
           ? fieldBook(game)
           : scene === 'map'
           ? mapHtml()
+          : scene === 'ridehome'
+          ? windowRide.markup(p)
+          : scene === 'pages'
+          ? pages(game, dossier)
           : scene === 'manual'
           ? handBook(game)
           : scene === 'inspect'
@@ -732,6 +772,7 @@ function modal(next: Page, speak = true, after = 0) {
           : briefing(game)
       }</div>`
     : ''
+  if (scene === 'ridehome') windowRide.mount()
   if (scene === 'map') {
     const map = $<HTMLCanvasElement>('#pr-big')
     chart(map.getContext('2d')!, game, 'city')
@@ -851,6 +892,11 @@ export function portAction(raw: string, label: string) {
   }
   if (
     [
+      'pages',
+      'againline',
+      'windowride',
+      'tapglass',
+      'afterglow',
       'underlisten',
       'undertrack',
       'backrider',
@@ -893,7 +939,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(overhear|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
+    /^(pin|dossier|overhear|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
       raw
     )
   ) {
@@ -902,10 +948,48 @@ export function portAction(raw: string, label: string) {
   }
   return false
 }
+// The last shelter and the first broadcast may come in either order.
+// Use the unsolved lead before optional post-story activities.
+function nextCall() {
+  if (
+    p.saved !== 7 ||
+    p.ending < 0 ||
+    p.course ||
+    game.visiting >= 0 ||
+    p.below ||
+    p.train >= 0 ||
+    p.out >= 0 ||
+    p.escort >= 0 ||
+    p.job >= 0 ||
+    game.battle.active ||
+    game.loft.active
+  )
+    return
+  if (invite(p)) {
+    p.target = 3
+    p.radio.on = false
+  } else if (!p.radio.vera) {
+    const lead = investigation(p)
+    if (lead && !p.room) followLead(game, lead)
+    else if (lead && p.room) {
+      // Leave the room through its door. The route appears on the street.
+      p.radio.on = false
+      if (lead.signal !== undefined) p.course = signalBase + lead.signal
+      else if (lead.site !== undefined) p.target = lead.site
+    }
+  }
+}
 function safeArrival() {
   const count = rescued(p)
-  if (count === 42 || !(p.saved & (p.saved - 1)))
-    passage(portScene(count === 42 ? 'everyone' : 'safe', rollCall(count)))
+  if (onAir(p) && p.ending < 0 && canRoute(game) && !p.course) p.target = 7
+  nextCall()
+  checkpoint()
+  if (count === 42 || !(p.saved & (p.saved - 1))) {
+    const shot = portScene(count === 42 ? 'everyone' : 'safe', rollCall(count))
+    if (p.saved === 1 && !p.radio.vera) shot.voice = 'cue-lada'
+    if (invite(p)) shot.voice = 'cue-last'
+    passage(shot)
+  }
 }
 // Check the committed state, never the button alone. A denied job, a
 // missed train or a group still too far from the bus has no victory shot.
@@ -916,9 +1000,37 @@ function command(raw: string, label = '') {
     job = p.job,
     saved = p.saved,
     train = p.train,
-    bridge = game.bridge
+    bridge = game.bridge,
+    radioBus = p.radio.bus,
+    relay = p.radio.relay,
+    vera = p.radio.vera,
+    seat = invite(p)
   perform(raw, label)
   if (!enabled || playingScene()) return
+  // Only an actual discovery hands the route on. Opening an object,
+  // backing out or replaying an old line must preserve a custom marker.
+  const recovered = (!radioBus && p.radio.bus) || (!relay && p.radio.relay)
+  const leaving =
+    !p.room &&
+    ((room === 7 && !p.radio.bus && p.radio.clues & 4) || (room === 9 && !p.radio.relay && p.radio.clues & 32))
+  if (canRoute(game)) {
+    if (!seat && invite(p) && (!p.course || p.course >= signalBase)) {
+      p.target = 3
+      p.course = 0
+      p.radio.on = false
+    } else if (!vera && p.radio.vera && (!p.course || p.course >= signalBase)) {
+      p.course = 0
+      p.target = game.goal()
+      p.radio.on = false
+    } else if ((recovered || (leaving && p.target === room)) && (!p.course || p.course >= signalBase)) {
+      const relay = investigation(p)
+      if (relay) followLead(game, relay)
+    }
+    if (recovered || leaving || vera !== p.radio.vera || seat !== invite(p)) {
+      refresh()
+      checkpoint()
+    }
+  }
   if (room !== p.room) {
     if (p.room) passage(portScene(roomShots[p.room], sites[p.room].name))
     else dissolve()
@@ -965,6 +1077,43 @@ function perform(raw: string, label: string, onAir = false) {
   )
     game.visiting = -1
   switch (act) {
+    case 'windowride':
+      if (scene !== 'talk' || site !== 3 || game.nearest() !== 3 || !canRoute(game) || !readyForSeat(p)) return
+      windowRide.start(p)
+      modal('ridehome')
+      return
+    case 'tapglass':
+      if (scene === 'ridehome') windowRide.tap()
+      return
+    case 'afterglow':
+      if (scene === 'ridehome' && windowRide.done) {
+        modal('', false)
+        refresh()
+        say(message())
+      }
+      return
+    case 'pages':
+      dossier = -1
+      modal('pages')
+      return
+    case 'dossier':
+      if (scene !== 'pages' || i > 3) return
+      dossier = i
+      modal('pages')
+      return
+    case 'againline':
+      if (scene === 'pages') say(message())
+      return
+    case 'pin': {
+      if (scene !== 'pages' || dossier !== -1) return
+      const next = leads(game)[i]
+      if (!next || !followLead(game, next)) return
+      modal('', false)
+      refresh()
+      checkpoint()
+      say(next.next[lang])
+      return
+    }
     case 'lookfor':
       if (scene !== 'map' || !people[i] || !localList(game)) return
       game.visiting = game.visiting === i ? -1 : i
@@ -1384,12 +1533,17 @@ function perform(raw: string, label: string, onAir = false) {
         passage(portScene('broadcast', sites[7].name, String(p.airwaves.draft.mode)), send)
         return
       }
+      const before = p.ending
       let lead = 0
       const spoken = pressDesk(game, i, (speak, after) => {
         lead = after
         modal('broadcast', speak, after)
       })
       if (spoken) say(spoken, lead)
+      if (p.ending !== before) {
+        nextCall()
+        checkpoint()
+      }
       return
     }
   }
@@ -1422,6 +1576,18 @@ function key(e: KeyboardEvent) {
   if (e.altKey || e.metaKey || e.ctrlKey) return
   if (camera) {
     if (!e.repeat || !pressed.has(code)) camera.key(e)
+    return
+  }
+  if (
+    scene === 'ridehome' &&
+    ['KeyE', 'Space', 'Enter'].includes(code) &&
+    !(e.target as HTMLElement)?.closest?.('.pr-close, #bar button')
+  ) {
+    e.preventDefault()
+    if (!e.repeat) {
+      activate()
+      command(windowRide.done ? 'afterglow' : 'tapglass')
+    }
     return
   }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
@@ -1551,6 +1717,14 @@ export function runPort(elapsed: number) {
   const controller = pad()
   if (!enabled || !thumbs || playingScene()) return
   if (scene) {
+    if (scene === 'ridehome') {
+      if (windowRide.step(elapsed / 1000, p)) {
+        p.windowSeat = p.berth ? 2 : 1
+        if (!p.course && p.target === 3) p.target = game.goal()
+        checkpoint()
+      }
+      return
+    }
     if (scene === 'cabride') {
       taxiTime += Math.min(0.1, elapsed / 1000)
       if (taxiTime > 3.74) modal('', false)
@@ -1815,6 +1989,9 @@ function refresh() {
   }
   if (clearToSignal() && dist(p, sites[15]) <= 9)
     tip = t('Дай импульс у маяка', 'Puls am Turm auslösen', 'Pulse by the lighthouse') + (touch ? '' : ' · Space')
+  const task = taskHint(p)
+  if (task && canRoute(game) && !p.ride && !p.course && (p.saved || p.clock > 10 || p.x !== 0 || p.z !== 58)) tip = task
+  set('.ws-chapter', chapterLabel(p))
   set('#pr-tip', tip)
   $('[data-port=mount]').hidden = p.below && p.escort < 0
   near = game.nearest()
@@ -1887,6 +2064,8 @@ function refresh() {
     tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15),
     game.battle.pack === 3
   )
+  if (!scene && game.speed > 0.15 && $('#ws-slate').firstChild) $('#ws-slate').replaceChildren()
+  else if (!scene && !msg && expires <= p.clock) presentAct()
   streetStatus(game, set)
   kitUpdate(game)
   loftStatus(game, set)

@@ -1,20 +1,32 @@
 # DEAD AIR 89.9 · 16+
 
-[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md) · [Field builds](iterations.md)
+[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Screenplay in Russian, including spoilers](screenplay.md) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md) · [Field builds](iterations.md)
 
 Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. Start in **Port Aurora** for the free-roaming, single-player story. Explore a coastal city and a flooded underground railway in third person. The earlier eight chapters, depot cat, three radio puzzles and six illustrated dates remain available in **Archive**. Arcade and Online are separate multiplayer modes.
 
 ## The night of the flood
 
-The first trip to Port Aurora starts on the last bus of 2086. Save a seat for Vera. Listen for her voice three years later by sliding the receiver to **89.9 FM**, using left and right or pressing **Auto tune**. The second call contains two knocks and a late reply. These also appear in the captions. Answer as the character chosen on the title screen, then decide whether to trace the call with Nika or head for the eleven people at the Works. The walk begins at East Pier with that destination on the compass. Nothing expires while you decide.
+The first trip to Port Aurora starts on the last bus of 2086. Save a seat for Vera, then knock twice on the glass as Nika. A single tap comes back after a short pause. Listen for her voice three years later by sliding the receiver to **89.9 FM**, using left and right or pressing **Auto tune**. The second call contains two knocks and a late reply. These also appear in the captions. Answer as the character chosen on the title screen, then decide whether to trace the call with Nika or head for the eleven people at the Works. The walk begins at East Pier with that destination on the compass. Nothing expires while you decide.
 
 Use **Next**, **Replay line** or **Pause** during speech. Enter or Space selects the primary action, P pauses, 1 and 2 choose a destination. **Skip to port** on the title and **Skip** in the film go straight to the city. Returning players see **Prologue** on the title and can replay it without moving their character or changing the active route. **Back** from the film returns to the title.
 
 The scene runs in Three.js. In the absence of WebGL2 or on a slow device it uses frames rendered by the same camera. Regenerate the landscape and portrait views with `node scripts/dead-air-first-light-plates.mjs`. The script only needs a local browser. Reduced motion limits camera movement.
 
-The six voices of Ruslan, Nika, Vera, Lada, Vega and Kira were generated locally with [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) and [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). Each language has 58 recorded lines. The first 20 cover the introduction, first call, Works, bus, studio entrance and the initial conversation at the window. Another 38 accompany journeys and story events. Other dialogue and missing recordings use the device's speech synthesis when available. Voice volume is independent of music and effects. The main mute button controls all three. No microphone, account or model is required to play.
+The six voices of Ruslan, Nika, Vera, Lada, Vega and Kira were generated locally with [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) and [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). Each language has 88 recorded lines (264 clips in total). The first 20 cover the introduction, first call, Works, bus, studio entrance and the initial conversation at the window. Another 38 accompany journeys and story events. The remaining 30 include five new prologue lines, ten lines for the investigation and the last bus, and fifteen for the Archive. Other dialogue and missing recordings use the device's speech synthesis when available. Voice volume is independent of music and effects. The main mute button controls all three. No microphone, account or model is required to play.
 
 The recordings and captions share `src/dead-air/voice-lines.ts`. Follow the [Spielzeuge voice workflow](../voices.md). Run `npm run voices -- dead-air --only ticket` for a retake of the first line. The game keeps its original casting sessions, directions and individual mixes in `scripts/dead-air-voices.py`. New lines use the shared renderer and player. Run `npm run test:dead-air-first-light` with Chrome and repeat with `ENGINE=webkit` to check sound output, controls, replays and route selection. Run `npm run test:dead-air-thumb` for the phone camera and simultaneous controls. Set `BASE_URL` to test a built or deployed copy.
+
+## Route 07 · Window seat
+
+The prologue gives each playable character a reason to return. In the port, tap the compass or open **H** and choose **Route 07**. The radio log has a short recap, the latest voice message and profiles for the people behind the calls. Pick a lead on the street to set the compass. Inside a room or while escorting someone, read ahead without losing your current route.
+
+Five chapters follow the facts in the port save. The crossing and the call can be investigated in either order. The compass brings you to the general area of a signal. You still need to tune the receiver and take the bearings yourself. At the studio, two rescued groups can power the transmitter. Return to the bus once all 42 are safe, the city has heard a broadcast and you have reached Vera. Knock twice using the glass, the button, E or Space. Who answers and where depends on the western pier. A later reunion can change the last scene. You can keep exploring afterwards.
+
+**Archive** retells the same night independently in eight timed chapters. Each handoff shows the previous clue, place, speaker and immediate purpose. Its clock shows when the scene took place. There is no countdown on the chapter cards. Retry or replay a voice line without repeating completed scenes. The ending follows the player's decision at 05:56 and friendships built during the game.
+
+The pacing draws on [Greg Kasavin on game exposition](https://gdcvault.com/play/1013829/I-Don-t-Want-to) and [Harvey Smith and Matthias Worch on environmental storytelling](https://www.gdcvault.com/play/1012647). The sisters teach their signal through play. The cassette, printed ticket, lamps and sound of an extra knock let the player piece together why a familiar voice can come from an empty stop.
+
+Run `npm run test:dead-air-window-seat` and `ENGINE=webkit npm run test:dead-air-window-seat` for both routes, saved progress, the journal, the two endings, mobile layouts, reduced motion and the still fallback. The route tests in `src/dead-air/port-script.test.ts` check all six orders of the three final conditions.
 
 ## Between stations
 
@@ -22,7 +34,7 @@ Each of the nine solo events has an arrival, a victory and a defeat. In the Arch
 
 **Skip** or Esc goes straight to the next beat. P pauses the scene. The clock stops during these shots, and you can change the language and mute sound. Open the record player with the disc or N. **Scenes · new** plays the first occurrence of each scene per context in the current page session. Cycle to **all** to see repeats or **off** to disable them. The preference persists across visits. A direct retry starts immediately. Local multiplayer and online rounds also start and finish without waiting for scenes.
 
-The game renders these short sequences in Three.js. Reduced motion holds the camera still. A slow or unavailable renderer falls back to one of 40 frames from the same sets, fetched as needed. Some story events share a shot with a different line and caption. Regenerate the frames with `node scripts/dead-air-cut-prints.mjs` after changing a set or camera. Run `npm run test:dead-air-cuts` and `ENGINE=webkit npm run test:dead-air-cuts` for controls, language changes, mixer output, pause, replay and fallback checks. Set `BASE_URL` to test a release build.
+The game renders these short sequences in Three.js. Reduced motion holds the camera still. A slow or unavailable renderer falls back to one of 42 frames from the same sets, fetched as needed. Some story events share a shot with a different line and caption. Regenerate the frames with `node scripts/dead-air-cut-prints.mjs` after changing a set or camera. Run `npm run test:dead-air-cuts` and `ENGINE=webkit npm run test:dead-air-cuts` for controls, language changes, mixer output, pause, replay and fallback checks. Set `BASE_URL` to test a release build.
 
 ## Title and radio intercepts
 

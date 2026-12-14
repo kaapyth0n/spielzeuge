@@ -45,6 +45,7 @@ export const fresh = () => ({
   bearing: 0,
   clock: 0,
   visitedPort: false,
+  windowSeat: 0, // 1 over the air, 2 side by side
   ride: false,
   out: -1,
   memories: 0,
@@ -148,9 +149,11 @@ export function readPort(): Port {
     if (!Number.isInteger(obj.ending) || obj.ending < -1 || obj.ending > 2) obj.ending = -1
     obj.airwaves = readAirwaves(obj.airwaves, obj)
     if (repair(obj, 0)) obj.wired |= 112
-    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 25 || obj.course === 8) obj.course = 0
+    if (!Number.isInteger(obj.course) || obj.course < 0 || obj.course > 28 || obj.course === 8) obj.course = 0
     if (!Number.isInteger(obj.berth) || obj.berth < 0 || obj.berth > 2 || !obj.radio.vera || !(obj.victory & 8))
       obj.berth = 0
+    if (![1, 2].includes(obj.windowSeat) || obj.saved !== 7 || obj.ending < 0 || !obj.radio.vera) obj.windowSeat = 0
+    if (obj.windowSeat === 2 && !obj.berth) obj.windowSeat = 1
     if (
       !Object.entries(p).every(([key, v]) =>
         key === 'radio' || key === 'loft' || key === 'airwaves' || key === 'daywalk'
@@ -632,6 +635,7 @@ export class Tide {
     const p = this.p
     if (p.escort >= 0) return this.active(4) && dist(p, sites[4]) < dist(p, sites[3]) ? 4 : 3
     if (p.saved === 7) {
+      if (p.radio.vera && p.ending >= 0 && (!p.windowSeat || (p.berth && p.windowSeat === 1))) return 3
       if (p.ending >= 0 && p.ending !== 2 && [14, 15, 16].some((i) => !bit(p.found, i))) return 13
       return p.ending === 2 ? 9 : 7
     }

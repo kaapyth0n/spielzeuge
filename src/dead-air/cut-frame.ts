@@ -36,6 +36,10 @@ function clear(scene: T.Scene) {
 async function build(scene: T.Scene, camera: T.PerspectiveCamera, cue: SceneCue, current: () => boolean) {
   const { shot, phase } = cue
   switch (shot) {
+    case 'seat': {
+      const { lastWindow } = await import('./last-window')
+      return current() && lastWindow(scene, camera, phase === 'win')
+    }
     case 'drive':
     case 'side':
     case 'top':

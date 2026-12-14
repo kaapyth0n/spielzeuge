@@ -1,0 +1,191 @@
+#pr-dialog:has(.ride-end) {
+  padding: 0;
+  background: #0b0820;
+  backdrop-filter: none;
+}
+#pr-dialog .pr-sheet:has(.ride-end) {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+#pr-dialog .pr-sheet:has(.ride-end) .pr-close {
+  right: max(12px, env(safe-area-inset-right));
+  top: max(66px, 10vh);
+  color: #fff;
+  border: 1px solid #fff9;
+  background: #0b0726c9;
+}
+.ride-window,
+.ride-light,
+.ride-end {
+  position: absolute;
+  inset: 0;
+}
+.ride-end {
+  isolation: isolate;
+  text-shadow: 0 2px 6px #10071e;
+  text-align: center;
+  animation: final-light 0.6s ease-out both;
+}
+.ride-window {
+  background: center / cover no-repeat;
+  z-index: -2;
+  cursor: pointer;
+}
+.ride-end canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ride-light {
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 40%, transparent 53%, rgba(113, 252, 239, var(--echo, 0)) 140%),
+    linear-gradient(0deg, #08051a 0%, #080518b8 18%, transparent 45%, transparent 67%, #0b092588 86%, #09051c 100%);
+}
+.ride-caption {
+  position: absolute;
+  left: 5vw;
+  right: 5vw;
+  top: max(8%, 63px);
+  color: white;
+  pointer-events: none;
+}
+.ride-caption small,
+.ride-words b {
+  color: #ffdc94;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font: 600 clamp(12px, 1.3vw, 17px) / 1.35 var(--mono);
+}
+.ride-caption strong {
+  display: block;
+  text-transform: uppercase;
+  font: 400 clamp(22px, 3vw, 40px) / 1.09 var(--face);
+}
+.ride-response {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  bottom: 32%;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.ride-response i {
+  width: 13px;
+  height: 13px;
+  margin: 6px;
+  border-radius: 50%;
+  border: 1.5px solid white;
+  background: #160925aa;
+  box-shadow: 0 2px 7px #100a21;
+}
+.ride-response i:nth-child(3) {
+  margin-left: 31px;
+}
+.ride-end:not([data-taps='0']) .ride-response i:first-child,
+.ride-end[data-taps='2'] .ride-response i:nth-child(2) {
+  background: #ffc385;
+  box-shadow: 0 0 23px #ffbd51;
+}
+.answered .ride-response i:last-child {
+  background: #7effef;
+  box-shadow: 0 0 27px #70fff3;
+}
+.answered .ride-words b {
+  color: #79ffef;
+}
+.ride-words {
+  position: absolute;
+  bottom: calc(6% + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 720px);
+  color: white;
+  pointer-events: none;
+}
+.ride-words p {
+  margin: 4px 0;
+  font: 800 clamp(16px, 1.85vw, 24px) / 1.27 'Manrope Variable', sans-serif;
+  text-wrap: balance;
+  text-shadow: 0 2px 10px #0e061e, 0 1px 3px #07021d;
+}
+.ride-end button {
+  position: absolute;
+  bottom: max(5%, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%) !important;
+  width: max-content;
+  max-width: 95%;
+  min-height: 44px;
+  background: #100b25d6;
+  border: 1px solid #ffe4a8;
+  color: #ffe4a8;
+  padding: 10px 24px;
+  font: 400 clamp(15px, 1.5vw, 19px) / 1.14 var(--face);
+  border-radius: 5px;
+}
+.ride-end:not(.answered) .ride-back,
+.ride-end.answered .ride-tap {
+  display: none;
+}
+@keyframes final-light {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-height: 550px) {
+  .ride-caption {
+    top: 48px;
+    left: 4%;
+    right: auto;
+    text-align: left;
+  }
+  .ride-caption strong {
+    font-size: 19px;
+  }
+  .ride-response {
+    bottom: 35%;
+  }
+  .ride-end button {
+    bottom: 3%;
+    min-height: 37px;
+    padding: 7px 15px;
+  }
+  .ride-words {
+    bottom: calc(3% + 43px);
+  }
+  .ride-words p {
+    font-size: 15px;
+    line-height: 1.12;
+  }
+  #pr-dialog .pr-sheet:has(.ride-end) .pr-close {
+    top: 48px;
+  }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  .ride-caption {
+    top: 16%;
+  }
+  .ride-response {
+    bottom: 29%;
+  }
+  .ride-words {
+    bottom: calc(8% + 59px);
+  }
+  .ride-end button {
+    bottom: 7%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ride-end {
+    animation: none;
+  }
+}

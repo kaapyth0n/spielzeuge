@@ -131,7 +131,16 @@ async function check(base, lang, width, height, flat, missing = false) {
   await grab('city')
   await click('way7')
   await pass('', 1)
-  assert.match(await page.locator('#pr-hint').innerText(), /89.9/)
+  // Picking a new route during the opening title must immediately replace
+  // the old destination, even if the player hasn't moved yet.
+  assert.equal(await page.locator('#ws-slate > div').count(), 0)
+  const hint = page.locator('#pr-hint')
+  assert.ok(await hint.isVisible())
+  assert.match(await hint.innerText(), /89\.9/)
+  await command('pages')
+  await panel()
+  assert.match(await page.locator('.ws-pin').first().innerText(), /Studio|Студия/i)
+  await click('closeport')
   await command('guide')
   await panel()
   await grab('guide')

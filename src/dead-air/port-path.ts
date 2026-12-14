@@ -1,3 +1,4 @@
+import { airRoute, signalBase } from './port-script'
 import { neighbours } from './street-life'
 import { people } from './street-voices'
 import { launch } from './loft-plan'
@@ -36,6 +37,7 @@ export function optional(g: Tide) {
           : line('Третье убежище', 'Dritte Zuflucht', 'Third refuge'),
     }
   if (p.escort >= 0) return
+  if (p.course >= signalBase) return airRoute(p)
   const vent = launch[p.course - 22]
   if (vent)
     return {

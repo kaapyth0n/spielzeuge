@@ -96,7 +96,7 @@ const finish =
   `
  uniform sampler2D image,reflection,depths;
  uniform float eye,closeup,nearWater;
- uniform vec3 stop,mast,mill,phone;
+ uniform vec3 stop,mast,mill,phone,touch;
  uniform vec2 clipZ;
  float metric(vec2 q){
    return clipZ.x*clipZ.y/mix(clipZ.y,clipZ.x,texture2D(depths,q).x);
@@ -162,6 +162,15 @@ const finish =
    vec3 ripple=ripples(v);
    vec2 wavy=ripple.xy*vec2(.018,.056);
    vec2 film=v+glint*drops.xy*vec2(.023,.046)+wavy*under*.74;
+   // The pane flexes for a moment where the player's knuckles hit it.
+   if(touch.z>=0. && touch.z<.49){
+     vec2 offset=(v-touch.xy)*vec2(span.x/span.y,1.);
+     float r=length(offset);
+     float edge=r-touch.z*.64;
+     float ring=exp(-sq(edge*25.))*(1.-smoothstep(.0,.49,touch.z));
+     film+=(v-touch.xy)*(.007/(.01+r))*sin(edge*157.)*ring;
+     drops.z+=ring*.26;
+   }
    float dist=metric(film);
    float groundHit=eye/max(.0001,-d.y);
    bool asphalt=d.y<0. && groundHit<dist && groundHit<nearWater-.54;
@@ -318,6 +327,7 @@ export function optics(renderer: T.WebGLRenderer, scene: T.Scene) {
     beat: { value: 0 },
     selection: { value: 0 },
     focus: { value: 0 },
+    touch: { value: new T.Vector3(0, 0, -1) },
     still: { value: 0 },
     eye: { value: 0 },
     clipZ: { value: new T.Vector2() },

@@ -214,13 +214,7 @@ export const calls: Call[] = [
     'Hier ist Nika. Heute Abend wird’s nass. Danke an Ruslan für den Anruf aus der Pfütze.',
     'Nika here. Tonight’s forecast is wet. Thanks to Ruslan for calling in from a puddle.'
   ),
-  call(
-    28,
-    nika,
-    'Ток пошёл. Могу дать эфир прямо сейчас. Или заберём всех? Выбери на карте.',
-    'Strom ist da. Ich kann jetzt senden. Oder holen wir erst alle raus? Wähle auf der Karte.',
-    'We have power. I can go live now. Or shall we bring everyone home first? Your call on the map.'
-  ),
+  { id: 28, person: nika, line: script['cue-count'] },
   call(
     29,
     sol,
@@ -311,7 +305,7 @@ export function eventFor(game: Tide): Call | undefined {
     !p.ride
   )
     return callFrom(game, 30)
-  if (fresh(28) && rescued(p) >= 25 && p.ending < 0) return callFrom(game, 28)
+  if (fresh(28) && rescued(p) >= 25 && p.ending < 0 && p.saved !== 7) return callFrom(game, 28)
   if (fresh(29) && p.saved && rescued(p) < 25 && !game.active(4)) return callFrom(game, 29)
 
   if (fresh(7) && p.ending === 0) return callFrom(game, 7)

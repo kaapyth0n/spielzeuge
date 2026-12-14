@@ -1,3 +1,5 @@
+import { marker, seatLabel, summary } from './port-chapter'
+import { invite, readyForSeat } from './port-script'
 import { script } from './voice-lines'
 import { departures, phone } from './cab-ui'
 import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
@@ -220,6 +222,10 @@ export function atSite(g: Tide, id: number) {
       )
     }
   }
+  if (id === 3 && !busy && readyForSeat(p)) {
+    words = invite(p) ? script['cue-last'][lang] : summary(p)
+    option('windowride', seatLabel(), true)
+  }
   if (id === 3 || (id === 4 && g.active(4))) {
     if (p.escort >= 0) {
       const close = g.range <= 12 && dist(s, g.tail) < 10
@@ -362,46 +368,55 @@ function spoken(g: Tide, id: number, title: string, words: string, choices: stri
 }
 export function lineCard(g: Tide, cue: Cue) {
   const extra = g.p.room === 7 && furniture(g)?.id === 'mixer' ? mixerEntry(g) : ''
-  return spoken(g, cue.person, cue.title[lang], cue.line[lang], controls(g, cue) + extra, cue.person < 0 && !g.p.room)
+  const inset = cue.aside ? '<p class="ws-clue">' + cue.aside[lang] + '</p>' : ''
+  return spoken(
+    g,
+    cue.person,
+    cue.title[lang],
+    cue.line[lang],
+    inset + controls(g, cue) + extra,
+    cue.person < 0 && !g.p.room
+  )
 }
 export function briefing(g: Tide) {
   const { p } = g
-  const situation =
-    p.escort >= 0
-      ? passengerName(p.escort) +
-        ' · ' +
-        t(
-          'Все идут за тобой. Ищи зелёный крест.',
-          'Alle folgen dir. Suche das grüne Kreuz.',
-          'Everyone’s following you. Look for a green cross.'
+  const situation = readyForSeat(p)
+    ? summary(p)
+    : p.escort >= 0
+    ? passengerName(p.escort) +
+      ' · ' +
+      t(
+        'Все идут за тобой. Ищи зелёный крест.',
+        'Alle folgen dir. Suche das grüne Kreuz.',
+        'Everyone’s following you. Look for a green cross.'
+      )
+    : p.saved &&
+      !(p.entered & 1) &&
+      !p.radio.bus &&
+      !p.radio.relay &&
+      p.ending < 0 &&
+      p.saved !== 7 &&
+      !(p.saved & (p.saved - 1))
+    ? p.landing
+      ? t(
+          'В перекличке одно имя звучит дважды. Во второй раз его произносит женщина. В студии Ника сохранила её голос.',
+          'Ein Name fällt beim Appell zweimal. Beim zweiten Mal spricht eine Frau. Nika hat ihre Stimme im Studio aufgenommen.',
+          'One name comes up twice at roll call. A woman says it the second time. Nika kept her voice on tape at the studio.'
         )
-      : p.saved &&
-        !(p.entered & 1) &&
-        !p.radio.bus &&
-        !p.radio.relay &&
-        p.ending < 0 &&
-        p.saved !== 7 &&
-        !(p.saved & (p.saved - 1))
-      ? p.landing
-        ? t(
-            'В перекличке одно имя звучит дважды. Во второй раз его произносит женщина. В студии Ника сохранила её голос.',
-            'Ein Name fällt beim Appell zweimal. Beim zweiten Mal spricht eine Frau. Nika hat ihre Stimme im Studio aufgenommen.',
-            'One name comes up twice at roll call. A woman says it the second time. Nika kept her voice on tape at the studio.'
-          )
-        : t(
-            'На месте у окна в автобусе табличка «Занято». Под ней мокрый билет. Ника просит послушать звонок в студии.',
-            'Am Fensterplatz im Bus steht „Besetzt“. Darunter liegt ein nasser Fahrschein. Nika will dir im Studio einen Anruf vorspielen.',
-            'A sign on the window seat says RESERVED. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.'
-          )
-      : p.saved || p.entered & 1 || p.radio.bus || p.radio.relay
-      ? studioVoice(g)
       : t(
-          'Укрытия выходят на связь по очереди. Из цеха отвечает Лада. Кого поведёшь к автобусу первым?',
-          'Die Schutzräume melden sich nacheinander. Lada funkt aus dem Werk. Wen bringst du zuerst zum Bus?',
-          'The shelters are checking in. Lada is calling from the works. Who will you take to the bus first?'
+          'На месте у окна в автобусе табличка «Занято». Под ней мокрый билет. Ника просит послушать звонок в студии.',
+          'Am Fensterplatz im Bus steht „Besetzt“. Darunter liegt ein nasser Fahrschein. Nika will dir im Studio einen Anruf vorspielen.',
+          'A sign on the window seat says RESERVED. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.'
         )
+    : p.saved || p.entered & 1 || p.radio.bus || p.radio.relay
+    ? studioVoice(g)
+    : t(
+        'Укрытия выходят на связь по очереди. Из цеха отвечает Лада. Кого поведёшь к автобусу первым?',
+        'Die Schutzräume melden sich nacheinander. Lada funkt aus dem Werk. Wen bringst du zuerst zum Bus?',
+        'The shelters are checking in. Lada is calling from the works. Who will you take to the bus first?'
+      )
   return `<article class="port-talk pr-diary"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(g)}
- <p data-voice>${situation}</p>${diary(g)}${departures(g)}
+ ${marker(p)}<p data-voice>${situation}</p>${diary(g)}${departures(g)}
  ${btn('howto', t('Памятка по городу', 'Stadthilfe', 'City guide'))}
  ${btn('field', fieldLabel())}
  ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}

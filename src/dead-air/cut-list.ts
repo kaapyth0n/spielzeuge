@@ -3,7 +3,7 @@ import type { TakeId } from './voice-lines'
 import { line, tracks, type Text } from './story'
 
 export type Location = 'studio' | 'diner' | 'garage' | 'cinema'
-export type Shot = Mode | Location | 'metro' | 'broadcast' | 'date' | 'dawn' | 'return' | 'bridge' | 'wing'
+export type Shot = Mode | Location | 'metro' | 'broadcast' | 'date' | 'dawn' | 'return' | 'bridge' | 'wing' | 'seat'
 export type Phase = 'in' | 'win' | 'loss'
 export type SceneCue = {
   shot: Shot
