@@ -27,7 +27,8 @@ import { lens } from './port-lens'
 import { contact, castLight } from './port-light'
 import { payphones } from './cab-booths'
 import { cabRide } from './cab-ride'
-import { stepAside } from './port-chassis'
+import { StreetHost } from './port-host'
+import { passengers } from './port-passengers'
 import { rangeLights } from './port-range'
 import { crowd } from './port-crowd'
 import { neighbours } from './street-life'
@@ -48,10 +49,15 @@ import type { Pose } from './street-sprites'
 
 // A dolly may end against a pillar even when the characters see one another.
 // Test the whole ray, including the final step to the lens.
-function dialogueSight(a: Point, b: Point) {
+function dialogueSight(a: Point, b: Point, extras?: readonly Point[]) {
   const n = Math.ceil(dist(a, b) / 0.135)
-  for (let i = 1; i <= n; i++)
-    if (!open(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, true, 0.08)) return false
+  for (let i = 1; i <= n; i++) {
+    const x = a.x + ((b.x - a.x) * i) / n,
+      z = a.z + ((b.z - a.z) * i) / n
+    if (!open(x, z, true, 0.08)) return false
+    // A rear approach can put a neighbour's face directly over the lens.
+    if (extras?.some((q) => q !== a && Math.hypot(q.x - x, q.z - z) < 0.47)) return false
+  }
   return true
 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -195,6 +201,7 @@ export function createView(canvas: HTMLCanvasElement) {
   bus.position.set(13, 0.02, 36.5)
   bus.rotation.y = -Math.PI * 0.5
   let vera: ReturnType<typeof unit> | undefined
+  const pier = new StreetHost(berth)
   let ferry: ReturnType<typeof barge> | undefined
   const heroes = [0, 1, 2].map((id) => unit(id, true))
   for (const h of heroes) scene.add(h.root)
@@ -204,7 +211,7 @@ export function createView(canvas: HTMLCanvasElement) {
     scene.add(marker.group)
     const npc = s.actor !== undefined ? unit([0, 1, 2, 6, 7, 8][s.actor]) : undefined
     if (npc) scene.add(npc.root)
-    return { ...marker, npc }
+    return { ...marker, npc, host: npc && new StreetHost(s) }
   })
   const partners = [0, 1, 2, 6, 7, 8].map((id) => unit(id))
   for (const a of partners) scene.add(a.root)
@@ -279,15 +286,11 @@ export function createView(canvas: HTMLCanvasElement) {
     }
     const returning = take?.object === 'vera' && arrived(p)
     const rider = take?.rider !== undefined && !p.below && !bit(p.saved, take.rider)
-    const speaking =
-      visitor ||
-      rider ||
-      returning ||
-      (take &&
-        markers[take.site]?.npc &&
-        !p.below &&
-        sites[take.site].actor !== crew.hero &&
-        sites[take.site].actor !== p.out)
+    // Lada speaks for the Works while the workers are still at the gate.
+    const lada = p.escort < 0 && !(p.saved & 1) && p.out < 0 && p.job < 0
+    const hostHere = (i: number) =>
+      !p.below && (i !== 0 || !lada) && sites[i].actor !== crew.hero && sites[i].actor !== p.out
+    const speaking = visitor || rider || returning || (take && markers[take.site]?.npc && hostHere(take.site))
     if (!speaking) {
       stage.resume()
       follow(game, pitch, dt, neighbour)
@@ -301,7 +304,10 @@ export function createView(canvas: HTMLCanvasElement) {
       low,
       rider && take
         ? (actor, position) => {
-            stage.exchange(actor, position, hero, p, { ...take, shot: 'close' }, t, dialogueSight)
+            const extras = passengers(game).members
+            stage.exchange(actor, position, hero, p, { ...take, shot: 'close' }, t, (a, b) =>
+              dialogueSight(a, b, extras)
+            )
           }
         : undefined
     )
@@ -350,14 +356,12 @@ export function createView(canvas: HTMLCanvasElement) {
       : game.speed > 3
       ? 'run'
       : 'walk'
-    const near = markers.find(
-      ({ npc }, i) => npc && sites[i].actor !== crew.hero && sites[i].actor !== p.out && dist(sites[i], p) < 4.8
-    )
+    const near = markers.find(({ npc }, i) => npc && hostHere(i) && dist(sites[i], p) < 4.8)
     const look =
       neighbour && dist(neighbour, p) < 3.74
         ? neighbour
-        : near && !game.loft.active && !p.ride && !p.below
-        ? { x: near.group.position.x, z: near.group.position.z }
+        : !game.loft.active && !p.ride && !p.below
+        ? near?.host?.spot ?? (lada && dist(p, sites[0]) < 4.8 ? passengers(game).members[0] : undefined)
         : undefined
     const acrobatics =
       !speaking &&
@@ -423,7 +427,35 @@ export function createView(canvas: HTMLCanvasElement) {
           p
         )
     })
-    markers.forEach(({ group, update, npc }, i) => {
+    // Keep movement on the street clock. A dialogue take has separate
+    // blocking and must not relocate the actors when it gives control back.
+    let occupied: Point[] | undefined
+    function streetHost(actor: ReturnType<typeof unit>, host: StreetHost, d: number, idleYaw: number, i: number) {
+      if (!take && !greeting) {
+        if (d > 10 || game.loft.active) host.reset()
+        else {
+          if (!occupied) {
+            const party = passengers(game)
+            occupied = [...residents, ...group, ...party.members, ...party.shift.crew]
+          }
+          host.update(game, dt, occupied)
+        }
+      }
+      const { spot, heading, pace } = host
+      const walking = !take && !greeting && pace > 0.15
+      const yaw = walking ? heading : d < 6 ? Math.atan2(p.x - spot.x, p.z - spot.z) : idleYaw
+      stand(
+        actor,
+        spot,
+        turn(actor.root.rotation.y, yaw, 1 - Math.exp(-dt * (walking ? 11 : 5.4))),
+        walking ? 'walk' : i < 0 ? 'idle' : d < 4.2 ? 'listen' : d < 6 && Math.sin(t * 1.6 + i) > 0.36 ? 'hail' : 'idle',
+        t * 60 + Math.max(0, i) * 71,
+        dt,
+        d < 7 ? p : undefined,
+        walking ? pace : 0
+      )
+    }
+    markers.forEach(({ group, update, npc, host }, i) => {
       const q = sites[i],
         d = dist(q, p)
       group.visible = !greeting && !take && d < 54 && game.visible(i) && !(q.secret && bit(p.found, i))
@@ -431,27 +463,14 @@ export function createView(canvas: HTMLCanvasElement) {
         const safe = (i < 3 && bit(p.saved, i)) || game.active(i)
         update(t, d, safe, i === game.destination, reduced)
       }
-      if (npc) {
-        npc.root.visible = d < 34 && q.actor !== crew.hero && q.actor !== p.out
+      if (npc && host) {
+        npc.root.visible = d < 34 && hostHere(i)
         if (npc.root.visible && speaking && !rider && take && i === take.site) {
           npc.root.position.set(q.x, 0.045, q.z)
           stage.exchange(npc, q, hero, p, take, t, dialogueSight)
-        } else if (npc.root.visible) {
-          const spot = p.ride && d < 4 ? stepAside(q, npc.root.position, p, game.bridge) : q
-          stand(
-            npc,
-            spot,
-            turn(
-              npc.root.rotation.y,
-              d < 6 ? Math.atan2(p.x - spot.x, p.z - spot.z) : Math.atan2(-q.x * 0.14, Math.round(q.z / 14) * 14 - q.z),
-              1 - Math.exp(-dt * 5.4)
-            ),
-            d < 4.2 ? 'listen' : d < 6 && Math.sin(t * 1.6 + i) > 0.36 ? 'hail' : 'idle',
-            t * 60 + i * 71,
-            dt,
-            d < 7 ? p : undefined
-          )
-        }
+        } else if (npc.root.visible)
+          streetHost(npc, host, d, Math.atan2(-q.x * 0.14, Math.round(q.z / 14) * 14 - q.z), i)
+        else host.reset()
       }
     })
     drones(game, low, !!take, camera)
@@ -464,19 +483,11 @@ export function createView(canvas: HTMLCanvasElement) {
       }
       vera.root.visible = dist(p, berth) < 49
       if (vera.root.visible) {
-        vera.root.position.set(berth.x, 0.045, berth.z)
-        if (returning && take) stage.exchange(vera, berth, hero, p, take, p.clock, dialogueSight)
-        else
-          stand(
-            vera,
-            berth,
-            dist(p, berth) < 6 ? Math.atan2(p.x - berth.x, p.z - berth.z) : 0.35,
-            'idle',
-            t * 60,
-            dt,
-            p
-          )
-      }
+        if (returning && take) {
+          vera.root.position.set(berth.x, 0.045, berth.z)
+          stage.exchange(vera, berth, hero, p, take, p.clock, dialogueSight)
+        } else streetHost(vera, pier, dist(p, berth), 0.35, -1)
+      } else pier.reset()
     }
     const device = take?.object ? fieldObjects.find((q) => q.id === take.object) : undefined
     if (device && take) {

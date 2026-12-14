@@ -83,6 +83,8 @@ CROSSINGS = (
     (155, "archive-9 archive-live archive-drain archive-home"),
     (342, "cue-glass cue-lada cue-tape cue-count"),
     (155, "cue-last seat-two"),
+    (342, "lada-gate lada-lead lada-halt lada-go"),
+    (155, "nika-answer"),
     (42, "tune-1 tune-2 tune-3"),
 )
 CLOSE_MIC = {
@@ -263,14 +265,37 @@ def sessions(rows, cast, lang, name):
             {key: mix_settings(rows[key], lang) | {"pause": 265} for key in keep[lang].split()},
         )
 
+    single = {
+        "ru": {"lada-gate": 71, "lada-lead": 448, "lada-halt": 71, "lada-go": 71},
+        "en": {"lada-gate": 448, "lada-lead": 448},
+        "de": {},
+    }[lang]
+    pickups.update(single)
+    for key, seed in single.items():
+        row = rows[key]
+        yield (
+            [key],
+            {
+                "texts": [row[lang]],
+                "voices": [cast["lada"]["voice"]],
+                "prompts": [direct[lang] if seed == 448 else "Speak naturally in native Russian, conversationally, with a warm low tone. Normal speed."],
+                "seed": seed,
+                "temperature": 0.60,
+                "top_k": 30,
+                "max_tokens": 142,
+            },
+            {key: mix_settings(row, lang)},
+        )
+
     close = {key: seed for seed, group in CLOSE_MIC[lang].items() for key in group.split()}
     for seed, group in CROSSINGS:
         ids = group.split()
         export = {key: {"pause": 265} for key in ids if key not in close and key not in pickups}
         if "archive-3" in export:
             export["archive-3"].update(floor=0.04, effects=["atempo=1.12"])
-        if "cue-lada" in export:
-            export["cue-lada"] = mix_settings(rows["cue-lada"], lang)
+        for key in export:
+            if rows[key]["speaker"] == "lada":
+                export[key] = mix_settings(rows[key], lang)
         if not export:
             continue
         parts = [rows[key] for key in ids]

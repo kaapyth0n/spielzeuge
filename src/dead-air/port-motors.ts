@@ -207,7 +207,9 @@ export function motors(scene: T.Scene) {
     // The steam valve vents across the southbound lane on the opening shot.
     if (p.clock < 4.8) people.push({ x: 1.86, z: 61 })
     if (p.out >= 0 && game.tail) people.push(game.tail)
-    for (const q of passengers(game).members) if (q.y < 0.29) people.push(q)
+    const riders = passengers(game)
+    for (const q of riders.members) if (q.y < 0.29) people.push(q)
+    for (const q of riders.shift.crew) if (q.y < 0.29) people.push(q)
     for (const fighter of game.battle.street.leaving.values()) people.push(fighter)
     if (game.battle.active || game.battle.outcome) {
       for (const fighter of game.battle.enemies)

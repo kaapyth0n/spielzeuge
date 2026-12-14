@@ -194,6 +194,13 @@
     bottom: 10px;
     background: #0f0b22ef;
   }
+  /* A call can now begin while the bus interaction is still available. */
+  #port #pr-air[data-cue^='nika-answer'] {
+    top: 47px;
+    left: 160px;
+    right: 113px;
+    bottom: auto;
+  }
   #port #pr-air .pr-trace {
     display: block;
     margin-top: 3px;

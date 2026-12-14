@@ -1,4 +1,5 @@
 import { streetLines } from './line-foley'
+import { escortFoley } from './escort-foley'
 import { passageAudio } from './underpass-audio'
 import { yard } from './port-impact'
 import { release } from './quay-types'
@@ -40,6 +41,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
   const streets = bus(mix, 0)
   const passage = passageAudio(mix)
   const soundscape = atmosphere(streets, noise)
+  const escort = escortFoley(streets)
   const fight = yard(mix, tape)
   const receiver = receiverAudio(mix, noise)
   const outside = bus(streets, 0)
@@ -115,6 +117,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
     const { p, speed, scan } = game
     projector(game, t)
     const listen = passage(game)
+    escort(game, t, listen)
     if (!p.room && !p.below) fight(game, t)
     if (t >= updateAt) {
       // Thin the scene under a critical sound. Listening to the receiver

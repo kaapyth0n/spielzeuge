@@ -230,6 +230,7 @@ export function lastLine(p: Port): TakeId {
   if (p.ending < 0 && onAir(p) && p.saved !== 7) return 'cue-count'
   if (p.radio.bus || p.radio.clues & clue.contact) return 'cue-phone'
   if (p.radio.clues & clue.tape) return 'cue-tape'
+  if (p.saved === 1 && !(p.landing & 3) && p.target === 7 && investigation(p)?.site === 7) return 'nika-answer'
   if (p.saved & 1) return 'cue-lada'
   return 'cue-glass'
 }

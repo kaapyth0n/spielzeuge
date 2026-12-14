@@ -12,6 +12,7 @@ import {
   signalBase,
 } from './port-script'
 import { script } from './voice-lines'
+import { timeLeft } from './voice-track'
 import {
   clearMouse,
   replayMouse,
@@ -89,7 +90,7 @@ import { beat, advanceGrate, nearGrate, tapGrate, undertow, grates } from './und
 import { afterValve, pointToTicketOffice, tapeNotes, grateControl, surfaceAnswer } from './underpass-log'
 import { primePassage } from './underpass-audio'
 import { turn as turnToValve } from './port'
-import { strikeSign, callSign, stopSign, passengerPage, allCalls } from './port-signals'
+import { strikeSign, thirdKnock, callSign, stopSign, passengerPage, allCalls } from './port-signals'
 import { callFrom, eventFor, receiveCall } from './port-stories'
 import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
@@ -119,7 +120,7 @@ import {
   walkLabel,
   echoCount,
 } from './port-radio'
-import { directions, destination } from './port-path'
+import { directions, destination, routeDistance } from './port-path'
 import { darkroom, photoName, help as photoHelp, photoLink } from './port-photo'
 import { chart, glass, mapTitle, type View } from './port-hud'
 import type { Mode } from './engine'
@@ -194,6 +195,7 @@ let rider = 0,
   reply = -1,
   from: Page = 'talk'
 let transmission: ReturnType<typeof eventFor>,
+  answerAt = 0,
   nextCue = 0,
   shown = 0,
   previousFrame = 0
@@ -218,6 +220,35 @@ function air() {
   const delta = Math.min(0.18, Math.max(0, now - previousFrame))
   previousFrame = now
   logLight()
+  // Nika can call while we are still at the bus. A player who left the
+  // route or started another conversation owns the channel immediately.
+  if (answerAt) {
+    if (
+      !canRoute(game) ||
+      scene ||
+      p.ride ||
+      p.radio.on ||
+      p.course ||
+      p.saved !== 1 ||
+      p.target !== 7 ||
+      p.radio.vera ||
+      investigation(p)?.site !== 7 ||
+      now >= answerAt + 6.5
+    )
+      answerAt = 0
+    else if (now >= answerAt && ready && !timeLeft('cue-lada') && expires <= now) {
+      gossip.reset()
+      box.hidden = false
+      if (box.dataset.cue !== 'nika-answer' + lang) {
+        box.dataset.cue = 'nika-answer' + lang
+        const words = script['nika-answer'][lang]
+        box.innerHTML =
+          portrait(5) + '<div><small>' + contacts[5][0][lang] + '　/　89.9</small><span>' + words + '</span></div>'
+        say(words, 0, { channel: 'phone' })
+      }
+      return
+    }
+  }
   const obstructed = !!(
     scene ||
     !ready ||
@@ -299,7 +330,7 @@ let thumbs: ReturnType<typeof portTouch> | undefined
 let padButtons = 0
 const game = new Tide(readPort(), tape, (n) => {
   notice = n
-  expires = game.p.clock + 3.45
+  expires = game.p.clock + (n.message === script['cue-lada'] ? 5.9 : n.message === script['lada-lead'] ? 4.6 : 3.45)
   fx(n.fx)
   say(n.message[lang])
 })
@@ -464,7 +495,7 @@ const mount = () =>
       : bikeLabel()
     : game.waiting
     ? t('За мной', 'Folgen', 'Follow')
-    : t('Ждать', 'Warten', 'Wait')
+    : t('Стойте', 'Anhalten', 'Halt group')
 const go = () => t('Исследуй порт', 'Hafen erkunden', 'Explore the port')
 export function portMarkup() {
   return `<section id="port" aria-label="${go()}">
@@ -521,6 +552,7 @@ function message() {
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
+  answerAt = 0
   p.visitedPort = true
   primePassage(sound.output)
   riderLine = ''
@@ -807,6 +839,10 @@ function modal(next: Page, speak = true, after = 0) {
       speaker.shot(take)
       el.querySelector('.pr-sheet')?.setAttribute('aria-label', speaker.name)
     }
+    if (take && scene === 'talk' && site === 0 && el.querySelector('[data-script="-3"]')) {
+      take.rider = 0
+      take.shot = 'close'
+    }
     if (take && scene === 'rider') {
       take.rider = rider
       take.answer = reply >= 0 ? reply : rider
@@ -983,7 +1019,20 @@ function safeArrival() {
   const count = rescued(p)
   if (onAir(p) && p.ending < 0 && canRoute(game) && !p.course) p.target = 7
   nextCall()
+  const firstBus = p.saved === 1 && !(p.landing & 3) && !p.radio.vera
+  if (firstBus && canRoute(game) && !p.course && game.visiting < 0 && investigation(p)?.site === 7) {
+    p.target = 7
+    answerAt = p.clock + 6
+    nextCue = p.clock + 16
+    transmission = undefined
+    $('#pr-air').dataset.cue = ''
+  }
   checkpoint()
+  if (firstBus) {
+    // The player can watch the actual queue or leave at any point.
+    refresh()
+    return
+  }
   if (count === 42 || !(p.saved & (p.saved - 1))) {
     const shot = portScene(count === 42 ? 'everyone' : 'safe', rollCall(count))
     if (p.saved === 1 && !p.radio.vera) shot.voice = 'cue-lada'
@@ -1693,7 +1742,7 @@ function pad() {
             ? 'interact'
             : now & 2
             ? 'pulse'
-            : now & 4 && !game.battle.active && game.battle.near < 0
+            : now & 4 && !game.battle.active && !game.battle.invitesChallenge(game)
             ? 'mount'
             : now & 512
             ? 'map'
@@ -1701,7 +1750,7 @@ function pad() {
         if (act) command(act)
       }
       return {
-        skills: game.battle.active || game.battle.near >= 0 ? keys : keys & ~4,
+        skills: game.battle.active || game.battle.invitesChallenge(game) ? keys : keys & ~4,
         x: axis(0),
         z: axis(1),
         turn: axis(2),
@@ -1786,7 +1835,7 @@ export function runPort(elapsed: number) {
     flying = game.loft.active
   const beforeFinish = game.battle.outcome
   const kicked = game.leap.kicked
-  for (let dt = elapsed / 1000; dt > 0; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  for (let dt = elapsed / 1000; dt > 1e-8; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
   if (boarded !== p.saved || (!flying && game.loft.active)) {
     checkpoint()
     resetInput()
@@ -1918,7 +1967,7 @@ function refresh() {
   const goal = $('#pr-hint')
   goal.style.color = tone(game.destination)
   $('.pr-goal').style.setProperty('--goal', tone(game.destination))
-  const d = dist(destination(game), p)
+  const d = routeDistance(game)
   const ahead = game.loft.active ? p : directions(game).find((q) => dist(p, q) > (p.ride ? 7 : 4)) ?? destination(game)
   const angle = Math.atan2(ahead.x - p.x, p.z - ahead.z) - p.bearing
   $('#pr-next svg').style.transform = 'rotate(' + angle + 'rad)'
@@ -2051,11 +2100,23 @@ function refresh() {
     : hint
     ? hint[lang]
     : !game.waiting && p.escort >= 0 && game.range > 9
-    ? t('Группа зовёт · подожди', 'Die Gruppe ruft · warte', 'The group is calling · wait')
+    ? t('Сбавь ход, дай группе догнать', 'Lass die Gruppe aufholen', 'Slow down so the group can catch up')
     : !game.waiting && game.range > 13
     ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
     : ''
-  set('.pr-alert', msg || surfaceAnswer(game))
+  const lada = passengers(game).members[0]
+  const tap = p.clock - lada.signal
+  const knocks =
+    checkin?.group === 0 &&
+    checkin.place === 0 &&
+    lada.aboard &&
+    notice?.message === script['cue-lada'] &&
+    expires > p.clock &&
+    !threat &&
+    tap >= 0
+      ? (tap < 0.5 ? '● ○　○' : tap < thirdKnock ? '● ●　○' : '● ●　◆') + '　'
+      : ''
+  set('.pr-alert', knocks + (msg || surfaceAnswer(game)))
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
   fieldMusic(

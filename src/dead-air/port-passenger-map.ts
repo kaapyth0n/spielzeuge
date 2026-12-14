@@ -54,6 +54,19 @@ export function passengerMap(c: CanvasRenderingContext2D, g: Tide) {
       if (p.berth === 1) for (let i = 0; i < 12; i++) box(gangway, 5.9 + i * 0.19, 1.01, 0.167, '#decaaa')
     }
   }
+  for (const m of state.shift.crew) {
+    if (dist(m, p) > 46) continue
+    c.save()
+    c.translate(m.x, m.z)
+    c.rotate(-m.yaw)
+    const stride = !reduce && m.speed > 0.21 ? Math.sin(p.clock * 14 + m.index) * 0.15 : 0
+    for (const s of [-1, 1]) box(s * 0.15, s * stride, 0.18, 0.31, '#140c2e')
+    dot(0, 0, 0.39, '#130d2d')
+    box(0, 0.09, 0.76, 0.32, m.index % 2 ? '#43648b' : '#90405f')
+    box(-0.29, 0.09, 0.14, 0.29, colors[0])
+    dot(0, 0, 0.223, m.index % 3 ? '#ebb28c' : '#a05d52')
+    c.restore()
+  }
   for (const m of members) {
     if ((p.below && m.group !== p.escort) || dist(m, p) > 46) continue
     c.save()

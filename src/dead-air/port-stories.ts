@@ -306,7 +306,8 @@ export function eventFor(game: Tide): Call | undefined {
   )
     return callFrom(game, 30)
   if (fresh(28) && rescued(p) >= 25 && p.ending < 0 && p.saved !== 7) return callFrom(game, 28)
-  if (fresh(29) && p.saved && rescued(p) < 25 && !game.active(4)) return callFrom(game, 29)
+  const toStudio = p.saved === 1 && p.target === 7 && !(p.entered & 1) && !(p.landing & 3)
+  if (fresh(29) && p.saved && !toStudio && rescued(p) < 25 && !game.active(4)) return callFrom(game, 29)
 
   if (fresh(7) && p.ending === 0) return callFrom(game, 7)
 

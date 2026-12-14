@@ -236,7 +236,7 @@ function strategy(g: Tide) {
 export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
   const { p, battle: b, leap: l } = g
   const onFoot = !p.room && !p.below && !p.ride
-  const close = !g.loft.active && (b.active || (onFoot && b.near >= 0 && !p.radio.on))
+  const close = !g.loft.active && (b.active || (onFoot && b.invitesChallenge(g)))
   const water = !g.loft.active && onFoot && pontoon(p) ? buoy(p) : -1
   const root = $('#port')
   root.classList.toggle(

@@ -8,6 +8,7 @@ import { gaps, pontoon } from './port-leap'
 import { packs } from './quay-types'
 import { line } from './story'
 import { dist, sites, route, pt, type Point } from './port'
+import { crossings } from './port-flow'
 import type { Tide } from './tide'
 
 export function optional(g: Tide) {
@@ -80,7 +81,24 @@ export function directions(g: Tide) {
   if (key !== last || dist(sample, g.p) > 1.3) {
     sample = pt(g.p.x, g.p.z)
     last = key
-    path = route(g.p, goal, g.bridge, g.p.below)
+    path = route(g.p, goal, g.bridge, g.p.below, crossings)
   }
   return path
+}
+
+// Follow the route around the water. The compass looks ahead and rounds
+// corners, so counting all the 2 m right angles overestimates the walk.
+// Average overlapping chords, clamping both ends to the actual positions.
+export function routeDistance(g: Tide) {
+  const p = g.p
+  const goal = destination(g)
+  const direct = dist(p, goal)
+  if (direct <= (p.ride ? 7 : 4) || p.room || g.loft.active || g.leap.elevated) return direct
+  const path = directions(g)
+  const span = 6
+  let d = 0
+  for (let i = -span; i < path.length - 1; i++) {
+    d += dist(i < 0 ? p : path[i], i + span >= path.length - 1 ? goal : path[i + span])
+  }
+  return d / span
 }

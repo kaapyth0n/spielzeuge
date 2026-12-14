@@ -16,15 +16,24 @@ const app = await createServer({
         if (id === './port-signals' && importer?.endsWith('/port-passengers.ts')) return '\0chimes'
       },
       load(id) {
-        if (id === '\0chimes') return 'export function strikeSign(id,n){globalThis.chime(id,n)}'
+        if (id === '\0chimes')
+          return `import { strikeSign as strike } from '/src/dead-air/port-signals.ts'
+            export { thirdKnock } from '/src/dead-air/port-signals.ts'
+            export function strikeSign(id,n){ globalThis.chime(id,n); strike(id,n) }`
       },
     },
   ],
 })
 const load = (name) => app.ssrLoadModule('/src/dead-air/' + name + '.ts')
+// The real mixer remains locked, just as when the game opens muted.
+globalThis.window = { location: { search: '' } }
 const { Tide, fresh, readPort, rescued } = await load('tide')
 const { seat, passengers, parties, landing, accent, seated } = await load('port-passengers')
 const { sites, stopFor, counts, dist, open } = await load('port')
+const { thirdKnock } = await load('port-signals')
+const { circulation } = await load('port-flow')
+const { directions } = await load('port-path')
+delete globalThis.window
 await app.close()
 
 const game = (state) =>
@@ -83,6 +92,45 @@ assert.equal(legacy.saved, 7)
 assert.equal(legacy.landing, 0)
 unique(game(legacy))
 const stationary = { x: 0, z: 0, sprint: false }
+assert.equal(thirdKnock, 1.203)
+for (const mode of ['first', 'previous', 'vera', 'far', 'below', 'missed']) {
+  const q = { x: 13, z: 39 }
+  const sim = game({ ...q, clock: 13, escort: 0, saved: mode === 'previous' ? 2 : 0, van: [q] })
+  const { p } = sim
+  const lada = passengers(sim).members[0]
+  const calls = []
+  globalThis.chime = (id, n) => calls.push([id, n, p.clock])
+  sim.deposit(3)
+  const state = passengers(sim)
+  assert.equal(state.event.place, 0)
+  const signal = lada.signal
+  let scanned = false
+  for (let i = 0; i < 720; i++) {
+    const age = p.clock - signal
+    const quiet = age > 0.8 && age < 1.6
+    if (mode === 'vera' && quiet) p.radio.vera = true
+    p.x = mode === 'far' && quiet ? 45 : q.x
+    p.below = mode === 'below' && quiet
+    p.clock += mode === 'missed' && quiet ? 0.84 : dt
+    if (!scanned && !lada.aboard) {
+      assert.ok(state.event, 'scan while neighbours are still boarding')
+      sim.scan = 0.75
+      scanned = true
+    }
+    passengers(sim)
+    passengers(sim)
+  }
+  const expect = mode === 'first' ? [0, 1, 2, 0, 1] : [0, 1, 0, 1]
+  assert.deepEqual(
+    calls.map(([id, n]) => [id, n]),
+    expect.map((n) => [0, n]),
+    mode
+  )
+  if (mode === 'first') {
+    assert.ok(Math.abs(calls[2][2] - signal - thirdKnock) < dt)
+    assert.ok(Math.abs(calls[2][2] - calls[1][2] - 0.703) < dt)
+  }
+}
 for (const group of parties.keys()) {
   // The actual metro terminal, not a second group at the coach.
   const exit = sites[stopFor[group]]
@@ -110,7 +158,7 @@ for (const group of parties.keys()) {
           }))
       const sim = game({ ...q, clock: 22.42, power: 16, victory: 15, berth: 1, escort: group, van })
       const { p } = sim
-      p.radio.vera = true
+      p.radio.vera = compact || (group === 0 && place === 0)
       const party = passengers(sim).members.filter((m) => m.group === group)
       const actors = party.map((m) => m.look)
       const calls = []
@@ -180,10 +228,74 @@ for (const group of parties.keys()) {
       rounds++
     }
 }
+// Check the last eight as well as the named trio. Use the real controller,
+// passing traffic, two rates of animation and three different patrol phases.
+for (let run = 0; run < 6; run++) {
+  const sim = game({ x: -28.49, z: 48.25, clock: 8 + run * 2.7 })
+  const { p } = sim
+  const flow = circulation()
+  flow.reset(p, false)
+  sim.trafficFree = (x, z) => flow.free(x, z, p, false)
+  const ticks = run < 3 ? 2 : 6
+  const fps = 60 / ticks
+  const previous = new Map()
+  const state = passengers(sim)
+  function checkCrew(inside = false) {
+    const bodies = [p, ...state.members.slice(0, 3)]
+    if (!inside) assert.equal(state.shift.crew.length, 8)
+    for (const m of state.shift.crew) {
+      if (!inside) assert(open(m.x, m.z, sim.bridge, 0.25), 'Worker in scenery')
+      const last = previous.get(m.index)
+      if (last) assert(dist(last, m) <= 6.41 / fps, 'Worker skipped a stride')
+      assert(
+        bodies.every((q) => dist(m, q) > 0.55),
+        'Two people shared one position'
+      )
+      bodies.push(m)
+      previous.set(m.index, { x: m.x, z: m.z })
+    }
+  }
+  checkCrew()
+  sim.escort(0)
+  let input
+  for (let i = 0; i < fps * 25; i++) {
+    if (i % (fps / 5) === 0) {
+      const q = directions(sim).find((v) => dist(v, p) > 4) ?? sites[3]
+      const d = dist(p, q)
+      input =
+        sim.range > 7 || dist(p, sites[3]) < 2.75
+          ? stationary
+          : { x: (q.x - p.x) / d, z: (q.z - p.z) / d, sprint: false }
+    }
+    for (let j = 0; j < ticks; j++) sim.tick(dt, input)
+    passengers(sim)
+    flow.advance(p.clock, 1 / fps, [p, ...state.members, ...state.shift.crew], false)
+    checkCrew()
+    if (dist(p, sites[3]) < 2.75 && dist(sim.tail, sites[3]) < 9) break
+  }
+  sim.deposit(3)
+  passengers(sim)
+  assert.equal(rescued(p), 11)
+  const arrivals = new Set()
+  for (let i = 0; i < 12 * fps; i++) {
+    p.clock += 1 / fps
+    passengers(sim)
+    checkCrew(true)
+    for (const m of state.shift.crew)
+      if (m.y > 0.33) {
+        assert(state.door > 0.5)
+        arrivals.add(m.index)
+      }
+  }
+  assert.equal(arrivals.size, 8)
+  assert.equal(state.shift.crew.length, 0)
+  assert.equal(state.door, 0)
+  assert.equal(passengers(game(read(p))).shift.crew.length, 0)
+}
 delete globalThis.chime
 console.log(
   'PASS',
   rounds,
-  'arrivals, three trains, pulses, camera release, legacy checkpoint, 64 manifests. Smallest settled spacing',
+  'arrivals, six full shifts, one-off bus reply, three trains, pulses, camera release, legacy checkpoint, 64 manifests. Smallest settled spacing',
   worst.toFixed(2)
 )

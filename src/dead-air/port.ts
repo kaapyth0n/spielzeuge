@@ -1,4 +1,4 @@
-import { bikeLine } from './port-bike-route'
+import { streetLine, type Crossings } from './port-bike-route'
 import { fieldObjects } from './port-probe-state'
 import { parkedObstacles } from './port-parking'
 import type { Block, Prop } from './architecture'
@@ -248,7 +248,7 @@ function grid(bridge: boolean, below: boolean) {
   }
   return m
 }
-export function route(a: Point & { ride?: boolean }, b: Point, bridge: boolean, below = false) {
+export function route(a: Point & { ride?: boolean }, b: Point, bridge: boolean, below = false, crossings?: Crossings) {
   const m = grid(bridge, below)
   function nearest(p: Point) {
     const center = Math.round((p.z + 84) / 2) * width + Math.round((p.x + 94) / 2)
@@ -267,8 +267,12 @@ export function route(a: Point & { ride?: boolean }, b: Point, bridge: boolean, 
   }
   const start = nearest(a),
     end = nearest(b)
-  if (a.ride && !below) {
-    const path = bikeLine(m, width, start, end).map((i) => pt((i % width) * 2 - 94, Math.floor(i / width) * 2 - 84))
+  // Only the surface compass and bikes need traffic guidance. Pedestrian
+  // simulation and short follower paths still use the shortest grid walk.
+  if ((a.ride || crossings) && !below) {
+    const path = streetLine(m, width, start, end, a.ride ? undefined : crossings).map((i) =>
+      pt((i % width) * 2 - 94, Math.floor(i / width) * 2 - 84)
+    )
     path.push(pt(b.x, b.z))
     return path
   }

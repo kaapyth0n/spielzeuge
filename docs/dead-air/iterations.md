@@ -266,6 +266,14 @@ The same handset links the last bus of 2086 and the floodwater of 2089. The play
 
 Browser checks isolate dialogue at the final Web Audio bus with music and effects at zero. They verify the welcome, incoming call, first visits to the Works, bus, studio door and window, interruption on a language change, silence on pause and mute, and the handoff back to the city. The physical speaker and thumb reach of a real handset still need a field check. Later scenes retain system voices.
 
+## 26 · Eleven at the door
+
+**What did the player see?** A promise to rescue eleven people, three bodies, a cut to another bus and a compass pointing 108 metres away. The studio holding the recording was within walking distance. Reviewers independently flagged the missing handoff. The [GDC level design workshop](https://www.gamedeveloper.com/design/gdc-2018-level-design-workshop-an-expert-roundtable-q-a) informed the decision to keep the existing green cross and lead the player across the lit street markings. At the Red Market a passer-by can stop and look at the fighters or challenge them. Walking the first route no longer starts an unsolicited fight.
+
+**Keep the street alive.** Lada meets you at the works. Eight workers in reflective armbands follow the three passengers who already own seats and persistent identities. They retrace the path behind the group, avoid each other and board in turn. Traffic sees them. Two strikes of Lada’s spoon get a reply from the water after another 703 ms. The caption carries the rhythm for silent play. Move to interrupt the shot. On the first bus rescue, if the tape is still a useful lead, Nika calls and the compass directs you to her studio. Other routes and earlier discoveries survive. No change to the save format.
+
+**Checks.** The initial mobile route probes went from 40/72 to 72/72 arrivals in traffic, and from 29/60 to 60/60 on short starts around the works. Replay the walk with live traffic at ten and thirty animation frames per second in `scripts/dead-air-passengers.mjs`. Track every worker through the door and check the saved manifest after a reload. The browser test in `scripts/dead-air-signals.mjs` checks that the reply clears the bus action in all three languages. `scripts/dead-air-escort-foley.mjs` checks actual output for distance, side, stopping and mute. These checks measure legibility and continuity. They cannot establish whether a new player can infer the significance of the knock unaided. The two larger groups still use representative trios.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

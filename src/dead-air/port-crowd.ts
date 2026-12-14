@@ -320,6 +320,7 @@ export function crowd(scene: Scene, reduced = false) {
         avoid.push({ ...pt(member.x, member.z), radius: 0.94 })
         nearby++
       }
+    for (const m of party.shift.crew) if (m.y < 0.29 && dist(m, p) < 30) avoid.push({ ...pt(m.x, m.z), radius: 0.84 })
     if (party.event?.place === 0) avoid.push({ x: 13, z: 38.83, radius: 2.16 })
     if (scene.userData.stoppedTraffic) avoid.push(...scene.userData.stoppedTraffic)
     const b = game.battle,

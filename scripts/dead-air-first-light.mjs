@@ -393,7 +393,7 @@ async function soundcheck() {
     assert.ok(!(await page.evaluate(() => window.recordings[5].stopped)), 'station ID cut off by first call')
     console.log(engine, 'voice-only PCM at final output, language cancellation, pause, mute and port handoff passed')
     for (const [lang, id, position] of [
-      ['ru', 'gate', { x: -31, z: 49 }],
+      ['ru', 'lada-gate', { x: -31, z: 49 }],
       ['de', 'studio-door', { x: 10, z: 50 }],
       ['ru', 'windowroom', { x: 10, z: 48, room: 7, rx: -3.35, rz: -1.1 }],
       ['en', 'bus', { x: 13, z: 39 }],

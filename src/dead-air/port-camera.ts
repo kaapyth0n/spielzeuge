@@ -65,6 +65,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     stagger = 0,
     bank = 0,
     meet = 0,
+    escort = 0,
     close = 0,
     stopped = 0,
     study = 0,
@@ -140,6 +141,9 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     bank = damp(bank, reduced ? 0 : clamp((c * game.vx + s * game.vz) * 0.03, -0.35, 0.35), 5)
     inertia = damp(inertia, reduced ? 0 : clamp((s * game.vx - c * game.vz) * 0.047, -0.2, 0.73), 4.6)
     rise = damp(rise, pitch, 19)
+    // Keep the leader visible over the first row of passengers. Ease back
+    // to the player's own sightline as soon as they orbit or change pitch.
+    const leading = p.escort >= 0 && !p.ride && !action && !finish && !game.cameraFree && !game.loft.active
     // Keep the avatar just inside the left third when walking. In portrait
     // and when riding the bike, move back towards the centre line.
     // On a direct walk-up the back of the player can cover the entire
@@ -249,10 +253,12 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       (1 - overhead * (p.below ? 0.36 : 0.2))
     const signal = !p.below && p.fitted ? installSite(p, 0) : undefined
     let free = wanted
+    let covered = leading && !p.below && awning(x, z)
     for (let depth = 0.28; depth <= wanted + 0.12; depth += 0.12) {
       const frac = Math.min(1, depth / wanted)
       const u = x - s * depth + c * lane * frac,
         v = z + c * depth + s * lane * frac
+      if (leading && !p.below && awning(u, v)) covered = true
       // Extended canopies start above the regular follow camera. A raised
       // combat camera has to respect their footprint as well as the wall.
       if (
@@ -267,6 +273,8 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     // Never blend through concrete. Let the spring recover only when the
     // space behind the character opens up again.
     zoom = Math.min(free, damp(zoom, free, free < zoom ? 21 : 4.8))
+    const liftTarget = leading && !covered ? ease(game.range, 0.28, 1.37) * (1 - ease(Math.abs(pitch), 0.02, 0.16)) : 0
+    escort = damp(escort, liftTarget, 4.6)
     const lift = clamp(1 - zoom / 3.5, 0, 1)
     const side = (lane * zoom) / wanted
     const fov =
@@ -293,7 +301,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       1.69 +
       opening * (portrait ? 0.72 : 0.26) +
       zoom * (0.115 + rise) +
-      Math.max(close * (portrait ? 1.12 : 0.45), study * 0.52) * (1 - lift) +
+      Math.max(close * (portrait ? 1.12 : 0.45), study * 0.52, escort * (portrait ? 1.94 : 1.49)) * (1 - lift) +
       lift * 1.63 +
       ride * 0.27 +
       bounce +

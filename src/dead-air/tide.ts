@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import { parkAngle, roomForBike, steerBike } from './port-chassis'
 import { guard, patrol, patrols, Patrol } from './port-patrol'
 import { emptyAirwaves, readAirwaves, repair } from './port-airwaves'
@@ -649,6 +650,10 @@ export class Tide {
     if (this.p.room || this.battle.active || this.battle.outcome || !this.leap.canRide) return
     if (this.p.escort >= 0 || this.p.out >= 0) {
       this.waiting = !this.waiting
+      if (this.p.escort === 0) {
+        this.inform({ message: script[this.waiting ? 'lada-halt' : 'lada-go'], fx: 'select' })
+        return
+      }
       this.inform(
         this.waiting
           ? report('Группа ждёт в укрытии.', 'Gruppe wartet in Deckung.', 'Group taking cover.', 'select')
@@ -717,6 +722,10 @@ export class Tide {
     this.waiting = false
     p.target = this.goal()
     this.grace = 3
+    if (id === 0) {
+      this.inform({ message: script['lada-lead'], fx: 'select' })
+      return
+    }
     this.inform(
       report(
         ['Лада', 'Майя', 'Егор'][id] + ' · Мы за тобой. Ищи зелёный крест.',
@@ -747,6 +756,10 @@ export class Tide {
     this.waiting = false
     p.integrity = 100
     p.target = this.goal()
+    if (id === 3 && p.saved === 1 && !p.radio.vera) {
+      this.inform({ message: script['cue-lada'], fx: 'coin' })
+      return
+    }
     this.inform(
       report(
         [

@@ -87,6 +87,12 @@ async function run(lang, width, height, flat) {
     await press('m')
     const saved = await read()
     assert.ok(saved.z >= 7.88 && saved.course === 5, 'Suspend on solid ground')
+    // Resuming next to the sentry on Lada's route must keep the Works in
+    // the compass and leave the movement controls in their usual places.
+    await start({ x: -16.27, z: 49.16, bearing: 0, clock: 7.35 })
+    await page.locator('#pr-hint').waitFor() // The opening chapter card briefly covers the compass.
+    assert.match(await page.locator('#pr-hint').innerText(), /Цех|Werk|Works/i)
+    assert.equal(await page.locator('#port.pr-ready, #port.pr-combat').count(), 0)
     await start({ x: -14, z: 45, bearing: Math.PI, yaw: 0, clock: 30 })
     await page.waitForSelector('#port.pr-ready')
     await shot('challenge')

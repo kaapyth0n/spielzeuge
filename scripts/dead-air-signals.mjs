@@ -210,11 +210,30 @@ async function check(base, lang, id, width, height, flat, missing = false) {
     await action('drop')
     // This test holds RAF between inputs. Use the same skip as a player.
     const arrival = page.locator('[data-cut=skip]')
-    if (await arrival.isVisible()) await arrival.tap()
+    if (id === 0) assert(!(await arrival.isVisible()), 'First boarding stays in the street')
+    else if (await arrival.isVisible()) await arrival.tap()
     await pass(50)
     const rolled = await get()
     assert.equal(rolled.landing, dest << (2 * id))
     assert.equal(rolled.saved, 1 << id)
+    if (id === 0) {
+      assert.equal(rolled.target, 7, 'Lada hands the lead to Nika')
+      await pass(92)
+      assert.match(await page.locator('#pr-air').innerText(), /НИКА|Ника|NIKA|Nika/)
+      assert.match(await page.locator('#pr-air span').innerText(), /стук|Klopfen|knock/)
+      const radio = await page.locator('#pr-air').boundingBox()
+      assert(radio, 'Radio reply missing')
+      const use = await page.locator('.pr-use').boundingBox()
+      if (use)
+        assert(
+          radio.y + radio.height <= use.y ||
+            radio.x + radio.width <= use.x ||
+            radio.x >= use.x + use.width ||
+            radio.y >= use.y + use.height,
+          'Reply covers bus action'
+        )
+      await snap('reply')
+    }
     await snap('safe')
     await command('guide')
     await action('rider' + id)
@@ -243,6 +262,8 @@ try {
   for (const args of [
     ['ru', 0, 1280, 720, false],
     ['de', 1, 390, 844, false],
+    ['de', 0, 568, 320, true],
+    ['en', 0, 390, 844, false],
     ['en', 2, 844, 390, true],
     ['ru', 0, 320, 568, true],
     ['de', 1, 568, 320, true, true],

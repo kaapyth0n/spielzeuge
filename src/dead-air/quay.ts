@@ -163,6 +163,21 @@ export class Quay {
       }
     }
   }
+  private passingMarket({ p }: Tide) {
+    return this.near === 0 && p.target === 0 && !p.saved && !p.course
+  }
+  invitesChallenge(g: Tide) {
+    if (this.near < 0 || g.p.radio.on) return false
+    if (!this.passingMarket(g)) return true
+    // The first walk to Lada cuts through the two fighters. Offer touch
+    // controls when the player stops to look at the pair or either one.
+    if (g.speed >= 0.35 || g.leap.air) return false
+    const { x, z, bearing } = g.p
+    const dx = Math.sin(bearing),
+      dz = -Math.cos(bearing)
+    const facing = (q: Point) => (q.x - x) * dx + (q.z - z) * dz > 0.75 * dist(g.p, q)
+    return facing(packs[0]) || this.enemies.some((a) => a.pack === 0 && facing(a))
+  }
   private approach(g: Tide, dt: number, i: QuayInput) {
     this.near = -1
     let range = 5.6
@@ -178,7 +193,8 @@ export class Quay {
       }
     }
     if (g.p.victory === 7 && dist(g.p, packs[3]) < 7) this.near = 3
-    if (this.near < 0 || this.cooldown > 0 || g.p.radio.on || range > 1.4 || g.leap.air) this.provoked = 0
+    if (this.near < 0 || this.cooldown > 0 || g.p.radio.on || range > 1.4 || g.leap.air || this.passingMarket(g))
+      this.provoked = 0
     else this.provoked = Math.min(1, this.provoked + dt / 1.8)
     if (this.near < 0 || this.cooldown > 0) return
     if (this.provoked < 1 && !((i.attack && !this.last.attack) || (i.heavy && !this.last.heavy))) return

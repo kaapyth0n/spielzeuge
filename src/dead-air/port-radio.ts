@@ -181,7 +181,7 @@ export function atSite(g: Tide, id: number) {
       )
     else if (!busy) {
       words = [
-        script.gate[lang],
+        script['lada-gate'][lang],
         t(
           'Майя просит подождать до конца сцены. Играют эвакуацию. Слушай, по-моему, они и правда идут к выходу.',
           'Maya will noch die Szene zu Ende spielen. Sie proben die Evakuierung. Hör mal, ich glaub, sie gehen wirklich zum Ausgang.',
@@ -335,6 +335,13 @@ export function atSite(g: Tide, id: number) {
             )
       )
   }
+  if (id === 0 && !rescuedAlready && !busy)
+    return `<article class="port-talk" data-script="-3"><div class="pr-script">
+      <header><div><small>${s.name[lang]}</small><h2>${passengerName(0)}</h2></div></header>
+      <div data-voice>${words}</div></div><div class="pr-lines">${stats(g) + choices}${btn(
+      'closeport',
+      closeLabel()
+    )}</div></article>`
   if (s.actor !== undefined && s.actor !== g.crew.hero && s.actor !== p.out) {
     return spoken(g, s.actor, s.name[lang], words, stats(g) + choices)
   }
@@ -382,6 +389,10 @@ export function briefing(g: Tide) {
   const { p } = g
   const situation = readyForSeat(p)
     ? summary(p)
+    : p.escort >= 0 && g.waiting
+    ? passengerName(p.escort) +
+      ' · ' +
+      t('Мы ждём твоего сигнала.', 'Wir warten auf dein Zeichen.', 'Waiting for your signal.')
     : p.escort >= 0
     ? passengerName(p.escort) +
       ' · ' +

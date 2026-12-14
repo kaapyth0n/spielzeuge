@@ -3,6 +3,8 @@ import { sites, counts, stopFor } from './port'
 import { calls, callFrom } from './port-stories'
 import { contacts } from './story'
 import { play, tone, bus } from './synth'
+import { taps } from './first-light-audio'
+import { impulse } from './line-foley'
 import { bit, type Tide, type Port } from './tide'
 import './port-signals.css'
 import { lightOn, connected } from './breakwater-copy'
@@ -88,6 +90,8 @@ const benefit = (id: number) =>
     ),
   ][id]
 export function passengerButton(id: number, done = false) {
+  if (!id && !done)
+    return btn('rider0', t('Повторить стук Лады', 'Ladas Klopfen nachmachen', 'Repeat Lada’s knock'), 'pr-chat')
   return btn('rider' + id, (done ? '✓ ' : '') + passengerName(id) + '　/　' + handle(id), 'pr-chat')
 }
 export function localPassengers(p: Port, site: number) {
@@ -225,8 +229,9 @@ export function allCalls(g: Tide) {
     .join('')}</article>`
 }
 
-// Inharmonic cup, paper being flexed, and a hollow resin fishing float.
-// The physical gesture and radio replay share the same two strikes.
+// Keep Lada's two cup strikes intact. Only the bus answers, after the
+// same gap as the knock through the floor in the prologue.
+export const thirdKnock = 0.5 + (taps[2] - taps[1])
 let rhythmBus: GainNode | undefined
 export function stopSign() {
   if (!rhythmBus) return
@@ -237,7 +242,7 @@ export function stopSign() {
 }
 export function strikeSign(id: number, beat: number, delay = 0) {
   const source = sound.output
-  if (!source || document.hidden) return
+  if (!source || !sound.hasEffects || document.hidden) return
   try {
     if (!beat || rhythmBus?.context !== source.context) {
       stopSign()
@@ -246,6 +251,12 @@ export function strikeSign(id: number, beat: number, delay = 0) {
     const out = rhythmBus
     const ctx = out.context,
       t = ctx.currentTime + delay + 0.012
+    if (id === 0 && beat === 2) {
+      impulse(out, 'hull', t, -0.44, 0.24, 0.73)
+      impulse(out, 'oak', t + 0.006, -0.44, 0.12, 0.86)
+      impulse(out, 'hull', t + 0.115, 0.44, 0.048, 0.68)
+      return
+    }
     const paper = id === 1
     const hit = ctx.createBuffer(1, Math.floor(ctx.sampleRate * (paper ? 0.225 : 0.055)), ctx.sampleRate)
     const data = hit.getChannelData(0)

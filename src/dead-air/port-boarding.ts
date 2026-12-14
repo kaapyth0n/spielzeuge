@@ -7,6 +7,7 @@ import { gestureRig } from './actors-gesture'
 import type { Take } from './port-stage'
 import { clamp, counts, dist, lineOfSight, mix } from './port'
 import { arrived } from './port-reunion'
+import { shiftMesh } from './shift-mesh'
 import { accent, ease, enamel, gangway, landing, passengers, seat, response } from './port-passengers'
 import type { Tide } from './tide'
 
@@ -344,10 +345,13 @@ function frame(game: Tide, camera: T.PerspectiveCamera, off: boolean) {
     1.28 + (bus ? 0.33 : clinic ? 0.02 : 0.91) * drift,
     z + clamp(lead.z - z, -0.6, 1.22) * 0.39
   )
+  // The nearest live lane starts at z=41.06. A portrait pull-back can
+  // otherwise put the lens right inside a passing car at the first tap.
+  const revealing = 1 - ease((age - 0.45) / 1.17)
   const eye = new T.Vector3(
     x + side * (1.71 + drift * 0.59) * offset * zoom,
-    (clinic ? 1.53 : bus ? 1.26 : 1.89) + 0.241 * drift,
-    z + dir * (bus ? 3.36 : clinic ? 3.46 : 3.21) * zoom
+    (clinic ? 1.53 : bus ? 1.63 + 1.32 * revealing : 1.89) + 0.241 * drift,
+    bus ? 40.57 : z + dir * (clinic ? 3.46 : 3.21) * zoom
   )
   const source = camera.position.clone(),
     rotation = camera.quaternion.clone()
@@ -356,12 +360,13 @@ function frame(game: Tide, camera: T.PerspectiveCamera, off: boolean) {
   camera.lookAt(target)
   camera.position.lerp(source, 1 - blend)
   camera.quaternion.slerp(rotation, 1 - blend)
-  camera.fov = mix(camera.fov, portrait ? 65 : bus ? 45 : 49, blend)
+  camera.fov = mix(camera.fov, bus ? (portrait ? 78 : 54) + 8 * revealing : portrait ? 65 : 49, blend)
   camera.updateProjectionMatrix()
   return blend > 0.06
 }
 
 export function boarding(scene: T.Scene, bus: T.Object3D, reduced: boolean) {
+  const shift = shiftMesh()
   const doorsAt = doors(bus)
   const lights = rollCall(scene, bus)
   const pool = new Map<number, ReturnType<typeof citizen>>()
@@ -380,6 +385,7 @@ export function boarding(scene: T.Scene, bus: T.Object3D, reduced: boolean) {
       for (const move of doorsAt) move(state.door)
       lights(g)
     }
+    shift(take?.rider === 0 ? [] : state.shift.crew, set, g, dt, low, reduced)
     for (const { actor } of pool.values()) actor.root.visible = false
     for (const m of state.members) {
       if (p.below && m.group !== p.escort) continue

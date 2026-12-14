@@ -209,6 +209,40 @@ function features() {
     for (let j = 0; j < n; j++) g.tick(dt, { ...stationary, ...i })
   }
   const keys = { ...stationary, attack: false, heavy: false, guard: false, pulse: false, jump: false }
+  // Walk from spawn to the Works, pause next to a fighter, then look
+  // directly at him. Neither the route nor the pause is a challenge.
+  {
+    const { g, b, p, events } = game(0)
+    Object.assign(p, fresh())
+    for (const [frames, x, z] of [
+      [114, 0, -1],
+      [210, -1, 0],
+      [180, 0, 0],
+    ]) {
+      for (let j = 0; j < frames; j++) {
+        tick(g, 1, { x, z })
+        assert(!b.active && !b.provoked && !b.invitesChallenge(g))
+      }
+    }
+    assert.equal(b.near, 0)
+    const foe = b.enemies[0]
+    assert(dist(p, foe) < 1.4)
+    p.bearing = Math.atan2(foe.x - p.x, p.z - foe.z)
+    tick(g, 150)
+    assert(b.invitesChallenge(g) && !b.provoked && !b.active && !events.length)
+    tick(g, 1, { attack: true })
+    assert(b.active && b.pack === 0)
+  }
+  // Deliberately plotting a course, choosing another destination or
+  // returning after a rescue restores the normal warning and encounter.
+  for (const progress of [{ course: 1 }, { target: 1 }, { saved: 1 }]) {
+    const { g, b, p } = game(0)
+    Object.assign(p, progress, { x: b.enemies[0].x, z: b.enemies[0].z - 1 })
+    tick(g, 65)
+    assert(b.invitesChallenge(g) && b.provoked > 0.5 && !b.active)
+    tick(g, 48)
+    assert(b.active && b.pack === 0)
+  }
   // The encounter is optional even when the ordinary navigation path runs
   // through a group. No camp overlaps a destination or the nearest metro.
   for (const [from, to] of [
