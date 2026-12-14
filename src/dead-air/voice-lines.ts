@@ -1,3 +1,30 @@
+export const cast = {
+  vega: {
+    voice: 'ono_anna',
+    description: 'A confident 27-year-old woman. Alert and lively, a little out of breath.',
+  },
+  kira: {
+    voice: 'sohee',
+    description: 'A cool, confident woman in her thirties with a strong chest voice.',
+  },
+  ruslan: {
+    voice: 'ryan',
+    description: 'A 36-year-old bus driver. Low, natural, slightly rough male voice.',
+  },
+  nika: {
+    voice: 'vivian',
+    description: 'A 28-year-old radio host. Clear, warm, confident adult female voice.',
+  },
+  vera: {
+    voice: 'serena',
+    description: 'A 25-year-old woman. Sweet, gentle and light voice.',
+  },
+  lada: {
+    voice: 'sohee',
+    description: 'A 42-year-old working woman, mature, low and slightly hoarse.',
+  },
+} as const
+
 // The recording script and the on-screen captions have a single source.
 export const takes = [
   {

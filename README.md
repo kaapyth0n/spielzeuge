@@ -26,9 +26,11 @@ Language is shared across the catalog and every toy (`localStorage` key `spielze
 
 **Every game must support Russian, German and English from its first playable version.** This applies to all buttons, instructions, shops, character dialogue, event feedback and accessible labels. Each game must provide a discoverable language control and use the shared `spielzeuge.lang` preference (Russian by default; `?lang=ru|de|en` is supported).
 
-Actions and character messages should be spoken in the selected language where appropriate, following Собачка’s narration behavior. Add suitable quiet sound effects. A visible sound toggle must mute both speech and effects, save the preference, and stop pending audio. Changing language must cancel speech in the old language; delayed feedback must use the current language. Speech uses browser/device voices, so voice availability depends on the device.
+**Use local neural voices for every game's new and revised speech.** Give each character a consistent voice. Record dialogue, instructions and meaningful action feedback in all three languages using the [shared voice workflow](docs/voices.md). Generate MP3 files locally during development. The browser plays the packaged files. Device speech covers dynamic text, older lines awaiting recording and playback failures.
 
-Verify all three languages, narration calls, effects, mute, saved preferences and mobile controls before considering a new game complete.
+Add quiet sound effects. A visible sound toggle must mute both speech and effects, save the preference and stop pending audio. Changing language must cancel speech in the old language. Delayed feedback must use the current language.
+
+Verify all three languages, audible narration, effects, mute, saved preferences and mobile controls before considering a new game complete.
 
 **Пазлы со зверятами** — real photograph puzzles with 2, 3 and 4 large pieces: pets, farm families and wild families. [Details and checks](docs/puzzles.md); [photo credits](public/puzzles/CREDITS.md).
 

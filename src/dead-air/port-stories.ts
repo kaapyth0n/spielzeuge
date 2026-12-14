@@ -1,4 +1,4 @@
-import { script } from './first-light-lines'
+import { script } from './voice-lines'
 import { dist, sites } from './port'
 import { line, type Text } from './story'
 import { bit, hour, night, rescued, type Tide } from './tide'

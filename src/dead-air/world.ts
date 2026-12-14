@@ -1,4 +1,4 @@
-import { script } from './first-light-lines'
+import { script } from './voice-lines'
 import {
   clearMouse,
   replayMouse,

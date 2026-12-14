@@ -1,4 +1,4 @@
-import { script } from './first-light-lines'
+import { script } from './voice-lines'
 import type { RadioSave } from './port-probe-state'
 import type { RadioTalk } from './port-probe-dialog'
 import type { Tide } from './tide'

@@ -1,4 +1,4 @@
-import { script } from './first-light-lines'
+import { script } from './voice-lines'
 import { departures, phone } from './cab-ui'
 import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
 import { fieldLabel } from './port-strike'

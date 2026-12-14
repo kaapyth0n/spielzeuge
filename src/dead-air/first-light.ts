@@ -1,6 +1,6 @@
 import { $, activate, btn, fx, hush, icon, lang, portrait, say, sound, t } from './ui'
 import { contacts } from './story'
-import { script, type TakeId } from './first-light-lines'
+import { script, type TakeId } from './voice-lines'
 import { prepareDialogue } from './voice-track'
 import { FirstLightAudio, taps } from './first-light-audio'
 import type { FirstLightFrame, firstLightView } from './first-light-view'

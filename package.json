@@ -6,7 +6,10 @@
   "description": "A small catalog of calm, beneficial toys for children. First toy: Kuckuck.",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build",
+    "build": "node scripts/voice-lines.mjs && tsc && vite build",
+    "voices": "uv run scripts/voices.py",
+    "voices:check": "node scripts/voice-lines.mjs",
+    "test:voices": "node scripts/voice-lines.mjs --play",
     "preview": "vite preview --host",
     "capture": "node scripts/capture.mjs",
     "test": "vitest run",

@@ -1,5 +1,5 @@
 import { t, lang } from './ui'
-import { script } from './first-light-lines'
+import { script } from './voice-lines'
 import type { Tide } from './tide'
 import { roll, type Recording } from './port-airwaves'
 
