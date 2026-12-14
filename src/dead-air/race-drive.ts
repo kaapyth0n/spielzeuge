@@ -214,7 +214,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
   let trail = 0
   for (const q of race.cars) {
     const gap = p.s - q.s
-    if (q === p || gap <= 0 || gap >= 11 || race.relay?.crew[q.id]?.docked) continue
+    if (q === p || gap <= 0 || gap >= 11) continue
     const under = Math.max(0, 1 - Math.abs(q.x - p.x) * 2.1)
     trail = Math.max(trail, Math.min(1, gap / 3, (11 - gap) / 5) * under)
   }
@@ -287,9 +287,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
     }
   }
   const visible = race.gates.filter((g) => g.s > p.s - 8 && g.s < p.s + 210)
-  const vehicles = race.cars
-    .filter((o) => o.s > p.s - back - 3.63 && o.s < p.s + 209 && !race.relay?.crew[o.id]?.docked)
-    .sort((a, b) => b.s - a.s)
+  const vehicles = race.cars.filter((o) => o.s > p.s - back - 3.63 && o.s < p.s + 209).sort((a, b) => b.s - a.s)
   const tar = grad(c, cy - 2, cy + 180, '#783566', '#2a1949', '#140e31', '#1d1541')
   const start = Math.floor(p.s / 5)
   let far = model((start + 43) * 5)
@@ -312,7 +310,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
         face('#3a2245', near(8.06, 0), near(8.37, 0), near(8.37, 13.55), near(8.06, 13.55))
         face('#492355', near(5.2, 13.08), near(8.37, 13.08), near(8.37, 13.55), near(5.2, 13.55))
       }
-      const tail = race.relay.train - 13.55
+      const tail = race.relay.express - 13.55
       for (let i = 0; i < 6; i++) {
         const station = tail - i * 13.8
         if (station >= s && station < s + 5) commuter(model(station, 5.32, 0, 10.03), face, !!race.relay.jam)
@@ -469,7 +467,6 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
           origin = 0,
           pressure = 0
         for (const q of race.cars) {
-          if (race.relay?.crew[q.id]?.docked) continue
           const hit = q.field
           if (hit && hit.s === gate.s && hit.x === gate.x && t >= hit.tick && t - hit.tick < age) {
             age = t - hit.tick

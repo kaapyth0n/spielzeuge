@@ -1,5 +1,6 @@
 import { PerspectiveCamera } from 'three'
 import { blocks, clamp, mix, obstacles, props, turn } from './port'
+import type { Shift } from './surge-sim'
 import type { Runner, Surge } from './surge-model'
 
 const walls = obstacles.slice(0, blocks.length)
@@ -73,16 +74,18 @@ export function followRunner(reduced: boolean) {
       const b = s.bus
       const waiting = clamp(b.dwell * 0.54, 0, 1)
       const orbit = reduced ? 0 : waiting * (0.51 + 0.08 * Math.sin(t * 0.56))
-      const yaw = b.yaw + (p.id === 1 ? 1 : -1) * (0.177 + orbit) * (1 - narrow * 0.69)
+      const progress = reduced ? 0 : clamp(((s as Partial<Shift>).departure ?? 0) / 150, 0, 1)
+      const part = progress * progress * (3 - 2 * progress)
+      const yaw = b.yaw + (p.id === 1 ? 1 : -1) * (0.177 + orbit + part * 0.81) * (1 - narrow * 0.69)
       rideYaw = reset ? yaw : turn(rideYaw, yaw, 1 - Math.exp(-dt * 5.7))
       const dx = -Math.sin(rideYaw) || 0.00001,
         dz = -Math.cos(rideYaw) || 0.00001
-      let radius = 9.31 + narrow * 0.77 + waiting * 0.39
+      let radius = 9.31 + part * 2.35 + narrow * 0.77 + waiting * 0.39
       for (const o of walls) radius = Math.min(radius, stop(o, b.x, b.z, dx, dz, 0.85))
       radius = Math.max(4.34, radius)
       boom = Math.min(radius, damp(boom, radius, 3.8))
       const up = clamp((8.4 - boom) * 0.43, 0, 1)
-      camera.position.set(b.x + dx * boom, 4.35 + up * 2.35, b.z + dz * boom)
+      camera.position.set(b.x + dx * boom, 4.35 + up * 2.35 + part * 1.54, b.z + dz * boom)
       camera.aspect = aspect
       camera.fov = 52.7 + 14.1 * narrow + up * 17.6
       camera.updateProjectionMatrix()

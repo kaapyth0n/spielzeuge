@@ -8,6 +8,7 @@ import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-mono/cyrillic-600.css'
 import '@fontsource-variable/manrope'
 import './style.css'
+import { airBooth } from './air-booth'
 import { Midnight, courses } from './race-cup'
 import {
   finishTrick,
@@ -62,6 +63,10 @@ import { club, stamp } from './race-lap'
 import { shoot } from './shoot'
 import { quest, inspect, clue } from './quest'
 import { Wire } from './wire'
+import { NightTape, canSelect } from './night-tape'
+import { NightCalls } from './night-calls'
+import { tone } from './synth'
+import { single } from './night-single'
 import { limit } from './surge-model'
 import { receipt as cabReceipt } from './cab-lines'
 import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
@@ -133,6 +138,22 @@ try {
 } catch {}
 const film = new Cassette()
 const still = new LastFrame()
+const show = new NightTape()
+const calls = new NightCalls()
+function chime(id: number, reply: boolean) {
+  show.signal()
+  const out = sound.output
+  if (!out) return
+  try {
+    const t = out.context.currentTime
+    const base = [440, 523.251, 659.255][id]
+    const pan = (id - 1) * 0.52
+    tone(out, t, base * (reply ? 1.5 : 1), 0.18, 0.084, { wave: 'triangle', pan })
+    tone(out, t + 0.082, base * (reply ? 1 : 1.5), 0.29, 0.073, { pan })
+  } catch {
+    /* calls always have a visual signal */
+  }
+}
 const bout = new FilmRoom(() => render())
 let clubTrack = !!feed.lap.best
 let pair = false
@@ -167,7 +188,7 @@ function toggleTeam() {
     : mode
     ? t('Эстафета 89.9', 'Staffel 89.9', 'Relay 89.9')
     : t('Каждый за себя', 'Jeder für sich', 'Free for all')
-  if (online() && wire.room!.slot !== 0) return `<span class="team-tag">${text}</span>`
+  if (online() && !canSelect(wire.room!)) return `<span class="team-tag">${text}</span>`
   return btn(
     'relay',
     icon(city ? 'radio' : 'net') + text + '　↻',
@@ -244,6 +265,8 @@ const help = () => hint(subtitle() + (pvp() && !team() ? ' ' + finishTrick() : '
 const rankName = () => t('Ур.', 'Stufe', 'Lv.') + ' ' + two(rank())
 const runAt = () => chapters[tape.chapter]
 const count = () => (session === 'story' || session === 'field' ? 1 : online() ? wire.room!.count : players)
+const callingCrew = () =>
+  selected !== 'surge' && grouped() && count() > 1 && (!online() || !!wire.room?.desk) && !game?.dojo
 const scene = () =>
   ['story', 'quest', 'date', 'dial', 'mods', 'people', 'end', 'carriage', 'crate'].includes(screen)
     ? 'night'
@@ -251,15 +274,31 @@ const scene = () =>
     ? 'battle'
     : 'cruise'
 function controls(n: number) {
+  const seat =
+    n > 1 && (screen === 'arcade' || paused)
+      ? `<small class="right-hand">${t(
+          'За одной клавиатурой сядьте P2 · P3 · P1.',
+          'An einer Tastatur nebeneinander P2 · P3 · P1.',
+          'Share one keyboard in the order P2 · P3 · P1.'
+        ).replace('P2 · P3 · P1', n === 3 ? 'P2 · P3 · P1' : 'P2 · P1')} P1　A = ${t(
+          'правый Shift',
+          'rechte Umschalttaste',
+          'right Shift'
+        )} · B = Enter · ${selected === 'surge' ? '⌖' : '♪'} = ⌫</small>`
+      : ''
   return `<div class="bindings">${['←↑↓→　A=Z B=X', 'WASD　A=F B=G', 'IJKL　A=O B=P']
     .slice(0, n)
     .map(
       (s, i) =>
         `<span><b>P${online() ? wire.room!.slot + 1 : i + 1}</b> ${s}${
-          selected === 'surge' ? '　' + ['C', 'T', 'Y'][i] + '=⌖' : ''
+          selected === 'surge'
+            ? '　' + ['C', 'T', 'Y'][i] + '=⌖'
+            : callingCrew()
+            ? '　' + ['C', 'T', 'Y'][i] + '=♪'
+            : ''
         }</span>`
     )
-    .join('')}</div>`
+    .join('')}</div>${seat}`
 }
 const frequency = new Frequency()
 const menuPad = new MenuPad(frequency)
@@ -559,9 +598,13 @@ function finale() {
 
 function arcade() {
   return `<section class="panel arcade">
-    <article>
+    <article class="air-local">
     ${kicker(t('Локально', 'Lokal', 'Local') + ' / ' + t('Игроки', 'Spieler', 'Players'))}
+    <div class="air-bank">
+    ${airBooth({ lang, count: players, selected, hero: isRing() ? fighter : 0, names: [0, 1, 2].map(who) })}
     <div class="tabs">${[1, 2, 3].map((n) => btn('count' + n, n + 'P', active(n === players))).join('')}</div>
+    </div>
+    ${show.panel(players)}
     <div class="modes">${modes
       .map((m, i) => btn('mode' + i, `<em>${two(i + 1)}</em> ${tracks[m][1][lang]}`, active(m === selected)))
       .join('')}</div>
@@ -630,30 +673,20 @@ function lobby() {
     ${kicker(t('Код комнаты', 'Raumcode', 'Room code'))}
     <h1 id="pin">${code}</h1>
     ${btn('copy', t('Скопировать ссылку', 'Link kopieren', 'Copy invite link'))}
-    <div class="crew-seats">${[0, 1, 2]
-      .map((i) => {
-        const description =
-          i === slot
-            ? t('Ты', 'Du', 'You')
-            : i >= count
-            ? t('Ждём…', 'Warten…', 'Waiting…')
-            : i === 0
-            ? t('Ведущий', 'Host', 'Host')
-            : t('На связи', 'Bereit', 'Ready')
-        const trait =
-          selected === 'surge'
-            ? [t('Скорость', 'Tempo', 'Speed'), t('Защита', 'Schutz', 'Shield'), t('Эскорт', 'Geleit', 'Escort')][i]
-            : ''
-        return `<div class="seat ${i < count ? 'filled' : ''}" style="--seat:${['#56fffa', '#ff73b3', '#ffcf43'][i]}">${
-          selected === 'surge' ? portrait(i) : ''
-        }<div><b>P${i + 1}</b>　${description}${
-          trait ? '<span>' + who(i) + ' · ' + trait + '</span>' : ''
-        }</div><i></i></div>`
-      })
-      .join('')}</div>
+    ${airBooth({ lang, count, slot, selected, hero: 0, names: [0, 1, 2].map(who) })}
+    ${show.panel(count, wire.room)}
+    ${
+      wire.room?.promoted
+        ? hint(
+            slot === 0
+              ? t('Ты ведёшь. Код тот же.', 'Du bist Host. Der Code bleibt.', 'You’re hosting. Same code.')
+              : t('Новый ведущий · P1', 'P1 ist jetzt Host', 'New host · P1')
+          )
+        : ''
+    }
     ${aborted ? hint(t('Матч прерван', 'Spiel abgebrochen', 'Match interrupted')) : ''}
     ${
-      slot === 0
+      canSelect(wire.room!)
         ? `<div class="tabs frequency-dial">${btn(
             'prev',
             '◀',
@@ -672,6 +705,7 @@ function lobby() {
           )}</div>`
         : ''
     }
+    ${show.requests(wire.room!, { mode: selected, team: team() })}
     </article>
     ${card(
       slot === 0
@@ -689,7 +723,13 @@ function playing() {
     t('Вниз', 'Runter', 'Down'),
     selected === 'surge' ? 'A · ' + t('Рывок или действие', 'Sprint oder Aktion', 'Dash or interact') : 'A',
     selected === 'surge' ? 'B · ' + t('Щит', 'Schild', 'Shield') : 'B',
-    t('Карта и вызов группы', 'Karte und Ruf', 'Map and rally'),
+    selected === 'surge'
+      ? t(
+          'Коснись для вызова или ответа, удерживай для карты',
+          'Tippen für Ruf oder Antwort, halten für Karte',
+          'Tap to call or answer, hold for map'
+        )
+      : t('Подать знак', 'Signal geben', 'Send a signal'),
   ]
   const button = (bit: number, label: string) =>
     `<button data-bit="${bit}" aria-label="${bit === 48 ? 'A + B' : names[Math.log2(bit)]}" ${
@@ -703,9 +743,16 @@ function playing() {
         ? 'class="chase" width="1280" height="720"'
         : 'width="640" height="360"'
     } aria-label="${track()[0][lang]}"></canvas>
+    ${callingCrew() ? '<div class="crew-signals" aria-live="polite"></div>' : ''}
     <div class="pad">
       <div class="dpad">${button(1, '◀')}${button(4, '▲')}${button(8, '▼')}${button(2, '▶')}</div>
-      ${selected === 'surge' ? '<div class="surge-call">' + button(64, '⌖') + '</div>' : ''}
+      ${
+        selected === 'surge'
+          ? '<div class="surge-call">' + button(64, '⌖') + '</div>'
+          : callingCrew()
+          ? '<div class="crew-bell">' + button(64, '♪') + '</div>'
+          : ''
+      }
       <div class="ab">${isRing() ? button(48, 'A+B') : ''}${button(32, 'B')}${button(16, 'A')}</div>
     </div>
     ${game?.dojo ? drillNav() : ''}
@@ -748,7 +795,23 @@ function report() {
       : ''
   const personal = race.mode === 'drive' && feed.lap.active
   return `<div class="stopwatch">
-    <strong>${grade}　${result}　${stamp(driver.arrived ?? race.deadline ?? race.t)}</strong>
+    <strong>${count() > 1 ? 'P' + (driver.id + 1) + ' · ' : ''}${grade}　${result}　${stamp(
+    driver.arrived ?? race.deadline ?? race.t
+  )}</strong>
+    ${
+      count() > 1
+        ? `<span>${
+            score.won
+              ? t('На подиуме', 'Auf dem Podium', 'On the podium') +
+                ' · ' +
+                race.cars
+                  .filter((p) => p.human && p.arrived !== undefined && p.place <= 3)
+                  .map((p) => 'P' + (p.id + 1))
+                  .join(' / ')
+              : t('Все игроки вне тройки', 'Kein Spieler auf dem Podium', 'No players on the podium')
+          }</span>`
+        : ''
+    }
     ${
       race.mode === 'drive' && session === 'field' && score.won
         ? `<span>${t(
@@ -877,6 +940,8 @@ function results() {
         ? wire.room!.slot === 0
           ? pla('rematch', t('В комнату', 'Zum Raum', 'To room'))
           : hint(t('Ждём ведущего', 'Warte auf Host', 'Waiting for host'))
+        : show.local !== undefined
+        ? pla('nextSet', show.next)
         : pla('launch', t('Ещё раз', 'Noch mal', 'Replay')) +
           btn('arcade', t('Другая игра', 'Spiel wechseln', 'Change game'))
     }
@@ -888,6 +953,8 @@ function results() {
     ${film.available ? film.lesson() : ''}
     ${race && freeDrive() && !win ? btn('retrace', t('Эту же трассу', 'Gleiche Strecke', 'Same course')) : ''}
     ${bout.button()}
+    ${grouped() && count() > 1 ? show.result() : ''}
+    ${online() ? show.requests(wire.room!, { mode: selected, team: team() }, true) : ''}
     ${session === 'story' && !win ? btn('launch', t('Ещё раз', 'Noch mal', 'Retry')) : ''}
   </section>`)
 }
@@ -946,10 +1013,13 @@ function bar() {
   }
 }
 function render(reset = false) {
+  single.stop()
   const offset = reset ? 0 : stage.scrollTop
   if (screen === 'story' && runAt()) selected = runAt().mode
   shell.dataset.screen = screen
   shell.classList.toggle('on-shift', selected === 'surge')
+  shell.classList.toggle('call-crew', screen === 'play' && callingCrew())
+  shell.classList.toggle('couch-crew', screen === 'play' && session === 'local' && count() > 1 && !game?.dojo)
   shell.classList.toggle('has-vhs', film.active)
   shell.classList.toggle('has-review', bout.active)
   const onDate = screen === 'date' && tape.relations[contact] > 0
@@ -958,11 +1028,24 @@ function render(reset = false) {
   bar()
   stage.innerHTML = views[screen]()
   if (screen === 'result' && !bout.active) still.print()
+  if (online() && screen === 'result') {
+    stage.insertAdjacentHTML('beforeend', '<aside class="night-wrap" role="status" hidden></aside>')
+    show.watching(film.active || bout.active, (active) => wire.send({ kind: 'review', active }))
+  }
+  if (screen === 'arcade' || screen === 'room' || screen === 'result') show.print()
   if (screen === 'home') frequency.mount()
+  const request = $<HTMLSelectElement>('#air-vote')
+  if (request)
+    request.onchange = () => {
+      show.keepCue(request.selectedIndex)
+      activate()
+      fx('select')
+      say(request.options[request.selectedIndex].textContent || '')
+    }
   const selector = $<HTMLSelectElement>('#match-selector')
   if (selector)
     selector.onchange = () => {
-      if (online() && wire.room!.slot === 0 && modes.some((m) => m === selector.value)) {
+      if (online() && canSelect(wire.room!) && modes.some((m) => m === selector.value)) {
         activate()
         fx('select')
         wire.send({ kind: 'mode', mode: selector.value })
@@ -984,6 +1067,7 @@ function render(reset = false) {
     for (let i = 0; i < 86; i++) preview.tick([selected === 'surge' ? (i < 27 ? 4 : 0) : A])
   } else preview = undefined
   if (screen !== 'play' && (!preview || selected !== 'drive')) feed.close()
+  if (preview) drawPreview(preview)
   if (screen === 'play') paint()
   if (bout.active) bout.showFrame(0)
   if (film.active) film.show(0)
@@ -1036,6 +1120,7 @@ function go(next: Screen, words = '') {
   hideStereo()
   if (inCup && !['cup', 'play', 'result'].includes(next)) inCup = fromGarage = false
   if (screen === 'home' && next !== 'home') frequency.close()
+  if (['home', 'online', 'world', 'story', 'cup'].includes(next)) show.reset()
   if (next !== 'result') still.clear()
   if (next !== 'result' && next !== 'play') bout.unload()
   if (next !== 'result' && next !== 'play') film.unload()
@@ -1055,6 +1140,7 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
   const story = session === 'story' || session === 'field'
   const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && clubTrack
   if (personal) seed = club
+  if (grouped() && count() > 1) show.begin(count())
   raceSeed = seed
   game?.dispose?.()
   const config = {
@@ -1079,11 +1165,15 @@ function launch(seed = Math.floor(Math.random() * 1e8)) {
     feed.enter(game, personal, wire.room?.slot)
     if (!team()) film.load(game, wire.room?.slot ?? 0)
   }
+  calls.clear()
   countdown = 120
   time = 0
   go('play', track()[0][lang])
 }
 function finish(result: Result) {
+  if (grouped() && count() > 1 && !game?.dojo)
+    show.record(selected, team(), result, still.still ?? $<HTMLCanvasElement>('#game'))
+  if (online() && wire.room?.desk) wire.send({ kind: 'results' })
   editedRace = !!game?.splice?.used
   lastRace = game && 'race' in game ? (game.race as Race) : undefined
   if (inCup && lastRace && midnight.finish(lastRace)) {
@@ -1135,6 +1225,8 @@ function advance(input: number[]) {
     }
     return
   }
+  if (grouped() && count() > 1) show.pulse()
+  if (callingCrew()) input = calls.tick(game, selected, input, chime)
   game.tick(input)
   bout.tape?.record(game, input)
   still.step()
@@ -1232,12 +1324,14 @@ function frame(now: number) {
     !!game?.dojo,
     back,
     bout.live ? () => bout.suspend() : pause,
-    stereo?.pad
+    stereo?.pad,
+    screen === 'arcade' && show.local !== undefined ? { count: players, seat: show.local % players } : undefined
   )
   if ((blocked || stereo) && !online()) {
     requestAnimationFrame(frame)
     return
   }
+  if (screen === 'result' && online()) show.updateWrap()
   if (screen === 'home') frequency.frame(elapsed / 1000)
   if (bout.active) bout.showFrame(elapsed)
   else if (film.active) film.show(elapsed)
@@ -1253,9 +1347,13 @@ function frame(now: number) {
       }
     }
     paint()
+    if (game && callingCrew()) {
+      calls.print(lang)
+      const view = $<HTMLCanvasElement>('#game')?.getContext('2d')
+      if (view && !game.shutter) calls.point(game, view)
+    }
   } else if (preview && now - previewTick > 45) {
     previewTick = now
-    const c = $<HTMLCanvasElement>('#preview').getContext('2d')!
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (let j = 0; j < 2; j++) preview.tick([selected === 'surge' ? 0 : A | B | (selected === 'jump' ? R : 0)])
       if (preview.result) {
@@ -1270,12 +1368,16 @@ function frame(now: number) {
         })
       }
     }
-    c.save()
-    if (selected === 'drive') feed.draw(c, preview, lang, 0, undefined, true)
-    else preview.draw(c, lang)
-    c.restore()
+    drawPreview(preview)
   }
   requestAnimationFrame(frame)
+}
+function drawPreview(current: Game) {
+  const c = $<HTMLCanvasElement>('#preview').getContext('2d')!
+  c.save()
+  if (selected === 'drive') feed.draw(c, current, lang, 0, undefined, true)
+  else current.draw(c, lang)
+  c.restore()
 }
 function publish() {
   if (online() && inGame()) wire.input(stereo ? 0 : keys(1)[0])
@@ -1297,9 +1399,11 @@ function connect(joinCode?: string) {
       joining = false
       session = 'net'
       selected = r.mode
+      show.lobby(r)
       go(
         'room',
-        track()[0][lang] +
+        (r.promoted && r.slot === 0 ? t('Ты ведёшь. ', 'Du bist Host. ', 'You’re hosting. ') : '') +
+          track()[0][lang] +
           '. ' +
           r.count +
           ' ' +
@@ -1317,7 +1421,13 @@ function connect(joinCode?: string) {
     (reason) => {
       joining = false
       onlineError =
-        reason === 4002
+        reason === 4006
+          ? line(
+              'Матч уже идёт. Попробуй ещё раз после финиша.',
+              'Eine Runde läuft. Versuch es nach dem Spiel noch einmal.',
+              'A match is in progress. Try again after this round.'
+            )
+          : reason === 4002
           ? line('Комната недоступна или заполнена.', 'Raum voll oder nicht verfügbar.', 'Room full or unavailable.')
           : reason === 4001
           ? line('Ведущий вышел.', 'Host hat den Raum verlassen.', 'The host left.')
@@ -1327,6 +1437,9 @@ function connect(joinCode?: string) {
               'Connection lost. Check your network.'
             )
       go('online')
+    },
+    (desk) => {
+      if (screen === 'room' || screen === 'result') show.update(desk, say)
     }
   )
 }
@@ -1397,8 +1510,10 @@ function back() {
   if (session === 'field') go('world')
   else if (screen === 'date') go('people')
   else if (['dial', 'mods', 'people', 'end', 'quest'].includes(screen)) go('story')
-  else if (screen === 'result' || screen === 'play') go(session === 'story' ? 'story' : 'arcade')
-  else go('home', 'Dead Air')
+  else if (screen === 'result' || screen === 'play') {
+    if (screen === 'result' && session === 'local' && show.local !== undefined) show.advance()
+    go(session === 'story' ? 'story' : 'arcade')
+  } else go('home', 'Dead Air')
 }
 
 function practice() {
@@ -1416,6 +1531,7 @@ function action(el: HTMLElement) {
   const label = el.innerText
   if (stereo && !['lang', 'mute', 'full', 'radio', 'stop'].includes(act)) hideStereo()
   if (act !== 'mute') activate()
+  if (single.active && !['band', 'wav', 'saveSet', 'full', 'vote', 'undoVote'].includes(act)) single.stop()
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
   if (screen === 'arcade' && act === 'midnight') return openCup()
   if (inCup && screen === 'result' && act === 'nextcup') return go('cup')
@@ -1592,6 +1708,44 @@ function action(el: HTMLElement) {
     case 'join':
       connect(code)
       break
+    case 'switchSet':
+      if (online()) wire.send({ kind: 'set', active: wire.room!.desk?.take === undefined })
+      else {
+        show.toggle()
+        render()
+        say($('.night-flow')?.innerText || label)
+      }
+      break
+    case 'nextSet':
+      show.advance()
+      go('arcade', label)
+      break
+    case 'band':
+      single.play()
+      break
+    case 'wav':
+      void single.export()
+      break
+    case 'saveSet':
+      show.save()
+      break
+    case 'vote': {
+      const pick = show.request
+      if (pick) {
+        wire.send({ kind: 'request', ...pick })
+        say(label + '. ' + tracks[pick.mode][0][lang])
+      }
+      break
+    }
+    case 'undoVote':
+      wire.send({ kind: 'request', mode: null })
+      say(t('Заявка снята', 'Wunsch zurückgezogen', 'Request withdrawn'))
+      break
+    case 'pickVote': {
+      const req = wire.room?.desk?.requests[i]
+      if (req && canSelect(wire.room!)) wire.send({ kind: 'mode', ...req })
+      break
+    }
     case 'start':
       wire.send({ kind: 'start' })
       break
@@ -1674,6 +1828,7 @@ function action(el: HTMLElement) {
       say($('.club-switch').innerText)
       break
     case 'count':
+      if (players !== i) show.reset()
       players = i
       render()
       say(t('Игроки', 'Spieler', 'Players') + ' ' + players)
@@ -1858,6 +2013,33 @@ shell.addEventListener('input', (event) => {
 window.addEventListener('keydown', (e) => {
   if (stereo) return
   if (
+    screen === 'arcade' &&
+    show.local !== undefined &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    !e.repeat &&
+    !(e.target as Element).matches?.('select,input')
+  ) {
+    const dj = show.local % players
+    const code = [
+      ['ArrowLeft', 'ArrowRight', 'KeyZ', 'KeyX'],
+      ['KeyA', 'KeyD', 'KeyF', 'KeyG'],
+      ['KeyJ', 'KeyL', 'KeyO', 'KeyP'],
+    ][dj].indexOf(e.code)
+    if (code >= 0) {
+      const action =
+        code === 2
+          ? 'launch'
+          : code === 3
+          ? 'relay'
+          : 'mode' + ((modes.indexOf(selected) + (code === 1 ? 1 : -1) + modes.length) % modes.length)
+      e.preventDefault()
+      $('[data-action="' + action + '"]')?.click()
+      return
+    }
+  }
+  if (
     e.code === 'KeyN' &&
     !e.repeat &&
     !e.metaKey &&
@@ -1897,6 +2079,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    single.stop()
     hideStereo()
     feed.quiet()
     lounge.suspend()
@@ -1912,6 +2095,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', () => {
+  single.stop()
   hideStereo()
   frequency.close()
   lounge.dispose()

@@ -155,8 +155,9 @@
   font: 500 24px/1 var(--mono);
   border-radius: 50%;
   border-color: #ffbf6394;
-  width: calc(var(--unit) * 0.89);
-  height: calc(var(--unit) * 0.89);
+  width: max(42px, calc(var(--unit) * 0.89));
+  height: max(42px, calc(var(--unit) * 0.89));
+  transition: none;
 }
 @media (orientation: portrait) {
   .on-shift .pad {
@@ -305,4 +306,21 @@
     font-size: 11px;
     padding: 2px 3px;
   }
+}
+
+/* A nearby touch target should explain the price shown in the cockpit.
+   Only local input can light this key. Other seats use their own HUD. */
+.on-shift #game[data-call='ready'] ~ .pad .surge-call button {
+  color: #141024;
+  background: #75fcee;
+  border-color: #e7fff9;
+  box-shadow: 0 0 0 4px #52efde44, 0 0 16px #75fceea8;
+}
+.on-shift #game[data-call='sent'] ~ .pad .surge-call button {
+  color: #151122;
+  background: #ffc471;
+}
+.on-shift #game[data-call='low'] ~ .pad .surge-call button {
+  border-color: #ff5886;
+  color: #ff91ae;
 }

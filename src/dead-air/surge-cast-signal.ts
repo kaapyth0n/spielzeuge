@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lanterns } from './surge-lanterns'
 import { type Point } from './port'
 import type { Surge } from './surge-model'
 import { colors, canDepart, type Shift } from './surge-sim'
@@ -291,8 +292,8 @@ function shields(scene: T.Scene, time: { value: number }) {
 }
 
 export function signals(scene: T.Scene, low: boolean, reduced: boolean, time: { value: number }) {
-  const road = batch(scene, 128, time, true)
-  const light = batch(scene, 786, time, false)
+  const road = batch(scene, 192, time, true)
+  const light = batch(scene, 1072, time, false)
   const bubbles = shields(scene, time)
   const color = new T.Color()
   function disc(p: Point, r: number, c: T.Color, a: number, mode: number, life = 0, yaw = 0, ratio = 1) {
@@ -360,6 +361,7 @@ export function signals(scene: T.Scene, low: boolean, reduced: boolean, time: { 
   function link(p: Point, q: Point, c: T.Color, a: number, y = 0.139) {
     light.add(p.x, y, p.z, 0.076, q.x, y, q.z, 3, c, a)
   }
+  const district = lanterns({ halo, disc, burst, motes, beam: light.add }, low, reduced)
   function update(sim: Surge, t: number, crew: { feet: T.Vector3[]; speed: number }[]) {
     bubbles.update(sim)
     const b = sim.bus
@@ -585,6 +587,7 @@ export function signals(scene: T.Scene, low: boolean, reduced: boolean, time: { 
         }
       }
     }
+    district(sim, t)
     road.submit()
     light.submit()
   }

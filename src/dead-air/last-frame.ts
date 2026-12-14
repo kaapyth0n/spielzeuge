@@ -33,6 +33,9 @@ export class LastFrame {
     this.mode = mode
     this.photo = frame
   }
+  get still() {
+    return this.photo
+  }
   get time() {
     if (this.clock !== undefined) return stamp(this.clock)
     const n = this.moment

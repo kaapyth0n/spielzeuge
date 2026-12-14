@@ -326,7 +326,7 @@ export function coach(scene: T.Scene, low: boolean, time: { value: number }, ala
     mesh.rotation.y = b.yaw
     distance = (distance + (b.speed * dt) / 0.507) % tau
     const boarding =
-      b.dwell > 0.35 || b.pickup > 0.07 || sim.runners.some((r) => Math.hypot(r.x - b.x, r.z - b.z) < 5.9)
+      b.dwell > 0.35 || b.pickup > 0.07 || sim.runners.some((r) => !r.voted && Math.hypot(r.x - b.x, r.z - b.z) < 5.9)
     door += ((boarding ? 1 : 0) - door) * (prior < 0 ? 1 : 1 - Math.exp(-dt * 5.7))
     prior = t
     state.set(distance, door, sim.total, b.pickup)

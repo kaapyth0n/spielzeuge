@@ -16,7 +16,7 @@ export const signs: Record<Signal, ReturnType<typeof line>> = {
   low: line('Мало сил', 'Wenig Energie', 'Low stamina'),
   power: line('Станция работает', 'Station aktiv', 'Station online'),
   share: line('Общий щит', 'Gruppenschild', 'Shared shield'),
-  aboard: line('Люди в салоне', 'Alle an Bord', 'Group aboard'),
+  aboard: line('Люди в салоне', 'Gruppe an Bord', 'Group aboard'),
   finish: line('Всем в автобус!', 'Alle zum Bus!', 'Everyone to the bus!'),
   storm: line('Шторм через 5 с', 'Sturm in 5 s', 'Storm in 5 s'),
   panic: line('Защити группу', 'Gruppe schützen', 'Protect the group'),
@@ -39,13 +39,17 @@ export const l = (lang: Lang, ru: string, de: string, en: string) => ({ ru, de, 
 export function shiftHint(lang: Lang, n: number, hard: boolean) {
   const goal = hard ? 18 : [9, 12, 15][n - 1],
     posts = hard ? 3 : n === 1 ? 1 : 2
+  const send =
+    n === 1
+      ? l(lang, '☼ Проведи лампу в кольцо.', '☼ Lampe zum Ring bringen.', '☼ Lead a light to its ring.')
+      : l(lang, '⌖ вызов или помощь.', '⌖ Ruf oder Hilfe.', '⌖ call or help.')
   return l(
     lang,
-    `Спаси ${goal} чел. и запитай станции (${posts}). ↑ беги, ← → поворот. Веди людей к 07. A рывок, удерживай для починки, помощи и посадки. B щит. Уезжайте вместе.`,
-    `Rette ${goal} Leute und starte Stationen (${posts}). ↑ laufen, ← → drehen. Leute zu 07 führen. A Sprint, halten für Reparatur, Hilfe oder Einstieg. B Schild. Gemeinsam abfahren.`,
+    `Спаси ${goal} чел. и запитай станции (${posts}). ↑ беги, ← → поворот. Веди людей к 07. A рывок, удерживай для починки, помощи и посадки. B щит. ${send}`,
+    `Rette ${goal} Leute und starte Stationen (${posts}). ↑ laufen, ← → drehen. Leute zu 07 führen. A Sprint, halten für Reparatur, Hilfe oder Einstieg. B Schild. ${send}`,
     `Save ${goal} and power ${posts} ${
       posts === 1 ? 'station' : 'stations'
-    }. ↑ run, ← → turn. Lead groups to 07. A dash, hold to repair, revive or board. B shield. Leave together.`
+    }. ↑ run, ← → turn. Lead groups to 07. A dash, hold to repair, revive or board. B shield. ${send}`
   )
 }
 export function shiftManual(lang: Lang) {
@@ -53,9 +57,19 @@ export function shiftManual(lang: Lang) {
     '<div class="shift-manual">' +
     [
       line(
-        '⌖ Удерживай C (P2 — T, P3 — Y) или LB. На шесть секунд у команды появится твой маяк.',
-        '⌖ Halte C (P2 T, P3 Y) oder LB für die Karte. Deine Gruppe sieht dein Signal sechs Sekunden.',
-        '⌖ Hold C (P2 T, P3 Y) or LB for the map. Your team sees your beacon for six seconds.'
+        '⌖ Удерживай для карты. Клавиши C, T и Y или LB. По сети у всех C. Короткое нажатие зовёт на помощь на 6 секунд.',
+        '⌖ Halten für die Karte. C, T, Y oder LB. Online haben alle C. Kurz antippen ruft 6 Sekunden lang Hilfe.',
+        '⌖ Hold for the map. Use C, T, Y or LB. Online everyone uses C. Tap to call for help for 6 seconds.'
+      ),
+      line(
+        'Если видишь вызов, коснись ⌖. За 31 энергии друг получит щит и заряд или встанет. Ответить можно из автобуса. Двое делят расход.',
+        'Bei einem Ruf ⌖ antippen. 31 Energie schützen und laden einen Freund oder helfen ihm auf. Geht auch vom Bus aus. Zwei Helfer teilen die Kosten.',
+        'During a call, tap ⌖. Spend 31 stamina to shield and recharge a friend or revive them, even from the bus. Two helpers split the cost.'
+      ),
+      line(
+        '☼ Проведи семью с лампой в янтарный круг. Круг может включить и друг, пока ты ведёшь людей в 07. Улица станет безопасной, а группа ускорится.',
+        '☼ Führe eine Gruppe mit Lampe in den goldenen Ring. Auch ein Freund kann ihn aktivieren, während du die Gruppe zur 07 führst. Die Straße wird sicher und die Gruppe schneller.',
+        '☼ Lead a group with a lamp through the amber ring. A friend can cross it while you lead them to the 07. The street becomes safe and the group moves faster.'
       ),
       line(
         'Бирюза · подойди к людям ближе 3 м. Они последуют за тобой. Подведи к автобусу даже на ходу.',

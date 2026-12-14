@@ -196,6 +196,7 @@ export function streets(root: T.Scene, renderer: T.WebGLRenderer, sky: Sky, comp
       uniform vec4 fronts;
       uniform vec2 pulse;
       uniform vec3 grid;
+      uniform vec3 radiance[3];
       uniform vec4 coach;
       uniform vec2 lamp;
       uniform vec3 air;
@@ -297,6 +298,14 @@ export function streets(root: T.Scene, renderer: T.WebGLRenderer, sky: Sky, comp
         rgb+=grid.y*(.72+wet*.28)*vec3(.026,.078,.054);
         float strobes=1.-smoothstep(.0,.32,abs(sin(xz.x*.4+xz.y*.24-moment*2.36)));
         rgb+=line*storm*vec3(.86,.153,.024)*(.44+.56*strobes);
+        // The wet shoulder reflects the advancing edge of each safe street.
+        for(int i=0;i<3;i++){
+          if(radiance[i].z>0.){
+            float len=distance(xz,radiance[i].xy);
+            float light=smoothstep(.0,4.,radiance[i].z-len);
+            rgb+=vec3(.69,.31,.075)*light*(.084+line*.86+.031*wet);
+          }
+        }
         rgb=mix(rgb,air,smoothstep(11.,115.,d)*.86);
         gl_FragColor=sRGBTransferEOTF(vec4(max(rgb,vec3(0.)),1.));
         #include <colorspace_fragment>

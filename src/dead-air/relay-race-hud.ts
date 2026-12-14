@@ -1,4 +1,7 @@
-import { A, type Lang } from './engine'
+import { stamp } from './race-lap'
+import { assist, catchup, returned } from './relay-race-end'
+import { cellCost, pulseStart, goldStart, goldEnd } from './relay-race-pulse'
+import { A, U, type Lang } from './engine'
 import { type Ctx, disk, gateStrip, line, panel, playerColors, poly } from './race-art'
 import { acceptRange, catchRange, jamDuration, quietDuration, towers } from './relay-race'
 import type { Driver, Race } from './races'
@@ -11,6 +14,28 @@ const cream = '#fff8e4',
   mid = '#34234d'
 const tr = (a: string, b: string, c: string) => ({ ru: a, de: b, en: c })
 const labels = {
+  brake: tr('ТОРМОЗИМ 07', 'ZUG 07 BREMST', 'SLOWING 07'),
+  tow: tr('ТЯГА', 'ZUGKRAFT', 'TOW'),
+  wait: tr('СБРОСЬ ГАЗ', 'GAS WEG', 'EASE OFF'),
+  prep: tr('↑ НА ЗОЛОТЕ', '↑ BEI GOLD', '↑ ON GOLD'),
+  fire: tr('↑ РЫВОК ×2', '↑ TURBO ×2', '↑ TWIN BOOST'),
+  fire3: tr('↑ ОБЩИЙ РЫВОК', '↑ TEAMTURBO', '↑ CREW BOOST'),
+  guardShort: tr('ЩИТ', 'SCHILD', 'SHIELD'),
+  low: tr('НУЖНО 12 НИТРО', '12 NITRO NÖTIG', 'NEED 12 NITRO'),
+  lift: tr('ОТПУСТИ ↑', '↑ LOSLASSEN', 'RELEASE ↑'),
+  cell: tr('НИТРО', 'NITRO', 'NITRO'),
+  fed: tr('ТОК У', 'STROM AN', 'POWER TO'),
+  reply: tr('ОТВЕТ ОТ', 'SIGNAL VON', 'SIGNAL FROM'),
+  boost: tr('ПАРНЫЙ РЫВОК', 'DOPPELTURBO', 'TWIN BOOST'),
+  triple: tr('РЫВОК ВСЕЙ КОМАНДЫ', 'TEAMTURBO', 'CREW BOOST'),
+  charge: tr('ОСТЫЛИ', 'ABGEKÜHLT', 'COOLED'),
+  shield: tr('ТОК В ЩИТ', 'SCHILD GELADEN', 'SHIELD CHARGED'),
+  won: tr('В ЭФИРЕ', 'AUF SENDUNG', 'ON AIR'),
+  late: tr('07 УШЁЛ', '07 ENTKOMMT', '07 GOT AWAY'),
+  missing: tr('НУЖНЫ ДВА ПИЛОТА', 'ZWEI FAHRER NÖTIG', 'NEED TWO RIDERS'),
+  last: tr('ДО ФИНИША', 'BIS ZUM ZIEL', 'TO GO'),
+  arrived: tr('ПРИБЫЛИ', 'IM ZIEL', 'ACROSS'),
+  dnf: tr('ВНЕ ВРЕМЕНИ', 'ZEIT ABGELAUFEN', 'OUT OF TIME'),
   draft: tr('ПАРНЫЙ ОБГОН +7', 'TEAMMANÖVER +7', 'TEAM PASS +7'),
   sign: tr('ПИЛОТ В ЭФИРЕ', 'FAHRER VERBUNDEN', 'RIDER ON AIR'),
   transfer: tr('ЛЕНТА У', 'BAND BEI', 'TAPE WITH'),
@@ -105,7 +130,40 @@ function advice(r: Race, p: Driver, lang: Lang): Cue {
   const m = (n: number) => Math.round(n) + (lang === 'ru' ? ' м' : ' m')
   const txt = (key: keyof typeof labels) => labels[key][lang]
   const say = (msg: string, color = cream, timer?: number, meter?: number) => ({ msg, color, timer, meter })
-  if (s.docked) return say((s.used ? txt('watching') : txt('sendBoost')) + ' ' + pilot(q.owner), s.used ? cream : teal)
+  if (s.docked) {
+    const target = assist(q, r)
+    if (target >= 0 && !s.used && !q.free) return say(txt('sendBoost') + ' ' + pilot(target), teal)
+    if (q.end) return say(txt(q.outcome!) + ' · ' + stamp(q.end.stamp), q.outcome === 'won' ? teal : red)
+    return say(txt('watching') + ' ' + pilot(q.owner), cream)
+  }
+  if (q.end) {
+    const time = catchup - (r.t - q.end.at)
+    return say(txt('last') + ' ' + m(Math.max(0, r.finish - p.s)), time < 91 ? red : amber, time, time / catchup)
+  }
+  const w = q.wave
+  if (w && r.t - w.at >= pulseStart) {
+    const target = pilot(w.to)
+    if ((w.to === p.id || (w.helper === p.id && !w.fed)) && p.key & U) return say(txt('lift'), cream)
+    if (w.to === p.id) {
+      const on = r.t - w.at >= goldStart
+      return say(txt(on ? (w.fed ? 'fire3' : 'fire') : 'prep'), on ? amber : cream)
+    }
+    if (w.helper === p.id && !w.fed) {
+      if (p.charge < cellCost) return say(txt('low'), red)
+      return say(
+        '↑ −' +
+          cellCost +
+          ' ' +
+          txt('cell') +
+          ' → ' +
+          (q.guard >= 0 ? target + ' +' : '×' + (w.helper === w.from ? 2 : 3) + ' / ' + txt('guardShort')),
+        teal
+      )
+    }
+    return say(txt(w.fed ? 'fed' : 'reply') + ' ' + target, w.fed ? teal : cream)
+  }
+  if (q.flash && q.flash.team & (1 << p.id) && r.t - q.flash.at < 41)
+    return say(txt(q.flash.mode), q.flash.mode === 'charge' || q.flash.mode === 'shield' ? teal : amber)
   const f = q.free
   if (f) {
     const gap = f.s - p.s
@@ -138,8 +196,12 @@ function advice(r: Race, p: Driver, lang: Lang): Cue {
       ? txt('closer') + (partner.x > p.x ? ' →' : ' ←')
       : Math.abs(dy) > acceptRange
       ? dy > 0
-        ? txt('recover')
-        : txt('hold')
+        ? txt('tow')
+        : txt('wait')
+      : Math.abs(partner.v - p.v) > 0.45
+      ? p.v > partner.v
+        ? txt('wait')
+        : txt('tow')
       : txt('linked')
     return say(
       cue + ' ' + pilot(other) + ' ' + m(Math.abs(dy)),
@@ -206,17 +268,39 @@ function crew(c: Ctx, r: Race, p: Driver, x: number, y: number) {
     panel(c, u, y, 31, 20, ink)
     if (i === p.id) panel(c, u, y, 31, 2, col)
     text(c, 'P' + (i + 1), u + 1.5, y + 11, 12, col, 16)
-    for (let n = 0; n < 2; n++) {
-      const b = s.stamps > n
-      const x = u + 19 + n * 6
-      panel(c, x, y + 6, 4, 9, b ? teal : '#735c90')
-      if (b) panel(c, x, y + 6, 4, 2, cream)
-    }
-    if (s.request || q.link === i || (q.link >= 0 && q.owner === i)) panel(c, u, y + 18, 31, 2, amber)
+    if (!s.docked)
+      for (let n = 0; n < 2; n++) {
+        const b = s.stamps > n
+        const x = u + 19 + n * 6
+        panel(c, x, y + 6, 4, 9, b ? teal : '#735c90')
+        if (b) panel(c, x, y + 6, 4, 2, cream)
+      }
+    if (s.docked) text(c, '✓', u + 23, y + 10, 12, cream, 12, 'center')
+    else if (s.request || q.link === i || (q.link >= 0 && q.owner === i)) panel(c, u, y + 18, 31, 2, amber)
   }
 }
 function message(c: Ctx, r: Race, p: Driver, lang: Lang, x: number, y: number, w: number, h: number) {
   const a = advice(r, p, lang)
+  const q = r.relay!
+  const wave = q.wave
+  if (wave && !q.crew[p.id].docked && r.t - wave.at >= pulseStart) {
+    const span = w - 8
+    const age = r.t - wave.at
+    const mark = (n: number) => x + 4 + span * pct((n - pulseStart) / (goldEnd - pulseStart))
+    const bright = age >= goldStart
+    const target = p.id === wave.to,
+      helper = p.id === wave.helper
+    const edge = target ? amber : teal
+    panel(c, x, y, w, h, ink)
+    if ((target && bright) || (helper && wave.fed)) panel(c, x, y, w, h - 6, edge)
+    const col = (target && bright) || (helper && wave.fed) ? ink : a.color
+    text(c, a.msg, x + w * 0.5, y + h * 0.38, h < 23 ? 13 : 14, col, w - 12, 'center')
+    panel(c, x + 4, y + h - 5, span, 4, mid)
+    panel(c, mark(goldStart), y + h - 5, mark(goldEnd) - mark(goldStart), 4, amber)
+    panel(c, mark(age) - 2, y + h - 7, 4, 7, ink)
+    panel(c, mark(age) - 1, y + h - 7, 2, 7, cream)
+    return
+  }
   panel(c, x, y, w, h, ink)
   const timer = a.timer ? 30 : 0
   const font = h >= 23 ? 15 : 13.5
@@ -229,7 +313,7 @@ function route(c: Ctx, r: Race, p: Driver, lang: Lang, x: number, y: number, w: 
   const q = r.relay!
   const owner = r.cars[q.owner]
   const tape = q.free?.s ?? owner.s
-  const gap = Math.round(tape - q.train)
+  const gap = Math.round(q.end?.gap ?? tape - q.train)
   const color = gap < 0 ? red : cream
   const span = w - 104
   panel(c, x, y, w, 16, ink)
@@ -252,14 +336,87 @@ function route(c: Ctx, r: Race, p: Driver, lang: Lang, x: number, y: number, w: 
   poly(c, red, b - 4, y + 15, b + 4, y + 15, b, yy)
   // The train and tape have different silhouettes even with no colour.
   const rail = x + w - 89
-  panel(c, rail, y + 1, 36, 14, red)
+  const trainColor = q.trainBrake && !q.end ? teal : red
+  panel(c, rail, y + 1, 36, 14, trainColor)
   panel(c, rail + 3, y + 3, 11, 8, ink)
-  panel(c, rail + 4, y + 4, 9, 3, red)
+  panel(c, rail + 4, y + 4, 9, 3, trainColor)
   panel(c, rail + 5, y + 8, 2, 2, cream)
   panel(c, rail + 10, y + 8, 2, 2, cream)
   line(c, ink, 1.3, rail + 3, y + 14, rail + 6, y + 11, rail + 11, y + 11, rail + 14, y + 14)
   text(c, '07', rail + 25, yy, 12, ink, 18, 'center')
   text(c, (gap >= 0 ? '+' : '') + gap + (lang === 'ru' ? ' м' : ' m'), x + w - 3, yy, 12, color, 48, 'right')
+}
+// End slate sits inside the viewport, above the actual coasting cars.
+// No centre-screen cut on a remote pilot who is still driving.
+function playback(c: Ctx, r: Race, p: Driver, lang: Lang, w: number, h: number) {
+  const q = r.relay!,
+    s = q.crew[p.id],
+    e = q.end!
+  const age = r.t - e.closing
+  const wide = w >= 490,
+    mini = h < 190
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const tx = (k: keyof typeof labels) => labels[k][lang]
+  const enough = s.driven > 160 && s.time !== undefined
+  const tone = q.outcome === 'won' ? teal : red
+  const arrival = enough ? stamp(s.time!) : tx('dnf')
+  const lead = (e.gap >= 0 ? '+' : '') + Math.round(e.gap) + (lang === 'ru' ? ' м' : ' m')
+  const crew = returned(q) + ' / ' + q.crew.length
+  const n = reduced ? 1 : pct(age / 17)
+  const unit = playerColors[p.id]
+  const bar = mini ? 25 : 35
+  const x = 6
+  const y = mini ? 4 : 6
+  c.save()
+  c.globalAlpha = n
+  const span = w - 12
+  const cy = y + bar * 0.5
+  panel(c, x, y, span, bar, ink)
+  panel(c, x, y, span, 1.35, tone)
+  panel(c, x, y, 28, bar, unit)
+  text(c, 'P' + (p.id + 1), x + 14, cy + 1, 14, ink, 25, 'center')
+  if (wide) {
+    text(c, arrival, 42, cy, mini ? 14 : 18, cream, 106)
+    tapeIcon(c, 166, cy, r.t, 0.96, tone)
+    text(c, tx(q.outcome!), 186, cy, mini ? 15 : 18, tone, 198)
+    text(c, '07  ' + lead, w - 138, cy, mini ? 14 : 18, cream, 107, 'right')
+    text(c, tx('arrived') + ' ' + crew, w - 14, cy, mini ? 14 : 16, amber, 118, 'right')
+  } else {
+    tapeIcon(c, 54, cy, r.t, 0.85, tone)
+    text(c, tx(q.outcome!), 71, cy, 16, tone, w - 85)
+    panel(c, x, y + bar + 2, span, 37, ink)
+    text(c, arrival, 12, y + bar + 13, 14, cream, span * 0.52)
+    text(c, '07  ' + lead, w - 13, y + bar + 13, 13, amber, span * 0.39, 'right')
+    text(c, tx('arrived') + ' ' + crew, 12, y + bar + 29, 12, teal, span * 0.52)
+  }
+  const footer = mini ? h - 23 : h - 37
+  const f = mini ? 18 : 28
+  const first = wide ? x : w - 91
+  const width = wide ? span : 79
+  const base = wide ? footer : y + bar + 26
+  if (wide) {
+    panel(c, first, base, width, f, ink)
+    text(c, 'FM  89.9', x + 8, base + f * 0.53, mini ? 12 : 15, tone, 82)
+    text(c, stamp(e.stamp), w - 14, base + f * 0.53, mini ? 13 : 15, cream, 96, 'right')
+  }
+  const available = wide ? width - 202 : width
+  const left = wide ? first + 92 : first
+  const bars = wide ? 70 : 21
+  for (let i = 0; i < bars; i++) {
+    const j = i / bars
+    const wave = reduced ? 0 : age * 0.25
+    const amp =
+      (wide ? f * 0.81 : 10) * (0.17 + 0.75 * Math.abs(Math.sin(j * 23 + wave) * Math.cos(j * 11 - wave * 0.31)))
+    panel(
+      c,
+      left + j * available,
+      base + (wide ? f * 0.5 : 4) - amp * 0.5,
+      available / bars - 1,
+      amp,
+      j > pct(age / 40) && !reduced ? mid : tone
+    )
+  }
+  c.restore()
 }
 export function relayBoard(c: Ctx, r: Race, p: Driver, lang: Lang, w: number, h: number) {
   const q = r.relay!,
@@ -269,6 +426,7 @@ export function relayBoard(c: Ctx, r: Race, p: Driver, lang: Lang, w: number, h:
   const narrowNav = w < 460
   const x = 5,
     y = 5
+  if (q.end?.closing) return playback(c, r, p, lang, w, h)
   c.save()
   panel(c, x, y, 100, 23, ink)
   panel(c, x, y, 28, 23, playerColors[p.id])
@@ -293,6 +451,7 @@ export function relayBoard(c: Ctx, r: Race, p: Driver, lang: Lang, w: number, h:
 }
 export function relayRaster(c: Ctx, r: Race, p: Driver, lang: Lang, w: number, h: number, speed: number) {
   const q = r.relay!
+  if (q.end?.closing) return relayBoard(c, r, p, lang, w, h)
   const view = q.camera(r, p)
   const compact = w < 490 || h < 190
   const mini = h < 190

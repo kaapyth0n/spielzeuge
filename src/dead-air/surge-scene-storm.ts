@@ -21,6 +21,7 @@ export function lightBlocks(group: T.Object3D, sky: Sky) {
       previous.call(mat, shader, renderer)
       shader.uniforms.fronts = sky.at.fronts
       shader.uniforms.grid = sky.at.grid
+      shader.uniforms.radiance = sky.at.radiance
       shader.uniforms.primary = primary
       shader.vertexShader =
         'varying vec3 district;\n' +
@@ -32,7 +33,7 @@ export function lightBlocks(group: T.Object3D, sky: Sky) {
       `
         )
       shader.fragmentShader =
-        'varying vec3 district;uniform vec4 fronts;uniform vec3 grid;uniform vec3 primary;\n' +
+        'varying vec3 district;uniform vec4 fronts;uniform vec3 grid;uniform vec3 primary;uniform vec3 radiance[3];\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
@@ -46,6 +47,17 @@ export function lightBlocks(group: T.Object3D, sky: Sky) {
         outgoingLight+=fronts.y*vec3(.16,.019,.008)*low*facing;
         outgoingLight+=grid.y*vec3(.005,.072,.041)*(.51+facing*.5)*low;
         outgoingLight*=vec3(1.,1.,1.)+grid.y*vec3(.13,.41,.26);
+        // Warm windows and reflected light return by street, including
+        // in a blackout. Luminance favours the existing painted panes.
+        for(int i=0;i<3;i++){
+          if(radiance[i].z>0.){
+            float distanceToLamp=distance(district.xz,radiance[i].xy);
+            float wave=smoothstep(0.,3.2,radiance[i].z-distanceToLamp);
+            float window=smoothstep(.13,.41,dot(outgoingLight,vec3(.34,.55,.11)));
+            float rise=1.-smoothstep(8.,20.,district.y);
+            outgoingLight+=wave*rise*(.035+.45*window)*vec3(.94,.38,.081);
+          }
+        }
         // Road signs, cables and palms behind the boom become a fine screen
         // only where they would obscure the local runner. Mirrored views keep
         // their complete silhouettes.

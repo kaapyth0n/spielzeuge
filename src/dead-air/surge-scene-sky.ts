@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { rng } from './engine'
 import { clamp } from './port'
+import type { Shift } from './surge-sim'
 import type { Surge } from './surge-model'
 
 function canvas(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
@@ -36,7 +37,7 @@ function skyline() {
     for (let k = 0; k < 3; k++) {
       const wall = ['#873275', '#4e285c', '#271e42'][k]
       const tint = ['#ff9166', '#bc68a9', '#3bedfa'][k]
-      for (let i = 0; i < w;) {
+      for (let i = 0; i < w; ) {
         const x = i,
           wid = 11 + r() ** 1.6 * 38
         const safe = Math.min(1, 0.17 + Math.abs(x - w * 0.5) / 156)
@@ -51,8 +52,7 @@ function skyline() {
         }
         for (let j = 2; j < wid - 3; j += 4) {
           if (r() < 0.12) rect(x + j, edge + 3, 1.16, y * 0.66, tint)
-          for (let t = 7; t < y; t += 4)
-            if (r() < 0.28) rect(x + j, edge + t, 2, 1.74, r() < 0.25 ? '#ffc886' : tint)
+          for (let t = 7; t < y; t += 4) if (r() < 0.28) rect(x + j, edge + t, 2, 1.74, r() < 0.25 ? '#ffc886' : tint)
         }
         if (y > 111 && wid > 19) {
           rect(x + 1.5, edge + 6, wid - 3, 3.8, '#ec456d')
@@ -154,6 +154,7 @@ export function climate(scene: T.Scene, reduced: boolean) {
     fronts: { value: new T.Vector4() },
     pulse: { value: new T.Vector2() },
     grid: { value: new T.Vector3() },
+    radiance: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
     air: { value: new T.Vector3() },
     noiseMap: { value: vaporMap },
     distant: { value: far },
@@ -268,6 +269,12 @@ export function climate(scene: T.Scene, reduced: boolean) {
     const flash =
       !reduced && swell > 0 && burst > 0 ? Math.exp(-burst * 4.91) * (0.84 + 0.16 * Math.cos(burst * 26)) : 0
     const power = (i: number) => Math.min(1, s.stations[i]?.active || 0)
+    const units = (s as Partial<Shift>).net?.lamps
+    for (let i = 0; i < 3; i++) {
+      const lamp = units?.[i]
+      const radius = lamp?.on ? (reduced ? 18 : Math.min(18, (t - lamp.on / 60) * 14)) : 0
+      at.radiance.value[i].set(lamp?.x ?? 0, lamp?.z ?? 0, radius)
+    }
     at.moment.value = actual
     at.fronts.value.set(swell, siren, flash, reduced ? 0 : phase)
     at.pulse.value.set(late, (Math.floor(t / 44) + lightningAt) * 0.377)

@@ -353,7 +353,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number) {
     if (lane >= 0) return base * Math.max(0, 1 - (race.branches![lane].end - o.s) / 27)
     return base * (1 - jumpHeight(o) * 0.79)
   }
-  const visitors = race.cars.filter((o) => o !== p && Math.abs(o.s - p.s) < 161 && !race.relay?.crew[o.id]?.docked)
+  const visitors = race.cars.filter((o) => o !== p && Math.abs(o.s - p.s) < 161)
   for (const o of visitors.sort((a, b) => depth(b) - depth(a))) {
     c.save()
     const close = Math.max(0, 1 - Math.abs(o.s - p.s) / 29)

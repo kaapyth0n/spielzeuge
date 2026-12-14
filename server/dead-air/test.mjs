@@ -9,7 +9,7 @@ const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:8789')
 const wire = new URL('/dead-air/wire', base)
 wire.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
 
-test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 25000 }, async (t) => {
+test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 40000 }, async (t) => {
   const health = await fetch(new URL('/dead-air/health', base), { signal: t.signal })
   assert.equal(health.status, 200)
   assert.equal((await health.text()).trim(), 'DEAD AIR 89.9')
@@ -144,6 +144,92 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 2
   await returnToLobby(true)
 
   host.leave()
-  assert.equal(await crew[1].next(), 4001, 'host closed the room')
+  assert.equal(await crew[1].next(), 4001, 'legacy host closed the room')
   await unavailable(code, 'expired invite')
+  await studioCheck(connect)
 })
+
+// In an updated room the crew can pass the dial around. Old builds above
+// still see exactly the original, smaller packet set.
+async function studioCheck(connect) {
+  const players = [await connect({ kind: 'create', mode: 'jump', desk: 1 })]
+  const first = await players[0].next()
+  const { code } = first
+  const enter = () => connect({ kind: 'join', code, desk: 1 })
+  async function read(kind, predicate = () => true) {
+    return Promise.all(
+      players.map(async (p, i) => {
+        for (;;) {
+          const m = await p.next()
+          if (Array.isArray(m)) continue
+          assert.equal(m.kind, kind)
+          assert.ok(predicate(m, i), JSON.stringify(m))
+          return m
+        }
+      })
+    )
+  }
+  async function start() {
+    players[0].send({ kind: 'start' })
+    const packets = await read('start')
+    assert.ok(packets.every((m) => m.seed === packets[0].seed))
+  }
+  for (let n = 2; n <= 3; n++) {
+    players.push(await enter())
+    await read('lobby', (m, i) => m.slot === i && m.desk.requests.length === n && !m.promoted)
+  }
+  const [a, b, c] = players
+  a.send({ kind: 'set', active: true })
+  await read('lobby', (m) => m.desk.take === 0)
+  b.send({ kind: 'request', mode: 'side', team: true })
+  await read('desk', (m) => m.requests[1]?.mode === 'side' && m.requests[1].team)
+  c.send({ kind: 'request', mode: 'duel', team: true })
+  await read('desk', (m) => m.requests[2]?.mode === 'duel' && !m.requests[2].team)
+  await start()
+  c.send({ kind: 'keys', keys: 64 })
+  for (const p of players) {
+    let sample = await p.next()
+    while (sample[2] === 0) sample = await p.next()
+    assert.deepEqual(sample, [0, 0, 64])
+  }
+  b.send({ kind: 'request', mode: 'top', team: true })
+  await read('desk', (m) => m.requests[1].mode === 'top' && !m.requests[2])
+  c.send({ kind: 'review', active: true })
+  await read('desk', (m) => m.reviews[2] && !m.ending)
+  a.send({ kind: 'end' })
+  await read('desk', (m) => m.ending)
+  c.send({ kind: 'review', active: false })
+  await read('lobby', (m) => m.desk.take === 1 && m.mode === 'top' && m.team)
+  b.send({ kind: 'mode', mode: 'run' })
+  await read('lobby', (m) => m.mode === 'run' && !m.team)
+  await start()
+  a.send({ kind: 'end' })
+  await read('lobby', (m) => m.desk.take === 2 && m.mode === 'run')
+  c.send({ kind: 'mode', mode: 'brawl' })
+  await read('lobby', (m) => m.mode === 'brawl')
+  await start()
+  for (const p of players) p.send({ kind: 'results' })
+  b.send({ kind: 'review', active: true })
+  await read('desk')
+  a.send({ kind: 'end' })
+  await read('desk', (m) => m.ending)
+  const when = Date.now()
+  for (const p of players) {
+    const lobby = await p.next()
+    assert.equal(lobby.kind, 'lobby', 'all-finished rooms should stop ticking')
+    assert.ok(lobby.desk.take === undefined && !lobby.desk.ending)
+  }
+  assert.ok(Date.now() - when >= 6900)
+  await start()
+  players.shift().leave()
+  await read('lobby', (m, i) => m.code === code && m.slot === i && m.count === 2 && m.aborted && m.promoted)
+  await start()
+  const late = await enter()
+  assert.equal(await late.next(), 4006)
+  b.send({ kind: 'end' })
+  await read('lobby', (m) => !m.promoted && !m.aborted)
+  players.shift().leave()
+  await read('lobby', (m) => m.count === 1 && m.promoted && m.slot === 0)
+  players.push(await enter())
+  await read('lobby', (m, i) => m.code === code && m.slot === i && m.count === 2 && !m.promoted)
+}

@@ -26,8 +26,9 @@ function move(buttons: Choice[], active: Choice, dx: number, dy: number) {
   return nearest
 }
 // Poll in every state, even in a race. A held brake must not dismiss the
-// results overlay on the frame the game ends. Only P1 navigates the menus.
+// results overlay on the frame the game ends. The first pad normally navigates. A guest DJ can take the dial.
 export class MenuPad {
+  private owner = -1
   private previous = 0
   private hadPad = false
   private focus = ''
@@ -42,12 +43,15 @@ export class MenuPad {
     practice: boolean,
     back: () => void,
     pause: () => void,
-    mixer?: (press: number) => void
+    mixer?: (press: number) => void,
+    dj?: { count: number; seat: number }
   ) {
     if (document.hidden) return
     let pad: Gamepad | undefined
     try {
-      pad = Array.from(navigator.getGamepads()).find((p): p is Gamepad => !!p)
+      const pads = Array.from(navigator.getGamepads()).filter((p): p is Gamepad => !!p)
+      const firstSeat = dj ? Math.max(0, dj.count - pads.length) : 0
+      pad = dj && !mixer ? pads[dj.seat - firstSeat] ?? pads[0] : pads[0]
     } catch {
       return
     }
@@ -55,6 +59,10 @@ export class MenuPad {
       this.previous = 0
       this.hadPad = false
       return
+    }
+    if (this.owner !== pad.index) {
+      this.hadPad = false
+      this.owner = pad.index
     }
     let held = pad.buttons.slice(0, 16).reduce((acc, b, i) => acc | (b.pressed ? 1 << i : 0), 0)
     if (pad.axes[0] > 0.64) held |= 32768

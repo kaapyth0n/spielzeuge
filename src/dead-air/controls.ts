@@ -6,8 +6,12 @@ const bindings = [
   ['KeyJ', 'KeyL', 'KeyI', 'KeyK', 'KeyO', 'KeyP'],
 ]
 const bits = [L, R, U, D, A, B]
+const rightHand = ['ShiftRight', 'Enter', 'Backspace']
 const calls = ['KeyC', 'KeyT', 'KeyY']
-const shift = () => document.querySelector('#shell.on-shift[data-screen=play]') !== null
+const shift = () =>
+  document.querySelector('#shell.on-shift[data-screen=play],#shell.call-crew[data-screen=play]') !== null
+// Preserve a brief keyboard or touch signal between two simulation samples.
+let ringing = 0
 const keyboard = new Set<string>()
 const touch = new Map<number, number>()
 // Hold back a closing A/B until released. The next frame might be a live
@@ -18,8 +22,7 @@ const pressedBits = (p: Gamepad) =>
 export function releaseMenu() {
   heldByMenu.clear()
   try {
-    const first = Array.from(navigator.getGamepads()).find(Boolean)
-    if (first) heldByMenu.set(first.index, pressedBits(first))
+    for (const pad of Array.from(navigator.getGamepads())) if (pad) heldByMenu.set(pad.index, pressedBits(pad))
   } catch {}
 }
 export function gameButtons(p: Gamepad) {
@@ -36,7 +39,13 @@ export function keys(count: number) {
   )
   if (count === 1) masks[0] |= masks[1] | (keyboard.has('Space') ? A : 0) | (keyboard.has('ShiftLeft') ? B : 0)
   const service = shift()
-  if (service) for (let i = 0; i < count; i++) if (keyboard.has(calls[i])) masks[i] |= 64
+  if (count > 1) {
+    if (keyboard.has(rightHand[0])) masks[0] |= A
+    if (keyboard.has(rightHand[1])) masks[0] |= B
+    if (service && keyboard.has(rightHand[2])) masks[0] |= 64
+  }
+  if (service) for (let i = 0; i < count; i++) if (keyboard.has(calls[i]) || ringing & (1 << i)) masks[i] |= 64
+  ringing = 0
   try {
     const pads = Array.from(navigator.getGamepads()).filter(Boolean)
     // With fewer controllers than players, keep P1 on keyboard or touch.
@@ -60,6 +69,7 @@ export function keys(count: number) {
   return masks.slice(0, count)
 }
 export function clearKeys() {
+  ringing = 0
   keyboard.clear()
   touch.clear()
   document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'))
@@ -69,13 +79,17 @@ export function bindControls(playing: () => boolean, changed: () => void) {
   function key(e: KeyboardEvent) {
     if (
       !playing() ||
-      (!codes.includes(e.code) && !(calls.includes(e.code) && shift())) ||
+      (!codes.includes(e.code) &&
+        !(calls.includes(e.code) && shift()) &&
+        !(rightHand.includes(e.code) && document.querySelector('#shell.couch-crew'))) ||
       e.metaKey ||
       e.altKey ||
       e.ctrlKey
     )
       return
     e.preventDefault()
+    if (e.type === 'keydown' && !e.repeat && calls.includes(e.code)) ringing |= 1 << calls.indexOf(e.code)
+    if (e.type === 'keydown' && !e.repeat && e.code === rightHand[2]) ringing |= 1
     if (e.type === 'keydown') keyboard.add(e.code)
     else keyboard.delete(e.code)
     changed()
@@ -114,6 +128,7 @@ export function bindControls(playing: () => boolean, changed: () => void) {
         mask = (Math.abs(dx) > 0.137 ? (dx > 0 ? R : L) : 0) | (Math.abs(dy) > 0.115 ? (dy > 0 ? D : U) : 0)
       }
     }
+    if (down && mask === 64) ringing |= 1
     if (down || e.type === 'pointermove') touch.set(e.pointerId, mask)
     else {
       touch.delete(e.pointerId)

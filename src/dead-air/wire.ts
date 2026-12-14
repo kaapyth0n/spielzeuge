@@ -1,5 +1,22 @@
 import type { Mode } from './engine'
-export type Room = { team?: boolean; code: string; slot: number; count: number; mode: Mode; aborted: boolean }
+export type RequestSide = { mode: Mode; team: boolean }
+export type Desk = {
+  lineup: number
+  take?: number
+  requests: (RequestSide | null)[]
+  reviews: boolean[]
+  ending: boolean
+}
+export type Room = {
+  desk?: Desk
+  promoted?: boolean
+  team?: boolean
+  code: string
+  slot: number
+  count: number
+  mode: Mode
+  aborted: boolean
+}
 export class Wire {
   socket?: WebSocket
   room?: Room
@@ -10,7 +27,8 @@ export class Wire {
     onLobby: (r: Room) => void,
     onStart: (n: number) => void,
     onFrame: (k: number[]) => void,
-    onClose: (n: number) => void
+    onClose: (n: number) => void,
+    onDesk: (desk: Desk) => void
   ) {
     this.close()
     let socket: WebSocket
@@ -25,7 +43,7 @@ export class Wire {
     const timer = setTimeout(() => {
       if (socket === this.socket && !this.room) socket.close()
     }, 9000)
-    socket.onopen = () => this.send(code ? { kind: 'join', code } : { kind: 'create', mode })
+    socket.onopen = () => this.send(code ? { kind: 'join', code, desk: 1 } : { kind: 'create', mode, desk: 1 })
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
       const msg = JSON.parse(event.data)
@@ -34,8 +52,17 @@ export class Wire {
         clearTimeout(timer)
         this.room = msg
         onLobby(msg)
+      } else if (msg.kind === 'desk' && this.room?.desk) {
+        this.room.desk = msg
+        onDesk(msg)
       } else if (msg.kind === 'start') {
         this.last = -1
+        const desk = this.room?.desk
+        if (desk) {
+          desk.requests.fill(null)
+          desk.reviews.fill(false)
+          desk.ending = false
+        }
         onStart(msg.seed)
       }
     }

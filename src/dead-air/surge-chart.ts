@@ -3,6 +3,8 @@ import type { Runner } from './surge-model'
 import { blocks, clearView, clamp, dist, roadsX, roadsZ, spans, type Point } from './port'
 import { assignment, opportunity, waypoints, straight, colors, canDepart, fixedCount, type Shift } from './surge-sim'
 import { l, signs, stationName, storyNames } from './surge-words'
+import { currentLamp, incoming, litCount, litStreet, receipt, requesting, safeRadius, sendCost } from './surge-links'
+import { callKey, districtNames, familyNames, radioText } from './surge-messages'
 import type { SurgeView } from './surge-view'
 type C = CanvasRenderingContext2D
 const mint = '#62ffcf',
@@ -98,6 +100,48 @@ function wisp(c: C, x: number, y: number, color: string, t: number, scale: numbe
   dot(c, x, y, 1.3 * scale, ink)
   dot(c, x, y, 0.96 * scale, color)
 }
+const amber = '#ffd078'
+function lantern(c: C, x: number, y: number, n: number, active: boolean, color = amber) {
+  c.save()
+  c.translate(x, y)
+  c.scale(n, n)
+  box(c, -0.68, -0.68, 1.36, 1.36, active ? color : ink, 0.28)
+  if (!active) {
+    c.lineWidth = 0.16
+    c.strokeStyle = color
+    c.strokeRect(-0.63, -0.63, 1.26, 1.26)
+  }
+  const shade = active ? ink : color
+  rect(c, -0.23, -0.33, 0.46, 0.66, shade)
+  rect(c, -0.44, -1, 0.88, 0.18, color)
+  rect(c, -0.44, 0.83, 0.88, 0.18, color)
+  c.restore()
+}
+function grid(c: C, s: Shift, unit: number, mini = false) {
+  for (const l of s.net.lamps) {
+    const f = s.groups[l.family]
+    if (!l.on && f.saved) continue
+    if (l.on) {
+      dot(c, l.x, l.z, safeRadius, '#ffa73324')
+      dot(c, l.x, l.z, safeRadius, amber + 'a0', 0.38 * unit)
+    } else {
+      // A paired ring and a lamp let the route be read without colour.
+      c.setLineDash([1.7 * unit, 0.94 * unit])
+      trace(c, [f, l], f.leader < 0 ? '#ecab6caa' : amber, unit * 0.5)
+      c.setLineDash([])
+      dot(c, f.x, f.z, (mini ? 1.89 : 3.47) * unit, amber, unit * 0.38)
+    }
+    lantern(c, l.x, l.z, (mini ? 1.64 : 2.55) * unit, !!l.on)
+  }
+  for (const p of s.runners) {
+    const q = s.net.radios[p.id]
+    const w = s.runners[q.partner]
+    if (!w || !q.last || s.tick - q.last > 97) continue
+    const fraction = (s.tick - q.last) / 97
+    trace(c, [w, p], colors[p.id] + 'c9', unit * 0.34)
+    dot(c, w.x + (p.x - w.x) * fraction, w.z + (p.z - w.z) * fraction, unit * 1.14, cream)
+  }
+}
 function map(c: C, s: Shift, p: Runner, route: Point[], x: number, y: number, r: number, mini: boolean, ratio = 1) {
   const scale = mini ? r / 50 : r / 70
   c.save()
@@ -138,6 +182,7 @@ function map(c: C, s: Shift, p: Runner, route: Point[], x: number, y: number, r:
   trace(c, [...s.line, s.line[0]], '#ffba5d8a', 0.42 * d)
   c.setLineDash([])
   for (const i of s.stops) dot(c, s.line[i].x, s.line[i].z, 0.62 * d, orange, 0.21 * d)
+  grid(c, s, d, mini)
   if (route.length) trace(c, [p, ...route], mint, 0.55 * d)
   for (const q of s.stations) {
     const col = stationPaint[q.id]
@@ -180,10 +225,10 @@ function map(c: C, s: Shift, p: Runner, route: Point[], x: number, y: number, r:
       if (a.link >= 0) trace(c, [a, s.runners[a.link]], col + '94', 0.21)
     }
     if (a.down) dot(c, a.x, a.z, 2 * d, red, d * 0.75)
-    else if (a !== p) dot(c, a.x, a.z, d * 1.57, col)
+    else if (a !== p && !a.voted) dot(c, a.x, a.z, d * 1.57, col)
   }
   c.restore()
-  chevron(c, x, y, 0, mini ? 7 : 13, colors[p.id])
+  if (!s.extracted) chevron(c, x, y, 0, mini ? 7 : 13, colors[p.id])
 }
 interface Plan {
   aim: Point
@@ -197,6 +242,8 @@ function color(s: Shift, q: Point) {
 }
 function objective(s: Shift, p: Runner, q: Point, lang: Lang) {
   const person = s.runners.find((t) => t === q)
+  const lamp = s.net.lamps.find((l) => s.groups[l.family] === q && !l.on)
+  if (lamp) return familyNames[lamp.id][lang] + ' ×' + s.groups[lamp.family].size
   const station = s.stations.find((t) => t === q)
   return q === s.bus
     ? canDepart(s) && s.drivers[p.id].convoy < 0
@@ -222,7 +269,7 @@ function task(s: Shift, p: Runner, lang: Lang) {
         ? l(lang, 'Поднять', 'Helfen', 'Revive')
         : stationName[id - 3][lang])
     )
-  if (s.drones.some((d) => d.warn > 0 && dist(d.hit, p) < 7))
+  if (!litStreet(s, p) && s.drones.some((d) => d.warn > 0 && dist(d.hit, p) < 7))
     return p.cooldown
       ? l(lang, 'Уйди из круга!', 'Raus aus dem Kreis!', 'Move out of the ring!')
       : l(lang, 'B　Щит!', 'B　Schild!', 'B　Shield!')
@@ -236,6 +283,7 @@ export class RescueHUD {
     let plan = this.paths[p.id]
     if (
       !plan ||
+      ('leader' in plan.aim && (plan.aim.leader !== -1 || s.drivers[p.id].convoy >= 0)) ||
       s.clock - plan.at >= 0.38 ||
       s.clock < plan.at ||
       (s.tick % 8 === 0 && (plan.aim !== assignment(s, p) || dist(p, plan.first) > 3))
@@ -248,7 +296,16 @@ export class RescueHUD {
     while (way.length > 1 && (dist(p, way[0]) < 1.6 || straight(p, way[1]))) way.shift()
     return plan
   }
-  draw(c: C, s: Shift, index: number, w: number, lang: Lang, view: SurgeView | undefined, preview = false) {
+  draw(
+    c: C,
+    s: Shift,
+    index: number,
+    w: number,
+    lang: Lang,
+    view: SurgeView | undefined,
+    preview = false,
+    remote = false
+  ) {
     const p = s.runners[index],
       small = w < 440,
       wide = w >= 680
@@ -267,9 +324,18 @@ export class RescueHUD {
     c.clip()
     if (!view) {
       rect(c, 0, 0, w, 540, ink)
-      map(c, s, p, way, mid, 308, small ? 450 : wide ? 555 : 465, false)
+      map(
+        c,
+        s,
+        p,
+        s.departure ? [] : way,
+        mid,
+        s.departure ? 268 : 308,
+        s.extracted ? 402 : small ? 450 : wide ? 555 : 465,
+        false
+      )
     }
-    if (preview) {
+    if (preview || s.departure) {
       c.restore()
       return
     }
@@ -296,6 +362,18 @@ export class RescueHUD {
         length += d
       }
       const occupied: { x: number; y: number; r: number }[] = []
+      // Preserve the cockpit and player calls before reserving projected
+      // labels, including the two stacked chips on a narrow phone.
+      if (p.shell || p.cooldown) occupied.push({ x: 53, y: 149, r: 44 })
+      if (s.stations.some((q) => q.active))
+        occupied.push({ x: w - 85, y: (small ? 40 : wide ? 56 : 48) * 2 + 76, r: 84 })
+      for (const r of s.runners)
+        if (r.id !== index && (s.drivers[r.id].ping || r.down || wide)) {
+          occupied.push({ x: w - 60, y: 195 + 31 * r.id, r: signalWidth(r) })
+        }
+      function signalWidth(r: Runner) {
+        return s.drivers[r.id].ping || r.down ? 68 : 47
+      }
       function tag(point: Point, height: number, label: string, hue: string, priority = false) {
         const pos = view!.project(point, height)
         if (
@@ -311,12 +389,16 @@ export class RescueHUD {
         const x = clamp(pos.x * w, r + 4, w - r - 4)
         let y = clamp(pos.y * 540, small ? 153 : 143, 381)
         if (pos.x > 0.73 && y < 174) y = 174
-        for (let i = 0; i < 3; i++) {
-          const clash = occupied.some((o) => Math.abs(o.x - x) < o.r + r + 3 && Math.abs(o.y - y) < 26)
-          if (!clash) break
-          if (i === 2 || y < 182) return
-          y -= 26
+        let found = false
+        const base = y
+        for (const offset of [0, -26, 26, -52, 52, -78, 78]) {
+          y = base + offset
+          if (y < 148 || y > 362 || (x + r > w - (small ? 94 : 126) && y < (small ? 148 : 176))) continue
+          if (occupied.some((o) => Math.abs(o.x - x) < o.r + r + 3 && Math.abs(o.y - y) < 26)) continue
+          found = true
+          break
         }
+        if (!found) return
         occupied.push({ x, y, r })
         badge(c, x, y, label, hue, 13, r * 2, !priority)
       }
@@ -329,8 +411,21 @@ export class RescueHUD {
       if (aim !== s.bus && dist(p, s.bus) < 30) tag(s.bus, 3.7, '07', orange)
       for (const q of s.stations)
         if (q !== aim && dist(p, q) < 20) tag(q, 2.6, 'ϟ　' + stationName[q.id][lang], stationPaint[q.id])
+      for (const light of s.net.lamps) {
+        const f = s.groups[light.family]
+        if ((!light.on && f.saved) || dist(p, light) > 26) continue
+        if (light.on) tag(light, 4.54, districtNames[light.id][lang] + ' ✓', amber)
+        else if (f.leader >= 0) tag(light, 2.93, '☼ ' + range(light), amber, true)
+        else if (aim !== f && dist(f, p) < 22) tag(f, 2.97, familyNames[light.id][lang] + ' ×' + f.size, amber)
+      }
       for (const g of s.groups)
-        if (!g.saved && g.leader < 0 && g !== aim && dist(g, p) < 23)
+        if (
+          !g.saved &&
+          g.leader < 0 &&
+          g !== aim &&
+          dist(g, p) < 23 &&
+          !s.net.lamps.some((l) => l.family === g.id && !l.on)
+        )
           tag(g, 2.63, '×' + g.size, g.panic > 0.6 ? red : mint)
     }
     if (p.hurt || (s.storm && !s.stations[1].active)) {
@@ -368,6 +463,14 @@ export class RescueHUD {
       )
     }
     write(c, max + 3, 66, p.link >= 0 ? '↔ P' + (p.link + 1) : '+' + p.rescued, cream, 12, 'right', 42, true)
+    const lampsX = max + 16
+    if (lampsX + 44 < mX - size - 4) {
+      box(c, lampsX - 1, 53, 49, 45, ink + 'dc')
+      for (const l of s.net.lamps)
+        lantern(c, lampsX + 9 + l.id * 14, 71, 6.8, !!l.on, s.groups[l.family].saved && !l.on ? '#73617d' : amber)
+      rect(c, lampsX + 5, 84, 37, 2, '#64505a')
+      rect(c, lampsX + 5, 84, (37 * litCount(s)) / 3, 2, amber)
+    }
     if (!D.voted && !p.down) {
       const tab = Math.min(fw, wide ? 246 : 216)
       const text = name + '　' + Math.round(dist(p, aim)) + l(lang, ' м', ' m', ' m')
@@ -397,10 +500,19 @@ export class RescueHUD {
       rect(c, x, 475, width * group.panic, 3, group.panic > 0.45 ? red : mint)
     }
     const first = s.notice[p.id].text === 'ready' && s.notice[p.id].ttl > 0
+    // The initial left/right advice is relative to the spawn heading.
+    // Once someone has picked up a family or turned away, follow the
+    // current objective. Never ask a player to leave a repair to follow it.
+    const facingStart = Math.cos(p.bearing) < -0.67
+    const initial = first && facingStart && !s.total
     const words =
-      first && p.id === 1
+      first && s.stations.some((q) => q === aim)
+        ? l(lang, 'Держи A у станции', 'Am Ziel A halten', 'Hold A at the station')
+        : first && !initial
+        ? ''
+        : initial && p.id === 1
         ? l(lang, '←  Группа слева', '←  Gruppe links', '←  Group on the left')
-        : first && p.id === 2
+        : initial && p.id === 2
         ? l(lang, 'Вправо к группе  →', 'Gruppe rechts  →', 'Group on the right  →')
         : task(s, p, lang)
     if (words) {
@@ -434,10 +546,16 @@ export class RescueHUD {
       )
       if (signal || r.down) chevron(c, w - 117, y, bearing(p, r), 9, col)
     }
-    if (s.last[p.id] & 64) overview(c, s, p, w, lang)
+    const key = (remote ? 'C' : callKey(p)) + ' / ⌖'
+    radioStrip(c, s, p, w, lang, key, !!group)
+    if (s.net.radios[p.id].held > 17) overview(c, s, p, w, lang)
     c.restore()
   }
   top(c: C, s: Shift, w: number, lang: Lang) {
+    if (s.departure) {
+      closing(c, s, w, lang)
+      return
+    }
     const tiny = w < 670,
       mobile = w < 505,
       spacing = tiny ? 13 : 24
@@ -526,6 +644,7 @@ function overview(c: C, s: Shift, p: Runner, width: number, lang: Lang) {
   trace(c, [...s.line, s.line[0]], orange, 1.15)
   c.setLineDash([])
   for (const i of s.stops) dot(c, s.line[i].x, s.line[i].z, 1.75, orange)
+  grid(c, s, 1.48)
   for (const g of s.groups)
     if (!g.saved && g.leader < 0) {
       dot(c, g.x, g.z, 5.15, ink)
@@ -565,7 +684,10 @@ function overview(c: C, s: Shift, p: Runner, width: number, lang: Lang) {
     c,
     mid,
     top - 21,
-    '⌖　' + l(lang, 'Город · сигнал 6 с', 'Stadt · Signal 6 s', 'City · 6 s beacon'),
+    '⌖　' +
+      (s.runners.length === 1
+        ? l(lang, 'План улиц', 'Stadtplan', 'Street map')
+        : l(lang, 'Маяк · помощь по касанию', 'Tippen für Funkhilfe', 'Tap to call or help')),
     cream,
     15,
     'center',
@@ -581,4 +703,117 @@ function overview(c: C, s: Shift, p: Runner, width: number, lang: Lang) {
     'center',
     width - 17
   )
+  const line = radioText(s, p, lang)
+  write(
+    c,
+    mid,
+    y + span * 0.445 + 51,
+    line || l(lang, '☼ Янтарный круг даёт убежище', '☼ Goldener Ring gibt Schutz', '☼ Amber ring opens a safe zone'),
+    amber,
+    15,
+    'center',
+    width - 18
+  )
+}
+
+// One secondary ribbon. A call displaces an optional lamp, never the
+// primary action, a hazard or a revive prompt. The icon strip above
+// remains stable for each player, even on a three-way split.
+function radioStrip(c: C, s: Shift, p: Runner, w: number, lang: Lang, key: string, party: boolean) {
+  const radio = radioText(s, p, lang, key)
+  const signal = incoming(s, p)
+  const response = receipt(s, p)
+  const own = currentLamp(s, p)
+  const other = s.net.lamps.find((q) => !q.on && s.groups[q.family].leader >= 0 && dist(q, p) < 26)
+  const lamp = own || other
+  const first = s.net.lamps.find(
+    (q) => !q.on && s.groups[q.family].leader === -1 && !s.groups[q.family].saved && dist(s.groups[q.family], p) < 14
+  )
+  const m = l(lang, ' м', ' m', ' m')
+  const ready = signal && (!response || response.kind === 'request')
+  let text = radio
+  let color = ready ? (p.energy < sendCost ? red : colors[signal.id]) : response?.kind === 'got' ? mint : amber
+  let direction = ready ? signal : (undefined as Point | undefined)
+  if (!text && !p.down && !p.voted) {
+    if (lamp) {
+      direction = lamp
+      text =
+        (own
+          ? l(lang, 'Обход · щит', 'Umweg · Schild', 'Detour · shield')
+          : l(lang, 'Свет для P', 'Licht für P', 'Light for P') + (1 + s.groups[lamp.family].leader)) +
+        '  ' +
+        Math.round(dist(lamp, p)) +
+        m
+    } else if (first && !party) {
+      text = l(lang, '☼ Веди их в янтарный круг', '☼ Zum goldenen Ring führen', '☼ Lead them to the amber ring')
+    } else if (litStreet(s, p)) {
+      text = l(lang, '☼ Здесь безопасно', '☼ Sicherer Bereich', '☼ Safe zone')
+    } else if (
+      s.runners.length > 1 &&
+      (s.groups[s.drivers[p.id].convoy]?.panic > 0.34 || p.energy < 23 || p.life < 50) &&
+      !requesting(s, p)
+    ) {
+      text = key + '  ' + l(lang, 'Попросить щит', 'Schild anfragen', 'Request cover')
+      color = colors[p.id]
+    }
+  }
+  if (!text) return
+  const h = 32
+  const span = Math.min(w - 20, Math.max(145, text.length * 10.2 + (direction ? 57 : 29)))
+  const x = w * 0.5 - span * 0.5,
+    y = party ? 382 : 409
+  box(c, x - 1, y - 1, span + 2, h + 2, color + 'b5', 6)
+  box(c, x, y, span, h, '#120c26f4', 5)
+  if (direction) chevron(c, x + 18, y + h * 0.5, bearing(p, direction), 9, color)
+  write(
+    c,
+    w * 0.5 + (direction ? 13 : 0),
+    y + 17,
+    text,
+    color,
+    w < 380 ? 15 : 16,
+    'center',
+    span - (direction ? 40 : 18)
+  )
+  if (ready)
+    rect(c, x + 4, y + h - 2, (span - 8) * clamp(1 - (s.tick - s.net.radios[signal.id].opened) / 360, 0, 1), 2, color)
+}
+
+function closing(c: C, s: Shift, w: number, lang: Lang) {
+  const win = s.extracted,
+    n = litCount(s),
+    age = s.departure
+  const speed = clamp(age / 25, 0, 1)
+  const tint = win ? mint : red
+  const seat = win
+    ? l(lang, 'ЛИНИЯ 07  /  ПОСЛЕДНИЙ РЕЙС', 'LINIE 07  /  LETZTE FAHRT', 'LINE 07  /  LAST SERVICE')
+    : l(lang, 'ЛИНИЯ 07  /  СВЯЗЬ ПОТЕРЯНА', 'LINIE 07  /  FUNK VERLOREN', 'LINE 07  /  SIGNAL LOST')
+  c.save()
+  c.globalAlpha = 0.6 + 0.4 * speed
+  const bg = c.createLinearGradient(0, 0, 0, 540)
+  bg.addColorStop(0, '#0e061cef')
+  bg.addColorStop(0.24, '#0e061c00')
+  bg.addColorStop(0.59, '#0e061c00')
+  bg.addColorStop(0.92, '#0e061cf5')
+  c.fillStyle = bg
+  c.fillRect(0, 0, w, 540)
+  rect(c, 0, 0, w, 52, '#0b081ace')
+  rect(c, 0, 51, w * speed, 2, tint)
+  write(c, w * 0.5, 27, seat, tint, 20, 'center', w - 27)
+  const count = l(lang, 'В безопасности', 'In Sicherheit', 'Safe aboard') + '    ' + s.total + ' / 18'
+  write(c, w * 0.5, 422, count, cream, 29, 'center', w - 42)
+  const gap = Math.min(153, (w - 22) / 3)
+  for (const q of s.net.lamps) {
+    const x = w * 0.5 + (q.id - 1) * gap,
+      on = q.on && age > 12 + q.id * 18
+    const col = on ? amber : '#9984a0'
+    lantern(c, x, 463, 11, !!on, col)
+    write(c, x, 492, districtNames[q.id][lang], col, 15, 'center', gap - 10)
+  }
+  const tag =
+    n === 3
+      ? l(lang, 'Свет на всех трёх улицах', 'Alle drei Straßen leuchten', 'All three streets are lit')
+      : l(lang, 'Свет на улицах', 'Straßen mit Licht', 'Streets lit') + '  ' + n + '/3'
+  write(c, w * 0.5, 519, tag, amber, 15, 'center', w - 20)
+  c.restore()
 }

@@ -123,7 +123,7 @@ export function createRaceView(race: Race, preview: boolean) {
     rig.rear(rear, p)
     for (const o of race.cars) {
       const dz = p.s - o.s
-      garage[o.id].group.visible = o !== p && !race.relay?.crew[o.id]?.docked && dz > -7 && dz < 146
+      garage[o.id].group.visible = o !== p && dz > -7 && dz < 146
     }
     const rival = shadow.group.visible
     shadow.group.visible = false
@@ -197,10 +197,7 @@ export function createRaceView(race: Race, preview: boolean) {
       if (inside) lookBack(p, n)
       for (const o of race.cars) {
         const dz = o.s - p.s
-        garage[o.id].group.visible =
-          o === p
-            ? !inside
-            : !race.relay?.crew[o.id]?.docked && dz < (reverse ? 26 : 230) && dz > (reverse ? -145 : -26)
+        garage[o.id].group.visible = o === p ? !inside : dz < (reverse ? 26 : 230) && dz > (reverse ? -145 : -26)
       }
       road.update(p.s, race.t, reverse, p)
       road.wetGlass(inside)

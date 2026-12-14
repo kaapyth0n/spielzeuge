@@ -25,8 +25,52 @@ function send(ws, msg) {
   if (ws.bufferedAmount > 64000) return ws.terminate()
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
 }
-function lobby(room, aborted = false) {
+// Friends on older builds still share the original quick lobby. The new
+// controls arrive only when every seat can draw the same desk.
+const hasDesk = (room) => room.players.every((player) => player.desk)
+const together = (mode, choice) => choice === true && ['drive', 'top', 'side', 'surge'].includes(mode)
+function resetDesk(room) {
+  clearTimeout(room.ending)
+  room.ending = undefined
+  room.take = undefined
+  room.lineup = (room.lineup ?? 0) + 1
+  room.players.forEach((s) => {
+    s.request = undefined
+    s.review = false
+  })
+}
+function desk(room) {
+  return {
+    lineup: room.lineup,
+    take: room.take,
+    requests: room.players.map((s) => s.request ?? null),
+    reviews: room.players.map((s) => !!s.review),
+    ending: !!room.ending,
+  }
+}
+function refresh(room) {
+  const update = { kind: 'desk', ...desk(room) }
+  room.players.forEach((s) => send(s, update))
+}
+function backToDesk(room) {
+  if (room.frame < 0) return
+  clearTimeout(room.ending)
+  room.ending = undefined
+  for (const s of room.players) s.review = false
+  if (room.take !== undefined) {
+    room.take = room.take < 2 ? room.take + 1 : undefined
+    // A request made on the result screen can cue that guest's turn.
+    const next = room.players[(room.take ?? 0) % room.players.length]
+    if (room.take !== undefined && next.request) {
+      room.mode = next.request.mode
+      room.team = next.request.team
+    }
+  }
+  lobby(room)
+}
+function lobby(room, aborted = false, promoted = false) {
   room.frame = -1
+  room.complete = false
   room.players.forEach((s, i) =>
     send(s, {
       kind: 'lobby',
@@ -35,6 +79,7 @@ function lobby(room, aborted = false) {
       mode: room.mode,
       code: room.code,
       aborted,
+      ...(hasDesk(room) ? { desk: desk(room), promoted } : {}),
       ...(room.team ? { team: true } : {}),
     })
   )
@@ -44,14 +89,16 @@ function leave(ws) {
   if (!room) return
   ws.room = undefined
   const i = room.players.indexOf(ws)
+  const keep = hasDesk(room)
   room.players.splice(i, 1)
-  if (i === 0) {
+  resetDesk(room)
+  if (!room.players.length || (i === 0 && !keep)) {
     rooms.delete(room.code)
     for (const s of room.players) {
       s.room = undefined
       s.close(4001, 'host left')
     }
-  } else lobby(room, room.frame >= 0)
+  } else lobby(room, room.frame >= 0, i === 0)
 }
 sockets.on('connection', (ws, req) => {
   if (sockets.clients.size > 300 || (process.env.ORIGIN && req.headers.origin !== process.env.ORIGIN))
@@ -80,38 +127,78 @@ sockets.on('connection', (ws, req) => {
         room = { code: invite(), mode: m.mode, players: [], frame: -1 }
         rooms.set(room.code, room)
       } else if (m.kind === 'join') room = rooms.get(m.code)
+      if (room?.frame >= 0 && m.desk === 1 && room.players.length < 3) return ws.close(4006, 'in play')
       if (!room || room.players.length >= 3 || room.frame >= 0) return ws.close(4002, 'unavailable')
       ws.room = room
+      ws.desk = m.desk === 1
       room.players.push(ws)
+      resetDesk(room)
       return lobby(room)
     }
     const host = room.players[0] === ws
+    const modern = hasDesk(room)
     if (m.kind === 'keys' && Number.isInteger(m.keys) && room.frame >= 0) {
-      ws.keys = m.keys & (room.mode === 'surge' ? 127 : 63)
+      ws.keys = m.keys & (room.mode === 'surge' || modern ? 127 : 63)
       ws.held |= ws.keys
     }
-    if (!host) return
-    if (m.kind === 'mode' && room.frame < 0 && modes.has(m.mode)) {
+    if (modern && m.kind === 'request' && (m.mode === null || modes.has(m.mode))) {
+      ws.request = m.mode ? { mode: m.mode, team: together(m.mode, m.team) } : undefined
+      refresh(room)
+      return
+    }
+    // The limit applies to a running simulation. Once all screens have
+    // reached results, stop sending empty frames and allow a photo review.
+    if (modern && room.frame >= 0 && m.kind === 'results') {
+      ws.finished = true
+      room.complete = room.players.every((p) => p.finished)
+      return
+    }
+    if (modern && room.frame >= 0 && m.kind === 'review') {
+      ws.review = m.active === true
+      if (room.ending && !room.players.some((s) => s.review)) backToDesk(room)
+      else refresh(room)
+      return
+    }
+    if (modern && host && room.frame < 0 && m.kind === 'set' && room.players.length > 1) {
+      if (m.active && room.take === undefined) room.take = 0
+      if (!m.active) room.take = undefined
+      lobby(room)
+      return
+    }
+    const picker = room.players[(room.take ?? 0) % room.players.length]
+    if (m.kind === 'mode' && room.frame < 0 && modes.has(m.mode) && picker === ws) {
       room.mode = m.mode
-      room.team = m.team === true && ['drive', 'top', 'side', 'surge'].includes(m.mode)
+      room.team = together(m.mode, m.team)
       lobby(room)
     }
+    if (!host) return
     if (m.kind === 'start' && room.frame < 0 && room.players.length > 1) {
       room.frame = 0
       const seed = randomInt(2 ** 30)
       room.players.forEach((s) => {
+        s.finished = false
         s.keys = s.held = 0
+        s.request = undefined
+        s.review = false
         send(s, { kind: 'start', seed })
       })
     }
-    if (m.kind === 'end' && room.frame >= 0) lobby(room)
+    if (m.kind === 'end' && room.frame >= 0 && !room.ending) {
+      // Give a friend watching a replay a chance to keep the picture.
+      // One shared deadline, even when a second replay opens.
+      if (modern && room.players.some((s) => s.review)) {
+        room.ending = setTimeout(() => backToDesk(room), 8000)
+        refresh(room)
+      } else backToDesk(room)
+    }
   })
 })
 // 30 packets/s, two fixed simulation steps per packet. Latch taps between packets.
 setInterval(() => {
   for (const room of rooms.values()) {
-    if (room.frame < 0) continue
+    if (room.frame < 0 || room.complete) continue
     if (++room.frame > 30 * 240) {
+      resetDesk(room)
       lobby(room, true)
       continue
     }

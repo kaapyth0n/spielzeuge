@@ -1,7 +1,11 @@
 import { A, B, U, L, R, D, type Fx, type Mode, type Lang, type Result } from './engine'
 import type { Driver, Race } from './races'
+import { linkWave, receive, type Flash, type Wave } from './relay-race-pulse'
+import { assist, dock, finish, returned, type Finish } from './relay-race-end'
+import { stamp } from './race-lap'
 
 type Cue =
+  | 'brake'
   | 'draft'
   | 'sign'
   | 'transfer'
@@ -22,6 +26,11 @@ type Notice = { tag: Cue; until: number; id: number }
 type Sound = (s: Fx) => void
 const runner = () => ({
   stamps: 0,
+  time: undefined as number | undefined,
+  sync: 0,
+  feeds: 0,
+  reply: false,
+  remote: false,
   request: 0,
   clean: 0,
   driven: 0,
@@ -50,15 +59,15 @@ export function relayHint(mode: Mode, lang: Lang) {
     keys +
     tr(
       lang,
-      ' · A нитро. Обгоните поезд 07. Два пилота должны взять с лентой по 2 заряда. Для паса сблизьтесь и оба жмите ↑' +
+      ' · A нитро. Обгоните 07. Два пилота с лентой берут по 2 заряда. Для паса оба ↑ рядом' +
         (side ? ' на земле' : '') +
-        '. При помехах пас или отпусти A. ↑ подберёт ленту.',
-      ' · A Nitro. Schlagt Zug 07. Zwei Fahrer sammeln mit dem Band je 2 Ladungen. Für den Pass nah zusammenfahren und ' +
-        (side ? 'am Boden ' : '') +
-        'beide ↑ drücken. Bei Störung passen oder A loslassen. ↑ fängt das Band.',
-      ' · A boost. Beat train 07. Two riders need 2 charges each with the tape. Get close and both press ↑' +
-        (side ? ' on the ground' : '') +
-        ' to pass it. When jammed, pass or release A. Catch drops with ↑.'
+        '. Ещё ↑ на золоте — разгон пары, иначе охлаждение. При помехах отпустите A. ↑ подбор.',
+      ' · A Nitro. Schlagt Zug 07. Zwei Fahrer holen je 2 Ladungen mit Band. Pass: nah' +
+        (side ? ' am Boden' : '') +
+        ' beide ↑. Noch mal ↑ bei Gold für Doppelturbo, sonst kühlen. Bei Störung A loslassen. ↑ zum Fangen.',
+      ' · A boost. Beat 07. Two riders need 2 charges each with the tape. Pass: both ↑ close' +
+        (side ? ' on ground' : '') +
+        '. Tap ↑ again on gold for a twin boost or wait to cool. Release A when jammed. ↑ to catch.'
     )
   )
 }
@@ -74,6 +83,15 @@ export const quietDuration = 66
 // State belongs to this particular race. It never reads a local camera, a
 // campaign flag, controller ownership, real clock or the result of a draw.
 export class Relay {
+  wave?: Wave
+  flash?: Flash
+  end?: Finish
+  private nextPulse = 0
+  private trainTarget = 0
+  // The result displays the margin at the beam. The locomotive rolls on.
+  get express() {
+    return this.train + this.trainTarget
+  }
   owner = 0
   train = 123
   speed = 0
@@ -89,6 +107,7 @@ export class Relay {
   free?: { s: number; x: number; life: number; from: number }
   shot?: { from: number; to: number; at: number; origin?: { s: number; x: number } }
   trainBoost = 0
+  trainBrake = 0
   jam?: { id: number; left: number; quiet: number }
   tower = 0
   escaped = 0
@@ -123,10 +142,14 @@ export class Relay {
     this.crew.forEach((q) => (q.request = 0))
   }
   camera(r: Race, p: Driver) {
-    return this.crew[p.id]?.docked ? r.cars[this.owner] : p
+    if (!this.crew[p.id]?.docked || this.end) return p
+    const id = assist(this, r)
+    const target = r.cars[id < 0 ? this.owner : id]
+    // Keep the side-on photo continuous when the pack is still visible.
+    return p.arrived === undefined || p.s - target.s > 68 ? target : p
   }
   up(r: Race, p: Driver) {
-    if (p.s >= r.finish || p.hit > 17 || p.lock > 64 || !ground(r, p)) return false
+    if (p.arrived !== undefined || p.s >= r.finish || p.hit > 17 || p.lock > 64 || !ground(r, p)) return false
     return !this.secure || !!this.free
   }
   // Both drivers opt in with a fresh press. An airborne trick, an arrow on
@@ -137,6 +160,9 @@ export class Relay {
     if (this.call && this.call.until < r.t) this.call = undefined
     if (this.shot && this.shot.at + 34 < r.t) this.shot = undefined
     if (this.window && !--this.window) this.clear()
+    if (this.flash && r.t - this.flash.at > 51) this.flash = undefined
+    for (let i = 0; i < this.crew.length; i++) if (!(keys[i] & U)) this.crew[i].reply = false
+    if (this.wave) receive(this, r, keys, fx)
     for (let i = 0; i < this.crew.length; i++) {
       const p = r.cars[i],
         s = this.crew[i],
@@ -144,8 +170,11 @@ export class Relay {
       s.last = p.s
       s.pull = 0
       if (s.docked) {
-        if (!s.used && !this.free && input & U && !(p.key & U)) {
-          const a = r.cars[this.owner]
+        const pilot = assist(this, r)
+        const signal = !s.remote && !!(input & U)
+        s.remote = !!(input & U)
+        if (!s.used && !this.free && !this.end?.closing && signal && pilot >= 0) {
+          const a = r.cars[pilot]
           s.used = true
           s.aided++
           const boost = Math.min(34, Math.round(p.charge * 0.4))
@@ -162,6 +191,7 @@ export class Relay {
       if (s.request) s.request--
       if (s.active) s.active--
       if (input & ~p.key & (A | B | L | R | D)) s.active = 150
+      if (this.end) continue
       if (
         this.link < 0 &&
         (!this.secure || this.free) &&
@@ -174,6 +204,7 @@ export class Relay {
         s.request = this.free ? 62 : 173
       }
     }
+    if (this.end) return
     if (this.link >= 0) {
       this.crew[this.link].pull = this.toward(this.link, this.owner)
       this.crew[this.owner].pull = this.toward(this.owner, this.link)
@@ -198,19 +229,24 @@ export class Relay {
     const rotate = (i: number) => (i + this.seed + this.passes) % n
     options.sort((a, b) => priority(a.id) - priority(b.id) || rotate(a.id) - rotate(b.id))
     this.link = options[0].id
-    this.window = 250
+    this.window = 250 + Math.min(126, Math.max(0, Math.round((Math.abs(a.s - r.cars[this.link].s) - 103) * 0.82)))
     this.accepted = r.t
+    if (Math.abs(a.s - r.cars[this.link].s) > acceptRange) fx('brace')
   }
   // The towing pair trades speed. This cannot teleport a lagging driver or
   // remove a gate. Steering, cooling and clean jumps remain the players' job.
   private toward(id: number, other: number) {
     const diff = this.crew[other].last - this.crew[id].last
-    return clamp((Math.abs(diff) - 13) * 0.018, 0, 1) * (diff > 0 ? 0.37 : -0.28)
+    const gap = Math.abs(diff)
+    // The pair agreed to a tow. Put most of the extra power into the
+    // rear car, then taper it before both axles enter the handoff zone.
+    const extra = clamp((gap - 53) / 88, 0, 1)
+    return clamp((gap - 13) * 0.018, 0, 1) * (diff > 0 ? 0.37 + 0.29 * extra : -0.28 + 0.16 * extra)
   }
   // A precision overtake by a teammate cools the carrier instead of
   // stealing speed. Only one exchange per fresh stretch of track pays.
   draft(r: Race, p: Driver, o: Driver) {
-    if (!p.human || !o.human || this.free || (this.owner !== p.id && this.owner !== o.id)) return
+    if (this.end || !p.human || !o.human || this.free || (this.owner !== p.id && this.owner !== o.id)) return
     if (!this.crew[p.id].active || !this.crew[o.id].active || p.s - this.lastDraft < 300) return
     this.lastDraft = p.s
     for (const rider of [p, o]) {
@@ -220,10 +256,15 @@ export class Relay {
     this.note(r, 'draft', p.id, 38)
   }
   heat(p: Driver) {
-    return !this.free && this.owner === p.id ? 1.52 : 1.12
+    return !this.end && !this.free && this.owner === p.id ? 1.52 : 1.12
+  }
+  install(id: number) {
+    this.guard = id
+    this.makers = 1 << id
+    this.crew[id].backup++
   }
   incident(r: Race, p: Driver, fx: Sound) {
-    if (this.free || this.owner !== p.id) return false
+    if (this.end || this.free || this.owner !== p.id) return false
     if (this.guard >= 0) {
       this.note(r, 'save', this.guard)
       this.crew.forEach((s, i) => {
@@ -251,8 +292,10 @@ export class Relay {
     this.guard = -1
     this.jam = undefined
     this.credit = -1
+    this.wave = undefined
+    this.flash = undefined
     this.crew[p.id].drops++
-    this.free = { s: p.s + 25, x: p.x * 0.54, life: 228, from: p.id }
+    this.free = { s: Math.min(r.finish - 12, p.s + 25), x: p.x * 0.54, life: 228, from: p.id }
     this.shot = undefined
     this.note(r, 'drop', p.id, 105)
     fx('snap')
@@ -280,12 +323,24 @@ export class Relay {
         dest.burst = Math.max(dest.burst, 56)
       } else this.note(r, 'transfer', id)
     } else this.note(r, 'caught', id)
+    // A transfer can only generate one pulse per fresh stretch. Waiting
+    // on a console or swapping on the spot never generates a charge.
+    if (
+      !catching &&
+      this.crew[from].active &&
+      this.crew[id].active &&
+      dest.s >= this.nextPulse &&
+      dest.s < r.finish - 90
+    ) {
+      this.nextPulse = dest.s + 365
+      this.wave = linkWave(this, r, from)
+    }
     fx('sling')
   }
   private catch(r: Race, fx: Sound) {
     const d = this.free!
     d.life--
-    d.s += 0.87
+    d.s = Math.min(r.finish - 12, d.s + 0.87)
     d.x *= 0.995
     let best = Infinity,
       to = -1
@@ -302,19 +357,25 @@ export class Relay {
     }
     if (to >= 0) {
       this.transfer(r, to, fx, true)
-    } else if (!d.life) {
+    } else if (d.life <= 0) {
+      if (this.crew[d.from].docked && assist(this, r) < 0) {
+        d.life = 1
+        return
+      }
       // A rescue drone returns it, but the train now has a clear signal.
       this.trainBoost += 93
-      this.transfer(r, d.from, fx, true)
-      this.note(r, 'debt', d.from, 114)
+      // Never restore a dropped tape on the far side of the finish.
+      const id = this.crew[d.from].docked ? assist(this, r) : d.from
+      if (id < 0) return
+      this.transfer(r, id, fx, true)
+      this.note(r, 'debt', id, 114)
     }
   }
   private advance(r: Race, p: Driver, s: Runner, fx: Sound) {
     if (s.docked) return
-    if (p.id !== this.owner && p.s >= r.finish) {
-      s.docked = true
-      s.used = !s.active
-      s.request = 0
+    if ((p.id !== this.owner || this.free) && p.arrived !== undefined) {
+      if (s.active) s.driven += Math.max(0, r.finish - s.last)
+      dock(this, p)
       if (this.link === p.id) this.clear()
       return
     }
@@ -349,7 +410,10 @@ export class Relay {
           s.stamps++
           if (s.stamps === 2) {
             if (this.seals === 3 && this.guard < 0) this.pending |= 1 << p.id
-            this.note(r, this.valid ? 'loaded' : 'sign')
+            // The new signature holds one traction feeder at the
+            // substation. A third pilot is optional, but buys time too.
+            if (this.valid) this.trainBrake += r.mode === 'side' ? 132 : r.mode === 'top' ? 78 : 52
+            this.note(r, this.valid ? 'brake' : 'sign')
             fx('coin')
           }
         }
@@ -390,12 +454,27 @@ export class Relay {
     }
   }
   step(r: Race, fx: Sound): Result | undefined {
+    if (this.end) {
+      this.trainTarget += this.speed
+      if (!this.end.closing)
+        for (let i = 0; i < this.crew.length; i++) {
+          const s = this.crew[i],
+            p = r.cars[i]
+          if (!s.docked && s.active) s.driven += Math.max(0, Math.min(p.s, r.finish) - s.last)
+        }
+      if (finish(this, r, fx)) return this.tally()
+      return
+    }
     const goal = r.finish
     const fraction = clamp(this.train / goal, 0, 1)
     this.speed =
       (r.mode === 'side' ? 1.006 : r.mode === 'top' ? 0.952 : 0.98) +
       fraction * 0.315 +
       (this.trainBoost > 0 ? 0.84 : 0)
+    if (this.trainBrake) {
+      this.speed -= Math.min(0.52, this.trainBrake * 0.04)
+      this.trainBrake--
+    }
     if (this.trainBoost) this.trainBoost--
     this.train += this.speed
     for (let i = 0; i < this.crew.length; i++) this.advance(r, r.cars[i], this.crew[i], fx)
@@ -428,25 +507,43 @@ export class Relay {
     }
     this.interfere(r, fx)
     const a = r.cars[this.owner]
+    if (this.free && a.arrived !== undefined) dock(this, a)
     const previous = this.crew[a.id].last
-    const tapeFinish = !this.free && a.s >= goal
+    const tapeFinish = !this.free && a.arrived !== undefined && !this.crew[a.id].docked
     const trainFinish = this.train >= goal
     const arrival = previous >= goal ? 1 : (goal - previous) / Math.max(0.00001, a.s - previous)
     if (tapeFinish && (!trainFinish || arrival < 1 - (this.train - goal) / this.speed))
       this.outcome = this.valid ? 'won' : 'missing'
-    else if (trainFinish || r.t >= 5400) this.outcome = 'late'
+    else if (trainFinish || r.t >= 5400 || this.crew.every((s) => s.docked)) this.outcome = 'late'
     if (!this.outcome) return
+    const at = this.outcome === 'late' ? r.t - clamp((this.train - goal) / this.speed, 0, 1) : a.arrived!
+    const gap =
+      this.outcome === 'late' ? Math.min(0, (this.free?.s ?? a.s) - goal) : goal - this.train + (r.t - at) * this.speed
+    this.end = { at: r.t, stamp: at, gap, closing: 0, winner: a.id }
+    this.clear()
+    this.jam = undefined
+    this.flash = undefined
+    this.wave = undefined
+    this.call = undefined
+    this.shot = undefined
+    finish(this, r, fx)
+    fx(this.outcome === 'won' ? 'chequer' : 'whistle')
+  }
+  private tally(): Result {
     const won = this.outcome === 'won'
     const highlights = this.crew.map((q) => {
       const text = (x: Lang) => {
         const stats = [tr(x, 'Заряды', 'Ladungen', 'Charges') + '\u00a0' + q.stamps + '/2']
         const extra = [
+          [q.sync, tr(x, 'Рывки', 'Schübe', 'Launches')],
+          [q.feeds, tr(x, 'Вклад', 'Strom', 'Feeds')],
           [q.sent, tr(x, 'Пасы', 'Pässe', 'Passes')],
           [q.catches, tr(x, 'Спасения', 'Rettungen', 'Saves')],
           [q.backup, tr(x, 'Щиты', 'Schilde', 'Shields')],
           [q.drops, tr(x, 'Потери', 'Verluste', 'Drops')],
         ] as const
         for (const [n, k] of extra) if (n && stats.length < 3) stats.push(k + '\u00a0' + n)
+        if (q.time !== undefined && q.driven > 160) stats.splice(2, 1, stamp(q.time))
         return stats.join(' · ')
       }
       return { ru: text('ru'), de: text('de'), en: text('en') }
@@ -459,6 +556,11 @@ export class Relay {
             q.held * 0.87 +
             q.stamps * 420 +
             q.sent * 225 +
+            q.sync * 230 +
+            q.feeds * 126 +
+            (q.time !== undefined && q.driven > 160
+              ? 280 + (won && returned(this) === this.crew.length ? 170 : 0)
+              : 0) +
             q.catches * 300 +
             q.backup * 125 +
             q.aided * 180 -
@@ -493,7 +595,13 @@ export class Relay {
       ' ' +
       this.escaped +
       '/' +
-      this.tower
+      this.tower +
+      ' · ' +
+      tr(lang, 'Финиш', 'Ziel', 'Home') +
+      ' ' +
+      returned(this) +
+      '/' +
+      this.crew.length
     )
   }
 }

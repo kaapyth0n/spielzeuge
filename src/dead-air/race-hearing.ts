@@ -19,7 +19,7 @@ export function approach(race: Race, p: Driver, prior?: Driver) {
     pan = 0,
     doppler = 1
   for (const q of race.cars) {
-    if (q === p || race.relay?.crew[q.id]?.docked) continue
+    if (q === p || (race.relay?.crew[q.id]?.docked && q.arrived === undefined)) continue
     const along = q.s - p.s
     if (Math.abs(along) > 32) continue
     const across = side ? 3 * (q.id - p.id) : (q.x - p.x) * 8

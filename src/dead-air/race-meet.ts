@@ -246,7 +246,9 @@ export function flagLabel(r: Race) {
   }
   const names = r.cars.filter((p) => p.place === 1).map((p) => nameOf(p, lang))
   return (
-    (names.length > 1 ? t('Ничья', 'Gleichstand', 'Tie') : t('Победа', 'Sieg', 'Winner')) + ' · ' + names.join(' / ')
+    (names.length > 1 ? t('Ничья', 'Gleichstand', 'Tie') : t('Победитель', 'Sieger', 'Winner')) +
+    ' · ' +
+    names.join(' / ')
   )
 }
 export function finalTimes(r: Race) {
@@ -260,10 +262,9 @@ export function finalTimes(r: Race) {
           : p.place === 1
           ? stamp(p.arrived)
           : finishGap(p.arrived, first.arrived!)
-      return `<span style="color:${paint(p)}">${p.arrived || !p.human ? '#' + p.place : '×'} ${nameOf(
-        p,
-        lang
-      )}<b>${time}</b></span>`
+      return `<span data-driver="${p.id}" style="color:${paint(p)}">${
+        p.arrived !== undefined ? '#' + p.place : '×'
+      } ${nameOf(p, lang)}<b>${time}</b></span>`
     })
     .join('')}</div>`
 }

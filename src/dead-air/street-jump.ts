@@ -1,3 +1,4 @@
+import { callSpot } from './night-calls'
 import { terminal, closing } from './street-jump-terminal'
 import { connections, carriage, landing, help, airlift, wake } from './street-jump-wire'
 import { mark, nameOf, stations, boarding, ride, raise, recover, spring, type Ride } from './street-jump-relay'
@@ -982,5 +983,13 @@ export function jump(setup: Setup): Game {
     c.restore()
   }
 
+  callSpot(game, (i) => {
+    const p = runners[i]
+    return {
+      x: p.x - scroll,
+      y: p.y,
+      mark: p.arrival ? 'lift' : p.rescue ? 'assist' : p.line || p.zip ? 'wire' : p.y < 185 ? 'roof' : 'deck',
+    }
+  })
   return game
 }

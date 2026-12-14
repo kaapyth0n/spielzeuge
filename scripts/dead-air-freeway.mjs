@@ -90,7 +90,8 @@ async function run(lang, width, height, n, flat) {
     assert.equal(await layer(), flat ? 'canvas' : 'webgl')
     await snap('grid')
     if (touch) {
-      assert.equal(await page.locator('.pad button:visible').count(), 6)
+      assert.equal(await page.locator('.pad button:visible').count(), n === 1 ? 6 : 7)
+      assert.equal(await page.locator('.pad .crew-bell [data-bit="64"]:visible').count(), n === 1 ? 0 : 1)
       await page.locator('[data-bit="16"]').tap()
     }
     await click('pause')

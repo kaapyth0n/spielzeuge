@@ -90,16 +90,21 @@ export class Stripe {
       this.view === undefined ? this.crew.filter((p) => p.arrived !== undefined).sort(ahead)[0] : this.crew[this.view]
     return p?.arrived
   }
+  // Both solo and relay transponders latch the same rear-axle instant
+  // and give their cars the same braking curve through the run-out.
+  register(t: number, p: Driver, finish: number) {
+    const prev = this.before[p.id]
+    const q = prev >= finish ? 0 : (finish - prev) / (p.s - prev)
+    p.arrived = t - 1 + Math.min(1, Math.max(0, q))
+    this.brake[p.id] = Math.max(0.16, Math.min(2, p.v))
+  }
   step(r: Race): Result | undefined {
     const t = r.t
     let finishSound = false
     for (const p of r.cars) {
       if (p.arrived !== undefined || p.s < r.finish || (this.finishAt !== undefined && (p.human || r.t > limit)))
         continue
-      const prev = this.before[p.id]
-      const q = prev >= r.finish ? 0 : (r.finish - prev) / (p.s - prev)
-      p.arrived = t - 1 + Math.min(1, Math.max(0, q))
-      this.brake[p.id] = Math.max(0.16, Math.min(2, p.v))
+      this.register(t, p, r.finish)
       if (p.human) {
         if (this.first === undefined) {
           this.first = t

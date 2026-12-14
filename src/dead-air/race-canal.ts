@@ -85,7 +85,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     }
   }
   streams(c, race, p, half, xAt, yAt)
-  for (const o of race.cars) if (!race.relay?.crew[o.id]?.docked) wake(c, o, race.t, xAt, yAt, half)
+  for (const o of race.cars) wake(c, o, race.t, xAt, yAt, half)
   for (const g of race.gates) {
     const y = yAt(g.s)
     if (y < -55 || y > 410) continue
@@ -130,7 +130,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
   }
   for (const o of [...race.cars.filter((o) => o !== p), p]) {
     const y = yAt(o.s)
-    if (y < -130 || y > 420 || race.relay?.crew[o.id]?.docked) continue
+    if (y < -130 || y > 420) continue
     c.save()
     c.translate(xAt(o.s) + half * o.x, y)
     c.rotate(o.vx * 9 + Math.sin(o.s / 7) * 0.02 + o.branch!.roll * 0.16)

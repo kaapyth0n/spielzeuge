@@ -1,3 +1,4 @@
+import { network, type Network, linkCrew, wireStreets, litStreet, carriesLight, openPath } from './surge-links'
 import { limit } from './surge-model'
 import type { Bus, Runner, Family, Hunter, Surge, Stop } from './surge-model'
 import { pt, type Point, open, dist, turn, clamp, clearView, route } from './port'
@@ -6,6 +7,8 @@ import { A, B, U, D, L, R, rng, type Fx } from './engine'
 // This state belongs to a single run. No local profile, frame rate or
 // camera state is read in the simulation. All peers see the same inputs.
 export type Shift = Surge & {
+  departure: number
+  net: Network
   tick: number
   drivers: Driver[]
   line: Point[]
@@ -167,6 +170,8 @@ export function makeSurge(count: number, seed: number, blackout = false): Shift 
   }))
   return {
     seed,
+    departure: 0,
+    net: network(seed, groups, runners),
     clock: 0,
     tick: 0,
     duration: blackout ? limit(count) : 174,
@@ -252,12 +257,7 @@ export function assignment(s: Shift, p: Runner) {
   return waiting.sort((a, b) => rank(a) - rank(b) || a.id - b.id)[0] || s.bus
 }
 
-export function straight(from: Point, to: Point) {
-  const n = Math.ceil(dist(from, to) / 0.39)
-  for (let i = 1; i < n; i++)
-    if (!open(from.x + ((to.x - from.x) * i) / n, from.z + ((to.z - from.z) * i) / n, true, 0.55)) return false
-  return true
-}
+export const straight = openPath
 export function waypoints(from: Point, to: Point) {
   if (straight(from, to)) return [copy(to)]
   const raw = route(from, to, true)
@@ -399,7 +399,8 @@ function retreat(s: Shift, p: Runner, fx: (id: Fx) => void) {
   const first = group.members[0]
   group.x = first.x
   group.z = first.z
-  if (p.shell || p.link >= 0 || boarding(s, p)) group.panic = Math.max(0, group.panic - 0.34 / 60)
+  if (p.shell || p.link >= 0 || boarding(s, p) || carriesLight(s, p) || litStreet(s, p))
+    group.panic = Math.max(0, group.panic - 0.34 / 60)
   else {
     const pressure = (s.storm ? 0.055 : -0.028) + (p.rush ? 0.11 : 0)
     group.panic = clamp(group.panic + pressure / 60, 0, 1)
@@ -410,7 +411,6 @@ function retreat(s: Shift, p: Runner, fx: (id: Fx) => void) {
     fx('hit')
     return
   }
-  if (boarding(s, p)) leaveBus(s, p, fx)
 }
 
 function protect(s: Shift, p: Runner, fx: (id: Fx) => void) {
@@ -462,11 +462,17 @@ function restore(s: Shift, p: Runner, withHelp: boolean) {
 function interact(s: Shift, p: Runner, key: number, fx: (id: Fx) => void) {
   const j = opportunity(s, p),
     driver = s.drivers[p.id]
-  if (!(key & A) || j < 0 || driver.busy !== j) {
+  if (j < 0 || driver.busy !== j) {
     p.charge = 0
     driver.busy = j
   }
-  if (j < 0 || !(key & A) || (driver.key === 6 && j === 6)) return false
+  if (j < 0 || (driver.key === 6 && j === 6)) return false
+  // A brief release lets the grip slip, it does not erase the entire
+  // repair. Only a held input can complete it. Moving away still cancels.
+  if (!(key & A)) {
+    p.charge = Math.max(0, p.charge - 1 / (j === 6 ? 18 : 32))
+    return false
+  }
   p.charge = Math.min(1, p.charge + 1 / (j === 6 ? 48 : j < 3 ? 64 : 78))
   if (p.charge < 1) return true
   if (j < 3) {
@@ -535,10 +541,7 @@ function move(s: Shift, p: Runner, key: number, fx: (id: Fx) => void) {
   const press = key & ~s.last[p.id]
   s.last[p.id] = key
   driver.ping = bell(driver.ping)
-  if (press & 64 && !driver.ping) {
-    driver.ping = 6
-    fx('select')
-  }
+
   if (!(key & A)) driver.key = 0
   p.shell = bell(p.shell)
   p.hurt = bell(p.hurt)
@@ -590,7 +593,14 @@ function move(s: Shift, p: Runner, key: number, fx: (id: Fx) => void) {
   const fast = s.stations[0].active > 0
   const cost = driver.convoy < 0 ? 0 : p.id === 2 ? 0.14 : 0.57
   const speed = (p.id === 0 ? 7.9 : 7.18) - cost
-  const desired = busy || p.stun ? 0 : p.rush ? 16.8 : throttle < 0 ? -4.05 : throttle * speed * (fast ? 1.29 : 1)
+  const desired =
+    busy || p.stun
+      ? 0
+      : p.rush
+      ? 16.8
+      : throttle < 0
+      ? -4.05
+      : throttle * speed * (fast ? 1.29 : carriesLight(s, p) ? 1.16 : 1)
   p.speed = fixed(p.speed + (desired - p.speed) * (p.rush ? 0.43 : 0.27))
   if (!p.rush)
     p.energy = clamp(p.energy + ((s.storm ? -2.8 : 8.2) + (p.link >= 0 ? 5.8 : 0) + (fast ? 6 : 0)) / 60, 0, 100)
@@ -607,7 +617,7 @@ function strike(s: Shift, h: Hunter, fx: (id: Fx) => void) {
   h.strike = 0.32
   for (const p of s.runners) {
     const family = s.groups[s.drivers[p.id].convoy]
-    if (p.down || p.shell) continue
+    if (p.down || p.shell || litStreet(s, p)) continue
     const gap = dist(h.hit, p)
     const hit = gap < 3.2
     const close = family && family.members.some((q) => dist(q, h.hit) < 3.2)
@@ -657,6 +667,7 @@ function hunt(s: Shift, h: Hunter, index: number, fx: (id: Fx) => void) {
         dist(p, origin) < (s.storm ? 57 : 39) &&
         dist(p, h) < (s.storm ? 39 : 25) &&
         !boarding(s, p) &&
+        !litStreet(s, p) &&
         clearView(h, p, false)
     )
   )
@@ -701,5 +712,38 @@ export function stepSurge(s: Shift, input: number[], fx: (id: Fx) => void = () =
   }
   cruise(s)
   for (const p of s.runners) move(s, p, input[p.id] || 0, fx)
+  linkCrew(s, input, restore, fx)
+  wireStreets(s, fx)
+  for (const p of s.runners) if (s.drivers[p.id].convoy >= 0 && boarding(s, p)) leaveBus(s, p, fx)
   for (let i = 0; i < s.drones.length; i++) hunt(s, s.drones[i], i, fx)
+}
+
+// A victory lap has its own presentation clock. Do not spend match
+// time, mutate a player's score or process another network action.
+export function departure(s: Shift): Shift {
+  return {
+    ...s,
+    departure: 0,
+    bus: { ...s.bus, speed: s.extracted ? s.bus.speed : 0 },
+    runners: s.runners.map((p) => ({ ...p, speed: 0, rush: 0, wave: 0, charge: 0 })),
+    groups: s.groups.map((g) => ({ ...g, boarded: 0, members: g.members.map((m) => ({ ...m, speed: 0 })) })),
+    drivers: s.drivers.map((d) => ({ ...d, ping: 0 })),
+    drones: s.drones.map((d) => ({ ...d, strike: 0, warn: 0, mark: -1, stun: s.extracted ? 5 : d.stun })),
+  }
+}
+export function stepDeparture(s: Shift) {
+  s.departure++
+  s.clock += 1 / 60
+  s.tick++
+  if (s.extracted) {
+    s.siren = s.storm = 0
+    s.bus.dwell = 0
+    cruise(s)
+    for (const p of s.runners) {
+      p.x = s.bus.x
+      p.z = s.bus.z
+      p.bearing = p.yaw = s.bus.yaw
+    }
+  }
+  return s.departure >= (s.extracted ? 150 : 84)
 }

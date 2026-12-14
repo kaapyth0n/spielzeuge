@@ -26,6 +26,8 @@ export class ShiftAudio {
   private nextChime = 0
   private nextPing = 0
   private nextWind = 0
+  private response = 0
+  private farewell = 0
   private siren = false
   private braking = false
   private active = false
@@ -80,6 +82,35 @@ export class ShiftAudio {
       const amp = clamp(1.02 - d / 58, 0.045, 1) / (1 + (d / 14) ** 2)
       const motor = s.bus.speed / 5.25
       const brake = s.bus.dwell > 0
+      if (s.departure && s.extracted) {
+        for (const lamp of s.net.lamps) {
+          if (!lamp.on || s.departure < 12 + lamp.id * 18 || this.farewell & (1 << lamp.id)) continue
+          this.farewell |= 1 << lamp.id
+          const f = [293.66, 369.99, 440][lamp.id]
+          for (const [k, vol] of [
+            [1, 0.107],
+            [2, 0.036],
+          ])
+            tone(out, t, f * k, 0.46, vol, { pan: (lamp.id - 1) * 0.38, attack: 0.027, hold: 0.083 })
+        }
+      }
+      const accepted = s.runners.find(
+        (p) => s.net.radios[p.id].last > this.response && s.tick - s.net.radios[p.id].last < 13
+      )
+      if (accepted) {
+        this.response = s.net.radios[accepted.id].last
+        const send = s.net.radios[accepted.id].receipt?.kind
+        const source = send === 'got' || send === 'revived' ? s.runners[s.net.radios[accepted.id].partner] : accepted
+        const target = s.runners[s.net.radios[source.id].partner]
+        for (const [i, f] of [392, 493.88, 587.33].entries()) {
+          const q = i ? target : source
+          tone(out, t + i * 0.084, f, 0.26, 0.092, {
+            pan: n > 1 ? seat(q) : position(nearest(q), q),
+            attack: 0.016,
+            hold: 0.038,
+          })
+        }
+      }
       if (t >= this.nextMotor) {
         const f = 47 + motor * 29 + Math.sin(s.clock * 2.7) * 0.4
         tone(out, t, f, 0.31, 0.173 * amp, { wave: 'triangle', pan, hold: 0.19, attack: 0.047 })
@@ -162,7 +193,7 @@ export class ShiftAudio {
       if (t > this.nextPing) {
         const call = s.runners.find((p) => s.drivers[p.id].ping > 5.85)
         if (call) {
-          for (const [i, h] of [880, 1174].entries())
+          for (const [i, h] of [554.37, 739.99].entries())
             tone(out, t + i * 0.11, h, 0.21, 0.128, { pan: position(nearest(call), call), hold: 0.038 })
           this.nextPing = t + 0.45
         }

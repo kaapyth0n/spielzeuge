@@ -128,7 +128,7 @@ function engine(out: AudioNode, kind: Motor) {
       const change = !first && !grid && p.place !== place
       // The lead opens up after a clean pass. Approaching the line,
       // chasing an opponent keeps the engine present, even off boost.
-      const chase = race.relay ? race.relay.train > p.s : p.place > 1
+      const chase = race.relay ? race.relay.express > p.s : p.place > 1
       const finish = clamp(1 - (race.finish - p.s) / 390, 0, 1)
       if (change) focus = p.place < place ? 1 : -0.57
       focus *= Math.exp(-dt * 1.52)
@@ -166,7 +166,7 @@ function engine(out: AudioNode, kind: Motor) {
       }
       const q = approach(race, p, rival)
       const train = race.relay
-      const distance = train ? train.train - p.s : Infinity
+      const distance = train ? train.express - p.s : Infinity
       const rail = clamp(1 - Math.abs(distance) / 41, 0, 1) ** 2
       const trainAhead = rail > q.gain && !!train
       const gain = grid ? 0 : (trainAhead ? rail : q.gain) * (1 - 0.19 * focus)

@@ -1,3 +1,4 @@
+import { goldStart, goldEnd } from './relay-race-pulse'
 import * as T from 'three'
 import { Panels, type V } from './interceptor-mesh'
 import { roadFrame } from './viaduct-course'
@@ -167,6 +168,7 @@ function field() {
 }
 export function relayModels(scene: T.Scene, race: Race) {
   const q = race.relay!
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const managed = new Set<T.BufferGeometry>()
   const surface = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   const accent = surface.clone()
@@ -194,16 +196,83 @@ export function relayModels(scene: T.Scene, race: Race) {
   const shine = new T.MeshBasicMaterial({ color: gold })
   const trail = new T.InstancedMesh(new T.IcosahedronGeometry(0.076, 0), shine, 18)
   trail.frustumCulled = false
-  scene.add(trail)
+  // Three induction coils and the pulse share one instanced pass, even
+  // when the same race is drawn for three seats and the rear mirrors.
+  const metal = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  })
+  const corona = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), metal, 128)
+  corona.frustumCulled = false
+  corona.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  trail.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(corona, trail)
   const pos = (p: Driver) => new T.Vector3(p.x * 6.3, 1.94 + p.flight, 0.63).applyMatrix4(roadFrame(race, p.s))
   const temp = new T.Vector3(),
     matrix = new T.Matrix4(),
     up = new T.Vector3(),
     next = new T.Vector3(),
     back = new T.Vector3()
+  const part = new T.Matrix4(),
+    tint = new T.Color()
+  function coils() {
+    const flash = q.flash
+    const wave = q.wave
+    const age = wave ? race.t - wave.at : 0
+    const hot = wave ? age >= goldStart : flash && (flash.mode === 'boost' || flash.mode === 'triple')
+    const ending = q.end?.closing && q.outcome === 'won'
+    const phase = reduced ? 0 : race.t * 0.16
+    let at = 0
+    for (let i = 0; i < q.crew.length; i++) {
+      const p = race.cars[i]
+      const pull = q.crew[i].pull
+      const receiving = wave && (wave.to === i || wave.from === i || (wave.fed && wave.helper === i))
+      const release = flash && !!(flash.team & (1 << i))
+      if (!receiving && !release && !pull && !(ending && p.arrived !== undefined)) continue
+      const pose = roadFrame(race, p.s)
+      const f = flash ? (race.t - flash.at) / 52 : 0
+      const power = release ? Math.max(0.15, 1 - f) : 0.9
+      const col = hot ? gold : ice
+      for (const d of [-1, 1]) {
+        // Sparks originate at the rear wheel wells and then stretch in
+        // the slipstream. The clear middle preserves the next gate.
+        const n = hot && !reduced ? 10 : 4
+        for (let j = 0; j < n; j++) {
+          const u = (j / n + (reduced ? 0 : (phase * 0.13) % 1)) % 1
+          const z = hot && release ? 1.12 + u * 5.2 : 0.26 + u * 1.52
+          part.makeScale(0.042 + power * 0.047, 0.03 + power * 0.028, hot && release ? 0.17 + u * 0.36 : 0.22)
+          part.setPosition(6.3 * p.x + d * (1.32 + u * 0.18), 0.17 + p.flight + (j % 3) * 0.035, z)
+          part.premultiply(pose)
+          corona.setMatrixAt(at, part)
+          corona.setColorAt(at++, tint.setHex(j % 3 ? col : white).multiplyScalar(power))
+        }
+      }
+      if (wave?.to === i || ending) {
+        const n = ending ? 16 : Math.ceil((18 * age) / goldEnd)
+        for (let j = 0; j < n; j++) {
+          const a = (j * Math.PI) / 9
+          const radius = ending ? 1.3 : 0.7
+          part.makeRotationZ(-a)
+          part.scale(temp.set(0.165, 0.049, 0.048))
+          part.setPosition(6.3 * p.x + Math.sin(a) * radius, p.flight + 1.93 + Math.cos(a) * radius, 0.62)
+          part.premultiply(pose)
+          corona.setMatrixAt(at, part)
+          corona.setColorAt(at++, tint.setHex(wave?.fed && j % 3 === 0 ? white : col))
+        }
+      }
+    }
+    corona.visible = at > 0
+    if (!at) return
+    corona.count = at
+    corona.instanceMatrix.needsUpdate = true
+    corona.instanceColor!.needsUpdate = true
+  }
   function update() {
+    coils()
     for (let i = 0; i < train.length; i++) {
-      const s = q.train - i * length - length * 0.5
+      const s = q.express - i * length - length * 0.5
       const m = train[i]
       const a = roadFrame(race, s - 4.9),
         b = roadFrame(race, s + 4.9)
@@ -220,18 +289,22 @@ export function relayModels(scene: T.Scene, race: Race) {
     const owner = pos(race.cars[q.owner]),
       shot = q.shot
     reel.position.copy(owner)
-    const spin = race.t * 0.09
+    const spin = reduced ? 0 : race.t * 0.09
     const here = q.free?.s ?? race.cars[q.owner].s
     reel.quaternion.setFromRotationMatrix(roadFrame(race, here))
     if (q.free) reel.position.set(q.free.x * 6.3, 2.86, 0).applyMatrix4(roadFrame(race, q.free.s))
-    trail.visible = q.link >= 0 || !!shot
+    const w = q.wave
+    const age = race.t - (w?.at ?? 0)
+    const receiver = race.cars[q.link >= 0 ? q.link : w?.from ?? q.owner]
+    // Never draw a taut chord through several turns during a distant tow.
+    trail.visible = !!shot || ((q.link >= 0 || !!w) && Math.abs(receiver.s - here) < 92)
     if (trail.visible) {
       const from = shot?.origin
         ? new T.Vector3(shot.origin.x * 6.3, 2.86, 0).applyMatrix4(roadFrame(race, shot.origin.s))
         : shot
         ? pos(race.cars[shot.from])
         : owner
-      const to = shot ? owner : pos(race.cars[q.link])
+      const to = shot ? owner : pos(receiver)
       const at = (u: number) => {
         temp.copy(from).lerp(to, u)
         temp.y += Math.sin(Math.PI * u) * (shot ? 1.87 : 0.56)
@@ -240,13 +313,13 @@ export function relayModels(scene: T.Scene, race: Race) {
       const progress = shot ? Math.min(1, (race.t - shot.at) / 25) : 1
       if (shot) reel.position.copy(at(progress))
       for (let j = 0; j < 18; j++) {
-        const t = shot ? Math.max(0, progress - j * 0.031) : (j + (race.t % 12) / 12) / 18
+        const t = shot ? Math.max(0, progress - j * 0.031) : (j + (reduced ? 0 : (race.t % 12) / 12)) / 18
         const a = at(t)
-        const s = shot ? 1.47 - j * 0.069 : 0.76
+        const s = shot ? 1.47 - j * 0.069 : w && Math.abs(t - age / goldEnd) < 0.142 ? 1.41 : 0.76
         matrix.makeScale(s, s, s).setPosition(a)
         trail.setMatrixAt(j, matrix)
       }
-      shine.color.setHex(shot ? gold : ice)
+      shine.color.setHex(shot || (w && age >= goldStart) ? gold : ice)
       trail.instanceMatrix.needsUpdate = true
     }
     reel.position.y += Math.sin(spin) * 0.062
@@ -276,6 +349,10 @@ export function relayModels(scene: T.Scene, race: Race) {
   return {
     update,
     dispose() {
+      scene.remove(corona)
+      corona.geometry.dispose()
+      corona.dispose()
+      metal.dispose()
       scene.remove(rail, reel, drone, brackets, trail, emitter, ...train)
       for (const g of managed) g.dispose()
       trail.dispose()

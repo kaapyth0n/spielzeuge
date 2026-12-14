@@ -299,7 +299,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     if (p.jump) {
       p.jump = Math.max(0, p.jump - (down ? 3 : 1))
       if (p.flip) p.flip--
-      trick(race, p, input & (U | L | R))
+      trick(race, p, input & (race.relay?.crew[p.id]?.reply ? L | R : U | L | R))
       if (!p.jump && p.stunt) {
         if (p.flip) incident(p)
         else land(p, bonus, race.t)
@@ -350,12 +350,6 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       if (p.scrape > 0) p.scrape--
       if (p.contact > 0) p.contact--
       p.swing *= 0.89
-    }
-    if (race.relay?.crew[p.id]?.docked) {
-      p.key = input
-      p.boost = p.draft = false
-      p.v = 0
-      return
     }
     if (p.hit > 0) p.hit--
     if (p.flash > 0) p.flash--
@@ -447,9 +441,13 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   const game: Game & { race: Race } = {
     splice,
     get photoTime() {
-      return stripe.photo
+      return race.relay ? race.relay.end?.stamp : stripe.photo
     },
     get shutter() {
+      if (race.relay) {
+        const end = race.relay.end
+        return !!end?.closing && race.t - end.closing >= 42 && race.t - end.closing < 62
+      }
       const at = stripe.photo
       if (at === undefined) return false
       return race.t - at >= 47 && race.t - at < 59
@@ -458,8 +456,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     tick(keys) {
       if (game.result || splice?.winding) return
       race.t++
+      stripe.capture(race)
       if (!race.relay) {
-        stripe.capture(race)
         if (stripe.frozen(race)) {
           for (const p of cars) stripe.coast(race, p)
           if (drive) paintTrade(race, fx)
@@ -493,11 +491,24 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       for (const p of cars) step(p, p.human ? keys[p.id] ?? 0 : opponent(p))
       if (drive) {
         paintTrade(race, fx)
-        for (const p of cars) if (approach[p.id] !== undefined) crossing(p, approach[p.id])
+        let mounted = false
+        for (const p of cars)
+          if (approach[p.id] !== undefined) {
+            crossing(p, approach[p.id])
+            if (p.jumpLine) mounted = true
+          }
+        // On the single tick of mounting a ramp, bank projects the new
+        // suspension height sideways. Settle that displacement once.
+        if (mounted) paintTrade(race, fx, true)
         countPasses(race)
       } else branchFinish(race, bonus, advance)
       rank()
       if (race.relay) {
+        // The tape and train decide the mission. Every chassis keeps
+        // its own axle time and obeys the same contact solver thereafter.
+        if (!race.relay.end?.closing)
+          for (const p of cars)
+            if (p.arrived === undefined && p.s >= race.finish) stripe.register(race.t, p, race.finish)
         game.result = race.relay.step(race, fx)
         return
       }

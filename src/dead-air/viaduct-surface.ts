@@ -288,7 +288,7 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
         }
         if (pilot) add(pilot)
         for (const p of race.cars) {
-          if (p === pilot || race.relay?.crew[p.id]?.docked || Math.abs(p.s - s) > 34) continue
+          if (p === pilot || Math.abs(p.s - s) > 34) continue
           if ((p.s - s) * (reverse ? -1 : 1) < 0.25) continue
           add(p)
           if (count === 3) break

@@ -59,7 +59,6 @@ function overlap(a: Hull, b: Hull) {
 const clamp = (p: Driver, v: number) =>
   apronLimit(p, Math.abs(v) > 0.646 ? Math.sign(v) * Math.min(Math.abs(v), edgeOfRoad(p, Math.sign(v))) : v)
 const live = (p: Driver) => p.arrived === undefined
-const moving = (r: Race, p: Driver) => !r.relay?.crew[p.id]?.docked
 const smooth = (a: number, b: number, t: number) => a + (b - a) * t
 
 function response(r: Race, a: Driver, b: Driver, side: boolean, sign: number, fx: (id: Fx) => void) {
@@ -124,7 +123,7 @@ function landing(r: Race, p: Driver) {
   let clear = 0
   let shape: Hull | undefined
   for (const q of r.cars) {
-    if (p === q || !moving(r, q) || Math.abs(q.s - p.s) > 6.75 || was - (q.vault ?? 0) < 1.86) continue
+    if (p === q || Math.abs(q.s - p.s) > 6.75 || was - (q.vault ?? 0) < 1.86) continue
     const roof = q.flight + (q.chassis === 4 ? 2.16 : 1.955) + Math.max(0, -p.pitch - 0.035) * 2.87
     if (roof < p.flight || !overlap((shape ??= footprint(r, p)), footprint(r, q))) continue
     floor = Math.max(floor, roof)
@@ -140,26 +139,28 @@ function landing(r: Race, p: Driver) {
 }
 // Resolve a queue from both ends. The velocity response can only remove
 // closing speed. The positional pass never writes to the race clock.
-export function paintTrade(r: Race, fx: (id: Fx) => void) {
+export function paintTrade(r: Race, fx: (id: Fx) => void, settle = false) {
   const cars = r.cars
-  for (const p of cars)
-    if (p.vault) {
-      if (!p.jumpLine) {
-        p.flight = 0
-        p.pitch = 0
+  if (!settle)
+    for (const p of cars)
+      if (p.vault) {
+        if (!p.jumpLine) {
+          p.flight = 0
+          p.pitch = 0
+        }
+        landing(r, p)
       }
-      landing(r, p)
-    }
   const poses: (Hull | undefined)[] = []
   for (const p of cars) if (!live(p)) p.x = clamp(p, p.x)
-  for (let n = 0; n < 28; n++) {
+  // Normally the first unchanged sweep exits. A six-car bunch on a
+  // banked run-out can take 39 alternating passes to unload the tail.
+  for (let n = 0; n < 48; n++) {
     let changed = false
     for (let i = 0; i < cars.length; i++) {
       const a = cars[n % 2 ? cars.length - 1 - i : i]
-      if (!moving(r, a)) continue
       for (let j = i + 1; j < cars.length; j++) {
         const b = cars[n % 2 ? cars.length - 1 - j : j]
-        if (!moving(r, b) || Math.abs(a.s - b.s) > 7.1 || Math.abs(a.flight - b.flight) > 1.86) continue
+        if (Math.abs(a.s - b.s) > 7.1 || Math.abs(a.flight - b.flight) > 1.86) continue
         const hit = overlap((poses[a.id] ??= footprint(r, a)), (poses[b.id] ??= footprint(r, b)))
         if (!hit) continue
         let { cross, length, sign, forward } = hit
@@ -213,7 +214,9 @@ export function paintTrade(r: Race, fx: (id: Fx) => void) {
             b.s += wb * delta
           }
         }
-        response(r, a, b, side, sign, fx)
+        // The confirmation pass closes only the residual gap after
+        // applying suspension height. Never impulse both bumpers twice.
+        if (!settle) response(r, a, b, side, sign, fx)
         poses[a.id] = poses[b.id] = undefined
         changed = true
       }
@@ -226,9 +229,9 @@ export function paintTrade(r: Race, fx: (id: Fx) => void) {
 // touching its rear bumper never earns a pass, power-up or tape marker.
 export function countPasses(r: Race) {
   for (const p of r.cars) {
-    if (!live(p) || !moving(r, p)) continue
+    if (!live(p)) continue
     for (const q of r.cars) {
-      if (p === q || !live(q) || !moving(r, q)) continue
+      if (p === q || !live(q)) continue
       const gap = p.s - q.s
       const bit = 1 << q.id
       if (gap < -3.1) p.trailing = (p.trailing ?? 0) | bit

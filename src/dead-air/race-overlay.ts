@@ -338,9 +338,11 @@ export function dashboard(c: Ctx, race: Race, views: Driver[], lang: Lang, count
       if (race.relay) {
         const vehicle = race.relay.camera(race, p)
         relayBoard(c, race, p, lang, w, 360)
-        nav(c, lang, vehicle, race, w)
-        if (w >= 335) call(c, lang, vehicle, race, w)
-        tach(c, w, vehicle, lang)
+        if (!race.relay.end?.closing) {
+          nav(c, lang, vehicle, race, w)
+          if (w >= 335) call(c, lang, vehicle, race, w)
+          tach(c, w, vehicle, lang)
+        }
       } else if (!scoreboard(c, race, p, lang, w, 360)) {
         order(c, lang, p, race, w, trace)
         nav(c, lang, p, race, w)

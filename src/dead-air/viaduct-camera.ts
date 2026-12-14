@@ -112,13 +112,7 @@ export function viaductCamera(race: Race, reduced: boolean) {
       floor = 0
     inv.copy(base).invert()
     for (const other of race.cars) {
-      if (
-        p === other ||
-        p.id === other.id ||
-        race.relay?.crew[other.id]?.docked ||
-        abs(other.s - p.s) > reach + 6 + max(0, other.flight - p.flight)
-      )
-        continue
+      if (p === other || p.id === other.id || abs(other.s - p.s) > reach + 6 + max(0, other.flight - p.flight)) continue
       const road = roadFrame(race, other.s)
       const a = carAngle(other),
         c = cos(a),

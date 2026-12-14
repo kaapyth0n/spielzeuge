@@ -1,3 +1,4 @@
+import { callSpot } from './night-calls'
 import { lock, shutter, salvage } from './shoot-art-lock'
 import { uplink } from './shoot-art-uplink'
 import { aircraft, beam, hostile, marker } from './shoot-art-raid'
@@ -999,5 +1000,25 @@ export function shoot(mode: Mode, setup: Setup): Game {
       c.restore()
     },
   }
+  callSpot(game, (i) => {
+    const p = crew[i]
+    return {
+      x: p.x,
+      y: p.y,
+      mark: !p.hp
+        ? 'rescue'
+        : response.lock
+        ? vertical
+          ? 'beacon'
+          : 'charge'
+        : vertical
+        ? 'split'
+        : escort.onDeck(i)
+        ? 'roof'
+        : p.duck
+        ? 'deck'
+        : 'cover',
+    }
+  })
   return game
 }

@@ -188,7 +188,6 @@ export function gateFields(scene: T.Scene, race: Race) {
           pressure = 0,
           centre = 0
         for (const car of race.cars) {
-          if (race.relay?.crew[car.id]?.docked) continue
           const hit = car.field
           if (hit && hit.s === g.s && hit.x === g.x && hit.tick <= t && t - hit.tick < age) {
             age = t - hit.tick

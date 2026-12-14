@@ -118,12 +118,19 @@ export function fieldNote(out: AudioNode, kit: Kit, id: number, t: number) {
         })
   }
 }
-export type Song = { id: number; bpm: number; pattern: number[]; ticket?: number }
+export type Song = {
+  id: number
+  bpm: number
+  pattern: number[]
+  ticket?: number
+  band?: (out: AudioNode, step: number) => (n: number, t: number) => void
+}
 const keys = [0, -2, 3, 5, -4, 2]
 const roots = [33, 29, 36, 31, 33, 26, 29, 28]
 const lead = [12, 19, 24, 27, 19, 15, 22, 17]
 export function instruments(out: AudioNode, song: Song) {
   const step = 30 / speed[song.bpm]
+  if (song.band) return { step, playStep: song.band(out, step) }
   if (song.ticket) return ticketBand(out, song.ticket, step)
   const ctx = out.context,
     kit = drumKit(ctx)

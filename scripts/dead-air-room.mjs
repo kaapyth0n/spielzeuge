@@ -129,14 +129,40 @@ try {
     const time = Date.now() - startTime
     const points = (await p.locator('.score b').allTextContents()).map(Number)
     const result = await p.locator('.result h1').textContent()
-    const won = ['Победа', 'Gewonnen', 'Victory'][i]
-    const lost = ['Сбой сигнала', 'Signalverlust', 'Signal lost'][i]
-    assert.ok([won, lost].includes(result), result)
+    const rows = await p.locator('.cup-times > span').evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        id: Number(node.dataset.driver),
+        name: node.firstChild.textContent.trim().replace(/^(#\d+|×) /, ''),
+        place: node.firstChild.textContent.trim().split(' ')[0],
+        stamp: node.querySelector('b').textContent.trim().replace('м', 'm'),
+      }))
+    )
+    assert.equal(rows.length, 6)
+    assert.equal(new Set(rows.map((r) => r.id)).size, 6)
+    const leaders = rows.filter((r) => r.place === '#1')
+    const winner = leaders.length > 1 ? ['Ничья', 'Gleichstand', 'Tie'][i] : ['Победитель', 'Sieger', 'Winner'][i]
+    assert.equal(
+      result,
+      leaders.length
+        ? winner + ' · ' + leaders.map((r) => r.name).join(' / ')
+        : ['Время вышло', 'Zeit abgelaufen', 'Time up'][i]
+    )
+    const podium = rows
+      .filter((r) => r.id < 3 && /^#[123]$/.test(r.place))
+      .map((r) => 'P' + (r.id + 1))
+      .sort()
+    const label = await p.locator('.stopwatch span').first().textContent()
+    assert.equal(
+      label,
+      podium.length
+        ? ['На подиуме', 'Auf dem Podium', 'On the podium'][i] + ' · ' + podium.join(' / ')
+        : ['Все игроки вне тройки', 'Kein Spieler auf dem Podium', 'No players on the podium'][i]
+    )
     assert.equal(points.length, 3)
     assert.ok(points.every((n) => Number.isInteger(n) && n > 0))
     assert.ok((await p.locator('.score span').nth(i).textContent()).includes('◀'))
     assert.equal(await button(p, 'rematch').count(), i === 0 ? 1 : 0)
-    return { time, points, won: result === won }
+    return { time, points, won: podium.length > 0, finish: rows.map((r) => [r.id, r.place, r.stamp]) }
   })
   await host.keyboard.up('z')
   await guest.keyboard.up('x')
@@ -144,6 +170,7 @@ try {
   for (const f of finishes) {
     assert.ok(f.time >= 30000 && Math.abs(f.time - finishes[0].time) < 4000)
     assert.deepEqual(f.points, finishes[0].points)
+    assert.deepEqual(f.finish, finishes[0].finish)
     assert.equal(f.won, finishes[0].won)
     assert.ok(f.points[0] > f.points[1], 'Nitro must outpace a held brake')
   }
@@ -165,10 +192,14 @@ try {
   })
   await click(host, 'back')
   await screen(host, 'online')
+  await screen(guest, 'room')
+  await guest.locator('.invite').getByText('Du bist Host. Der Code bleibt.').waitFor()
+  assert.equal(await guest.locator('#pin').textContent(), code)
+  assert.ok(await button(guest, 'start').isDisabled())
+  await click(guest, 'back')
   await screen(guest, 'online')
-  await guest.getByText('Host hat den Raum verlassen.').waitFor()
   assert.deepEqual(errors, [])
-  console.log('DEAD AIR • Three-client result, rematch, guest disconnect and host exit passed.')
+  console.log('DEAD AIR • Three-client result, rematch, guest disconnect and host handover passed.')
 } catch (error) {
   for (const p of players) {
     console.error(

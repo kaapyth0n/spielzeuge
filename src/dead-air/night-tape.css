@@ -1,0 +1,238 @@
+.set-list,
+.night-line,
+.night-flow,
+.night-finale {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  min-width: 0;
+  color: var(--honey);
+  font: 500 13px/1.26 var(--mono);
+  margin: 6px auto;
+}
+.set-list:empty,
+.night-line:has(> .requests:only-child:empty),
+.night-line .requests:empty {
+  display: none;
+}
+.arcade .set-list small {
+  font: 500 12px/1.25 var(--mono);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f7dfec;
+  text-align: center;
+  margin: 0;
+}
+.set-list .night-switch,
+.night-line button,
+.night-finale button {
+  width: auto;
+  margin: 0;
+  min-height: 36px;
+  font: 400 15px/1.34 var(--face);
+  padding: 6px 9px;
+}
+.night-flow {
+  background: #0b0b27;
+  padding: 9px 12px;
+  border-left: 3px solid #ffca62;
+  text-align: left;
+}
+.night-flow strong {
+  color: #ffd481;
+  font: 400 17px/1.2 var(--face);
+}
+.night-flow span {
+  display: block;
+  color: #ffede5;
+  font-size: 12px;
+}
+.night-on,
+.night-flow .night-on {
+  color: #7dfadd;
+}
+.vote-row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  gap: 6px;
+  min-width: 0;
+}
+.vote-row select {
+  min-width: 0;
+  flex: 1;
+  background: #160d2b;
+  color: #ffefcf;
+  border: 1px solid #bc79cf;
+  border-radius: 4px;
+  padding-left: 4px;
+  font: 400 14px/1.2 var(--face);
+}
+.night-line .requests {
+  display: grid;
+  gap: 4px;
+}
+.night-line .requests div {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  text-align: left;
+  background: #100e26;
+  min-height: 27px;
+  border-left: 3px solid var(--ink);
+}
+.night-line .requests div > :first-child {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.night-line .requests button {
+  color: var(--ink);
+  font: 500 13px/1.26 var(--mono);
+  padding: 5px 9px;
+  min-width: 36px;
+}
+.night-line .requests span {
+  color: var(--ink);
+  padding: 4px 8px;
+}
+.night-strip canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.night-finale {
+  border: 1px solid #76819e87;
+  padding: 7px;
+  background: #0c0927;
+}
+.night-wrap {
+  position: fixed;
+  left: 50%;
+  top: 9%;
+  translate: -50% 0;
+  z-index: 42;
+  border: 1px solid #ffca67;
+  color: #ffdfa9;
+  background: #120a23;
+  pointer-events: none;
+  padding: 7px 10px;
+  text-align: center;
+  width: max-content;
+  max-width: 96vw;
+  font: 400 clamp(12px, 1.5vw, 19px) / 1.2 var(--face);
+}
+.night-wrap[hidden] {
+  display: none;
+}
+@media (max-width: 620px), (max-height: 620px) {
+  .set-list,
+  .night-line,
+  .night-flow {
+    margin: 4px auto;
+    gap: 4px;
+  }
+  .set-list .night-switch,
+  .night-line button,
+  .night-finale button {
+    font-size: 14px;
+    padding: 4px 7px;
+  }
+}
+
+.crew-signals {
+  position: fixed;
+  inset: max(8px, env(safe-area-inset-top)) 164px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 1;
+}
+.crew-signals span {
+  font: 500 clamp(10px, 1.3vw, 16px) / 1.2 var(--mono);
+  color: var(--ink);
+  background: #100720ee;
+  border-bottom: 2px solid currentColor;
+  padding: 0.45em 0.7em;
+  max-width: 32%;
+  text-align: center;
+}
+.crew-bell {
+  position: absolute;
+  top: -8%;
+  right: 3%;
+  transform: translateY(-100%);
+}
+.crew-bell button[data-bit] {
+  width: var(--unit);
+  height: var(--unit);
+  border-radius: 50%;
+  font: 400 22px/1 var(--face);
+  color: var(--honey);
+}
+@media (orientation: portrait) {
+  .call-crew .pad {
+    position: relative;
+  }
+  .crew-bell {
+    right: auto;
+    left: 52%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .crew-signals {
+    position: relative;
+    inset: auto;
+    min-height: 28px;
+    flex-shrink: 0;
+    width: 100%;
+    margin: -5px 0;
+  }
+  .crew-signals span {
+    padding: 3px 4px;
+    max-width: 31.5%;
+  }
+}
+@media (orientation: landscape) and (any-pointer: coarse), (orientation: landscape) and (max-height: 570px) {
+  .crew-signals {
+    gap: 3px;
+    inset: max(4px, env(safe-area-inset-top)) 152px auto;
+  }
+  .crew-signals span {
+    padding: 3px 4px;
+    max-width: 33%;
+  }
+}
+
+.card .right-hand,
+.overlay .right-hand {
+  display: block;
+  color: #ecd5fa;
+  font: 500 12px/1.26 var(--mono);
+  letter-spacing: 0;
+  text-transform: none;
+  margin: 0 0 9px;
+}
+
+.night-song {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin: 6px auto;
+}
+.night-song button {
+  min-width: 0;
+  font: 400 14px/1.26 var(--face);
+  width: auto;
+  min-height: 36px;
+  padding: 5px 9px;
+  margin: 0;
+  color: #6ef5db;
+}
+.night-song button[aria-pressed='true'] {
+  border-color: #ffbe52;
+  color: #ffbe52;
+}
