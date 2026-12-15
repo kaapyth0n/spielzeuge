@@ -1,4 +1,5 @@
 import { streetLines } from './line-foley'
+import { cornerSound } from './cab-audio'
 import { escortFoley } from './escort-foley'
 import { passageAudio } from './underpass-audio'
 import { yard } from './port-impact'
@@ -131,6 +132,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
       soundscape.update(game, t)
       if (!p.room && !p.below) {
         traffic.update(game, cars, t)
+        cornerSound(game, outside, t)
         rail.update(game, cars, t)
       }
       wires(game, t, !!(hush || listen))

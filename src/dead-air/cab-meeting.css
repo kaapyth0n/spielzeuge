@@ -1,0 +1,138 @@
+@media (max-width: 670px) and (orientation: landscape) {
+  #port .pr-use .tx-greet {
+    padding-inline: 9px;
+    max-width: 31vw;
+    white-space: normal;
+  }
+  #port .pr-use .tx-greet kbd {
+    display: none;
+  }
+}
+#port.pr-take #pr-dialog:has(.tx-visit) {
+  padding: 6px 10px max(9px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent 48%, #0c0b20c9);
+}
+#port.pr-take .pr-sheet:has(.tx-visit) {
+  padding: 16px 19px;
+  width: min(900px, 100%);
+  max-height: 54dvh;
+  border-left-color: #ffce74;
+  background: linear-gradient(103deg, #130e29f9, #151331f0);
+}
+.tx-visit {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 20px;
+  align-items: center;
+  text-align: left;
+}
+.tx-visit header {
+  color: #bdb3d5;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tx-visit header b {
+  color: #ffce74;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+.tx-visit [data-voice] {
+  margin: 8px 0 0;
+  color: #fff6e3;
+  font-size: clamp(16px, 1.3vw, 21px);
+  line-height: 1.32;
+}
+.tx-hands {
+  display: grid;
+  gap: 6px;
+  margin-right: 25px;
+}
+#port .tx-hands button {
+  margin: 0;
+  padding: 7px 9px;
+  min-height: 38px;
+  font-size: clamp(13px, 1vw, 16px);
+  line-height: 1.2;
+  text-align: left;
+  justify-content: start;
+  text-transform: none;
+}
+#port .tx-hands .chosen,
+#port .tx-person {
+  color: #8bffef;
+  border-color: #69e3d6;
+  background-color: #153344;
+}
+#port .tx-hands .chosen::after {
+  content: ' ✓';
+}
+#port .tx-route {
+  flex-wrap: nowrap;
+  text-align: left;
+  font-size: 14px;
+  gap: 16px;
+}
+#port .tx-route p {
+  margin: 3px 0;
+  line-height: 1.27;
+  color: #fff;
+}
+#port .tx-route button {
+  flex: 0 0 auto;
+  margin: 0;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #port.pr-take .pr-sheet:has(.tx-visit) {
+    padding: 12px;
+  }
+  .tx-visit {
+    display: block;
+  }
+  .tx-visit header {
+    padding-right: 25px;
+    font-size: 12px;
+  }
+  .tx-visit [data-voice] {
+    font-size: 15px;
+    margin: 5px 0 9px;
+  }
+  .tx-hands {
+    margin-right: 0;
+  }
+  #port .tx-hands button {
+    min-height: 40px;
+  }
+  #port .tx-route {
+    gap: 6px;
+  }
+  #port .tx-route button {
+    padding: 6px;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  #port.pr-take .pr-sheet:has(.tx-visit) {
+    padding: 7px 10px;
+  }
+  .tx-visit {
+    grid-template-columns: 1fr 1.05fr;
+    gap: 10px;
+  }
+  .tx-visit header {
+    font-size: 11px;
+  }
+  .tx-visit [data-voice] {
+    font-size: 14px;
+    margin-top: 5px;
+  }
+  .tx-hands {
+    gap: 3px;
+  }
+  #port .tx-hands button {
+    padding: 3px 6px;
+    min-height: 32px;
+    font-size: 12px;
+  }
+  #port.tx-road .pr-sheet {
+    padding: 4px 9px;
+  }
+}

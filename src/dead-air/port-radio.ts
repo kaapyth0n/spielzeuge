@@ -1,6 +1,7 @@
 import { marker, seatLabel, summary } from './port-chapter'
 import { invite, readyForSeat } from './port-script'
 import { script } from './voice-lines'
+import { callIn, echoReturn } from './cab-meeting'
 import { departures, phone } from './cab-ui'
 import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
 import { fieldLabel } from './port-strike'
@@ -77,21 +78,9 @@ export const voices = () => [
     'Der Turm sammelt Echos. Suche drei Stimmen. Sende einen Puls hinter dem Imbiss, am Ostufer und ganz im Nordwesten.',
     'The bells collect echoes. Seek three voices. Pulse behind the diner, at the east shore and in the far northwest.'
   ),
-  t(
-    '«Ника, это я. Если слышишь стук, не открывай шлюз. Мы сами его закрыли».',
-    '„Nika, ich bin’s. Wenn du das Klopfen hörst, öffne die Schleuse nicht. Wir haben sie geschlossen.“',
-    '“Nika, it’s me. If you hear the tapping, don’t open the lock. We closed it ourselves.”'
-  ),
-  t(
-    '«Они предложили нам места в лодках в обмен на молчание. В лодке шесть мест».',
-    '„Sie boten uns Plätze im Boot an, wenn wir schweigen. Im Boot sind sechs Plätze.“',
-    '“They offered us seats in the boat if we kept quiet. The boat seats six.”'
-  ),
-  t(
-    '«Нас спросили, кто главный. Все сорок два подняли руки. Запиши нас на одну дорожку».',
-    '„Sie fragten, wer das Sagen hat. Alle 42 hoben die Hand. Nimm uns auf einer Spur auf.“',
-    '“They asked who was in charge. All forty-two raised a hand. Record us on a single track.”'
-  ),
+  script['fare-echo-lock'][lang],
+  script['fare-echo-dock'][lang],
+  script['fare-echo-chorus'][lang],
   t(
     'Аккумулятор сухой. Внутри конверт с твоим адресом.',
     'Die Zelle ist trocken. Im Fach liegt ein Umschlag mit deiner Adresse.',
@@ -308,6 +297,8 @@ export function atSite(g: Tide, id: number) {
     choices = sub.choices
   } else if (id >= 14 && !bit(p.found, id))
     option('keep', t('Забрать', 'Nehmen', 'Collect') + ' · ' + (id >= 17 ? '+1 ϟ' : '♫') + ' +40 ₡', true)
+  choices = callIn(g, id) + choices
+  choices += echoReturn(g, id)
   choices += localPassengers(p, id)
   choices += phone(g, id)
   if (s.actor !== undefined && s.actor !== g.crew.hero && p.out !== s.actor)

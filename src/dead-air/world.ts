@@ -1,3 +1,24 @@
+import { printFare } from './cab-print'
+import {
+  afterChoice,
+  aftermathAt,
+  collectAndReturn,
+  echoFound,
+  pinEcho,
+  residentNear,
+  setAfterglow,
+} from './cab-aftermath'
+import {
+  arrival,
+  fareWarm,
+  homeResponse,
+  meeting,
+  passenger,
+  pinResponse,
+  reach,
+  rideAnnouncement,
+  welcome,
+} from './cab-meeting'
 import { playPicture } from './cab-picture'
 import { LastRide } from './last-ride'
 import { chapterLabel, marker, pages, slate, taskHint } from './port-chapter'
@@ -99,7 +120,7 @@ import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
 import { callBits, dispatch, drops, lineAt, board, complete, exchange, stops, canBoard, tapeAt } from './cab-lines'
 import { ridePanel, signature, switchboard } from './cab-ui'
-import { cabSound, endCabSound } from './cab-audio'
+import { cabSound, endCabSound, meetingSound } from './cab-audio'
 import { waterTip, subwayLabel } from './port-underground'
 import './world.css'
 import './port-story.css'
@@ -141,12 +162,14 @@ export type Exit =
   | 'home'
   | Mode
 let receipt: Receipt
+let gesture = 0
 let taxiTime = 0,
   picked = 0,
   operator = -1
 type Page =
   | 'payphone'
   | 'cabride'
+  | 'meetfare'
   | 'photo'
   | 'tail'
   | 'post'
@@ -341,6 +364,14 @@ const game = new Tide(readPort(), tape, (n) => {
   say(n.message[lang])
 })
 const p = game.p
+// Keep the driver's instructions readable after the modal disappears,
+// even with speech off. A patrol warning can still take precedence.
+function streetReply(line: Notice['message'], phone = false) {
+  notice = { message: line, fx: 'select' }
+  expires = p.clock + 5
+  refresh()
+  say(line[lang], 0, phone ? { channel: 'phone' } : undefined)
+}
 // A replay is a memory. Never replace a live escort or a player's waypoint.
 export function firstArrival() {
   return (
@@ -595,12 +626,15 @@ function message() {
 // warm the current stop and language. VoiceTrack coalesces duplicate loads.
 function prepareStop(id: number) {
   if (p.below || !sound.speech) return
+  const clips = fareWarm(game, id)
+  if (clips.length) prepareDialogue(sound, lang, ...clips)
   const caller = lineAt(p, id)
   if (caller >= 0) {
     const row = exchange[caller]
     prepareDialogue(
       sound,
       lang,
+      rideAnnouncement(stops[caller] === id ? drops[caller] : stops[caller]).id,
       row.question.id,
       row.home.id,
       row.hint.id,
@@ -864,6 +898,8 @@ function modal(next: Page, speak = true, after = 0) {
           ? switchboard(game, site, picked, operator)
           : scene === 'cabride'
           ? ridePanel(site)
+          : scene === 'meetfare'
+          ? meeting(game, site, gesture)
           : scene === 'neighbour'
           ? speaker.draw()
           : scene === 'tail'
@@ -937,6 +973,16 @@ function modal(next: Page, speak = true, after = 0) {
       walk = new WalkScene(game, take, walkCard, scene === 'walktrace')
       el.querySelector('.pr-sheet')?.setAttribute('aria-label', sites[site].name[lang])
     }
+    if (take && scene === 'meetfare') {
+      const row = drops.indexOf(site)
+      take.cab = row
+      take.mood = gesture ? 'warm' : 'calm'
+      take.answer = gesture || undefined
+      const sheet = el.querySelector<HTMLElement>('.pr-sheet')!
+      sheet.setAttribute('aria-label', passenger(row))
+      const frame = el.getBoundingClientRect()
+      take.bottom = clamp((frame.bottom - sheet.getBoundingClientRect().top) / Math.max(1, frame.height), 0.13, 0.58)
+    }
     if (take && scene === 'neighbour') {
       speaker.shot(take)
       el.querySelector('.pr-sheet')?.setAttribute('aria-label', speaker.name)
@@ -962,7 +1008,7 @@ function modal(next: Page, speak = true, after = 0) {
       el.prepend(photo)
     }
     if (take?.object === 'picture' && !(p.keepsakes & 1)) el.prepend(memoryPhoto())
-    if (view && take) repaint()
+    if (take && (view || scene === 'meetfare')) repaint()
   }
   if (portraitLink && view) repaint()
   if (scene === 'payphone') playPicture()
@@ -971,7 +1017,11 @@ function modal(next: Page, speak = true, after = 0) {
     say(
       message(),
       scene === 'neighbour' ? speaker.delay : after,
-      scene === 'payphone' ? { channel: operator === 3 ? 'clear' : 'phone' } : undefined
+      scene === 'payphone'
+        ? { channel: operator === 3 ? 'clear' : 'phone' }
+        : scene === 'talk' && site >= 14 && site <= 16
+        ? { channel: 'phone' }
+        : undefined
     )
   checkpoint()
 }
@@ -1017,6 +1067,13 @@ function interact() {
     modal('walktrace', false)
     if (p.target === site) p.target = game.goal()
     checkpoint()
+    return
+  }
+  const row = i < 0 ? residentNear(game) : -1
+  if (row >= 0) {
+    site = drops[row]
+    gesture = 0
+    modal('meetfare')
     return
   }
   if (i < 0 && speaker.open()) {
@@ -1073,6 +1130,9 @@ export function portAction(raw: string, label: string) {
       'backrider',
       'payphone',
       'cabride',
+      'meetfare',
+      'findecho',
+      'bringecho',
       'logcalls',
       'howto',
       'film',
@@ -1110,7 +1170,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(pin|dossier|overhear|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
+    /^(pin|dossier|overhear|setfare|visitfare|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
       raw
     )
   ) {
@@ -1315,6 +1375,45 @@ function perform(raw: string, label: string, onAir = false) {
       if (choice) modal(choice === 'change' ? 'neighbour' : '')
       return
     }
+    case 'meetfare':
+      if (scene !== 'talk' || aftermathAt(game, site) < 0) return
+      gesture = 0
+      modal('meetfare')
+      return
+    case 'setfare': {
+      if (scene !== 'meetfare' || !setAfterglow(game, site, i)) return
+      gesture = i
+      modal('meetfare', true, 0.22)
+      meetingSound(sound.output, drops.indexOf(site), i)
+      return
+    }
+    case 'findecho':
+      if (scene !== 'meetfare' || !pinEcho(game, site)) return
+      modal('', false)
+      streetReply(pinResponse(drops.indexOf(site)))
+      return
+    case 'bringecho': {
+      if (scene !== 'talk') return
+      const row = collectAndReturn(game, site)
+      if (row < 0) return
+      modal('', false)
+      streetReply(homeResponse(row), true)
+      return
+    }
+    case 'visitfare':
+      if (
+        scene !== 'guide' ||
+        i >= drops.length ||
+        !complete(p, i) ||
+        !canBoard(game) ||
+        p.course ||
+        game.visiting >= 0
+      )
+        return
+      p.target = drops[i]
+      modal('', false)
+      streetReply(homeResponse(i, echoFound(p, i)), true)
+      return
     case 'payphone': {
       const row = lineAt(p, site)
       if (scene !== 'talk' || p.below || game.nearest() !== site || row < 0) return
@@ -1349,8 +1448,8 @@ function perform(raw: string, label: string, onAir = false) {
       game.visiting = -1
       taxiTime = pitch = 0
       fx('slipstream')
-      modal('cabride', true, 0.28)
-      cabSound(sound.output, true, p.z < 0)
+      modal('cabride', true, 0.05)
+      cabSound(sound.output, true, p.z < 0, drops.indexOf(site))
       refresh()
       repaint()
       return
@@ -1789,6 +1888,14 @@ function key(e: KeyboardEvent) {
     return
   }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
+  if (scene === 'meetfare' && /^(Digit|Numpad)[12]$/.test(code)) {
+    e.preventDefault()
+    if (!e.repeat) {
+      activate()
+      document.querySelector<HTMLButtonElement>('[data-action=setfare' + code.slice(-1) + ']')?.click()
+    }
+    return
+  }
   if (scene === 'payphone' && /^(Digit|Numpad)[1-3]$/.test(code)) {
     e.preventDefault()
     if (!e.repeat && e.type === 'keydown') {
@@ -1947,7 +2054,7 @@ export function runPort(elapsed: number) {
       portraitLink.p.clock += elapsed / 1000
       repaint()
     }
-    if (take && (view || walk)) {
+    if (take && (view || walk || take.cab !== undefined)) {
       take.dt = clamp(elapsed / 1000, 0.001, 0.12)
       walk?.step(take.dt)
       if (scene === 'neighbour') speaker.step(take)
@@ -2053,10 +2160,18 @@ function repaint() {
     catFrame(glassCanvas.getContext('2d')!, view, w, h)
     return
   }
-  if (scene === 'cabride' && view) {
-    view.ride(taxiTime, w, h, p.z < 0)
-    glassCanvas.getContext('2d')!.clearRect(0, 0, w, h)
+  if (scene === 'cabride') {
+    const row = drops.indexOf(site)
+    const stop = row >= 0 && taxiTime >= reach ? arrival(site, taxiTime - reach) : undefined
+    const c = glassCanvas.getContext('2d')!
+    if (!view) return printFare(c, row, afterChoice(p, row), taxiTime, stop)
+    if (stop) view.draw(game, pitch, w, h, stop)
+    else view.ride(taxiTime, w, h, p.z < 0)
+    c.clearRect(0, 0, w, h)
     return
+  }
+  if (!view && take?.cab !== undefined) {
+    return printFare(glassCanvas.getContext('2d')!, take.cab, afterChoice(p, take.cab), 0, take)
   }
   view?.draw(game, pitch, w, h, take)
   if (take && view) {
@@ -2221,16 +2336,27 @@ function refresh() {
     !sample && !prop && near < 0 && !pet && nearGrate(game) >= 0
   )
   const trace = game.walkTrace()
-  const mainUse = sample || prop || near >= 0 || pet || grate || trace >= 0
+  const row = near < 0 ? residentNear(game) : -1
+  const person = row >= 0 ? row : aftermathAt(game, near)
+  const hasPassenger = person >= 0 && !sample && !prop && !pet && !grate && trace < 0 && !p.course && game.visiting < 0
+  $('[data-port=interact]').classList.toggle('tx-greet', hasPassenger)
+  if (hasPassenger) {
+    set('#pr-tip', welcome(person) + (touch ? '' : ' · E'))
+    if (near >= 0 && p.target === near && d < 3.45) set('#pr-hint', sites[near].name[lang] + ' · ' + passenger(person))
+  }
+  const mainUse = sample || prop || near >= 0 || pet || grate || trace >= 0 || row >= 0
   $('.pr-use').hidden = !mainUse && !guest
   $('[data-port=chat]').hidden = !(mainUse && guest)
   if (mainUse && guest) set('[data-port=chat] span', people[guest.id].name[lang])
   if (sample) set('.pr-use span', sample)
   else if (prop) set('.pr-use span', prop.label)
+  else if (near >= 0 && hasPassenger)
+    set('.pr-use span', sites[near].name[lang].split(' • ').pop() + ' · ' + passenger(person))
   else if (near >= 0) set('.pr-use span', signature(p, near) || sites[near].name[lang])
   else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
   else if (grate) set('.pr-use span', grate)
   else if (trace >= 0) set('.pr-use span', t('Эхо', 'Echo', 'Echo') + ' · ' + sites[trace + 28].name[lang])
+  else if (row >= 0) set('.pr-use span', passenger(row))
   else if (guest) set('.pr-use span', people[guest.id].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01

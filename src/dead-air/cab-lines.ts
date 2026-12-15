@@ -6,6 +6,11 @@ import { line, tracks } from './story'
 
 export const stops = [3, 19, 13],
   drops = [4, 1, 2]
+export const cabMarks = [
+  { x: -27.97, z: -36.61 },
+  { x: -75.34, z: -52.17 },
+  { x: 76.33, z: -52.36 },
+]
 export const signs = ['07', 'M', '✦']
 export const services = ['jump', 'run', 'fly'] as const
 export function callBits(mode: Mode, mask: number) {
@@ -47,8 +52,14 @@ export function board(g: Tide, at: number) {
   const goal = otherEnd(i, at)
   p.x = sites[goal].x
   p.z = sites[goal].z
-  p.bearing = p.z > 0 ? 0 : Math.PI
-  p.yaw = p.z > 0 ? Math.PI : 0
+  if (goal === drops[i]) {
+    const mark = cabMarks[i]
+    p.bearing = Math.atan2(mark.x - p.x, p.z - mark.z) - (i ? 0.36 : 0.19)
+    p.yaw = Math.atan2(mark.x - p.x, mark.z - p.z)
+  } else {
+    p.bearing = p.z > 0 ? 0 : Math.PI
+    p.yaw = p.z > 0 ? Math.PI : 0
+  }
   g.vx = g.vz = g.speed = 0
   g.kit.clear()
   g.leap.reset()

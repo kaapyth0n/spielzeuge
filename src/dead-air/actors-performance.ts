@@ -12,6 +12,8 @@ export type ActorPerformance = {
   speech?: number
   /** Off-axis eyeline relative to the partner. Radians, positive pitch looks down. */
   focus?: { yaw: number; pitch: number; weight?: number }
+  /** Bring the hand nearest a prop to life on the first phrase. */
+  indicate?: 'show' | 'trace' | 'release'
   /** Optional speaking level, zero to one. Zero holds the mouth shut. */
   voice?: number
   /** The sisters have met on the pier in this save. */
@@ -369,8 +371,10 @@ export function performer(id: number, body: Body, face: Features, neighbour?: nu
       worker && neighbour !== 17 ? 0 : fold ? handWeight : handWeight * (emphatic ? 0.48 : listening ? 0.38 : 0.58)
     const redirect = stamp * (worry ? -0.71 : 1)
     const lift = 0.51 * grip + 0.81 * redirect + (neighbour === 18 ? 0.48 * notice : 0) + 0.48 * memory
-    gestures[lead].actuate(
-      leadGesture,
+    const indicate = speaker && acting.phrase === 0 ? action.indicate : undefined
+    const hand = indicate ? 1 : lead
+    gestures[hand].actuate(
+      indicate ?? leadGesture,
       handWeight,
       lift,
       ((leadGesture === 'headset' ? -2.8 : 0) + 1.2 * redirect) * strain,
@@ -379,7 +383,7 @@ export function performer(id: number, body: Body, face: Features, neighbour?: nu
       dt,
       snap
     )
-    gestures[1 - lead].actuate(backGesture, passive, 0.43 * grip, 0, -0.34 * breath, 0.68 * redirect, dt, snap)
+    gestures[1 - hand].actuate(backGesture, passive, 0.43 * grip, 0, -0.34 * breath, 0.68 * redirect, dt, snap)
   }
   return { play, clear }
 }

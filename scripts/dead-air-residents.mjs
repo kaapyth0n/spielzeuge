@@ -12,9 +12,10 @@ const app = await createServer({
   cacheDir: 'tmp/resident-ssr',
   server: { middlewareMode: true, ws: false, watch: null, hmr: false },
 })
-let cast
+let cast, guests
 try {
   cast = await app.ssrLoadModule('/src/dead-air/actors.ts')
+  guests = await app.ssrLoadModule('/src/dead-air/cab-wardrobe.ts')
 } finally {
   await app.close()
 }
@@ -158,5 +159,34 @@ for (let i = 0; i < residentCount + 4; i++) {
   far.dispose()
 }
 assert.equal(new Set(cues).size, 4, 'same hand timing for all four workers')
+// The cab witnesses share the commuters' skeleton cuts but have their own
+// face and jacket geometry. Point across the screen in all three languages.
+for (const [row, indicate] of ['show', 'trace', 'release'].entries()) {
+  const actor = guests.caller(row)
+  const twin = guests.caller(row)
+  const mesh = skin(actor)
+  assert.ok(!geometry.has(mesh.geometry), 'cab geometry aliased on row ' + row)
+  geometry.add(mesh.geometry)
+  assert.equal(mesh.geometry, skin(twin).geometry)
+  assert.notEqual(mesh.skeleton, skin(twin).skeleton)
+  assert.ok(mesh.geometry.index.count / 3 < 44000)
+  for (const text of line) {
+    const wrist = actor.body.limbs[1].wrist
+    const reach = []
+    for (let f = 0; f < 150; f++) {
+      actor.animate('idle', f, {
+        dt: 1 / 60,
+        performance: { role: 'speak', mood: 'warm', indicate, elapsed: f / 60, duration: 2.5, text },
+      })
+      actor.root.updateMatrixWorld(true)
+      mesh.skeleton.update()
+      assert.ok(mesh.skeleton.boneMatrices.every(Number.isFinite))
+      reach.push(wrist.getWorldPosition(centroid).x)
+    }
+    assert.ok(Math.max(...reach) > 0.35, 'cab gesture missing on row ' + row)
+  }
+  actor.dispose()
+  twin.dispose()
+}
 console.table(shirts)
-console.log('PASS 16 commuters, 4 workers, two detail levels, gestures and speech in RU / DE / EN')
+console.log('PASS 16 commuters, 4 workers, 3 cab witnesses, gestures and speech in RU / DE / EN')

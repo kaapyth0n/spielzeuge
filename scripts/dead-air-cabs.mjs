@@ -3,14 +3,13 @@ import { existsSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
 import { createServer } from 'vite'
 const engine = process.env.ENGINE === 'webkit' ? 'webkit' : 'chromium'
-const server = process.env.BASE_URL
-  ? null
-  : await createServer({
-      configFile: false,
-      cacheDir: 'tmp/vite-cabs-' + engine,
-      logLevel: 'error',
-      server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
-    })
+const server = await createServer({
+  configFile: false,
+  cacheDir: 'tmp/vite-cabs-' + engine,
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
+})
+const { script } = await server.ssrLoadModule('/src/dead-air/voice-lines.ts')
 const browser =
   engine === 'webkit'
     ? await webkit.launch()
@@ -75,6 +74,13 @@ async function check(base, lang, id, width, height, flat, reduce = false) {
   )
   const get = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
   const pass = (n) => page.evaluate((n) => window.pass(n), n)
+  const caption = async (panel, lines) => {
+    const line = page.locator(panel + ' [data-voice]:visible')
+    assert.equal(await line.textContent(), script['fare-' + lines[id]][lang])
+  }
+  const street = async (lines) => {
+    assert.equal(await page.locator('.pr-alert').textContent(), script['fare-' + lines[id]][lang])
+  }
   const action = (id) =>
     page
       .locator('[data-action="' + id + '"]:visible')
@@ -159,6 +165,7 @@ async function check(base, lang, id, width, height, flat, reduce = false) {
     assert.equal((await get()).x, nx)
     assert.equal((await get()).z, nz)
     await pass(5)
+    await caption('.tx-route', ['ward', 'screen', 'quay'])
     await snap('bridge')
     if (!flat) {
       await pass(34)
@@ -169,15 +176,77 @@ async function check(base, lang, id, width, height, flat, reduce = false) {
     await pass(78)
     assert.equal(await page.locator('.pr-sheet').count(), 0)
     await snap('arrival')
+    await command('guide')
+    await action('visitfare' + id)
+    await street(['cup', 'reel', 'watch'])
+    assert.equal((await get()).target, goal)
+    await command('interact')
+    // The passenger must be reachable without scrolling on small screens.
+    // Keep the existing story and the return phone accessible.
+    const [echo, ex, ez] = [
+      [14, -22, 28],
+      [16, -88, -78],
+      [15, 91, -14],
+    ][id]
+    const story = id ? 'lead' : 'supply'
+    assert(await page.locator('.hot[data-action=' + story + ']').isVisible())
+    assert(
+      await page.locator('[data-action=meetfare]').evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      }),
+      'passenger action below the fold'
+    )
+    assert(await page.locator('[data-action=payphone]').isVisible())
+    await action('meetfare')
+    await caption('.tx-visit', ['knock', 'voices', 'seats'])
+    await snap('request')
+    assert.equal((await get()).known & (1 << echo), 0)
+    assert.equal(await page.locator('[data-action^=setfare]').count(), 0)
+    await action('findecho')
+    await street(['alley', 'station', 'beacon'])
+    const marked = await get()
+    assert.equal(marked.target, echo)
+    assert(marked.known & (1 << echo))
+    assert.equal(marked.found, 0)
+
+    // Move just the player. All flags come from the preceding UI actions.
+    await start({ ...marked, x: ex, z: ez })
+    await command('interact')
+    await caption('.port-talk', ['echo-lock', 'echo-chorus', 'echo-dock'])
+    assert(await page.locator('[data-action=keep].hot').isVisible())
+    await action('bringecho')
+    await street(['backward', 'backstage', 'backdock'])
+    const carrying = await get()
+    assert.equal(carrying.target, goal)
+    assert.equal(carrying.found, 1 << echo)
+    assert.equal(carrying.afterglow, 0)
+    await start({ ...carrying, x: nx, z: nz })
+    await command('interact')
+    await action('meetfare')
+    await caption('.tx-visit', ['door', 'credits', 'seventh'])
+    assert.equal(await page.locator('[data-action=findecho]').count(), 0)
+    for (const choice of [1, 2]) {
+      if (choice === 2 && !flat) await page.keyboard.press('2')
+      else await action('setfare' + choice)
+      await pass(4)
+      await caption('.tx-visit', choice === 1 ? ['lamp', 'hands', 'lights'] : ['blanket', 'kite', 'boats'])
+      assert.equal(await page.locator('.tx-hands [aria-pressed=true]').getAttribute('data-action'), 'setfare' + choice)
+      assert.equal((await get()).afterglow, choice << (id * 2))
+      await snap('choice' + choice)
+    }
+    await action('closeport')
     await command('interact')
     await action('payphone')
     assert.equal(await text(), home)
     await action('cabride')
+    await caption('.tx-route', ['bus', 'fish', 'rain'])
     await action('closeport')
     assert.equal((await get()).x, x)
     assert.equal((await get()).z, z)
     const save = await get()
     await start(save)
+    assert.equal((await get()).afterglow, 2 << (id * 2))
     await command('interact')
     await action('payphone')
     assert.equal(await text(), home)
@@ -194,7 +263,7 @@ async function check(base, lang, id, width, height, flat, reduce = false) {
   }
 }
 try {
-  await server?.listen()
+  if (!process.env.BASE_URL) await server.listen()
   const base = process.env.BASE_URL || server.resolvedUrls.local[0]
   for (const args of [
     ['ru', 0, 1440, 810, false],
@@ -205,9 +274,9 @@ try {
     ['en', 0, 1100, 640, false, true],
   ].slice(0, Number(process.env.CAB_COUNT) || 6)) {
     await check(base, ...args)
-    console.log(engine, ...args, 'call, return, ride, reload and jobs passed')
+    console.log(engine, ...args, 'call, ride, tape, both choices, return, reload and jobs passed')
   }
 } finally {
   await browser.close()
-  await server?.close()
+  await server.close()
 }

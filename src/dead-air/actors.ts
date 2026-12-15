@@ -1,7 +1,7 @@
 import { deckRig } from './body-deck'
 import { rigHair } from './hair-dynamics'
 import { rider, workSleeve } from './port-riders'
-import { residentHead, residentTones, stature } from './actors-neighbours'
+import { residentHead, stature, type Identity } from './actors-neighbours'
 import { hairdo } from './actors-salon'
 import { outer } from './body-coat'
 import { waist, trousers, shoes } from './body-trousers'
@@ -23,7 +23,7 @@ export type { ActorMood, ActorPerformance } from './actors-performance'
 
 // Geometry and shader are shared across clones. Skeletons and clocks belong
 // to the individual actor. A full rig occupies one draw call.
-const models = new Map<number, BufferGeometry>()
+const models = new Map<number | Wardrobe, BufferGeometry>()
 const material = celMaterial()
 const rad = Math.PI / 180
 const clamp = (x: number) => Math.min(1, Math.max(-1, x))
@@ -113,14 +113,37 @@ export function actionPose(actor: ReturnType<typeof createActor>, ticks: number,
   actor.action(ticks, state)
 }
 
+export type Wardrobe = {
+  person: Identity
+  hair: number
+  uniform: [number, number, number, number, number]
+  accents?: [number, number][]
+  fit: (g: Pattern, head: Bone, chest: Bone) => void
+}
 export function createResident(look: number, close = false) {
   return humanoid(uniforms[look % uniforms.length][0], look % uniforms.length, false, close)
+}
+// A speaking rig can reuse an existing coat cut. Its geometry is cached by
+// wardrobe identity, away from numbered fighters and ordinary passers-by.
+export function createGuest(look: number, wardrobe: Wardrobe) {
+  return humanoid(uniforms[look][0], look, false, true, false, false, wardrobe)
 }
 
 export type Gesture = Pose | 'talk' | 'hail' | 'listen'
 
-function humanoid(id: number, look?: number, street = false, close = false, compact = false, pilot = false) {
-  const key = pilot ? 96 + id : street ? fighterKey(id, compact) : look === undefined ? id : (close ? 64 : 10) + look
+function humanoid(
+  id: number,
+  look?: number,
+  street = false,
+  close = false,
+  compact = false,
+  pilot = false,
+  wardrobe?: Wardrobe
+) {
+  const key =
+    wardrobe ??
+    (pilot ? 96 + id : street ? fighterKey(id, compact) : look === undefined ? id : (close ? 64 : 10) + look)
+  const proportions = wardrobe?.person.body ?? (look === undefined ? undefined : stature(look))
   const big = cast[id][7]
   const root = new Group()
   const bones: Bone[] = []
@@ -164,8 +187,10 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
     const g = new Pattern(bones)
     g.pilot = pilot
     g.civilian = look !== undefined && !close
-    if (look !== undefined) {
-      g.dye = new Map([...residentTones(look), ...uniforms[look].slice(1)].map((tone, i) => [cast[id][i], tone]))
+    if (look !== undefined && proportions) {
+      const colors = [...proportions.slice(2, 4), ...(wardrobe?.uniform ?? uniforms[look].slice(1))]
+      g.dye = new Map(colors.map((tone, i) => [cast[id][i], tone]))
+      for (const [from, to] of wardrobe?.accents ?? []) g.dye.set(from, to)
     }
     const hero = look === undefined && principal(id)
     g.at(pelvis)
@@ -194,9 +219,10 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
     }
     if (!street && look === undefined) sculptHead(g, id, head, locks, eyes, pupils, face)
     else if (look !== undefined) {
-      residentHead(g, look, head, eyes, pupils, face)
-      hairdo(g, look, head, locks, close)
+      residentHead(g, look, head, eyes, pupils, face, wardrobe?.person)
+      hairdo(g, wardrobe?.hair ?? look, head, locks, close)
       if (close) rider(g, look, chest)
+      wardrobe?.fit(g, head, chest)
     }
     for (const limb of limbs) {
       const { s, shoulder, elbow, wrist, fingers, hand, hip, knee, ankle } = limb
@@ -247,8 +273,8 @@ function humanoid(id: number, look?: number, street = false, close = false, comp
   mesh.scale.setScalar(0.01)
   if (street && id === 4) mesh.scale.set(0.0134, 0.0111, 0.0118)
   if (street && id === 3) mesh.scale.set(0.0097, 0.0099, 0.0099)
-  if (look !== undefined) {
-    const [height, build] = stature(look)
+  if (proportions) {
+    const [height, build] = proportions
     root.scale.setScalar(height)
     mesh.scale.x *= build
     mesh.scale.z *= 1 + (build - 1) * 0.52

@@ -3,6 +3,10 @@ import { contacts } from './story'
 import { exchange } from './cab-lines'
 
 export const speakerNames = () => ({
+  rita: t('Рита', 'Rita', 'Rita'),
+  recordlock: t('Эхо · шлюз', 'Echo · Schleuse', 'Echo · Lock'),
+  recorddock: t('Эхо · причал', 'Echo · Kai', 'Echo · Quay'),
+  recordhall: t('Эхо · зал', 'Echo · Saal', 'Echo · Auditorium'),
   medic: t('Врач', 'Ärztin', 'Doctor'),
   projectionist: t('Киномеханик', 'Filmvorführer', 'Projectionist'),
   stevedore: t('Докер', 'Hafenarbeiter', 'Dock worker'),

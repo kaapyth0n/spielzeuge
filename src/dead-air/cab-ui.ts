@@ -1,3 +1,4 @@
+import { collectHint, rideAnnouncement } from './cab-meeting'
 import { picture } from './cab-picture'
 import { btn, t, lang } from './ui'
 import { sites } from './port'
@@ -73,7 +74,7 @@ export function departures(g: Tide) {
         action,
         'tx-call',
         'aria-label="' + t('Метка', 'Markieren', 'Pin') + ' · ' + name(next) + '"'
-      )
+      ) + collectHint(g, i)
     })
     .join('')}</section>`
 }
@@ -130,7 +131,7 @@ export function switchboard(g: Tide, site: number, selected: number, answer: num
 }
 export function ridePanel(site: number) {
   return `<div class="tx-route">
-  <small>${frequency[lang]}　/　89.9</small>
-  <h2 data-voice>${name(site)}</h2>
+  <div><small>${name(site)}　/　89.9</small>
+  <p data-voice>${rideAnnouncement(site)[lang]}</p></div>
   ${btn('closeport', t('Выйти', 'Aussteigen', 'Get out'))}</div>`
 }

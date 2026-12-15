@@ -359,6 +359,16 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 **Checks.** In 48 paired solo runs with decisions every 18 ticks, jitter of two ticks and six more ticks of input delay, the runner sent 128 of 144 replies, up from 31. The alert still lands on tick 77. Pilots who stayed with the freight barge to the exit scored about 2–9% above medical escorts in four solo and three-player profiles. At 18+6 the solo freight pilot won 44 of 48 times, the medic 47. Leaving before the last pair still costs the solo pilot points. These are input simulations. The browser checks used different layouts, real game inputs and a live relay. A mixed build retained the previous rules across 192,830 simulated ticks with identical inputs, scores and outcomes.
 
 
+## 34 · The other end of the line
+
+**Before.** After the driver told the player what happened at the clinic, the camera cut to a closed door. At the cinema a portrait phone showed the bar across the street. A player without WebGL waited through a still map. Solving the phone gave a route and money. There was nobody at the destination who could answer a question about the call.
+
+**Review.** [A small gesture from Pavel](https://www.teapawt.net/ptb_games/status/2130572529555341462), [CD Projekt Red on animation](https://www.cdprojektred.com/en/blog/176/every-frame-tells-a-story-game-animation-transcript-included) and [David Kuelz on narrative design](https://www.gamedeveloper.com/design/narrative-design-tips-i-wish-i-d-known) prompted us to check the first readable pose, eyes, hands and the actions already available on the street. The council caught a major continuity problem. The projectionist can still be underground at this point. Raf's neighbour Rita recognises her younger self on a portable screen outside. The original cinema puzzle remains inside.
+
+**After.** A cut across the bridge lands on the person we just helped. The doctor knows where to find the knocking sound, Rita is looking for the missing soundtrack and the dockworker remembers a boat with six seats. They direct the player to existing recordings. A visitor can change the street again on the next visit. The witness turns, answers and looks at the work. The light, cloth, projector or water has a sound on approach. A separate pixel sequence covers travel, portraits and the response on devices without WebGL.
+
+**Checks.** Walking straight along the route at ten-tick decision intervals worked on 116 of 120 simulated round trips with keyboard or analogue controls. In four cases a car was in the way near Sea Station. Allowing the pilot to take a step sideways after 1.25 seconds without progress brought that to 120. The route tests include both bridge states and old saves. A second test covers all 4,096 combinations of route, tape and street decisions. On several small screens a talk button was below the fold. We moved it to the top, put the name on the street control and tested the tap position. The original door, phone and escort actions remain available. Input simulation and browser emulation leave unaided players on physical devices to test.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

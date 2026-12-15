@@ -7,6 +7,32 @@ import type { V } from './actors-mesh'
 // of the elbow. Negative X coordinates reach across the body.
 type Shape = { at: V; palm: V; toward: V; pole: V; curl: number; spread: number; index?: number }
 const shapes = {
+  // Direct the listener's gaze towards an object at the speaker's side.
+  show: {
+    at: [49, 23, 20],
+    palm: [-0.08, 0.93, 0.43],
+    toward: [0.92, 0.17, 0.28],
+    pole: [0.73, -1, -0.13],
+    curl: 0.17,
+    spread: 0.83,
+  },
+  trace: {
+    at: [43, 48, 20],
+    palm: [-0.27, -0.52, 0.68],
+    toward: [0.77, 0.63, -0.14],
+    pole: [0.68, -0.89, 0.69],
+    curl: 0.82,
+    spread: 0.17,
+    index: 0.04,
+  },
+  release: {
+    at: [46, 31, 24],
+    palm: [0.23, -0.84, 0.24],
+    toward: [0.85, -0.44, -0.03],
+    pole: [0.37, -0.94, 0.32],
+    curl: 0.24,
+    spread: 0.6,
+  },
   offer: {
     at: [20, 32, 37],
     palm: [-0.27, 0.93, -0.12],

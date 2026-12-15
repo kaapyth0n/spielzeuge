@@ -8,7 +8,7 @@ import { bristles } from './actors-bristles'
 
 // Portrait measurements, shared by the low-cost pedestrian mesh and the
 // speaking rig. The final four appear only at their own workstations.
-type Identity = {
+export type Identity = {
   body: [height: number, build: number, skin: number, shade: number, age: number]
   head: [
     male: number,
@@ -146,8 +146,16 @@ const people: Identity[] = [
 export const stature = (look: number) => people[look].body
 export const residentTones = (look: number) => people[look].body.slice(2, 4)
 
-export function residentHead(g: Pattern, look: number, head: Bone, lids: Bone, pupils: Bone, face?: Features) {
-  const { body, head: spec, eyes } = people[look]
+export function residentHead(
+  g: Pattern,
+  look: number,
+  head: Bone,
+  lids: Bone,
+  pupils: Bone,
+  face?: Features,
+  person = people[look]
+) {
+  const { body, head: spec, eyes } = person
   const [, , skin, shade, age] = body
   const [male, chin, jaw, cheek, angle, nose, tip, bridge, lip, mouth] = spec
   const [iris, brow, slope, upper, lower, r, root, weight, lift] = eyes
@@ -217,7 +225,7 @@ function portraitLines(g: Pattern, p: Portrait, head: Bone, f: Features, age: nu
       dash(shade, 2.34 * s, 8.62, 2.81 * s, -2.36, 0.126, 0.37)
       dash(blush, 2.31 * s, 8.73, 2.99 * s, -2.52, 0.083, 0.46)
       dash(shade, 3.57 * s, 12.61, 4.57 * s, 0.42, 0.134, -0.43)
-      if (look === 18 || look === 10) {
+      if (!man && age >= 60) {
         // Small crow's feet on the cheek, a second nasolabial and two high creases
         // below the silver streak. The line slopes down towards the temples.
         dash(0x74312e, 4.33 * s, 12.86, 3.54 * s, 0.16, 0.135, -0.38)

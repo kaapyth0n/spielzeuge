@@ -1,3 +1,5 @@
+import { readAfterglow } from './cab-aftermath'
+import { complete } from './cab-lines'
 import { script } from './voice-lines'
 import { Companion } from './port-companion'
 import { walkLine, writeBeat } from './walk-phrase'
@@ -111,6 +113,7 @@ export const fresh = () => ({
   damBest: 0,
   dispatch: 0,
   taxi: 0,
+  afterglow: 0, // Two bits per taxi destination. 1 and 2 are the two installations.
   radio: readRadioSave(undefined),
   loft: readLoft(),
 })
@@ -158,6 +161,7 @@ export function readPort(): Port {
     obj.taxi = Number.isInteger(obj.taxi)
       ? obj.taxi & 7 & (obj.dispatch | (obj.dispatch >> 3) | (obj.dispatch >> 6))
       : 0
+    obj.afterglow = readAfterglow(obj)
     obj.landing &= 63
     obj.knocks &= 7
     obj.sluice = Number.isInteger(obj.sluice) && obj.sluice >= 0 && obj.sluice <= 7 ? obj.sluice : 0
@@ -1010,7 +1014,9 @@ export class Tide {
     ) {
       this.p.rangeLights = 2
       this.gain(90, 60)
-      if (this.p.target === 15) this.p.target = this.goal()
+      // The lamp responds from nine metres away. A taxi lead to the
+      // same beacon still needs its recording picked up at the base.
+      if (this.p.target === 15 && (!complete(this.p, 2) || bit(this.p.found, 15))) this.p.target = this.goal()
       this.inform(
         report(
           'Кира · Оба огня! Мама вела по ним паром домой. Поиск +10 м.',

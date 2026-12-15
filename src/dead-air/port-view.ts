@@ -1,3 +1,4 @@
+import { cabWindows } from './cab-view'
 import { walkStage } from './port-walk-stage'
 import { walkTraces } from './port-walk-traces'
 import { homecoming } from './port-homelight'
@@ -127,6 +128,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const equipment = probeArt(scene)
   const records = flyingRecords(scene)
   const calls = payphones(scene, reduced)
+  const windows = cabWindows(scene, camera, reduced)
   let taxi: ReturnType<typeof cabRide> | undefined
   const rail = skyline(scene)
   const city = buildArchitecture(scene, blocks, props, terraces)
@@ -261,7 +263,11 @@ export function createView(canvas: HTMLCanvasElement) {
       sites[i].actor !== p.out &&
       sites[i].actor !== stroll?.id
     const speaking =
-      !!stroll || visitor || rider || returning || (take && markers[take.site]?.npc && hostHere(take.site))
+      !!stroll ||
+      visitor ||
+      rider ||
+      returning ||
+      (take && take.cab === undefined && markers[take.site]?.npc && hostHere(take.site))
     if (!speaking) {
       stage.resume()
       follow(game, pitch, dt, neighbour)
@@ -456,6 +462,10 @@ export function createView(canvas: HTMLCanvasElement) {
       } else pier.reset()
     }
     if (stroll && take) focusPlane = walks.frame(hero, partners[stroll.id], take, stroll, t)
+    if (!p.below) {
+      const focus = windows.show(game, hero.root, take, dt, width, height)
+      if (focus) focusPlane = focus
+    }
     const device = take?.object ? fieldObjects.find((q) => q.id === take.object) : undefined
     if (device && take) {
       // Shift the lens rather than pointing it at the ground. Keep the
@@ -483,12 +493,15 @@ export function createView(canvas: HTMLCanvasElement) {
       // Reflected UVs are flipped in the wet road. Mirror a shifted
       // lens across its centre line, including normalized film gates.
       const offset =
-        (device || stroll) && camera.view?.enabled ? (camera.view.offsetY * height) / camera.view.fullHeight : 0
+        (device || stroll || take?.cab !== undefined) && camera.view?.enabled
+          ? (camera.view.offsetY * height) / camera.view.fullHeight
+          : 0
       if (offset) camera.setViewOffset(width, height, 0, -offset, width, height)
       sky.reflect(game, dark, low)
       if (offset) camera.setViewOffset(width, height, 0, offset, width, height)
     }
     film.expose(set, camera, p.below ? 1 : dark, reduced || focusPlane ? 0 : game.scan, low, 1, 0, focusPlane)
+    windows.release()
   }
   return {
     draw,
@@ -539,6 +552,7 @@ export function createView(canvas: HTMLCanvasElement) {
     },
     dispose() {
       still?.dispose()
+      windows.dispose()
       rooms.dispose()
       sub?.dispose()
       traces.dispose()

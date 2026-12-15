@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { afterChoice, collectAndReturn, echoSites, pinEcho, setAfterglow } from './cab-aftermath'
+import { drops } from './cab-lines'
 import { circulation } from './port-flow'
 import { destination, directions, routeDistance } from './port-path'
 import { patrolSight } from './port-patrol'
@@ -61,6 +63,29 @@ function walk(p = fresh(), phase = 0) {
 }
 
 describe('Port compass', () => {
+  it.each([0, 1, 2])('follows cab lead %i to the actual echo and walks back with the recording', (row) => {
+    const site = drops[row]
+    const { x, z } = sites[site]
+    const p = { ...fresh(), x, z, target: site, taxi: 1 << row, dispatch: 1 << (4 * row) }
+    const { g, follow } = walk(p)
+    const echo = echoSites[row]
+    expect(g.visible(echo)).toBe(false)
+    expect(pinEcho(g, site)).toBe(true)
+    expect(g.visible(echo)).toBe(true)
+    expect(p.found).toBe(0)
+    expect(setAfterglow(g, site, 1)).toBe(false)
+    follow(echo)
+    expect(p.found).toBe(0)
+    expect(collectAndReturn(g, echo)).toBe(row)
+    expect(p.found).toBe(1 << echo)
+    expect(setAfterglow(g, site, 1)).toBe(false)
+    expect(p.target).toBe(site)
+    follow(site)
+    expect(setAfterglow(g, site, 2)).toBe(true)
+    expect(afterChoice(g.p, row)).toBe(2)
+    expect([p.saved, p.reserve, g.crew.xp, g.crew.cash]).toEqual([0, 0, 60, 40])
+  })
+
   it.each([
     { x: 6.99, z: 50.13, saved: 0, choice: 'play', phase: 3 },
     { x: 10, z: 46.88, saved: 1, choice: 'flip', phase: 15 },

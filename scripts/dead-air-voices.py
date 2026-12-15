@@ -477,12 +477,12 @@ def sessions(rows, cast, lang, name):
     # The three witnesses on the upper decks and the drivers who bring
     # their passengers home. Single sessions make pickup seeds independent.
     for key, part in rows.items():
-        if not key.startswith(("roof-", "cab-", "convoy-")):
+        if not key.startswith(("roof-", "cab-", "convoy-", "fare-")):
             continue
         role = part["speaker"]
         actor = cast[role]
         voice = "tune" if role == "nika" else role
-        design = (role == "stevedore"
+        design = (role in {"stevedore", "rita", "recordhall", "recordlock", "recorddock"}
                   or (role in {"kira", "vega", "nika", "ruslan"} and lang == "ru")
                   or (role == "yun" and lang != "en")
                   or (lang == "de" and role in {"raf", "projectionist"}))
@@ -506,7 +506,29 @@ def sessions(rows, cast, lang, name):
                 seed = 155
         elif lang == "en" and key in {"convoy-time-open", "convoy-bank"}:
             seed = 92
+        if key.startswith("fare-echo-"):
+            spoken = spoken.strip('«»„“”').replace('».', '.').replace('42', 'zweiundvierzig')
+        if key.startswith("fare-"):
+            if lang == "ru":
+                if key == "fare-voices":
+                    seed = 92
+                elif key == "fare-bus":
+                    seed = 71
+                elif key == "fare-ward":
+                    seed = 155
+            elif lang == "de":
+                if key in {"fare-ward", "fare-screen", "fare-beacon"}:
+                    seed = 92
+                elif key == "fare-quay":
+                    seed = 155
+            elif lang == "en":
+                if key in {"fare-screen", "fare-lights", "fare-cup", "fare-watch"}:
+                    seed = 92
+                elif key == "fare-seventh":
+                    seed = 155
         description = DESIGN.get(voice, actor["description"]) if design else actor["description"]
+        if key == "fare-voices" and lang == "ru":
+            description = "A mature Russian woman. A warm female voice, with a hint of huskiness. A grandmother in a good mood."
         if key == "roof-rain" and lang == "de":
             description = "Male native German speaker from Hamburg. Deep bass, age sixty. Conversational clear German."
         yield (
