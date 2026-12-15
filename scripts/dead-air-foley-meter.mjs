@@ -69,7 +69,7 @@ const app = await createServer({
       enforce: 'pre',
       transform(source, id) {
         if (id.endsWith('/synth.ts') && /const\s+gap\s*[:=]/.test(source))
-          return source + '\nexport const gapForTest = gap\n'
+          return source + '\nexport { gap as gapForTest, effect as renderEffect }\n'
       },
     },
   ],
@@ -126,7 +126,7 @@ try {
   const supported = await page.evaluate(
     async ({ rate, bed }) => {
       const { StreetFoley } = await import('/src/dead-air/street-foley.ts')
-      const { gapForTest } = await import('/src/dead-air/synth.ts')
+      const { gapForTest, renderEffect, drumKit } = await import('/src/dead-air/synth.ts')
       const { cues } = await import('/src/dead-air/finale-audio.ts')
       const bank = new StreetFoley()
       const ctx = new OfflineAudioContext(2, rate, rate)
@@ -213,6 +213,7 @@ try {
         master.gain.value = 0.39
         master.connect(c.destination)
         const last = {}
+        let kit
         let variant = 0
         bank.reset()
         let count = 0
@@ -233,6 +234,10 @@ try {
             if (key === 'rupture' || key === 'slag') src.playbackRate.value = [1, 0.84, 1.075, 0.94][variant++ % 4]
             src.connect(gain).connect(master)
             src.start(t)
+          } else if (key === 'induction' || key === 'ground') {
+            // These two contacts are synthesized live, not in the street bank.
+            kit ??= drumKit(c)
+            renderEffect(master, kit, key, t)
           } else if (!bank.trigger(master, key, scene, t)) throw Error(key + ' failed')
         }
         const output = await c.startRendering()

@@ -1,8 +1,8 @@
-import { glow, shade } from './shoot-art-light'
+import { glow, plate, shade } from './shoot-art-light'
 import { skyline } from './shoot-art-horizon'
 export { skiff } from './shoot-art-skiff'
 import { box, path, blue, white, dark, type Ctx } from './street-art'
-import type { Pos } from './shoot-escort'
+import { door, sign } from './shoot-art-passage'
 
 const plum = '#39274c',
   steel = '#706791',
@@ -10,7 +10,6 @@ const plum = '#39274c',
   panel = '#252044'
 const sand = '#ffab76',
   danger = '#ff315d'
-const mirror = [-1, 1]
 function line(c: Ctx, col: string, width: number, x: number, y: number, u: number, v: number) {
   c.beginPath()
   c.moveTo(Math.round(x), Math.round(y))
@@ -76,7 +75,8 @@ function windowBay(c: Ctx, x: number, k: number, t: number, lit: boolean, wave =
   path(c, '#f8f6ee45', x + 21, 15, x + 28, 15, x + 18, 33, x + 12, 33)
   box(c, steel, x, 36, 35, 1)
 }
-function carriage(c: Ctx, x: number, k: number, t: number, lit = false) {
+function carriage(c: Ctx, x: number, k: number, t: number, open: number, reduced: boolean) {
+  const lit = open > 0
   c.save()
   c.translate(x, 283)
   const hue = ['#843955', '#345378', '#763e65'][k]
@@ -157,6 +157,10 @@ function carriage(c: Ctx, x: number, k: number, t: number, lit = false) {
   glow(c, 5, 25, 9, 15, signal, 0.41)
   glow(c, 242, 25, 12, 16, '#ff3558', 0.52)
   box(c, white, 241, 24, 1, 4)
+  if (lit) {
+    door(c, 12, k, reduced ? 0 : t, open)
+    sign(c, 59, 24, k)
+  }
   c.restore()
 }
 function support(c: Ctx, x: number, t: number, k: number) {
@@ -193,7 +197,7 @@ function support(c: Ctx, x: number, t: number, k: number) {
   c.restore()
 }
 
-export function railScene(c: Ctx, t: number, lit = 0, reduced = false) {
+export function railScene(c: Ctx, t: number, arrival: { doors: number[]; shift: number } | 0 = 0, reduced = false) {
   const k = Math.min(3, Math.floor(t / 570))
   skyline(c, t, reduced)
   const mast = 556 - ((t * 1.65) % 643)
@@ -234,111 +238,36 @@ export function railScene(c: Ctx, t: number, lit = 0, reduced = false) {
     }
   }
   box(c, '#130d28', 0, 283, 640, 70)
-  const dx = (t * 2) % 750
-  for (let i = 0; i < 6; i++) carriage(c, i * 250 - dx, i % 3, t, i % 3 < lit)
+  const travel = t * 2 + (arrival && arrival.shift)
+  const dx = travel % 750
+  for (let i = 0; i < 6; i++) {
+    const x = i * 250 - dx
+    if (x < -262 || x > 652) continue
+    carriage(c, x, i % 3, t, arrival && arrival.doors[i % 3], reduced)
+  }
   box(c, dark, 0, 281, 640, 3)
   box(c, '#ffb180', 0, 282, 640, 2)
-  for (let x = -((t * 2) % 29); x < 640; x += 29) box(c, panel, x, 282, 3, 2)
+  for (let x = -(travel % 29); x < 640; x += 29) box(c, panel, x, 282, 3, 2)
 }
 
 export { canalScene } from './shoot-art-banks'
 
-export function bossRig(
-  c: Ctx,
-  d: Pos,
-  vertical: boolean,
-  t: number,
-  phase: number,
-  accent: string,
-  beat: number,
-  shield: boolean,
-  disassembly?: { core: boolean; wing: (c: Ctx, side: number) => void }
-) {
-  c.save()
-  c.translate(Math.round(d.x), Math.round(d.y))
-  const armed = beat >= 17 && beat < 77
-  const lift = Math.round(Math.sin(t * 0.07) * 5)
-  // Retracting outriggers follow the phase and the next pressure wave.
-  if (vertical) {
-    for (const s of mirror) {
-      c.save()
-      c.scale(s, 1)
-      disassembly?.wing(c, s)
-      const u = 89 + 6 * phase + lift,
-        v = -16 + lift
-      path(c, dark, 8, -20, 19, -48, 42, -55, u + 3, v - 8, u + 12, 8, 35, 12)
-      path(c, steel, 10, -18, 21, -44, 39, -50, u, v - 6, u + 9, -2, 43, 9)
-      path(c, panel, 15, -15, 26, -39, 36, -44, u, v, u + 4, 0, 43, 6)
-      for (let j = 0; j < 6; j++) {
-        const x = 26 + j * 7
-        box(c, accent, x, -39 + 2 * j, 3, 10 + j)
-        box(c, white, x, -39 + 2 * j, 3, 2)
-      }
-      wheel(c, u, v, t * s, 22, armed ? accent : shine, true)
-      box(c, dark, u - 3, v + 23, 7, 24)
-      box(c, accent, u - 1, v + 24, 3, 20)
-      box(c, armed ? white : steel, u - 4, v + 41, 9, 6)
-      path(c, accent + '8c', u - 7, v + 47, u + 8, v + 47, u + 4, v + 53, u, v + 58 + lift)
-      c.restore()
-    }
-    if (disassembly && !disassembly.core) {
-      c.restore()
-      return
-    }
-    box(c, dark, -8, -57, 16, 37)
-    for (let j = 0; j < 3; j++) box(c, accent, -5, -51 + j * 7, 10, 4)
-  } else {
-    const h = lift + 1
-    // A counterweighted undercarriage rides behind the core.
-    if (!disassembly || disassembly.core) {
-      path(c, dark, -46, 8, 41, 8, 65, 38 + h, 36, 49 + h, -40, 49 + h, -61, 32 + h)
-      path(c, steel, -42, 10, 38, 12, 57, 35 + h, 32, 46 + h, -38, 46 + h, -56, 31 + h)
-    }
-    for (const s of mirror) {
-      c.save()
-      c.scale(s, 1)
-      if (!disassembly || disassembly.core) wheel(c, 25, 37 + h, s * t, 18, accent, true)
-      disassembly?.wing(c, s)
-      path(c, dark, 31, -13, 24, -33, 38, -55 - lift, 53, -44 - lift, 52, -15)
-      path(c, steel, 34, -13, 29, -32, 39, -51 - lift, 48, -42 - lift, 49, -14)
-      for (let j = 0; j < 3; j++) box(c, accent, 35, -39 + j * 6, 10, 2)
-      c.restore()
-    }
-    if (disassembly && !disassembly.core) {
-      c.restore()
-      return
-    }
-    box(c, dark, -3, -57, 7, 36)
-    box(c, shine, -1, -55, 2, 27)
-    for (let j = 0; j < 3; j++) {
-      const x = 15 - 3 * j
-      box(c, armed ? accent : dark, -x, -39 - j * 7, 2 * x, 3)
-    }
-    box(c, white, -2, -58, 4, 5)
-    path(c, dark, -110, 7, -84, -16, -46, -6, -56, 9, -88, 15)
-    for (let j = 0; j < 4; j++) box(c, accent, -99 + j * 4, -1 - j * 2, 3, 9 + j * 2)
-    box(c, armed ? white : accent, -108, 6, 13, 2)
-    if (beat > 37 && beat < 60) oval(c, '#ffddac84', -103, 5, 4 + (beat - 38) * 0.33, 4 + (beat - 38) * 0.33)
-    if (!disassembly)
-      for (let j = 0; j < 7; j++) {
-        const l = (t * 3 + j * 13) % 86
-        box(c, accent + '87', 75 + l, j * 4 - 7, 8, 2)
-      }
-  }
-  if (shield) {
-    for (let j = 0; j < 6; j++) {
-      const a = t * 0.033 + (j * Math.PI) / 3
-      const x = Math.cos(a) * 102,
-        y = Math.sin(a) * 53
-      path(c, blue, x - 4, y, x, y - 4, x + 4, y, x, y + 4)
-    }
-  }
-  c.restore()
+export { bossRig } from './shoot-art-jammer'
+
+// All ten turbines in the fallback share the same angle. Bake one
+// twelfth of a blade pitch per frame so canvas backends cannot rasterise
+// the same anti-aliased edges differently along the two moving banks.
+const fans: HTMLCanvasElement[] = []
+function fan(t: number) {
+  const step = 69 / (10 * 12)
+  const frame = Math.round(t / step) % 12
+  return (fans[frame] ??= plate(66, 66, (c) => wheel(c, 33, 33, frame * step, 32, steel, true)))
 }
 
 // Paint the first preview immediately, even while the panorama is decoding.
 export function firstLight(c: Ctx, vertical: boolean, t: number) {
   if (vertical) {
+    const rotor = fan(t)
     box(c, '#071132', 0, 0, 640, 360)
     for (const x of [0, 508]) {
       box(c, panel, x, 0, 132, 360)
@@ -346,7 +275,7 @@ export function firstLight(c: Ctx, vertical: boolean, t: number) {
         box(c, plum, x + 5, y, 122, 89)
         box(c, steel, x + 8, y + 1, 101, 2)
         for (let i = 0; i < 6; i++) box(c, i === 1 ? '#ca6fcd' : dark, x + 10 + i * 19, y + 8, 15, 37)
-        wheel(c, x + 63, y + 52, t, 32, steel, true)
+        c.drawImage(rotor, x + 30, y + 19)
       }
     }
     return

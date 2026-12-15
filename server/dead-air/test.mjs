@@ -159,7 +159,12 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
 test('Radio desk rotates hosts and waits for reviews', { timeout: 40000 }, (t) => studioCheck(connections(t)))
 for (const currentHost of [false, true]) {
   const host = currentHost ? 'a current' : 'an earlier'
-  for (const [mode, check] of [['drive', driveRulesCheck], ['brawl', brawlRulesCheck], ['jump', jumpRulesCheck]]) {
+  for (const [mode, check] of [
+    ['drive', driveRulesCheck],
+    ['brawl', brawlRulesCheck],
+    ['jump', jumpRulesCheck],
+    ['convoy', convoyRulesCheck],
+  ]) {
     test(`Mixed ${mode} rules with ${host} host`, { timeout: 40000 }, (t) => check(connections(t), currentHost))
   }
 }
@@ -181,6 +186,43 @@ async function startRoom(players) {
   players[0].send({ kind: 'start' })
   const packets = await readRoom(players, 'start')
   assert.ok(Number.isInteger(packets[0].seed) && packets.every((m) => m.seed === packets[0].seed))
+}
+
+// Unlike the coast, these modes always look the same in the lobby. Every
+// guest must agree on the rules before we send that first shared packet.
+async function convoyRulesCheck(connect, currentHost) {
+  const earlier = { desk: 1, tide: 1, echo: 1 }
+  const current = { ...earlier, convoy: 1 }
+  const host = await connect({ kind: 'create', mode: 'run', ...(currentHost ? current : earlier) })
+  const crew = [host]
+  const lobby = (mode, enabled) =>
+    readRoom(crew, 'lobby', (m) =>
+      m.mode === mode && m.count === crew.length && m.convoy === (enabled ? true : undefined) && !m.echo
+    )
+  const [{ code }] = await lobby('run', currentHost)
+  const join = (flags) => connect({ kind: 'join', code, ...flags })
+  crew.push(await join(currentHost ? earlier : current))
+  await lobby('run', false)
+  crew.push(await join(current))
+  await lobby('run', false)
+  host.send({ kind: 'mode', mode: 'fly' })
+  await lobby('fly', false)
+  await startRoom(crew)
+  crew.splice(currentHost ? 1 : 0, 1)[0].leave()
+  const reset = await lobby('fly', true)
+  assert.ok(reset.every((m) => m.aborted))
+  crew.push(await join(current))
+  await lobby('fly', true)
+  for (const mode of ['fly', 'run', 'duel']) {
+    if (mode !== 'fly') {
+      crew[0].send({ kind: 'mode', mode })
+      await lobby(mode, mode !== 'duel')
+    }
+    await startRoom(crew)
+    crew[0].send({ kind: 'end' })
+    await lobby(mode, mode !== 'duel')
+  }
+  crew.forEach((p) => p.leave())
 }
 
 async function jumpRulesCheck(connect, currentHost) {

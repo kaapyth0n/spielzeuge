@@ -43,6 +43,8 @@ export type Fx =
 export interface Setup {
   /** False when an earlier client or relay needs the original roof physics. */
   tide?: boolean
+  /** Opt in only when the full crew supports the revised escort and return rules. */
+  convoy?: boolean
   breakwater?: boolean
   splice?: boolean
   league?: boolean
@@ -73,6 +75,7 @@ export interface Game {
   tick(keys: number[]): void
   draw(c: CanvasRenderingContext2D, lang: Lang): void
   result?: Result
+  convoy?: import('./shoot-radio').ConvoyRadio
   roof?: import('./street-jump-radio').RoofRadio
   /** A brief window for the presentation layer to keep a photo of the last action. */
   readonly shutter?: boolean

@@ -4,7 +4,7 @@ import { reducedMotion } from './shoot-art-light'
 import { type Lang } from './engine'
 import { box, path, text, blue, gold, white, rose, dark, clamp, words, type Ctx } from './street-art'
 import { trim } from './street-sprites'
-import { docks, inZone, type Escort, type Pos } from './shoot-escort'
+import { docks, fares, hunterCount, inZone, type Escort, type Pos } from './shoot-escort'
 
 const mint = '#7fffb0'
 function ring(c: Ctx, p: Pos, r: number, k: number, hue: string, w = 2) {
@@ -64,7 +64,35 @@ function deck(c: Ctx, e: Escort) {
   c.restore()
 }
 
+// Dock signs sit on the two banks, below the radio portrait. The same
+// board stays lit with the actual fee as the chosen barge takes damage.
+function contract(c: Ctx, e: Escort, lang: Lang, kind: keyof typeof fares) {
+  const freight = kind === 'jet'
+  const x = freight ? 572 : 68
+  const dir = freight ? -1 : 1
+  const tint = freight ? gold : mint
+  const hp = e.barge?.hp ?? 2
+  const label = freight ? words(lang, 'ЗАЛП ×3', 'SALVE ×3', 'SPREAD ×3') : words(lang, 'РЕМОНТ', 'REPARATUR', 'REPAIR')
+  const threat = hunterCount(kind, e.section)
+  const caption = e.barge
+    ? words(lang, 'КОРПУС', 'RUMPF', 'HULL')
+    : words(lang, threat + (threat < 5 ? ' ВРАГА' : ' ВРАГОВ'), threat + ' JÄGER', threat + ' HUNTERS')
+  c.save()
+  c.translate(x, 246)
+  c.scale(dir, 1)
+  path(c, dark, -61, -40, 51, -40, 61, -30, 61, 30, 51, 40, -61, 40)
+  path(c, tint, -58, -37, 49, -37, 56, -30, -58, -30)
+  if (!e.barge) path(c, tint, 65, -10, 78, 0, 65, 10, 68, 0)
+  c.restore()
+  text(c, label, x, 226, tint, 16)
+  text(c, '+' + (fares[kind] * hp) / 2, x, 248, hp === 2 ? white : rose, 25)
+  if (e.barge) {
+    text(c, caption, x - 21, 272, white, 14)
+    for (let i = 0; i < 2; i++) box(c, i < hp ? tint : '#652542', x + 11 + i * 21, 266, 17, 10)
+  } else text(c, caption, x, 272, freight ? '#ff826d' : white, 16)
+}
 function choice(c: Ctx, e: Escort, lang: Lang) {
+  if (e.enhanced && e.barge) contract(c, e, lang, e.barge.kind)
   if (!e.voting) return
   docks.forEach((q, i) => {
     const tint = i ? gold : mint
@@ -77,6 +105,10 @@ function choice(c: Ctx, e: Escort, lang: Lang) {
     path(c, dark, q.x - 19, q.y, q.x, q.y - 19, q.x + 19, q.y, q.x, q.y + 19)
     if (i) text(c, '×3', q.x, q.y + 1, gold, 15)
     else cross(c, q.x, q.y, mint)
+    if (e.enhanced) {
+      contract(c, e, lang, i ? 'jet' : 'med')
+      return
+    }
     text(
       c,
       i ? words(lang, 'ЗАЛП', 'SALVE', 'SPREAD') : words(lang, 'РЕМОНТ', 'REPARATUR', 'REPAIR'),
@@ -253,12 +285,16 @@ export function radioHud(c: Ctx, e: Escort, lang: Lang, boss: boolean) {
     launch: words(lang, 'БАРЖА ИДЁТ', 'KAHN LEGT AB', 'BARGE AWAY'),
   }
   const col = n.id >= 0 ? trim[n.id] : n.kind === 'lost' ? rose : mint
-  const message = (n.id >= 0 ? 'P' + (n.id + 1) + ' · ' : '') + messages[n.kind]
-  const x = e.vertical ? 76 : 106,
+  const message = n.fare
+    ? words(lang, 'ГРУЗ', 'FRACHT', 'CARGO') + ' +' + n.fare
+    : (n.id >= 0 ? 'P' + (n.id + 1) + ' · ' : '') + messages[n.kind]
+  const size = n.fare ? 16 : 12
+  c.font = 'bold ' + size + 'px "IBM Plex Mono", monospace'
+  const len = Math.ceil(c.measureText(message).width) + 12
+  const x = Math.max(e.vertical ? 76 : 106, Math.ceil(len / 2) + 6),
     y = 54
-  const len = message.length * 6 + 10
   box(c, '#0e0828db', x - len / 2, y - 10, len, 19)
-  text(c, message, x, y, col, 10)
+  text(c, message, x, y, col, size)
 }
 export function emergency(e: Escort, lang: Lang) {
   if (e.warning && !e.warning.cancelled) {
@@ -285,12 +321,35 @@ export function escortOrder(e: Escort, lang: Lang) {
       'RELEASE A IN EITHER BOX TO LAUNCH A BARGE'
     )
   if (e.barge) {
+    if (e.enhanced && e.hunters.length) {
+      if (e.barge.cell)
+        return words(
+          lang,
+          'ЩИТ ОТРАЗИТ ОДИН УДАР · ПРИКРОЙ БАРЖУ',
+          'SCHILD FÄNGT EINEN TREFFER AB · KAHN DECKEN',
+          'SHIELD BLOCKS ONE HIT · COVER THE BARGE'
+        )
+      if (e.hunters.some((h, i) => h.age === e.hunters[i - 1]?.age))
+        return words(
+          lang,
+          'ДВОЕ · СБЕЙ ИЛИ ПРИКРОЙ ЗА 2 × 24% B',
+          'ZWEI JÄGER · STOPPEN ODER DECKEN FÜR 2 × 24% B',
+          'TWO HUNTERS · STOP THEM OR COVER FOR 2 × 24% B'
+        )
+    }
     if (e.hunters.length)
       return words(
         lang,
         'СБЕЙ ПЕРЕХВАТЧИК ИЛИ ПРИКРОЙ БАРЖУ · 24% B',
         'JÄGER STOPPEN ODER GELEITSCHUTZ · 24% B',
         'STOP THE HUNTER OR SHIELD THE BARGE · 24% B'
+      )
+    if (e.enhanced)
+      return words(
+        lang,
+        'ДЕРЖИСЬ РЯДОМ · УРОН ДЕЛИТ НАГРАДУ ПОПОЛАМ',
+        'KAHN DECKEN · BEI SCHADEN HALBER LOHN',
+        'STAY CLOSE · DAMAGE HALVES THE PAYOUT'
       )
     return words(
       lang,

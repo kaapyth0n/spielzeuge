@@ -43,7 +43,9 @@ export function escortPilot(mode, v, t, i, choice = 0) {
       return shift(dx) | rise(246 - p.y) | (Math.abs(dx) < 40 ? 0 : A)
     }
     const q = e.barge
-    if (q && q.y > 80 && (i === q.who || !v.crew[q.who].hp)) {
+    // Keep the old pilot for old rooms. A full escort follows the last
+    // pair to the lock: the hull can still be hit as far up as y=50.
+    if (q && (q.y > 80 || e.enhanced) && (i === q.who || !v.crew[q.who].hp)) {
       const danger = e.hunters[0]
       if (danger || q.age < 80) {
         const gate = own.gates.find((g) => !(g.passed & 1) && Math.abs(g.y - p.y) < 55)

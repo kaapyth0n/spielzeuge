@@ -57,7 +57,7 @@ export function playRecording(
     },
     onStart(duration, progress) {
       delivery.recorded(text, progress)
-      sound.narration(true)
+      sound.narration(true, id.startsWith('convoy-'))
       reading?.onStart?.(duration)
     },
     onEnd: () => sound.narration(false),

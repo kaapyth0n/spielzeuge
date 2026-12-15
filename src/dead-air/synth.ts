@@ -449,8 +449,7 @@ const gap: Record<Fx, number> = {
   select: 0.053,
 }
 
-function effect(out: AudioNode, kit: Kit, s: Fx) {
-  const t = out.context.currentTime
+function effect(out: AudioNode, kit: Kit, s: Fx, t = out.context.currentTime) {
   switch (s) {
     case 'dynamo':
       for (const dt of [0, 0.127, 0.295]) {
@@ -634,6 +633,7 @@ function protect(ctx: AudioContext) {
 export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'> {
   private ctx?: AudioContext
   private master?: GainNode
+  private underRadio?: GainNode
   private dialogue?: GainNode
   private voice?: GainNode
   private bed?: GainNode
@@ -701,7 +701,8 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
         if (!Audio) return
         const ctx = (this.ctx = new Audio())
         const sum = bus(protect(ctx), 0.39)
-        this.master = bus(sum, level(this.levels.effects))
+        this.underRadio = bus(sum, 1)
+        this.master = bus(this.underRadio, level(this.levels.effects))
         this.dialogue = bus(sum, this.speech)
         this.kit = drumKit(ctx)
         this.meter = ctx.createAnalyser?.()
@@ -760,6 +761,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
       /* Already closed. */
     }
     this.ctx = this.kit = this.bed = this.master = this.deck = this.dialogue = undefined
+    this.underRadio = undefined
     this.meter = this.spectrum = this.station = this.voice = this.score = undefined
     this.live = 'off'
     this.duckUntil = 0
@@ -868,7 +870,13 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     }
   }
 
-  narration(active: boolean) {
+  narration(active: boolean, overConvoy = false) {
+    // Keep the user's effects fader independent. Ease the impacts back
+    // up after the caller's last consonant has cleared the radio.
+    const lower = active && overConvoy
+    fade(this.underRadio, lower ? 0.59 : 1, lower ? 0.035 : 0.14)
+    if (lower && this.underRadio)
+      this.underRadio.gain.setTargetAtTime(1, this.underRadio.context.currentTime + 16, 0.14)
     fade(this.voice, active ? 0.41 : 1, active ? 0.06 : 0.22)
     if (active && this.voice) this.voice.gain.setTargetAtTime(1, this.voice.context.currentTime + 16, 0.24)
   }

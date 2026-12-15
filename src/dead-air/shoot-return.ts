@@ -2,7 +2,12 @@ import type { Fx, Lang } from './engine'
 import type { Escort, Pos } from './shoot-escort'
 import { blue, box, clamp, dark, gold, path, rose, text, white, words, type Ctx } from './street-art'
 
-type Lock = Pos & { delay: number; lanes: number[] }
+type Lock = Pos & {
+  delay: number
+  lanes: number[]
+  boost?: number[]
+  crossings?: (Pos & { entered: boolean })[]
+}
 type Sight = { angle: number; age: number; side: number; rays: number[] }
 type Echo = { age: number; from: Pos[]; junction: Pos; phase: number; score: number }
 
@@ -19,6 +24,16 @@ export class ReturnSignal {
   }
   open() {
     this.lock = this.sight = undefined
+  }
+  // A warning lends each runner twelve ticks of focus, once. With the
+  // usual 32-tick charge that leaves time to see both cues and react.
+  // Repeated taps cannot replenish the budget or cancel the sweep.
+  charge(e: Escort, i: number, limit: number) {
+    const next = e.crew[i].focus + 1
+    const boost = this.lock?.boost
+    if (!boost?.[i] || next >= limit) return next
+    boost[i]--
+    return next + 1
   }
   step(e: Escort, phase: number, cycle: number, release: boolean[], fx: (s: Fx) => void) {
     if (this.echo && ++this.echo.age > 41) this.echo = undefined
@@ -37,21 +52,30 @@ export class ReturnSignal {
       if (e.aid === 'jet' && w.x - direction * 95 >= 166 && w.x - direction * 95 <= 474)
         lanes.push(w.x - direction * 95)
       this.lock = { x, y, delay: w.delay, lanes }
+      if (e.enhanced) {
+        if (e.vertical) this.lock.crossings = e.crew.map(({ x, y }) => ({ x, y, entered: false }))
+        else this.lock.boost = e.crew.map(() => 12)
+      }
     }
     const l = this.lock
     l.delay = w.delay
     const senders: number[] = []
     for (const [i, p] of e.crew.entries()) {
       if (p.hp <= 0) continue
-      // An ally may be standing on the chosen crossing when the sweep is
-      // announced. Let everyone see it arm before resolving that overlap.
-      if (e.vertical && w.delay > 50) continue
-      if (
-        e.vertical
-          ? Math.abs(p.y - l.y) < 19 && l.lanes.some((x) => Math.abs(p.x - x) < (e.aid === 'med' ? 27 : 20))
-          : release[i]
-      )
-        senders.push(i)
+      if (!e.vertical) {
+        if (release[i]) senders.push(i)
+        continue
+      }
+      const inside = Math.abs(p.y - l.y) < 19 && l.lanes.some((x) => Math.abs(p.x - x) < (e.aid === 'med' ? 27 : 20))
+      // A partner already parked in the ring gets no free return. Bank a
+      // real crossing during the white wind-up even if they exit before gold.
+      const last = l.crossings?.[i]
+      if (last) {
+        if (inside && (p.x !== last.x || p.y !== last.y)) last.entered = true
+        last.x = p.x
+        last.y = p.y
+      }
+      if (w.delay <= 50 && (last ? last.entered : inside)) senders.push(i)
     }
     if (!senders.length) return false
     const score = Math.floor((e.aid ? 480 : 320) / senders.length)
@@ -82,30 +106,70 @@ export class ReturnSignal {
   jammed(phase: number, cycle: number) {
     return cycle < 148 && !!(this.cleared & (1 << phase))
   }
-  cue(e: Escort, lang: Lang) {
-    if (!this.lock) return ''
-    if (e.vertical)
+  cue(e: Escort, lang: Lang, view?: number) {
+    const lock = this.lock
+    if (!lock) return ''
+    if (view !== undefined && !e.crew[view]?.hp)
+      return words(lang, 'ЭКИПАЖ НА СВЯЗИ', 'CREW AUF EMPFANG', 'CREW ON THE LINE')
+    if (e.vertical) {
+      const moves = lock.delay - 1
+      const possible =
+        moves > 0 &&
+        e.crew.some(
+          (p, i) =>
+            p.hp > 0 &&
+            (view === undefined || view === i) &&
+            Math.abs(p.y - lock.y) < 19 + 3.4 * moves &&
+            lock.lanes.some((x) => Math.abs(p.x - x) < (e.aid === 'med' ? 27 : 20) + 4.2 * moves)
+        )
+      if (!possible)
+        return words(lang, '↕ УЙДИ С КРАСНОЙ ПОЛОСЫ', '↕ RAUS AUS DER ROTEN ZONE', '↕ LEAVE THE RED STRIPE')
       return words(
         lang,
         '↕ УЙДИ ИЛИ ПЕРЕСЕКИ ЗОЛОТОЕ КОЛЬЦО',
         '↕ AUSWEICHEN ODER DURCH DEN GOLDRING',
         '↕ DODGE OR CROSS THE GOLD RING'
       )
-    if (!e.crew.some((p) => p.hp > 0 && this.lock!.delay > 32 - p.focus)) {
+    }
+    // sweep() resolves first, so a press on the zero tick is already late.
+    const canReply = e.crew.some((p, i) => {
+      const left = 32 - p.focus
+      const charge = Math.max(Math.ceil(left / 2), left - (lock.boost?.[i] ?? 0))
+      return (view === undefined || i === view) && p.hp > 0 && lock.delay > charge + 1
+    })
+    if (!canReply) {
       return e.aid === 'spark'
         ? words(lang, 'ДРОН ПРИКРОЕТ', 'DROHNE GIBT DECKUNG', 'DRONE COVER')
         : words(lang, 'B ПРЫГНИ ИЛИ УЙДИ В СТОРОНУ', 'B SPRINGEN ODER ZUR SEITE', 'B JUMP OR STEP ASIDE')
     }
-    if (e.crew.some((p) => p.hp > 0 && p.focus >= 32))
-      return words(lang, 'A ×4 · ВЕРНИ СИГНАЛ', 'A ×4 · SIGNAL ZURÜCKSENDEN', 'A ×4 · RETURN THE SIGNAL')
+    const ready = e.crew.flatMap((p, i) =>
+      (view === undefined || i === view) && p.hp > 0 && p.focus >= 32 ? ['P' + (i + 1)] : []
+    )
+    if (ready.length) {
+      const who = e.crew.length > 1 ? ready.join(' + ') + ' · ' : ''
+      return (
+        who +
+        words(
+          lang,
+          'НАЖМИ A ОДИН РАЗ · ВЕРНИ СИГНАЛ',
+          'A EINMAL DRÜCKEN · SIGNAL ZURÜCK',
+          'TAP A ONCE · RETURN THE SIGNAL'
+        )
+      )
+    }
     return e.aid === 'spark'
       ? words(
           lang,
-          'ОТПУСТИ A · ВЕРНИ ИМПУЛЬС ×4',
-          'A LOSLASSEN · IMPULS MIT ×4 ZURÜCK',
-          'RELEASE A · SEND A ×4 PULSE BACK'
+          'ОТПУСТИ A · ЖДИ «A» В КОЛЬЦЕ',
+          'A LOSLASSEN · AUF DAS A IM RING WARTEN',
+          'RELEASE A · WAIT FOR A IN THE RING'
         )
-      : words(lang, 'B ПРЫЖОК ИЛИ ОТПУСТИ A ДЛЯ ×4', 'B SPRUNG ODER A LOSLASSEN FÜR ×4', 'B JUMP OR RELEASE A FOR ×4')
+      : words(
+          lang,
+          'B ПРЫЖОК ИЛИ ОТПУСТИ A И ЖДИ «A» В КОЛЬЦЕ',
+          'B SPRUNG ODER A LOSLASSEN, BIS A IM RING STEHT',
+          'B JUMP OR RELEASE A UNTIL A APPEARS IN THE RING'
+        )
   }
   aim(origin: Pos, p: Pos, vertical: boolean, phase: number, late: boolean) {
     // All trajectories use the angle shown on screen. The transmitter
@@ -123,7 +187,7 @@ export class ReturnSignal {
     }
     this.sight = { angle, side, age: 0, rays }
   }
-  draw(c: Ctx, origin: Pos, e: Escort, phase: number) {
+  draw(c: Ctx, origin: Pos, e: Escort, phase: number, view?: number) {
     const l = this.lock,
       s = this.sight
     c.save()
@@ -141,9 +205,6 @@ export class ReturnSignal {
         c.stroke()
       }
       c.setLineDash([])
-      const dx = x + Math.cos(s.angle) * 34,
-        dy = y + Math.sin(s.angle) * 34
-      text(c, '!', dx, dy, t > 0.72 ? white : gold, 17)
     }
     if (l) {
       if (!e.vertical) {
@@ -160,6 +221,10 @@ export class ReturnSignal {
         }
         c.setLineDash([])
       }
+      const ready =
+        !e.vertical &&
+        l.delay > 1 &&
+        e.crew.some((p, i) => (view === undefined || i === view) && p.hp > 0 && p.focus >= 32)
       for (const x of l.lanes) {
         const y = l.y
         c.save()
@@ -168,7 +233,7 @@ export class ReturnSignal {
         const hue = e.vertical && l.delay > 50 ? white : l.delay > 10 ? gold : white
         c.beginPath()
         c.arc(0, 0, size - 3, 0, Math.PI * 2)
-        c.fillStyle = dark + 'cb'
+        c.fillStyle = ready ? gold : dark + 'cb'
         c.fill()
         for (const [r, w, col] of [
           [size, 6, dark],
@@ -190,11 +255,11 @@ export class ReturnSignal {
         }
         text(
           c,
-          e.vertical ? (e.aid === 'med' ? '+' : e.aid === 'jet' ? 'ϟ' : '↔') : '×4',
+          e.vertical ? (e.aid === 'med' ? '+' : e.aid === 'jet' ? 'ϟ' : '↔') : ready ? 'A' : '×4',
           0,
           0,
           white,
-          e.vertical ? 18 : 14
+          ready ? 23 : e.vertical ? 18 : 14
         )
         c.restore()
       }

@@ -477,11 +477,13 @@ def sessions(rows, cast, lang, name):
     # The three witnesses on the upper decks and the drivers who bring
     # their passengers home. Single sessions make pickup seeds independent.
     for key, part in rows.items():
-        if not key.startswith(("roof-", "cab-")):
+        if not key.startswith(("roof-", "cab-", "convoy-")):
             continue
         role = part["speaker"]
         actor = cast[role]
-        design = (role == "stevedore" or (role == "ruslan" and lang == "ru")
+        voice = "tune" if role == "nika" else role
+        design = (role == "stevedore"
+                  or (role in {"kira", "vega", "nika", "ruslan"} and lang == "ru")
                   or (role == "yun" and lang != "en")
                   or (lang == "de" and role in {"raf", "projectionist"}))
         seed = 71 if key in {"roof-stairs", "roof-rain", "roof-check", "roof-lost"} else 42
@@ -495,7 +497,16 @@ def sessions(rows, cast, lang, name):
         elif lang == "ru" and key in {"cab-tamara-drone", "cab-raf-barge", "cab-raf-drone"}:
             seed = 92
         spoken = part[lang].replace("Ruslan,", "Roos-lahn,") if key in {"roof-check", "roof-forty"} and lang == "en" else part[lang]
-        description = DESIGN.get(role, actor["description"]) if design else actor["description"]
+        if key == "convoy-high":
+            spoken = spoken.replace("↓", {"ru": "стрелку вниз", "de": "den Pfeil nach unten", "en": "the down arrow"}[lang])
+        if lang == "ru":
+            if key in {"convoy-roof", "convoy-high", "convoy-bank"}:
+                seed = 92
+            elif key in {"convoy-deflect", "convoy-horn", "convoy-low", "convoy-time-open", "convoy-both"}:
+                seed = 155
+        elif lang == "en" and key in {"convoy-time-open", "convoy-bank"}:
+            seed = 92
+        description = DESIGN.get(voice, actor["description"]) if design else actor["description"]
         if key == "roof-rain" and lang == "de":
             description = "Male native German speaker from Hamburg. Deep bass, age sixty. Conversational clear German."
         yield (

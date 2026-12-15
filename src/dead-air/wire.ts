@@ -16,6 +16,7 @@ export type Room = {
   mixedDrive?: boolean
   mixedBrawl?: boolean
   tide?: boolean
+  convoy?: boolean
   echo?: boolean
   desk?: Desk
   promoted?: boolean
@@ -196,6 +197,7 @@ export class Wire {
         driveVersion,
         brawlVersion,
         tide: 1,
+        convoy: 1,
         echo: 1,
       })
     }

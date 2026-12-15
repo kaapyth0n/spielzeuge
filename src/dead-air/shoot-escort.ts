@@ -20,6 +20,30 @@ export type Pilot = Pos & {
   graze: number
 }
 type Support = 'spark' | 'med' | 'jet'
+// Whole cargo earns the full contract. The launch half still arrives
+// after a hit. Both halves divide exactly among up to three pilots.
+export const fares = { med: 1200, jet: 1980 }
+// Launch ages per crossing. The same timetable feeds the dock signs.
+const arrivals = {
+  med: [
+    [56, 196],
+    [28, 132, 226],
+    [30, 92, 154, 216],
+  ],
+  jet: [
+    [21, 119, 216],
+    [21, 91, 161, 231],
+    [21, 75, 129, 183, 237],
+  ],
+}
+function paired(kind: keyof typeof fares, section: number, k: number) {
+  return kind === 'jet'
+    ? (section > 0 && k === arrivals.jet[section].length - 1) || (section === 2 && k === 1)
+    : section === 2 && k === 2
+}
+export function hunterCount(kind: keyof typeof fares, section: number) {
+  return arrivals[kind][section].reduce((n, _, k) => n + (paired(kind, section, k) ? 2 : 1), 0)
+}
 type Notice =
   | 'picked'
   | 'dropped'
@@ -49,7 +73,14 @@ type Tally = {
   damage: number
 }
 export type Train = { id: number; x: number; y: number; w: number }
-type Supply = Pos & { carrier: number; last: number; lock: number; taken: boolean; handoff: number; helped: boolean }
+type Supply = Pos & {
+  carrier: number
+  last: number
+  lock: number
+  taken: boolean
+  handoff: number
+  helped: boolean
+}
 type Barge = Pos & {
   hp: number
   lane: number
@@ -97,6 +128,7 @@ export class Escort {
   readonly team: Tally[]
   readonly vertical: boolean
   readonly life: number
+  readonly enhanced: boolean
   private readonly order: Pilot[]
   private fx: (event: Fx) => void
   private shower: (p: Pos, owner: number, n: number) => void
@@ -118,15 +150,17 @@ export class Escort {
   warning?: Warning
   aid?: Support
 
-  note?: { kind: Notice; id: number; time: number }
+  note?: { kind: Notice; id: number; time: number; fare?: number }
   constructor(
     vertical: boolean,
     crew: Pilot[],
     life: number,
     fx: (event: Fx) => void,
-    shower: (p: Pos, owner: number, n: number) => void
+    shower: (p: Pos, owner: number, n: number) => void,
+    enhanced = false
   ) {
     this.vertical = vertical
+    this.enhanced = enhanced
     this.crew = crew
     this.life = life
     this.order = [...crew].sort((a, b) => a.x - b.x)
@@ -235,8 +269,9 @@ export class Escort {
       }
     })
   }
-  private tell(kind: Notice, id = -1) {
+  private tell(kind: Notice, id = -1, fare?: number) {
     this.note = { kind, id, time: 63 }
+    if (fare) this.note.fare = fare
   }
   start(t: number) {
     this.time = t
@@ -482,6 +517,19 @@ export class Escort {
     first.hp++
     this.shower(first, this.crew.indexOf(first), 14)
   }
+  private settleBarge(q: Barge) {
+    const half = fares[q.kind] / 2
+    const launch = this.enhanced ? half : q.kind === 'med' ? 300 : 440
+    for (const id of q.pilots) {
+      this.team[id].saved++
+      points(this.crew[id], Math.floor(launch / q.pilots.length))
+    }
+    if (!this.enhanced) return
+    if (q.hp < 2) return half
+    const helpers = this.crew.filter((_, i) => q.pilots.includes(i) || this.team[i].watch >= 65)
+    for (const p of helpers) points(p, half / helpers.length)
+    return fares[q.kind]
+  }
   private convoy(keys: number[], gates: Pos[]) {
     this.vote(keys)
     const q = this.barge
@@ -497,20 +545,8 @@ export class Escort {
     for (const [i, p] of this.crew.entries()) {
       if (p.hp > 0 && inZone(p, q, 66, 79)) this.team[i].watch++
     }
-    // Downstream sections are defended from alternating banks. Freight
-    // attracts one more hunter than medical traffic in every section.
-    const timing =
-      q.kind === 'jet'
-        ? [
-            [21, 119, 216],
-            [21, 91, 161, 231],
-            [21, 75, 129, 183, 237],
-          ][this.section]
-        : [
-            [56, 196],
-            [28, 132, 226],
-            [30, 92, 154, 216],
-          ][this.section]
+    // Downstream sections are defended from alternating banks.
+    const timing = arrivals[q.kind][this.section]
     if (timing.includes(q.age)) {
       const k = timing.indexOf(q.age)
       const dir = (k + this.section) % 2 === 0 ? -1 : 1
@@ -529,9 +565,7 @@ export class Escort {
         })
       }
       const escort = q.kind === 'jet'
-      const double = escort
-        ? (this.section > 0 && k === timing.length - 1) || (this.section === 2 && k === 1)
-        : this.section === 2 && k === 2
+      const double = paired(q.kind, this.section, k)
       launch(dir, !double && k === 2 && (escort || this.section === 1))
       if (double) launch(-dir, true)
     }
@@ -580,10 +614,7 @@ export class Escort {
       this.barge = undefined
       this.tell('lost')
     } else if (q.y < 40) {
-      for (const id of q.pilots) {
-        this.team[id].saved++
-        points(this.crew[id], Math.floor((q.kind === 'med' ? 300 : 440) / q.pilots.length))
-      }
+      const fare = this.settleBarge(q)
       this.saved.push(q.kind)
       if (q.kind === 'med') this.triage(q)
       this.returned |= 1 << this.section
@@ -598,7 +629,7 @@ export class Escort {
           p.charge = Math.min(100, p.charge + 26)
         }
       }
-      this.tell('escaped', q.pilots.length > 1 ? -1 : q.who)
+      this.tell('escaped', this.enhanced || q.pilots.length > 1 ? -1 : q.who, fare)
       this.shower(q, q.who, 19)
       this.barge = undefined
       this.fx('coin')

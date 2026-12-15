@@ -97,7 +97,7 @@ import { strikeSign, thirdKnock, callSign, stopSign, passengerPage, allCalls } f
 import { callFrom, eventFor, receiveCall } from './port-stories'
 import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
-import { callBits, dispatch, drops, lineAt, board, complete, exchange, stops, canBoard } from './cab-lines'
+import { callBits, dispatch, drops, lineAt, board, complete, exchange, stops, canBoard, tapeAt } from './cab-lines'
 import { ridePanel, signature, switchboard } from './cab-ui'
 import { cabSound, endCabSound } from './cab-audio'
 import { waterTip, subwayLabel } from './port-underground'
@@ -441,7 +441,7 @@ export function canPinCall(i: number) {
     Number.isInteger(i) &&
     i >= 0 &&
     i < stops.length &&
-    bit(p.dispatch, i) &&
+    !!tapeAt(p, i) &&
     !complete(p, i) &&
     canBoard(game) &&
     canRoute(game) &&

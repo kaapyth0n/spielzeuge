@@ -1,10 +1,12 @@
 import type { Fx, Lang, Result } from './engine'
 import type { Escort, Pos } from './shoot-escort'
 import { barge } from './shoot-support-art'
+import { jammerWreck } from './shoot-art-jammer'
+import { deckhand } from './shoot-art-passage'
 import { skiff } from './shoot-detail'
 import { corona, halo, shock, smooth, spray } from './shoot-blast'
 import { atlas, trim } from './street-sprites'
-import { line } from './story'
+import { script } from './voice-lines'
 import { blue, box, dark, gold, path, text, white, words, type Ctx } from './street-art'
 
 // The damaging simulation is sealed on contact. The detonation, debris and
@@ -19,119 +21,35 @@ const breach = 35,
 // the gate in the same tick must not overwrite the explanation.
 export type Cut = 'ray' | 'low' | 'high' | 'sweep' | 'wall' | 'lane' | 'hull'
 export function retry(cause: Cut, vertical: boolean, timedOut: boolean, shield: boolean) {
-  if (timedOut)
-    return shield
-      ? line(
-          'Время вышло. Коснись всех голубых маяков, чтобы снять щит.',
-          'Zeit um. Berühre alle blauen Baken, um den Schild zu knacken.',
-          'Out of time. Touch all the cyan beacons to break the shield.'
-        )
-      : line(
-          'Время вышло. Когда гаснет щит, держи A и целься в центр.',
-          'Zeit um. Wenn der Schild fällt, halte A und ziele auf die Mitte.',
-          'Out of time. When the shield drops, hold A and aim for the centre.'
-        )
+  if (timedOut) return shield ? script['convoy-time-gate'] : script['convoy-time-open']
   switch (cause) {
     case 'lane':
-      return line(
-        'Луч запоминает твою полосу. Уйди вбок, пока он тонкий.',
-        'Der Strahl merkt sich deine Spur. Weiche aus, solange er schmal ist.',
-        'The beam locks onto your lane. Move sideways while it’s thin.'
-      )
+      return script['convoy-lane']
     case 'low':
-      return line(
-        'Удар снизу. Прыгни на B, когда красная полоса дойдёт до ног.',
-        'Treffer von unten. Springe mit B, wenn Rot deine Füße erreicht.',
-        'Hit from below. Jump with B as the red stripe reaches your feet.'
-      )
+      return script['convoy-low']
     case 'high':
-      return line(
-        'Слишком высоко. Пригнись и держи ↓, пока красное поле не пройдёт.',
-        'Zu hoch. Halte ↓ gedrückt, bis das rote Feld vorbei ist.',
-        'Too high. Hold ↓ until the red zone has passed.'
-      )
+      return script['convoy-high']
     case 'wall':
-      return line(
-        'Створки движутся. Целься в просвет между голубыми стрелками.',
-        'Die Tore bewegen sich. Ziele zwischen die blauen Pfeile.',
-        'The gates move. Aim between the cyan arrows.'
-      )
+      return script['convoy-wall']
     case 'sweep':
-      return vertical
-        ? line(
-            'Поперечная волна. Уходи вперёд или назад до вспышки.',
-            'Querwelle. Fliege vor dem Aufblitzen vor oder zurück.',
-            'Cross wave. Move up or down before the flash.'
-          )
-        : line(
-            'Удар по крыше. Смещайся за край красной полосы или прыгай на B.',
-            'Treffer auf dem Dach. Raus aus dem roten Feld oder mit B springen.',
-            'Rooftop strike. Step clear of the red strip or jump with B.'
-          )
+      return vertical ? script['convoy-canal'] : script['convoy-roof']
     case 'hull':
-      return line(
-        'Столкновение. Уступи машине дорогу, она пройдёт мимо.',
-        'Zusammenstoß. Weiche der Maschine aus und lass sie vorbei.',
-        'Collision. Give the machine room to pass.'
-      )
+      return script['convoy-hull']
     case 'ray':
-      return vertical
-        ? line(
-            'Зажали огнём. При полном заряде B расчищает коридор.',
-            'Im Kreuzfeuer. Bei voller Ladung räumt B die Bahn frei.',
-            'Caught in crossfire. A fully charged B clears the lane.'
-          )
-        : line(
-            'Прямое попадание. Отпусти A на полсекунды и отбей выстрел.',
-            'Volltreffer. Lass A kurz los und wehre den Schuss ab.',
-            'Direct hit. Release A for half a second, then shoot to parry.'
-          )
+      return vertical ? script['convoy-charge'] : script['convoy-deflect']
   }
 }
 
 export function transmission(e: Escort) {
   if (!e.vertical) {
-    if (e.saved.length === 3)
-      return line(
-        'В третьем вагоне включили свет. Кто-то машет из окна.',
-        'Im dritten Wagen geht das Licht an. Jemand winkt aus dem Fenster.',
-        'Lights come on in the third car. Someone waves from the window.'
-      )
-    if (e.saved.length)
-      return line(
-        'Слышу вас. Передайте машинисту, что дверь открылась.',
-        'Ich höre euch. Sagt dem Lokführer, die Tür ist auf.',
-        'I hear you. Tell the driver the door is open.'
-      )
-    return line(
-      'Слышите стук? Мы по ту сторону стены.',
-      'Hört ihr das Klopfen? Wir sind hinter der Wand.',
-      'Hear that knocking? We’re behind the wall.'
-    )
+    if (e.saved.length === 3) return script['convoy-windows']
+    if (e.saved.length) return script['convoy-door']
+    return script['convoy-wall-call']
   }
-  if (e.saved.includes('med') && e.saved.includes('jet'))
-    return line(
-      'Обе рации работают. С палубы машут белым халатом.',
-      'Beide Funkgeräte laufen. Auf Deck winkt jemand mit einem Arztkittel.',
-      'Both radios work. Someone on deck is waving a white coat.'
-    )
-  if (e.saved.includes('med'))
-    return line(
-      'Включили громкую связь. Вас слышит вся палата.',
-      'Auf dem Lazarettschiff ist der Lautsprecher an. Alle hören euch.',
-      'They put you on the loudspeaker. The whole infirmary can hear you.'
-    )
-  if (e.saved.includes('jet'))
-    return line(
-      'С грузовой баржи ответили гудком. Шлюз свободен.',
-      'Der Frachter antwortet mit dem Horn. Die Schleuse ist frei.',
-      'A cargo barge sounds its horn in reply. The lock is clear.'
-    )
-  return line(
-    'Три коротких. Есть кто на том берегу?',
-    'Drei kurze Schläge. Ist jemand am anderen Ufer?',
-    'Three short taps. Anyone on the far bank?'
-  )
+  if (e.saved.includes('med') && e.saved.includes('jet')) return script['convoy-both']
+  if (e.saved.includes('med')) return script['convoy-ward']
+  if (e.saved.includes('jet')) return script['convoy-freight']
+  return script['convoy-bank']
 }
 
 type Display = { core: boolean; wing: (c: Ctx, side: number) => void }
@@ -179,7 +97,7 @@ function wreck(c: Ctx, center: Pos, t: number, water: boolean) {
   const dt = t - impact,
     p = Math.min(1, (t - breach) / (impact - breach))
   const x = center.x + (water ? -15 : 25) * p
-  const surface = water ? center.y + 61 : 262
+  const surface = water ? center.y + 61 : 282 - 25
   const y = center.y + (surface - center.y) * p - 130 * p * (1 - p)
   const bounce = dt < 0 ? 0 : Math.max(0, Math.sin(dt * 0.21)) * 18 * Math.exp(-dt * 0.064)
   const u = x - (water ? 0 : 0.83) * Math.max(0, dt)
@@ -193,14 +111,7 @@ function wreck(c: Ctx, center: Pos, t: number, water: boolean) {
     c.translate(Math.round(u), Math.round(v))
     if (water) c.globalAlpha = 1 - smooth(dt / 19)
     c.rotate(-(t - breach) * 0.135 + Math.max(0, dt) * 0.099)
-    path(c, dark, -24, -9, -11, -23, 14, -23, 24, -8, 24, 16, 10, 22, -16, 22, -24, 13)
-    path(c, '#654356', -20, -8, -10, -20, 11, -20, 21, -8, 21, 14, 9, 19, -13, 19, -20, 12)
-    box(c, '#2a192f', -18, -9, 36, 19)
-    box(c, t < impact ? gold : '#541d38', -15, -6, 30, 12)
-    box(c, dark, -11, -3, 21, 6)
-    for (let j = 0; j < 5; j++) box(c, '#251733', j * 5 - 13, 11, 3, 7)
-    path(c, dark, 15, -26, 1, -7, 8, -9, -6, 14, 4, -4, -1, -3, 10, -22)
-    box(c, dt > 8 ? '#332239' : white, -2, -2, 5, 4)
+    jammerWreck(c, water, t < impact)
     c.restore()
   }
   if (water) {
@@ -268,16 +179,25 @@ function traffic(
   pose: ReturnType<typeof atlas>,
   tick: number,
   t: number,
-  won: boolean
+  won: boolean,
+  reduced: boolean
 ) {
   const live = e.crew.filter((p) => p.hp > 0)
   const regroup = smooth((t - 8) / 56),
     passage = smooth((t - 77) / 77)
   if (e.vertical && won && t > 70) {
-    e.saved.forEach((kind, i) => {
+    // Supplies are packed in arrival order. Preserve their original call signs
+    // even when the middle berth is empty.
+    let i = 0
+    for (let station = 0; station < 3; station++) {
+      if (!(e.returned & (1 << station))) continue
       const lane = i - (e.saved.length - 1) / 2
-      barge(c, { x: 320 + lane * 63, y: 406 - (t - 70) * 2.65 + Math.abs(lane) * 20, kind }, tick)
-    })
+      const kind = e.saved[i++]
+      const x = 320 + lane * 85
+      const y = Math.round(406 - (t - 70) * 2.95 + Math.abs(lane) * 20)
+      barge(c, { x, y, kind }, tick)
+      deckhand(c, x, y, station, reduced ? 0 : t, kind === 'med')
+    }
   }
   for (const [i, p] of e.crew.entries()) {
     if (won ? !p.hp : p.hp > 0) continue
@@ -333,19 +253,21 @@ function receiver(c: Ctx, lang: Lang, t: number, stage: Result) {
   if (t < knock - 9) return
   const opacity = smooth((t - knock + 9) / 8)
   c.save()
+  // Leave the train windows and the stern of the rescue convoy unobstructed.
+  c.translate(31, 38)
   c.globalAlpha = opacity
   if (t > 120) c.globalAlpha *= 1 - smooth((t - 120) / 21)
-  box(c, '#0b0925ec', 249, 302, 142, 36)
-  box(c, blue, 249, 302, 3, 36)
-  text(c, '89.9', 282, 321, white, 16)
+  box(c, '#0b0925ec', 0, 0, 142, 36)
+  box(c, blue, 0, 0, 3, 36)
+  text(c, '89.9', 33, 19, white, 16)
   for (let j = 0; j < 3; j++) {
     const age = t - knock - [0, 10, 22][j]
-    const x = 311 + j * 25,
+    const x = 62 + j * 25,
       amp = age < 0 ? 0 : Math.exp(-age * 0.085)
-    box(c, age < 0 ? '#715276' : blue, x, 319, 20, 2)
+    box(c, age < 0 ? '#715276' : blue, x, 17, 20, 2)
     for (let k = 0; k < 5; k++) {
       const h = amp * [3, 8, 13, 6, 3][k]
-      box(c, white, x + 3 * k + 3, 319 - h, 2, h * 2)
+      box(c, white, x + 3 * k + 3, 17 - h, 2, h * 2)
     }
   }
   c.restore()
@@ -382,13 +304,28 @@ export class Aftermath {
     c.translate(x * (1 - push) + Math.sin(n * 2) * shake, y * (1 - push) + Math.cos(n * 1.4) * shake)
     c.scale(push, push)
   }
+  lit(e: Escort) {
+    if (!this.sealed.won || !e.returned) return 0
+    const doors = [0, 1, 2].map((i) => {
+      if (!(e.returned & (1 << i))) return 0
+      const elapsed = this.age - (knock - 18 + i * 10)
+      return this.reduced ? +(elapsed > 0) : smooth(elapsed / 13)
+    })
+    // Settle the near track by at most half a carriage over the shot.
+    // The final three doorways fit at x=64, 314 and 564, even when the
+    // only rescue would otherwise be between the two edges of the view.
+    const end = 2 * (e.time + collapse - 6)
+    const offset = ((210 - (end % 250) + 375) % 250) - 125
+    const shift = Math.round(offset * smooth((this.age - 6) / (collapse - 6)))
+    return { doors, shift }
+  }
   down(c: Ctx, e: Escort, hero: number, pose: ReturnType<typeof atlas>, tick: number) {
-    traffic(c, e, hero, pose, tick, this.age, false)
+    traffic(c, e, hero, pose, tick, this.age, false, this.reduced)
   }
   draw(c: Ctx, e: Escort, hero: number, pose: ReturnType<typeof atlas>, tick: number, rig: Rig) {
     const { age, origin, reduced, sealed } = this
     if (sealed.won) battery(c, origin, age, e.vertical, reduced, rig)
-    traffic(c, e, hero, pose, tick, age, sealed.won)
+    traffic(c, e, hero, pose, tick, age, sealed.won, reduced)
   }
   radio(c: Ctx, lang: Lang) {
     receiver(c, lang, this.age, this.sealed)

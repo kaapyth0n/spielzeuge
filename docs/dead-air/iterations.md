@@ -348,6 +348,17 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 
 **Checks.** At the same 120 ms each way, 21 isolated presses went from a median of 272 ms to 16 ms between a browser input event and the first draw showing movement. In a separate repeatable comparison with a nine-packet delay, 0 of 27 simulated runners finished with the older view and 27 of 27 with the preview. Slips fell from 1,816 to 48. In 22,939 matched positions, 220 differed by more than four pixels. A late turn by a friend can still change a jump. A long interruption freezes the preview until the room catches up. These are automated inputs and mobile browser emulation. They do not measure physical display latency or how many new players can win.
 
+## 33 · People on the line
+
+**The problem.** From above the locks and from the side of a train, the Jammer showed the same two wheels. Its hull covered its own warning. A message on the runner looked like a request to tap A four times. A freight pilot could do better leaving the barge early, especially alone. Three people had just called and all the player saw on a phone was a tiny confirmation and a reference to a keyboard shortcut.
+
+**Research and review.** [Pavel's real-time study](https://www.teapawt.net/ptb_games/status/2132486018511065135), [Hiroyuki Kimura on keeping your eyes on the ship](https://gaming.moe/?p=2303), the [GDC level design workshop](https://www.gamedeveloper.com/design/gdc-2018-level-design-workshop-an-expert-roundtable-q-a) and [Boghog on visibility](https://www.youtube.com/watch?v=jYuqPKa0yPE) suggested using movement, contrast and voices to direct attention. The council argued for keeping the existing return and giving each player the right cue. We ruled out a second pickup after the return. An earlier tell crowded out the required beacon.
+
+**What changed.** The train now meets an armoured side profile. Over the canal the active eye changes sides. Each machine sheds its own parts. Passengers wave from the actual cars and decks. The projectionist can see the kite again. The stevedore recognises his ship. A quiet lead from the driver is one tap away after victory. A fresh player can follow the lead through the port without playing the rooftops first.
+
+**Checks.** In 48 paired solo runs with decisions every 18 ticks, jitter of two ticks and six more ticks of input delay, the runner sent 128 of 144 replies, up from 31. The alert still lands on tick 77. Pilots who stayed with the freight barge to the exit scored about 2–9% above medical escorts in four solo and three-player profiles. At 18+6 the solo freight pilot won 44 of 48 times, the medic 47. Leaving before the last pair still costs the solo pilot points. These are input simulations. The browser checks used different layouts, real game inputs and a live relay. A mixed build retained the previous rules across 192,830 simulated ticks with identical inputs, scores and outcomes.
+
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -362,8 +373,8 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 | Side race | Trick timing and rails are readable, but success depends heavily on learning the prompts. | Compare perfect tricks with a run prioritising heat and passing. |
 | Canal race | The current and buoy line compete for attention, particularly with three cameras. | Record misread buoys near traffic in split screen. |
 | Freeway | Real chassis clearance and a review help close races. Steering is still an assisted arcade model and the road network is limited. | Watch unassisted first sessions, compare missed calls and oversteer on controller and touch. |
-| Horizontal shooter | Seeded waves and a signal return reward switching floors. | Count how often both high and low routes matter after the first rescue. |
-| Vertical shooter | Escort choices change the return lane or the reward. A trained split crew wins consistently. | Compare success and damage for each barge and test a different last phase per route. |
+| Horizontal shooter | The split route rewards drone deliveries, but the response still needs two timed decisions. | Count how often both high and low routes matter after the first rescue. |
+| Vertical shooter | The last double approach can punish a pilot leaving the barge early. A trained split crew wins consistently. | Compare success and damage for each barge and test a different last phase per route. |
 | Co-op | Only High tide can preview movement. A live match still ends on a lineup change. | Compare reaction times and missed inputs across the other modes on separate devices. |
 | Art and animation | The arcade has fewer pose samples than the street. Clothing is skinned and has no collision simulation. | Check crowd visibility, silhouettes at 1× and long runs on a handheld. |
 | Sound and voices | Streaming depends on local assets and browser playback policy. The installed narrator and the physical device affect intelligibility. | Test speech intelligibility against the score on real speakers and headphones. |

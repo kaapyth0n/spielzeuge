@@ -43,7 +43,12 @@ let browser
 try {
   await server.listen()
   const { shoot } = await server.ssrLoadModule('/src/dead-air/shoot.ts')
-  browser = process.env.WEBKIT ? await webkit.launch() : await chromium.launch({ channel: 'chrome' })
+  // Match the CPU readback surface on the offscreen atlases as well.
+  // Chromium can otherwise switch rasterizers between identical draws,
+  // changing a handful of antialiased pixels. Keep the strict hash below.
+  browser = process.env.WEBKIT
+    ? await webkit.launch()
+    : await chromium.launch({ channel: 'chrome', args: process.env.GPU ? [] : ['--disable-accelerated-2d-canvas'] })
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
     hasTouch: mobile,
@@ -97,6 +102,9 @@ try {
     const { lock, shutter } = await import('/src/dead-air/shoot-art-lock.ts')
     const { uplink } = await import('/src/dead-air/shoot-art-uplink.ts')
     const { barge } = await import('/src/dead-air/shoot-support-art.ts')
+    const { bossRig, railScene } = await import('/src/dead-air/shoot-detail.ts')
+    const { Aftermath, collapse } = await import('/src/dead-air/shoot-fall.ts')
+    const { ReturnSignal } = await import('/src/dead-air/shoot-return.ts')
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     c.canvas.width = 640
     c.canvas.height = 360
@@ -122,12 +130,70 @@ try {
     reset()
     shutter(c, { ...door, broken: 10 }, 40, false)
     if (alpha(248, 179) || alpha(248, 240)) throw Error('Solid debris after charge')
-    reset()
-    barge(c, { x: 274, y: 148, kind: 'med', cell: 1 }, 0)
-    const badge = c.getImageData(274, 160, 1, 1).data
-    reset()
-    barge(c, { x: 274, y: 148, kind: 'med', cell: 0 }, 0)
-    if (Math.abs(badge[0] - c.getImageData(274, 160, 1, 1).data[0]) < 50) throw Error('Missing shared guard')
+    const pixel = (x, y) => c.getImageData(x, y, 1, 1).data
+    for (const kind of ['med', 'jet']) {
+      reset()
+      barge(c, { x: 274, y: 148, kind, cell: 1 }, 0)
+      const badge = pixel(274, 160)
+      reset()
+      barge(c, { x: 274, y: 148, kind, cell: 0 }, 0)
+      if (Math.abs(badge[0] - pixel(274, 160)[0]) < 50) throw Error('Missing shared guard on ' + kind)
+      const pontoon = alpha(298, 151) > 200
+      if (pontoon !== (kind === 'jet')) throw Error('Lost cargo silhouette')
+    }
+    const origin = { x: 320, y: 180, age: 0, hit: 0 }
+    for (const vertical of [true, false]) {
+      reset()
+      bossRig(c, origin, vertical, 0, true, undefined, false, true)
+      const shut = pixel(320, 180)
+      const keel = alpha(320, 217) > 200
+      if (shut[0] > 150 || shut[1] < 200 || keel !== vertical) throw Error('Shielded receiver or keel missing')
+      reset()
+      bossRig(c, origin, vertical, 0, false, undefined, false, true)
+      if (pixel(320, 180)[0] < 200) throw Error('Receiver did not open')
+      const shot = c.getImageData(195, 104, 250, 132).data
+      for (const reduced of [false, true]) {
+        reset()
+        bossRig(c, { ...origin, age: 17 }, vertical, 0, false, undefined, false, reduced)
+        const frame = c.getImageData(195, 104, 250, 132).data
+        if (frame.some((v, i) => v !== shot[i]) === reduced) throw Error('Jammer motion setting ignored')
+      }
+    }
+    // Real aim locks to one fan. The moving hull must not cover the warning.
+    for (const x of [270, 370]) {
+      const side = x < 320 ? 58 : -58
+      const d = { ...origin, x }
+      const signal = new ReturnSignal(1)
+      signal.aim(d, { x: x + side, y: 270 }, true, 2, false)
+      signal.sight.age = 24
+      reset()
+      bossRig(c, d, true, 2, false, signal.sight, false, true)
+      if (pixel(x + side, 180)[1] < 220 || pixel(x + side, 211)[1] < 220 || pixel(x - side, 180)[1] > 180)
+        throw Error('Wrong fan or hidden wind-up on ' + side)
+    }
+    // An unserved middle stop cannot inherit the final rescue. Check
+    // only visible signs, including the travelling train near its seam.
+    const ending = new Aftermath(origin, { won: true }, false)
+    const e = { time: 2339, returned: 5, crew: [], saved: ['med', 'jet'], vertical: true }
+    ending.age = 70
+    if (ending.lit(e).doors.some(Boolean)) throw Error('Door opened before impact settled')
+    ending.age = collapse
+    const seen = []
+    const draw = c.fillText.bind(c)
+    c.fillText = (s, x, y) => {
+      const u = c.getTransform().e + x
+      if (u >= 12 && u < 628 && ['07', 'M', '✦'].includes(s)) seen.push(s)
+      draw(s, x, y)
+    }
+    for (const vertical of [true, false]) {
+      e.vertical = vertical
+      reset()
+      seen.length = 0
+      if (vertical) ending.draw(c, e, 0, null, e.time, () => {})
+      else railScene(c, e.time + collapse - 6, ending.lit(e))
+      if (seen.sort().join('') !== '07✦') throw Error('Wrong rescued passengers: ' + seen)
+    }
+    c.fillText = draw
     for (let id = 0; id < 3; id++) {
       reset()
       uplink(c, [{ burst: 0 }], id, 20, false)
@@ -150,7 +216,7 @@ try {
   for (const mode of (process.env.MODES || 'run fly').split(' '))
     for (const count of (process.env.COUNT || '1 2 3').split(' ').map(Number)) {
       const lang = ['ru', 'de', 'en'][count - 1]
-      const setup = { count, hero: +process.env.HERO || 0, power: 0, level: 0, seed: 899 }
+      const setup = { count, hero: +process.env.HERO || 0, power: 0, level: 0, seed: 899, convoy: true }
       const game = shoot(mode, { ...setup, fx() {} })
       const masks = []
       let input = 0
@@ -180,6 +246,9 @@ try {
           const game = shoot(mode, { ...setup, fx() {} })
           game.draw(c, lang)
           if (!lost) {
+            const { atlas } = await import('/src/dead-air/street-sprites.ts')
+            const pilot = (setup.hero + setup.count - 1) % 3
+            const pose = atlas([pilot])
             const paths = [
               'art/' + (mode === 'fly' ? 'canal' : 'rail'),
               ...['actors/rig-0', 'actors/rig-1', 'actors/rig-2'],
@@ -191,6 +260,21 @@ try {
                 await i.decode()
               })
             )
+            // The warm run should exercise the baked pilot, never silently
+            // accept the smaller procedural stand-in used by COLD.
+            const samples = new Set()
+            for (const [action, t] of [
+              ['portrait', 0],
+              ['run', 0],
+              ['run', 8],
+            ]) {
+              const frame = pose(pilot, action, t)
+              if (frame.width !== 336 || frame.height !== 224) throw Error('Cold pilot rig ' + pilot)
+              c.reset()
+              c.drawImage(frame, 0, 0)
+              samples.add(hash())
+            }
+            if (samples.size !== 3) throw Error('Missing portrait or frozen run on rig ' + pilot)
           }
           const targets = new Set(stamps)
           if (window.mobileFrame) targets.add(620)
@@ -219,7 +303,8 @@ try {
             game.draw(c, lang)
             if (hash() !== key) throw Error('Renderer advanced on a second draw at ' + mode + ' ' + tick)
             const id = mode + setup.count + '-' + String(tick).padStart(4, '0')
-            if (tick === 620 && window.mobileFrame) await window.mobileFrame(id)
+            if (window.mobileFrame && (tick === 620 || tick === 2035 || tick === masks.length))
+              await window.mobileFrame(id)
             if (window.save) await window.save(id, canvas.toDataURL())
             shots.push(key)
           }

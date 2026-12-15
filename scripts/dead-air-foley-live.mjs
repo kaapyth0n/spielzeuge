@@ -155,6 +155,30 @@ try {
   await page.waitForTimeout(700)
   const clean = await actions(['heavy', 'select', 'jump'], 115)
   assert(clean.fx > 0.08 && clean.out > 0.01)
+  // A steady reference on the effects input isolates the radio envelope
+  // from the changing level of a one-shot. Measure at the master output.
+  await page.evaluate(() => {
+    const port = window.sound.output
+    const sine = port.context.createOscillator()
+    const level = port.context.createGain()
+    level.gain.value = 0.1
+    sine.connect(level).connect(port)
+    sine.start()
+    window.reference = sine
+  })
+  const signal = async () => (await actions([null], 120)).out
+  await page.waitForTimeout(725)
+  const normal = await signal()
+  await page.evaluate(() => window.sound.narration(true, true))
+  await page.waitForTimeout(345)
+  const ducked = await signal()
+  await page.evaluate(() => window.sound.narration(false))
+  await page.waitForTimeout(850)
+  const restored = await signal()
+  console.log('convoy effects at output', { normal, ducked, restored })
+  assert(normal > 0.01 && Math.abs(ducked / normal - 0.59) < 0.04, 'radio ducking')
+  assert(Math.abs(restored / normal - 1) < 0.04, 'effects restored after speech')
+  await page.evaluate(() => window.reference.stop())
   await page.evaluate(() => window.sound.stop())
   for (const src of ['aftertouch.mp3', 'console-keys.wav']) {
     assert.equal(requests.filter((path) => path.endsWith(src)).length, 1, src + ' should be reused after reopening')

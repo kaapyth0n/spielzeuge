@@ -1,3 +1,4 @@
+import { ConvoyRadio } from './shoot-radio'
 import { callSpot } from './night-calls'
 import { lock, shutter, salvage } from './shoot-art-lock'
 import { uplink } from './shoot-art-uplink'
@@ -99,7 +100,8 @@ export function shoot(mode: Mode, setup: Setup): Game {
     for (let i = 0; i < n; i++)
       parts.push({ x: p.x, y: p.y, dx: sparks() * 8 - 4, dy: sparks() * 8 - 4, owner, time: 8 + sparks() * 18 })
   }
-  const escort = new Escort(vertical, crew, life, fx, shower)
+  const escort = new Escort(vertical, crew, life, fx, shower, setup.convoy === true)
+  const radio = new ConvoyRadio(escort, setup.speak)
   const crossing = new Crossing(seed, escort)
   let cause: Cut = 'ray'
   function hurt(p: (typeof crew)[number], reason: Cut = 'ray') {
@@ -172,6 +174,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
     }
   }
   function settle() {
+    radio.close()
     const won = !!wreck
     const receipt = {
       won,
@@ -438,7 +441,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
       } else {
         escort.move(i, k)
         if (!(k & A) && p.focus < focusTime) {
-          p.focus++
+          p.focus = response.charge(escort, i, focusTime)
           if (p.focus === focusTime) fx('select')
         }
       }
@@ -492,7 +495,9 @@ export function shoot(mode: Mode, setup: Setup): Game {
       if (wreck) return settle()
     }
     link()
+    const before = escort.returned
     escort.moveEscort(keys, gates)
+    radio.tune(ticks, escort.returned & ~before)
     for (let j = gates.length - 1; j >= 0; j--) {
       const g = gates[j]
       if (vertical) approach(g)
@@ -633,6 +638,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
     if (ticks > 5040 || crew.every((p) => p.hp <= 0)) settle()
   }
   const game: Game = {
+    convoy: radio,
     tick,
     get shutter() {
       if (!aftermath) return false
@@ -673,13 +679,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
       }
       if (!bg?.naturalWidth) firstLight(c, vertical, visualTick)
       if (vertical) canalScene(c, visualTick, reduced)
-      else
-        railScene(
-          c,
-          visualTick,
-          aftermath?.sealed.won ? Math.min(escort.saved.length, Math.floor(aftermath.age / 29)) : 0,
-          reduced
-        )
+      else railScene(c, visualTick, aftermath?.lit(escort) ?? 0, reduced)
       if (aftermath?.sealed.won) {
         aftermath.draw(c, escort, hero, pose, visualTick, (pos, display) => {
           if (wreck) drawJammer({ ...wreck, ...pos, hit: 0 }, display)
@@ -720,97 +720,9 @@ export function shoot(mode: Mode, setup: Setup): Game {
       // The Jammer is a pair of articulated broadcast arrays surrounding
       // a moving transmitter. The exposed eye is the center of its hitbox.
       const emitter = drones.find((d) => d.type === 3)
-      if (emitter) response.draw(c, emitter, escort, phase)
+      if (emitter) response.draw(c, emitter, escort, phase, setup.view)
       function drawJammer(d: Drone, display?: Parameters<typeof bossRig>[8]) {
-        const accent = [hot, '#d474ff', '#ffd368'][phase]
-        const steel = '#544a79',
-          edge = '#8e81b2'
-        const armed = !display && !!response.sight
-        const flare = d.hit > 0 && !shield(d)
-        const pulse = Math.round(3 * Math.sin(d.age * 0.25))
-        const wing = Math.round(7 * Math.sin(d.age * 0.065))
-        bossRig(c, d, vertical, d.age, phase, accent, cycle % 208, shield(d), display)
-        c.save()
-        c.translate(Math.round(d.x), Math.round(d.y))
-        for (const m of [-1, 1]) {
-          c.save()
-          c.scale(m, 1)
-          display?.wing(c, m)
-          // Hinges, individual vanes and insulated feed lines.
-          path(c, ink, 8, -21, 28, -33, 56, -17 + wing, 65, 8 + wing, 19, 15, 12, 35)
-          path(c, steel, 16, -18, 28, -30, 49, -17 + wing, 53, 4 + wing, 17, 5)
-          path(c, '#2d224e', 22, -9, 41, -12 + wing, 58, 4 + wing, 20, 10)
-          for (let j = 0; j < 4; j++) {
-            const x = 24 + j * 6,
-              y = -29 + j * 3 + Math.round((wing * j) / 3)
-            path(c, ink, x, y, x + 6, y - 2, x + 10, y + 9, x + 5, y + 11)
-            path(c, edge, x + 2, y, x + 6, y, x + 7, y + 6, x + 5, y + 7)
-          }
-          c.translate(0, wing)
-          for (let j = 0; j <= phase; j++) {
-            const t = 42 + j * 8,
-              h = -28 - j * 5
-            path(c, ink, t, -2, t + 1, h - 8, t + 8, h, t + 9, -2)
-            box(steel, t + 3, h, 3, 14)
-            box(accent, t + 2, h - 4, 2, 6)
-          }
-          path(c, ink, 38, -13, 62, -21, 84, -10, 82, 16, 67, 30, 44, 21)
-          path(c, steel, 45, -11, 61, -18, 80, -7, 79, 12, 67, 25, 48, 18)
-          path(c, edge, 43, -9, 59, -18, 78, -9, 68, -7, 57, -12)
-          for (let j = 0; j < 3; j++) {
-            const x = 47 + j * 6
-            box(ink, x, -8, 4, 19)
-            box(accent, x, -6, 2, 11)
-          }
-          // Turbine and passenger-side running lights.
-          box(ink, 64, -8, 24, 28)
-          box(steel, 66, -5, 19, 21)
-          box(ink, 69, -4, 12, 22)
-          box(edge, 65, -6, 19, 3)
-          box(accent, 70, 0, 9, 13)
-          box(light, 71, 3, 5, 8)
-          box(ink, 66, 15, 20, 9)
-          box(edge, 66, 16, 19, 2)
-          if (!display) {
-            path(c, accent + 'aa', 69, 22, 82, 22, 78, 33, 74, 45 + pulse, 72, 29)
-            path(c, light, 71, 22, 79, 22, 75, 35 + pulse)
-          }
-          box(ink, 42, 18, 14, 9)
-          box(gold, 44, 20, 10, 3)
-          c.restore()
-        }
-        if (display && !display.core) {
-          c.restore()
-          return
-        }
-        // Recessed core with a three-step signal meter.
-        path(c, ink, -29, -14, -16, -30, 16, -30, 29, -14, 29, 13, 16, 29, -16, 29, -29, 13)
-        path(c, flare ? light : steel, -26, -13, -15, -26, 15, -26, 26, -13, 26, 10, 13, 25, -13, 25, -26, 10)
-        box(edge, -14, -25, 28, 4)
-        box(ink, -23, -13, 46, 26)
-        box('#391437', -21, -11, 42, 22)
-        box(armed ? light : accent, -17, -8, 34, 16)
-        box(ink, -12, -6, 24, 12)
-        const eye = Math.round(5 * Math.sin(d.age * 0.047))
-        box(accent, eye - 5, -5, 11, 10)
-        box('#fff', eye - 3, -3, 6, 6)
-        for (let i = 0; i < 7; i++) {
-          const h = 3 + Math.round(4 * Math.abs(Math.sin(cycle * 0.1 + i)))
-          box(ink, -13 + i * 4, 15, 3, 7)
-          box(armed ? light : accent, -13 + i * 4, 22 - h, 2, h)
-        }
-        if (shield(d)) {
-          c.beginPath()
-          c.ellipse(0, 0, 99, 51, 0, 0, 2 * Math.PI)
-          c.fillStyle = '#23dfec20'
-          c.fill()
-          c.strokeStyle = d.hit > 0 ? '#fff' : blue
-          c.lineWidth = 2
-          c.setLineDash([12, 5])
-          c.lineDashOffset = -ticks
-          c.stroke()
-        }
-        c.restore()
+        bossRig(c, d, vertical, phase, shield(d), response.sight, response.jammed(phase, cycle), reduced, display)
       }
       for (const d of drones) {
         if (d.type === 3) drawJammer(d)
@@ -948,7 +860,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
           ? words(lang, '↓ ПРИГНИСЬ', '↓ DUCKEN', '↓ DUCK')
           : words(lang, 'B ПРЫЖОК', 'B SPRINGEN', 'B JUMP')
         : response.lock
-        ? response.cue(escort, lang)
+        ? response.cue(escort, lang, setup.view)
         : mission
         ? mission
         : echoes.length
@@ -983,19 +895,27 @@ export function shoot(mode: Mode, setup: Setup): Game {
             'RELEASE A FOR HALF A SECOND · ×4 CANCELS SHOTS'
           )
         : words(lang, 'УВОРАЧИВАЙСЯ ВПРИТИРКУ · ЗАЛП ×3', 'KNAPP AUSWEICHEN · SALVE ×3', 'DODGE CLOSE · ×3 SPREAD')
-      box('#0e0828df', 0, 338, 640, 22)
-      // Fit the actual typeface, including translated labels and a late
-      // webfont. Avoid a sudden shrink exactly as the threat appears.
-      c.font = 'bold 20px "IBM Plex Mono", monospace'
-      const caption = Math.min(20, Math.floor((20 * 622) / Math.max(1, c.measureText(hint).width)))
-      text(
-        c,
-        hint,
-        320,
-        350,
-        active || (escort.warning && !escort.warning.cancelled) ? gold : mission ? white : relay ? blue : light,
-        caption
-      )
+      const small =
+        typeof window !== 'undefined' &&
+        window.innerWidth <= 600 &&
+        window.innerWidth <= window.innerHeight &&
+        c.canvas?.id === 'game'
+      if (!aftermath) radio.draw(c, ticks, lang, hint, small, reduced, phase)
+      if (!small) {
+        box('#0e0828df', 0, 338, 640, 22)
+        // Fit the actual typeface, including translated labels and a late
+        // webfont. Avoid a sudden shrink exactly as the threat appears.
+        c.font = 'bold 20px "IBM Plex Mono", monospace'
+        const caption = Math.min(20, Math.floor((20 * 622) / Math.max(1, c.measureText(hint).width)))
+        text(
+          c,
+          hint,
+          320,
+          350,
+          active || (escort.warning && !escort.warning.cancelled) ? gold : mission ? white : relay ? blue : light,
+          caption
+        )
+      }
       aftermath?.radio(c, lang)
       c.restore()
     },

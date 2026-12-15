@@ -99,6 +99,7 @@ function lobby(room, aborted = false, promoted = false) {
       // The roof run has a legacy path. Only lift the old dash rules
       // when every peer (and the relay) can agree before the first tick.
       ...(room.mode === 'jump' && room.players.every((p) => p.tide) ? { tide: true } : {}),
+      ...((room.mode === 'run' || room.mode === 'fly') && room.players.every((p) => p.convoy) ? { convoy: true } : {}),
       ...(hasEcho(room) ? { echo: true } : {}),
       ...(mixedBrawl(room) ? { mixedBrawl: true } : {}),
     })
@@ -169,6 +170,7 @@ sockets.on('connection', (ws, req) => {
       if (!room || room.players.length >= 3 || room.frame >= 0) return ws.close(4002, 'unavailable')
       ws.room = room
       ws.tide = m.tide === 1
+      ws.convoy = m.convoy === 1
       ws.echo = m.desk === 1 && m.echo === 1
       ws.desk = m.desk === 1
       ws.coast = ws.desk && m.coast === 1

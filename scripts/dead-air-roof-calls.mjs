@@ -1,6 +1,8 @@
 // Drive the whole course through its real controls. The simulation clock
 // advances on input edges. AudioContext and fetch use real time.
 import { highlineReplay } from './dead-air-highline.mjs'
+import { practice, pilots } from './dead-air-shoot.mjs'
+import { escortPilot } from './dead-air-shoot-escort.mjs'
 import { audioProbe } from './dead-air-audio-probe.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -26,11 +28,47 @@ const stations = [
   [19, -44, 49, 1],
   [13, -53, 70, 2],
 ]
-const tapes = ['roof-doors', 'roof-stairs', 'roof-rain']
+const roof = ['roof-doors', 'roof-stairs', 'roof-rain']
+const shoot = await practice()
+function escortReplay(mode, mask) {
+  const seed = 899,
+    plan = [],
+    lines = []
+  const g = shoot(mode, { seed, count: 1, hero: 0, power: 0, level: 0, convoy: true, fx() {} })
+  for (let t = 0; t < 5200 && !g.result; t++) {
+    const v = g.view(),
+      e = v.escort
+    const prev = e.returned
+    // Leave two stations unanswered on the sparse route. It must still
+    // light the third line, even when that passenger was the first heard.
+    const key = t > 1770 || mask & (1 << e.section) ? escortPilot(mode, v, t, 0, e.section % 2) : pilots[mode](v, t)
+    plan.push([key])
+    g.tick([key])
+    if (prev !== e.returned) lines.push([t + 1, 0, e.section, e.returned])
+  }
+  assert.ok(g.result?.won)
+  assert.equal(g.result.returned, mask)
+  return { seed, plan, lines, result: g.result }
+}
 const port = 'dead-air.port.1'
 const errors = []
 async function play(lang, width, height, row, role, blocked = false, route = 'gold') {
-  const { seed, plan, lines, result } = route === 'gold' ? plans : highlineReplay(899, [route])
+  const channel = route === 'run' ? 1 : route === 'fly' ? 2 : 0
+  const mask = channel && row === 2 ? 4 : 7
+  const { seed, plan, lines, result } = channel
+    ? escortReplay(route, mask)
+    : route === 'gold'
+    ? plans
+    : highlineReplay(899, [route])
+  const tapes = channel
+    ? ['tamara', 'raf', 'yun'].map((name) => 'cab-' + name + (channel === 1 ? '-drone' : '-barge'))
+    : roof
+  const contacts =
+    channel === 1
+      ? ['convoy-bag', 'convoy-kite', 'convoy-horn']
+      : channel === 2
+      ? ['convoy-coat', 'convoy-reels', 'convoy-rope']
+      : roof
   const [site, x, z, to] = stations[row]
   const phone = 'cab-' + role + '-'
   const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 1030, hasTouch: true })
@@ -107,15 +145,15 @@ async function play(lang, width, height, row, role, blocked = false, route = 'go
     )
     await page.goto(new URL('/dead-air/?lang=' + lang, url).href)
     await action('arcade')
-    await action('mode6')
+    await action(['mode6', 'mode7', 'mode3'][channel])
     await action('launch')
     const step = (t) => page.evaluate(([p, n]) => window.advanceTo(p, n), [plan.map((k) => k[0]), t])
     await step(-8)
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(410)
     await step(19)
-    await hear('roof-air')
-    if (route !== 'gold') {
+    await hear(['roof-air', 'convoy-train', 'convoy-lock'][channel])
+    if (!channel && route !== 'gold') {
       const reply = result.won ? 'roof-here' : 'roof-retry'
       assert.equal(result.returned, 0)
       await step(plan.length - 55)
@@ -149,30 +187,32 @@ async function play(lang, width, height, row, role, blocked = false, route = 'go
       if (seat || bits === last) continue
       const i = Math.log2(last ^ bits)
       await step(tick + 16)
-      await hear(tapes[i])
+      await hear(contacts[i])
       await shot('tape' + i)
       await step(tick + 123)
       assert.ok(
         await page
           .locator('.roof-cc')
           .innerText()
-          .then((s) => s.includes(script[tapes[i]][lang]))
+          .then((s) => s.includes(script[contacts[i]][lang]))
       )
       last = bits
     }
-    assert.equal(last, 7)
+    assert.equal(last, mask)
     await step(plan.length - 70)
-    await hear('roof-check')
+    if (!channel) await hear('roof-check')
     await shot('finale')
     await step(plan.length + 6)
     await page.waitForTimeout(480)
-    await hear('roof-forty')
+    await hear(channel ? result.transmission.id : 'roof-forty')
     assert.equal(Number(await page.locator('.score b').textContent()), result.scores[0])
     const old = await save()
-    assert.equal(old.dispatch, 7)
+    assert.equal(old.dispatch, mask << (3 * channel))
     assert.equal(old.taxi, 0)
     await shot('result')
-    for (const j of [0, 1, 2, row]) {
+    const available = [0, 1, 2].filter((j) => mask & (1 << j))
+    assert.equal(await page.locator('[data-action^=roofplay]').count(), available.length)
+    for (const j of [...available, row]) {
       await action('roofplay' + j)
       await hear(tapes[j])
       assert.equal(await page.locator('.roof-answer').innerText(), script[tapes[j]][lang])
@@ -214,7 +254,7 @@ async function play(lang, width, height, row, role, blocked = false, route = 'go
     await action('payphone')
     await hear(phone + 'call')
     await shot('switchboard')
-    await action('overhear0')
+    await action('overhear' + channel)
     await hear(tapes[row])
     assert.ok((await page.locator('.tx-panel p').innerText()).includes(script[tapes[row]][lang]))
     await action('station' + (to === 4 ? 1 : 4))
@@ -224,13 +264,13 @@ async function play(lang, width, height, row, role, blocked = false, route = 'go
     await hear(phone + 'home')
     await shot('home')
     assert.equal((await save()).taxi, 1 << row)
-    await action('overhear0')
+    await action('overhear' + channel)
     await hear(tapes[row])
     await action('mute')
     await page.waitForTimeout(250)
     assert.equal(await page.evaluate(() => window.peak()), 0)
     assert.equal((await save()).taxi, 1 << row)
-    console.log(lang, width + 'x' + height, JSON.stringify(peaks), 'target, replay, hint, paid route, mute OK')
+    console.log(route, lang, width + 'x' + height, JSON.stringify(peaks), 'target, replay, hint, paid route, mute OK')
   } catch (e) {
     console.error(
       lang,
@@ -254,7 +294,11 @@ try {
     ['ru', 320, 568, 0, 'tamara', true],
     ['de', 844, 390, 0, 'tamara', false, 'idle'],
     ['en', 390, 844, 0, 'tamara', false, 'low'],
+    ['ru', 360, 740, 0, 'tamara', false, 'run'],
+    ['de', 740, 360, 1, 'raf', false, 'fly'],
+    ['en', 390, 844, 2, 'yun', false, 'fly'],
   ]) {
+    if (process.env.CONVOY_ONLY && !['run', 'fly'].includes(args[6])) continue
     if (!process.env.LANG_TEST || process.env.LANG_TEST === args[0]) await play(...args)
   }
   assert.deepEqual(errors, [])

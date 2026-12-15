@@ -101,7 +101,8 @@ import { NightCalls } from './night-calls'
 import { tone } from './synth'
 import { single } from './night-single'
 import { limit } from './surge-model'
-import { receipt as cabReceipt } from './cab-lines'
+import { exchange, services } from './cab-lines'
+import { convoyTapes } from './shoot-radio'
 import { callMenu, playable } from './roof-calls'
 import { roofView } from './roof-view'
 import { roofReply } from './street-jump-end'
@@ -311,6 +312,7 @@ const active = (value: boolean) => (value ? 'chosen' : '')
 const hint = (str: string) => `<p class="hint">${str}</p>`
 const track = () => (drivingCoast() ? seawall : tracks[selected])
 const inGame = () => screen === 'play' && !paused
+const service = () => services.findIndex((mode) => mode === selected)
 const online = () => session === 'net' && !!wire.room
 const help = () => hint(subtitle() + (pvp() && !team() ? ' ' + finishTrick() : ''))
 const rankName = () => t('Ур.', 'Stufe', 'Lv.') + ' ' + two(rank())
@@ -819,9 +821,10 @@ function playing() {
         ? 'data-call="' + (bit === 16 ? t('Рывок', 'Sprint', 'Dash') : t('Щит', 'Schild', 'Shield')) + '"'
         : ''
     }>${label}</button>`
-  return `<div class="cabinet">
+  return `<div class="cabinet${game?.convoy ? ' convoy' : ''}">
     ${pierMonitor()}
-    ${selected === 'jump' ? '<div class="roof-cc" role="status"></div>' : ''}
+    ${game?.convoy ? '<canvas class="convoy-signals" width="444" height="92" aria-hidden="true"></canvas>' : ''}
+    ${service() >= 0 ? '<div class="roof-cc" role="status"></div>' : ''}
     <canvas id="game" ${
       ['drive', 'brawl', 'duel', 'surge', 'jump'].includes(selected)
         ? 'class="chase" width="1280" height="720"'
@@ -839,7 +842,7 @@ function playing() {
       }
       <div class="ab">${isRing() ? button(48, 'A+B') : ''}${button(32, 'B')}${button(16, 'A')}</div>
     </div>
-    ${selected === 'jump' ? '<div class="roof-move"></div>' : ''}
+    ${service() >= 0 ? '<div class="roof-move"></div>' : ''}
     ${game?.dojo ? drillNav() : ''}
     <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${game?.dojo ? '' : subtitle()} ${controls(
     online() ? 1 : count()
@@ -963,7 +966,8 @@ function results() {
   const race = lastRace && !lastRace.relay ? lastRace : undefined
   const win = score.won
   const best = Math.max(...score.scores)
-  return still.markup(`<section class="panel middle result${selected === 'jump' ? ' roof-result' : ''}">
+  const convoy = selected === 'run' || selected === 'fly'
+  return still.markup(`<section class="panel middle result${service() >= 0 ? ' roof-result' : ''}${convoy ? ' convoy-result' : ''}">
     ${kicker(track()[0][lang])}
     <h1 data-voice>${
       race
@@ -1004,10 +1008,8 @@ function results() {
     }
     ${inCup ? cupRound(midnight) : ''}
     ${
-      score.won && score.returned
-        ? selected === 'jump'
-          ? callMenu(score.returned, roofPick, offerCall)
-          : hint(cabReceipt(selected, score.returned)?.[lang] ?? '')
+      score.won && score.returned && service() >= 0
+        ? callMenu(score.returned, roofPick, offerCall, service())
         : ''
     }
     ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
@@ -1027,6 +1029,7 @@ function results() {
           )
         : ''
     }
+    ${convoy && score.scores.length > 1 ? '<div class="convoy-crew">' : ''}
     ${score.scores
       .map(
         (n, i) =>
@@ -1045,6 +1048,7 @@ function results() {
           }<b>${n}</b></div>`
       )
       .join('')}
+    ${convoy && score.scores.length > 1 ? '</div>' : ''}
     ${hint('+' + bonus + ' XP　 /　 +' + Math.round(bonus * 0.75) + ' ₡')}
     ${
       inCup
@@ -1148,6 +1152,14 @@ function prepareMatch() {
       'roof-forty',
       'roof-here'
     )
+  if (selected === 'run' || selected === 'fly') {
+    if (screen === 'play') prepareDialogue(sound, lang, ...convoyTapes[selected])
+    if (screen === 'result' && score.won && score.returned) {
+      const route = service()
+      const clips = exchange.flatMap((row, i) => (playable(score.returned!, i) ? [row.clues[route].id] : []))
+      prepareDialogue(sound, lang, ...clips)
+    }
+  }
   if (screen === 'play' && selected === 'brawl')
     prepareDialogue(sound, lang, 'pier-warn', 'pier-knock', 'pier-keep', 'pier-hand', 'window')
 }
@@ -1170,7 +1182,7 @@ function render(reset = false) {
   stage.innerHTML = views[screen]()
   if (screen === 'result' && !bout.active) {
     still.print()
-    if (selected === 'jump') playPicture()
+    if (service() >= 0) playPicture()
   }
   if (online() && screen === 'result') {
     stage.insertAdjacentHTML('beforeend', '<aside class="night-wrap" role="status" hidden></aside>')
@@ -1208,6 +1220,7 @@ function render(reset = false) {
       power: 0,
       hero: screen === 'arcade' && isRing() ? fighter : driverId(),
       breakwater: drivingCoast(),
+      convoy: !online() || wire.room?.convoy === true,
       seed: 42,
       fx: () => {},
     })
@@ -1342,6 +1355,7 @@ function startGame(seed: number) {
     power: story ? power(selected) : 0,
     splice: freeDrive(),
     tide: !online() || wire.room?.tide === true,
+    convoy: !online() || wire.room?.convoy === true,
     league: inCup,
     pick: inCup ? midnight.pick : undefined,
     hero: pitFromField
@@ -1400,8 +1414,8 @@ function finish(result: Result) {
   }
   score = result
   roofPick =
-    selected === 'jump' && result.won && result.returned
-      ? roofTapes.findIndex((_, i) => playable(result.returned!, i) && offerCall(i))
+    service() >= 0 && result.won && result.returned
+      ? exchange.findIndex((_, i) => playable(result.returned!, i) && offerCall(i))
       : -1
   const localBest = online() ? result.scores[wire.room!.slot] : Math.max(...result.scores)
   if (game && selected === 'surge') {
@@ -1536,11 +1550,15 @@ function paint() {
   if (ctx.canvas.width === 1280) ctx.scale(2, 2)
   const shown = rooftop?.show(wire.forecast(), countdown) ?? game
   shown.draw(ctx, lang)
-  if (shown.roof) {
+  if (shown.convoy && innerWidth <= 600 && innerWidth <= innerHeight) {
+    shown.convoy.monitor($<HTMLCanvasElement>('.convoy-signals'))
+  }
+  const radio = shown.roof ?? shown.convoy
+  if (radio) {
     const cc = $('.roof-cc')
     const hint = $('.roof-move')
-    if (cc && cc.textContent !== shown.roof.caption) cc.textContent = shown.roof.caption
-    if (hint && hint.textContent !== shown.roof.hint) hint.textContent = shown.roof.hint
+    if (cc && cc.textContent !== radio.caption) cc.textContent = radio.caption
+    if (hint && hint.textContent !== radio.hint) hint.textContent = radio.hint
   }
   if (selected === 'brawl') updateMonitor(game)
   if (selected === 'side' || selected === 'top')
@@ -1801,13 +1819,13 @@ function action(el: HTMLElement) {
     if (act === 'pitgo') return launch()
     if (pit.action(act, i)) return
   }
-  if (screen === 'result' && selected === 'jump' && score.won && score.returned && playable(score.returned, i)) {
+  if (screen === 'result' && service() >= 0 && score.won && score.returned && playable(score.returned, i)) {
     if (act === 'roofplay') {
       roofPick = i
-      const clip = script[roofTapes[i]]
+      const clip = exchange[i].clues[service()]
       const panel = $('.roof-lines')
       if (!panel) return
-      panel.outerHTML = callMenu(score.returned, i, offerCall)
+      panel.outerHTML = callMenu(score.returned, i, offerCall, service())
       playPicture()
       $('[data-action="roofplay' + i + '"]')?.focus({ preventScroll: true })
       return say(clip[lang], 0, { channel: 'phone' })
@@ -1925,7 +1943,9 @@ function action(el: HTMLElement) {
       if (screen === 'prologue' && !stereo) return
       if (screen === 'result' && selected === 'jump')
         return say($('.roof-answer')?.innerText || roofReply(score.won, score.returned)[lang])
-      if (screen === 'play' && game?.roof && $('.roof-cc')?.textContent && !paused) return
+      if (screen === 'result' && (selected === 'run' || selected === 'fly'))
+        return say($('.roof-answer')?.innerText || score.transmission?.[lang] || '')
+      if (screen === 'play' && (game?.roof || game?.convoy) && $('.roof-cc')?.textContent && !paused) return
       say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':

@@ -89,7 +89,35 @@ export function suspension(c: Ctx, id: number, t: number, occupied: boolean) {
   c.restore()
 }
 
-export function ferry(c: Ctx, q: Pos & { cell?: number; flash?: number }, time: number, tint: string) {
+// The cargo lighter has a square bow and two racks of strapped containers.
+// Its transponder and the guard cell use the same sockets as the launch.
+function pontoon(c: Ctx, time: number, side: string) {
+  path(c, dark, -1, -30, 17, -30, 27, -21, 27, 24, 20, 32, 7, 32, 1, 24)
+  path(c, side, -1, -28, 15, -28, 25, -19, 25, 24, 18, 30, 9, 30, 0, 23)
+  path(c, ink, 0, -24, 13, -24, 23, -16, 23, 21, 16, 26, 0, 22)
+  line(c, bone, 2, 0, -27, 15, -27)
+  for (let j = 0; j < 3; j++) {
+    const y = -17 + j * 13
+    box(c, dark, 11, y, 15, 13)
+    box(c, j === 1 ? '#975259' : '#b45d39', 12, y + 1, 11, 11)
+    box(c, gold, 12, y + 1, 11, 2)
+    for (let x = 13; x < 23; x += 4) box(c, '#6c3445', x, y + 4, 2, 7)
+    box(c, '#ff9d59', 13, y + 7, 10, 1)
+    box(c, side, 24, y + 3, 2, 8)
+  }
+  box(c, dark, 8, 21, 14, 11)
+  box(c, side, 9, 22, 12, 5)
+  box(c, gold, 10, 24, 10, 2)
+  box(c, blue, 10, 29, 10, 3)
+  path(c, blue + '6f', 10, 32, 15, 45 + Math.sin(time * 0.34) * 3, 20, 32)
+  box(c, white, 12, 30, 6, 3)
+  glow(c, 15, 32, 10, 16, blue, 0.65)
+  box(c, dark, 16, -29, 6, 9)
+  box(c, gold, 17, -28, 4, 6)
+  box(c, white, 18, -28, 2, 3)
+}
+
+export function ferry(c: Ctx, q: Pos & { kind: string; cell?: number; flash?: number }, time: number, tint: string) {
   const hit = (q.flash ?? 0) % 6 > 2
   const lit = !!q.cell
   const side = hit ? white : steel
@@ -114,6 +142,11 @@ export function ferry(c: Ctx, q: Pos & { cell?: number; flash?: number }, time: 
       const age = (j * 5 + Math.round(time * 1.42)) % 67
       const u = 15 + age * 0.24 + Math.sin(j * 0.79 + time * 0.06) * 4
       box(c, j % 3 ? '#7cece876' : '#9ddefe91', u, 11 + age, 1 + (j % 4), 1 + (j % 2))
+    }
+    if (q.kind === 'jet') {
+      pontoon(c, time, side)
+      c.restore()
+      continue
     }
     path(c, dark, 0, -36, 8, -31, 17, -15, 21, 5, 17, 27, 8, 32, 0, 29)
     path(c, side, 0, -33, 5, -30, 14, -14, 18, 4, 14, 26, 6, 28, 0, 24)

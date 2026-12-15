@@ -103,7 +103,7 @@ function emitter(c: Ctx, id: number, col: string, flash: boolean, charge: number
       box(c, hot, x, y, 2, 2)
     }
     oval(c, white, end + 2, -1, r * 0.61, r * 0.59)
-    if (ready) text(c, 'A ×4', end + 1, -16, gold, 11)
+    if (ready) text(c, 'A', end + 1, -16, gold, 15)
   }
   if (flash) {
     glow(c, end, 0, 19, 13, col, 0.8)
