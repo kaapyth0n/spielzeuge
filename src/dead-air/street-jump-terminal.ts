@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import { box, clamp, path, words, dark, white, gold, blue, rose, text, type Ctx } from './street-art'
 import { mark } from './street-jump-relay'
 import { lightCount } from './street-jump-end'
@@ -213,7 +214,38 @@ function lattice(c: Ctx, x: number, t: number, age: number, mask: number, reduce
   c.restore()
 }
 
+// Draw the destination beyond the last district, from the waterline.
+// Its apparent depth contracts to zero as the actual roof scrolls into view.
+const approach = 573
+function distantMast(c: Ctx, x: number, t: number, mask: number, reduce: boolean) {
+  if (x > 3030 || x <= approach) return
+  const d = x - approach
+  const scale = 1 / (1 + d / 1640)
+  c.save()
+  c.globalAlpha = (1 - ramp(x, 2480, 3030)) * (0.43 + 0.57 * scale)
+  c.translate(approach + d / (1 + d / 14) - d / 27, 238 - 153 * (1 - scale))
+  c.scale(scale, scale)
+  c.translate(0, -238)
+  c.save()
+  c.globalAlpha *= 0.63
+  // Narrow concrete pier with ribs disappearing into the flood.
+  box(c, ink, -33, 236, 66, 390)
+  for (const dir of [-1, 1]) {
+    const side = dir * 29
+    box(c, steel, side - 3, 239, 6, 390)
+    for (let i = 0; i < 13; i++) {
+      const y = 240 + 28 * i
+      bar(c, side, y, 0, y + 26, dusk, 4)
+      box(c, dusk, side - 4, y + 2, 9, 3)
+    }
+  }
+  c.restore()
+  lattice(c, 0, t, 0, mask, reduce)
+  c.restore()
+}
+
 export function terminal(c: Ctx, x: number, t: number, age: number, mask: number, reduce: boolean) {
+  distantMast(c, x, t, mask, reduce)
   if (x > 977) return
   if (age > 0) {
     c.fillStyle = '#061331'
@@ -258,7 +290,7 @@ export function terminal(c: Ctx, x: number, t: number, age: number, mask: number
     if (p < 1) glow(c, u, v, blue, 23)
   }
   hall(c, x, t, age, reduce, mask)
-  lattice(c, x, t, age, mask, reduce)
+  if (x <= approach) lattice(c, x, t, age, mask, reduce)
   if (age > 43 && !reduce) {
     for (let j = 0; j < 49; j++) {
       const f = (age - 43 + j * 7) % 89
@@ -277,13 +309,10 @@ export function closing(c: Ctx, t: number, n: number, count: number, lang: Lang)
   c.globalAlpha = k
   if (n) box(c, '#0606118e', 129, 284, 382, 52)
   if (n) {
-    const sent = t > 53
+    const sent = t >= 44
     const voices = lightCount(t)
     const tone = voices === 42 ? gold : blue
-    const reply =
-      voices === 42
-        ? words(lang, '«Руслан, ты нас слышишь?»', '„Ruslan, hörst du uns?“', '“Ruslan, can you hear us?”')
-        : words(lang, 'Отклик из метро', 'Antwort aus der Metro', 'Signal from the subway')
+    const reply = script['roof-check'][lang]
     text(
       c,
       sent ? reply : words(lang, '«Семёрка», приём…', 'Sieben, bitte melden …', 'Come in, Seven…'),
@@ -296,7 +325,7 @@ export function closing(c: Ctx, t: number, n: number, count: number, lang: Lang)
     text(c, 'DEAD AIR   /   07', 18, 12, blue, 11, 'left')
     text(c, words(lang, 'У ВЫШКИ', 'AM TURM', 'AT THE TOWER') + '   ' + n + ' / ' + count, 622, 12, white, 11, 'right')
   } else {
-    text(c, words(lang, 'ПРИЛИВ НАКРЫЛ ДЕПО', 'FLUT IM DEPOT', 'THE DEPOT FLOODED'), 320, 272, white, 20)
+    text(c, script['roof-lost'][lang], 320, 272, white, 20)
     text(
       c,
       words(

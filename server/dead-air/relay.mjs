@@ -95,6 +95,9 @@ function lobby(room, aborted = false, promoted = false) {
       ...(room.team ? { team: true } : {}),
       ...(hasCoast(room) ? { coast: true, breakwater: room.breakwater } : {}),
       ...(mixedDrive(room) ? { mixedDrive: true } : {}),
+      // The roof run has a legacy path. Only lift the old dash rules
+      // when every peer (and the relay) can agree before the first tick.
+      ...(room.mode === 'jump' && room.players.every((p) => p.tide) ? { tide: true } : {}),
       ...(mixedBrawl(room) ? { mixedBrawl: true } : {}),
     })
   )
@@ -145,6 +148,7 @@ sockets.on('connection', (ws, req) => {
       if (room?.frame >= 0 && m.desk === 1 && room.players.length < 3) return ws.close(4006, 'in play')
       if (!room || room.players.length >= 3 || room.frame >= 0) return ws.close(4002, 'unavailable')
       ws.room = room
+      ws.tide = m.tide === 1
       ws.desk = m.desk === 1
       ws.coast = ws.desk && m.coast === 1
       ws.driveVersion = Number.isSafeInteger(m.driveVersion) && m.driveVersion > 0 ? m.driveVersion : 1

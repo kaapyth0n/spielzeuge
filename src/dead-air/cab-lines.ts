@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import type { Mode } from './engine'
 import type { Port, Tide } from './tide'
 import { sites } from './port'
@@ -69,108 +70,24 @@ export function receipt(mode: Mode, mask: number) {
 export const exchange = [
   {
     caller: line('Тамара', 'Tamara', 'Tamara'),
-    question: line(
-      'Я за рулём семёрки. Взяла последнюю пассажирку. Пока искала, чем укрыть, она уснула. Куда её везти?',
-      'Ich fahre die Sieben. Mein letzter Fahrgast ist eingeschlafen, als ich eine Decke gesucht habe. Wo muss sie hin?',
-      'I drive the Seven. Picked up one last woman. She fell asleep while I was looking for a blanket. Where was she going?'
-    ),
-    clues: [
-      line(
-        '«Семёрка, двери не закрывай. Я бегу! У меня ключ от операционной!»',
-        '„Sieben, Tür auflassen! Ich komme! Ich habe den OP-Schlüssel!“',
-        '“Seven, hold the doors! I’m running! I’ve got the key to the operating room!”'
-      ),
-      line(
-        'К сумке привязана бирка. «Если потеряюсь, верните дежурному хирургу».',
-        'Am Koffer hängt ein Schild. „Bei Verlust dem Chirurgen vom Dienst geben.“',
-        'Her bag has a tag. “If lost, return to the surgeon on call.”'
-      ),
-      line(
-        'С баржи видели, как она сняла белый халат и перевязала кому-то руку.',
-        'Vom Kahn aus sahen wir, wie sie mit ihrem weißen Kittel einen Arm verband.',
-        'From the barge we saw her take off her white coat to bandage someone’s arm.'
-      ),
-    ],
-    hint: line(
-      'Тише. Она во сне считает пульс.',
-      'Pst. Sie zählt im Schlaf den Puls.',
-      'Shh. She’s taking a pulse in her sleep.'
-    ),
-    home: line(
-      'Сама открыла операционную. Одеяло я тоже оставила. Вдруг ещё кому холодно.',
-      'Sie hat den OP selbst aufgeschlossen. Die Decke hab ich dagelassen. Falls noch jemand friert.',
-      'She unlocked the operating room herself. Left the blanket there too. In case anyone else is cold.'
-    ),
+    question: script['cab-tamara-call'],
+    clues: [script['roof-doors'], script['cab-tamara-drone'], script['cab-tamara-barge']],
+    hint: script['cab-tamara-hint'],
+    home: script['cab-tamara-home'],
   },
   {
     caller: line('Раф', 'Raf', 'Raf'),
-    question: line(
-      'У Рыбного ряда прибило круглые банки. Внутри сухо. Кто их ждёт?',
-      'Am Fischmarkt sind runde Dosen angespült worden. Innen ist alles trocken. Wer wartet darauf?',
-      'Round metal cans washed up at Fish Market. Bone dry inside. Who’s waiting for them?'
-    ),
-    clues: [
-      line(
-        '«В салоне вода. За мной, вниз, в метро! Бобины держи над головой. Это единственная копия».',
-        '„Wasser im Bus! Hinter mir her, runter zur Metro! Die Filmrollen hochhalten. Das ist die einzige Kopie.“',
-        '“The bus is flooding! Follow me down to the metro! Hold the reels up high. That’s the only print.”'
-      ),
-      line(
-        'Сканер вагона поймал склейку. В каждом кадре девочка бежит за воздушным змеем.',
-        'Der Scanner im Wagen sah eine Klebestelle. Bild für Bild rennt ein Mädchen einem Drachen nach.',
-        'The car scanner caught a splice. Frame by frame, a girl runs after a kite.'
-      ),
-      line(
-        'Из трюма передали опись. «Три банки, тридцать пять миллиметров, титры отдельно».',
-        'Liste aus dem Laderaum. „Drei Dosen, 35 Millimeter, Abspann separat.“',
-        'Manifest from the hold. “Three cans, thirty-five millimetre, credits separately.”'
-      ),
-    ],
-    hint: line(
-      'На крышке два места. Ряд девятый, середина.',
-      'Zwei Plätze auf dem Deckel. Reihe neun, Mitte.',
-      'Two seats on the lid. Ninth row, dead centre.'
-    ),
-    home: line(
-      'Дали билет в первый ряд. Соседка узнала себя на экране. Теперь ей семьдесят.',
-      'Ich bekam eine Karte für Reihe eins. Die Frau neben mir erkannte sich auf der Leinwand. Sie ist jetzt siebzig.',
-      'They gave me a front row seat. Woman next to me recognised herself on screen. She’s seventy now.'
-    ),
+    question: script['cab-raf-call'],
+    clues: [script['roof-stairs'], script['cab-raf-drone'], script['cab-raf-barge']],
+    hint: script['cab-raf-hint'],
+    home: script['cab-raf-home'],
   },
   {
     caller: line('Юн', 'Yun', 'Yun'),
-    question: line(
-      'У храма человек сушит на ладони бумажный кораблик. Просит отвезти его на последнюю смену. Ты помнишь куда?',
-      'Am Tempel trocknet ein Mann ein Papierschiff in seiner Hand. Er will zu seiner letzten Schicht. Weißt du noch, wohin?',
-      'A man at the shrine is drying a paper boat in his palm. Wants a ride to his last shift. Remember where?'
-    ),
-    clues: [
-      line(
-        '«Тише! Я слышу, как наверху идёт дождь. Значит, кран опять скользкий».',
-        '„Still! Ich höre oben den Regen. Dann ist der Kran wieder glitschig.“',
-        '“Quiet! I hear rain up there. The crane will be slippery again.”'
-      ),
-      line(
-        'Вагонный микрофон поймал гудок сухогруза. «Заждались меня».',
-        'Im Wagen hört man das Horn eines Frachters. „Die warten schon auf mich.“',
-        'The train mic picked up a freighter’s horn. “They’re waiting for me.”'
-      ),
-      line(
-        'Матрос узнал почерк на парусе. «Он нам двадцать лет швартов подавал».',
-        'Ein Matrose erkannte die Schrift am Segel. „Zwanzig Jahre hat er unsere Leinen angenommen.“',
-        'A sailor knew the writing on the sail. “That man took our lines for twenty years.”'
-      ),
-    ],
-    hint: line(
-      'Его будильник ходит по приливам.',
-      'Sein Wecker geht nach den Gezeiten.',
-      'His alarm clock runs on the tides.'
-    ),
-    home: line(
-      'Они все пришли проводить его на пенсию. Он дал мне кораблик. Сказал, теперь моя вахта.',
-      'Alle waren zur Verabschiedung da. Er gab mir das Schiff. Jetzt hätte ich Wache.',
-      'They all came for his retirement. He gave me the boat. My watch now, he said.'
-    ),
+    question: script['cab-yun-call'],
+    clues: [script['roof-rain'], script['cab-yun-drone'], script['cab-yun-barge']],
+    hint: script['cab-yun-hint'],
+    home: script['cab-yun-home'],
   },
 ]
 export const fragment = (i: number, j: number) => ({ name: tracks[services[j]][0], detail: exchange[i].clues[j] })

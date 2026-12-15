@@ -41,6 +41,8 @@ export type Fx =
   | 'induction'
   | 'ground'
 export interface Setup {
+  /** False when an earlier client or relay needs the original roof physics. */
+  tide?: boolean
   breakwater?: boolean
   splice?: boolean
   league?: boolean
@@ -71,6 +73,7 @@ export interface Game {
   tick(keys: number[]): void
   draw(c: CanvasRenderingContext2D, lang: Lang): void
   result?: Result
+  roof?: import('./street-jump-radio').RoofRadio
   /** A brief window for the presentation layer to keep a photo of the last action. */
   readonly shutter?: boolean
   readonly photoTime?: number

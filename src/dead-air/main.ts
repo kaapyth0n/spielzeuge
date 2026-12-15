@@ -1,3 +1,4 @@
+import { playPicture } from './cab-picture'
 import {
   bindScenes,
   dissolve,
@@ -74,6 +75,8 @@ import {
   markBeacon,
   clearToSignal,
   rememberRoute,
+  canPinCall,
+  pinCall,
   quitPort,
   resetInput,
   runPort,
@@ -99,6 +102,9 @@ import { tone } from './synth'
 import { single } from './night-single'
 import { limit } from './surge-model'
 import { receipt as cabReceipt } from './cab-lines'
+import { callMenu, playable } from './roof-calls'
+import { roofReply } from './street-jump-end'
+import { roofTapes } from './street-jump-radio'
 import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
 import { relayHint } from './relay-race'
 import './surge.css'
@@ -813,6 +819,7 @@ function playing() {
     }>${label}</button>`
   return `<div class="cabinet">
     ${pierMonitor()}
+    ${selected === 'jump' ? '<div class="roof-cc" role="status"></div>' : ''}
     <canvas id="game" ${
       ['drive', 'brawl', 'duel', 'surge', 'jump'].includes(selected)
         ? 'class="chase" width="1280" height="720"'
@@ -830,6 +837,7 @@ function playing() {
       }
       <div class="ab">${isRing() ? button(48, 'A+B') : ''}${button(32, 'B')}${button(16, 'A')}</div>
     </div>
+    ${selected === 'jump' ? '<div class="roof-move"></div>' : ''}
     ${game?.dojo ? drillNav() : ''}
     <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${game?.dojo ? '' : subtitle()} ${controls(
     online() ? 1 : count()
@@ -943,13 +951,17 @@ function report() {
     }
   </div>`
 }
+let roofPick = -1
+const roofSolo = () =>
+  !inCup && (session === 'field' || (session === 'local' && count() === 1 && show.local === undefined))
+const offerCall = (i: number) => roofSolo() && canPinCall(i)
 function results() {
   if (bout.active) return bout.markup()
   if (film.active) return film.markup()
   const race = lastRace && !lastRace.relay ? lastRace : undefined
   const win = score.won
   const best = Math.max(...score.scores)
-  return still.markup(`<section class="panel middle result">
+  return still.markup(`<section class="panel middle result${selected === 'jump' ? ' roof-result' : ''}">
     ${kicker(track()[0][lang])}
     <h1 data-voice>${
       race
@@ -989,7 +1001,13 @@ function results() {
         : ''
     }
     ${inCup ? cupRound(midnight) : ''}
-    ${score.won && score.returned ? hint(cabReceipt(selected, score.returned)?.[lang] ?? '') : ''}
+    ${
+      score.won && score.returned
+        ? selected === 'jump'
+          ? callMenu(score.returned, roofPick, offerCall)
+          : hint(cabReceipt(selected, score.returned)?.[lang] ?? '')
+        : ''
+    }
     ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
     ${
       selected === 'surge' && win && !online()
@@ -1116,6 +1134,18 @@ function bar() {
 // while they type the code, before the relay reports the mismatch.
 function prepareMatch() {
   if (screen === 'online' || screen === 'room') prepareDialogue(sound, lang, 'pier-room', 'vega-room')
+  if (selected === 'jump' && (screen === 'play' || screen === 'result'))
+    prepareDialogue(
+      sound,
+      lang,
+      'roof-air',
+      ...roofTapes,
+      'roof-check',
+      'roof-lost',
+      'roof-retry',
+      'roof-forty',
+      'roof-here'
+    )
   if (screen === 'play' && selected === 'brawl')
     prepareDialogue(sound, lang, 'pier-warn', 'pier-knock', 'pier-keep', 'pier-hand', 'window')
 }
@@ -1136,7 +1166,10 @@ function render(reset = false) {
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
   bar()
   stage.innerHTML = views[screen]()
-  if (screen === 'result' && !bout.active) still.print()
+  if (screen === 'result' && !bout.active) {
+    still.print()
+    if (selected === 'jump') playPicture()
+  }
   if (online() && screen === 'result') {
     stage.insertAdjacentHTML('beforeend', '<aside class="night-wrap" role="status" hidden></aside>')
     show.watching(film.active || bout.active, (active) => wire.send({ kind: 'review', active }))
@@ -1235,8 +1268,9 @@ function depart(exit: Exit, i = 0) {
     launch()
   }
 }
-function go(next: Screen, words = '') {
-  const arrive = () => showScreen(next, words)
+function go(next: Screen, words: string | ReturnType<typeof line> = '') {
+  // The language can change during the shot back to the port.
+  const arrive = () => showScreen(next, typeof words === 'string' ? words : words[lang])
   if (next === 'world' && screen === 'result') {
     const port = harbour()
     if (!port.below && !port.room) return passage(portScene('return', harbourTitle), arrive)
@@ -1304,6 +1338,7 @@ function startGame(seed: number) {
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
     splice: freeDrive(),
+    tide: !online() || wire.room?.tide === true,
     league: inCup,
     pick: inCup ? midnight.pick : undefined,
     hero: pitFromField
@@ -1357,6 +1392,10 @@ function finish(result: Result) {
     }
   }
   score = result
+  roofPick =
+    selected === 'jump' && result.won && result.returned
+      ? roofTapes.findIndex((_, i) => playable(result.returned!, i) && offerCall(i))
+      : -1
   const localBest = online() ? result.scores[wire.room!.slot] : Math.max(...result.scores)
   if (game && selected === 'surge') {
     const report = reportShift(game)
@@ -1396,7 +1435,10 @@ function finish(result: Result) {
   fx(result.won ? 'clear' : 'loss')
   // The tape just played over the actual hand-off. Read the result, without
   // repeating Vera in the system voice over the next story cue.
-  const reveal = () => go('result', selected === 'brawl' && result.won ? undefined : result.transmission?.[lang])
+  const reveal = () => {
+    if (selected === 'jump') return go('result', roofReply(result.won, result.returned)[lang])
+    go('result', selected === 'brawl' && result.won ? undefined : result.transmission?.[lang])
+  }
   if (online() || count() > 1) return reveal()
   feed.quiet()
   passage(eventScene(selected, result.won ? 'win' : 'loss', sceneContext(), sceneHero, track()[0]), reveal)
@@ -1486,6 +1528,12 @@ function paint() {
   }
   if (ctx.canvas.width === 1280) ctx.scale(2, 2)
   game.draw(ctx, lang)
+  if (game.roof) {
+    const cc = $('.roof-cc')
+    const hint = $('.roof-move')
+    if (cc && cc.textContent !== game.roof.caption) cc.textContent = game.roof.caption
+    if (hint && hint.textContent !== game.roof.hint) hint.textContent = game.roof.hint
+  }
   if (selected === 'brawl') updateMonitor(game)
   if (selected === 'side' || selected === 'top')
     feed.listen(game, countdown, inGame() ? sound.output : undefined, wire.room?.slot)
@@ -1743,6 +1791,24 @@ function action(el: HTMLElement) {
     if (act === 'pitgo') return launch()
     if (pit.action(act, i)) return
   }
+  if (screen === 'result' && selected === 'jump' && score.won && score.returned && playable(score.returned, i)) {
+    if (act === 'roofplay') {
+      roofPick = i
+      const clip = script[roofTapes[i]]
+      const panel = $('.roof-lines')
+      if (!panel) return
+      panel.outerHTML = callMenu(score.returned, i, offerCall)
+      playPicture()
+      $('[data-action="roofplay' + i + '"]')?.focus({ preventScroll: true })
+      return say(clip[lang], 0, { channel: 'phone' })
+    }
+    if (act === 'roofway' && roofSolo()) {
+      const stop = pinCall(i)
+      if (!stop) return
+      session = 'field'
+      return go('world', stop)
+    }
+  }
   if (screen === 'arcade' && selected === 'drive' && act === 'garage') {
     pit.start(players, false, pit.hero, feed.coast.best?.time ?? 0)
     return go('pit')
@@ -1847,6 +1913,9 @@ function action(el: HTMLElement) {
         showStereo()
       }
       if (screen === 'prologue' && !stereo) return
+      if (screen === 'result' && selected === 'jump')
+        return say($('.roof-answer')?.innerText || roofReply(score.won, score.returned)[lang])
+      if (screen === 'play' && game?.roof?.caption && !paused) return
       say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':

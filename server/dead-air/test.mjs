@@ -159,7 +159,7 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
 test('Radio desk rotates hosts and waits for reviews', { timeout: 40000 }, (t) => studioCheck(connections(t)))
 for (const currentHost of [false, true]) {
   const host = currentHost ? 'a current' : 'an earlier'
-  for (const [mode, check] of [['drive', driveRulesCheck], ['brawl', brawlRulesCheck]]) {
+  for (const [mode, check] of [['drive', driveRulesCheck], ['brawl', brawlRulesCheck], ['jump', jumpRulesCheck]]) {
     test(`Mixed ${mode} rules with ${host} host`, { timeout: 40000 }, (t) => check(connections(t), currentHost))
   }
 }
@@ -181,6 +181,31 @@ async function startRoom(players) {
   players[0].send({ kind: 'start' })
   const packets = await readRoom(players, 'start')
   assert.ok(Number.isInteger(packets[0].seed) && packets.every((m) => m.seed === packets[0].seed))
+}
+
+async function jumpRulesCheck(connect, currentHost) {
+  const previous = { desk: 1, coast: 1, driveVersion: 2, brawlVersion: 2 }
+  const latest = { ...previous, tide: 1 }
+  const host = await connect({ kind: 'create', mode: 'jump', ...(currentHost ? latest : previous) })
+  const players = [host]
+  const lobby = (tide, mode = 'jump') =>
+    readRoom(players, 'lobby', (m) => m.count === players.length && m.mode === mode && Boolean(m.tide) === tide)
+  const [{ code }] = await lobby(currentHost)
+  players.push(await connect({ kind: 'join', code, ...(currentHost ? previous : latest) }))
+  await lobby(false)
+  await startRoom(players)
+  host.send({ kind: 'end' })
+  await lobby(false)
+  players.push(await connect({ kind: 'join', code, ...latest }))
+  await lobby(false)
+  players.splice(currentHost ? 1 : 0, 1)[0].leave()
+  await lobby(true)
+  players[0].send({ kind: 'mode', mode: 'duel' })
+  await lobby(false, 'duel')
+  players[0].send({ kind: 'mode', mode: 'jump' })
+  await lobby(true)
+  await startRoom(players)
+  players.forEach((p) => p.leave())
 }
 
 async function brawlRulesCheck(connect, currentHost) {

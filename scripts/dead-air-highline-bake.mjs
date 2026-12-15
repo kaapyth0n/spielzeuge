@@ -45,7 +45,7 @@ try {
   )
   await page.goto(new URL('/proof', server.resolvedUrls.local[0]).href)
   const result = await page.evaluate(async () => {
-    const { cell, frames } = await import('/src/dead-air/street-jump-cast.ts')
+    const { cell, frames, grip } = await import('/src/dead-air/street-jump-cast.ts')
     const { createActor } = await import('/src/dead-air/actors.ts')
     const { lightRig } = await import('/src/dead-air/ring-cast-ink.ts')
     const { rig } = await import('/scripts/dead-air-highline-poses.mjs')
@@ -56,6 +56,7 @@ try {
     const cam = new T.OrthographicCamera(-x / d, (w - x) / d, y / d, (y - h) / d, 0.1, 80)
     cam.position.set(0, 0.45, 17)
     cam.lookAt(0, 0, 0)
+    cam.updateMatrixWorld()
     render.setSize(w * 2, h * 2, false)
     const canvas = document.createElement('canvas')
     canvas.width = w * columns
@@ -118,6 +119,15 @@ try {
         receiver.visible = name === 'reply' || (name === 'answer' && at > 0)
         play(name, at)
         ink.update({ hp: 1 }, j, 0, 0.51, 0.57, 0)
+        if (name === 'sling') {
+          // Keep the actual glove on a common grip centre even as the
+          // shoulder dips to load the line and the knees swing forward.
+          const glove = () => body.limbs[1].wrist.localToWorld(new T.Vector3(-3, -6, 0)).project(cam)
+          const before = glove()
+          root.position.x += (x + 2 * grip.x - ((1 + before.x) * w) / 2) / d
+          root.position.y += (((1 - before.y) * h) / 2 - y - 2 * grip.y) / d
+          root.updateMatrixWorld(true)
+        }
         render.render(scene, cam)
         if (name === 'sling') {
           const v = body.limbs[1].wrist.localToWorld(new T.Vector3(-3, -6, 0)).project(cam)
@@ -147,6 +157,7 @@ try {
       actor.dispose()
     }
     render.dispose()
+    if (hold.some(([, , x, y]) => x !== 2 * grip.x || y !== 2 * grip.y)) throw Error('A hand left the cable')
     return { image: canvas.toDataURL('image/webp', 0.81).split(',')[1], clipped, hold, count: frames.length * 3 }
   })
   if (errors.length) throw Error(errors.join('\n'))

@@ -37,7 +37,7 @@ function timed(p: Runner) {
   const side = (p.x - line.hook.x) / line.span
   return side > -0.03 && side < 0.72 && p.vx > 3.9
 }
-export function handle(p: Runner, list: Hook[], input: number, edge: number, fx: (s: Fx) => void) {
+export function handle(p: Runner, list: Hook[], input: number, edge: number, fx: (s: Fx) => void, tide = true) {
   const held = input & U
   if (p.lock) p.lock--
   if (p.flow) p.flow--
@@ -80,7 +80,9 @@ export function handle(p: Runner, list: Hook[], input: number, edge: number, fx:
     p.line = undefined
     return false
   }
-  if (!p.line && !p.lock && held && !(input & (A | B))) {
+  // A fresh jump or boost takes priority. A finger left on the jump
+  // button after takeoff mustn't prevent catching the next handle.
+  if (!p.line && !p.lock && held && !((tide ? edge : input) & (A | B))) {
     const h = list.find((v) => ready(p, v))
     if (h) {
       const span = Math.sqrt((h.x - p.x) ** 2 + (h.y - p.y + 29) ** 2)

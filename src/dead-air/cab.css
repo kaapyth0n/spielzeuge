@@ -160,3 +160,224 @@
     font-size: 13px;
   }
 }
+
+/* Keep the in-game captions separate from the action hint. The phone
+   layout already reserves a guide under the controls. */
+.roof-cc,
+.roof-move {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .roof-cc,
+  .roof-move {
+    position: static;
+    clip-path: none;
+    width: 100%;
+    flex: none;
+    display: grid;
+    align-content: center;
+    text-align: center;
+    padding: 0 8px;
+    font-size: clamp(13px, 3.7vw, 16px);
+    height: 3.5em;
+    line-height: 1.16;
+    color: #ffe6ae;
+    text-shadow: 1px 2px 0 #481444;
+  }
+  .roof-move {
+    color: #abfffc;
+    font-size: 13px;
+  }
+  .roof-cc ~ .guide {
+    display: none;
+  }
+}
+.roof-lines {
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+  width: 100%;
+  border: 1px solid #96538b80;
+  border-radius: 7px;
+  background: linear-gradient(105deg, #4b234666, #0e0e27e8);
+}
+.roof-lines div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.roof-lines button {
+  min-height: 40px;
+  padding: 7px;
+  font-size: 13px;
+  flex: 1 1 auto;
+}
+.roof-lines button.on {
+  border-color: #ffd178;
+  color: #ffe4b8;
+}
+.roof-lines p.roof-answer {
+  margin: 4px 0;
+  font-size: 15px;
+  line-height: 1.32;
+  color: #fff5de;
+}
+.roof-lines span {
+  color: #9bf3ef;
+  font-size: 13px;
+}
+
+.roof-window {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  text-wrap: pretty;
+}
+.roof-window > p {
+  margin: 0;
+  flex: 1;
+}
+.tx-frame {
+  width: min(32%, 120px);
+  height: auto;
+  flex: none;
+  border-radius: 3px;
+  image-rendering: pixelated;
+}
+.tx-panel .roof-window {
+  margin-top: 7px;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .tx-frame {
+    width: 78px;
+  }
+}
+@media (min-height: 571px) and (max-height: 820px) {
+  .last-frame .result:has(.roof-lines) {
+    gap: 8px;
+    padding-block: 16px;
+  }
+  .last-frame .roof-lines + .return-call {
+    font-size: 15px;
+    padding-block: 0.25em;
+  }
+  .last-frame .roof-lines + .return-call b {
+    display: inline;
+    margin-right: 7px;
+  }
+}
+@media (max-width: 490px) {
+  .last-frame .roof-lines > div > button {
+    font-size: 12px;
+    min-height: 40px;
+    padding-inline: 4px;
+  }
+  .last-frame .roof-lines .roof-window {
+    gap: 7px;
+  }
+}
+
+/* Leave the tape player, return trip and replay within reach of a thumb. */
+@media (max-width: 730px) and (min-height: 721px) and (max-height: 950px) {
+  .last-frame:has(.roof-lines) figure {
+    width: min(90%, 28vh);
+  }
+  .last-frame .roof-result:has(.roof-lines) {
+    gap: 6px;
+  }
+  .last-frame .roof-result:has(> button + button:last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .last-frame .roof-result > :not(button) {
+    grid-column: 1 / -1;
+  }
+  .last-frame .roof-result > button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .last-frame .roof-result .hint {
+    margin: 0;
+  }
+}
+@media (min-width: 621px) and (max-height: 570px) {
+  .last-frame .roof-result {
+    gap: 3px 5px;
+    padding: 6px 10px;
+  }
+  .last-frame .roof-result:has(> button + button:last-child) > small {
+    grid-column: 1;
+    align-self: center;
+  }
+  .last-frame .roof-result:has(> button + button:last-child) > h1 {
+    grid-column: 2;
+    text-align: right;
+    font-size: 20px;
+  }
+  .last-frame .roof-result .return-call {
+    line-height: 1.3;
+    padding-block: 0;
+  }
+  .roof-result .roof-lines {
+    gap: 3px;
+    padding: 3px;
+  }
+  .roof-result .tx-frame {
+    width: 79px;
+  }
+  .roof-result p.roof-answer {
+    margin: 0;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 760px) and (max-height: 570px) {
+  .last-frame .roof-result:has(> button + button:last-child) > .score + .hint {
+    grid-area: 1 / 1 / 2 / -1;
+    place-self: center;
+    font-size: 12px;
+  }
+  .last-frame .roof-result:has(> button + button:last-child) > :is(small, h1) {
+    grid-row: 1;
+  }
+}
+@media (max-width: 620px) and (max-height: 720px) {
+  .last-frame .roof-result:has(.roof-lines) {
+    gap: 5px;
+    padding: 12px 9px;
+  }
+  .roof-result .roof-lines {
+    padding: 5px;
+  }
+  .roof-result .roof-lines button {
+    padding: 5px 2px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 530px) {
+  .panel.roof-result:not(.last-frame *) {
+    padding: 12px;
+    gap: 6px;
+  }
+  .panel.roof-result:not(.last-frame *) > :is(h1, .hint) {
+    margin: 0;
+  }
+}
+@media (min-width: 500px) and (max-height: 530px) {
+  .panel.roof-result:not(.last-frame *):has(> button + button:last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .panel.roof-result:not(.last-frame *) > :not(button) {
+    grid-column: 1 / -1;
+  }
+  .panel.roof-result:not(.last-frame *) > button {
+    padding: 6px;
+    min-height: 42px;
+    font-size: 14px;
+  }
+}

@@ -1,3 +1,4 @@
+import { playPicture } from './cab-picture'
 import { LastRide } from './last-ride'
 import { chapterLabel, marker, pages, slate, taskHint } from './port-chapter'
 import {
@@ -96,7 +97,7 @@ import { strikeSign, thirdKnock, callSign, stopSign, passengerPage, allCalls } f
 import { callFrom, eventFor, receiveCall } from './port-stories'
 import { canStun, patrolTip } from './port-patrol-hud'
 import { streetAudio } from './port-audio'
-import { callBits, dispatch, drops, lineAt, board, complete } from './cab-lines'
+import { callBits, dispatch, drops, lineAt, board, complete, exchange, stops, canBoard } from './cab-lines'
 import { ridePanel, signature, switchboard } from './cab-ui'
 import { cabSound, endCabSound } from './cab-audio'
 import { waterTip, subwayLabel } from './port-underground'
@@ -435,10 +436,31 @@ export const partner = () => game.p.out
 export const strollLabel = (id: number) => inviteWalk(game, id)
 export const walkWith = (id: number) => (game.stroll(id) ? walkLine(id, 'go')[lang] : '')
 export const followTrace = (id: number) => game.followTrace(id)?.[lang]
+export function canPinCall(i: number) {
+  return (
+    Number.isInteger(i) &&
+    i >= 0 &&
+    i < stops.length &&
+    bit(p.dispatch, i) &&
+    !complete(p, i) &&
+    canBoard(game) &&
+    canRoute(game) &&
+    !p.course &&
+    game.visiting < 0
+  )
+}
+export function pinCall(i: number) {
+  if (!canPinCall(i)) return
+  p.target = stops[i]
+  saveFares()
+  return sites[p.target].name
+}
 export function rememberRoute(mode: Mode, mask: number) {
   const prior = p.dispatch
   p.dispatch |= callBits(mode, mask)
-  if (prior === p.dispatch) return
+  if (prior !== p.dispatch) saveFares()
+}
+function saveFares() {
   try {
     localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
   } catch {}
@@ -573,6 +595,18 @@ function message() {
 // warm the current stop and language. VoiceTrack coalesces duplicate loads.
 function prepareStop(id: number) {
   if (p.below || !sound.speech) return
+  const caller = lineAt(p, id)
+  if (caller >= 0) {
+    const row = exchange[caller]
+    prepareDialogue(
+      sound,
+      lang,
+      row.question.id,
+      row.home.id,
+      row.hint.id,
+      ...row.clues.filter((_, k) => bit(p.dispatch, k * 3 + caller)).map((v) => v.id)
+    )
+  }
   if (id >= 28 && id < 34) {
     const i = id - 28
     prepareDialogue(
@@ -931,8 +965,14 @@ function modal(next: Page, speak = true, after = 0) {
     if (view && take) repaint()
   }
   if (portraitLink && view) repaint()
+  if (scene === 'payphone') playPicture()
   const listening = scene === 'inspect' && things.reel.mount(speak)
-  if (speak && !listening) say(message(), scene === 'neighbour' ? speaker.delay : after)
+  if (speak && !listening)
+    say(
+      message(),
+      scene === 'neighbour' ? speaker.delay : after,
+      scene === 'payphone' ? { channel: operator === 3 ? 'clear' : 'phone' } : undefined
+    )
   checkpoint()
 }
 function interact() {
@@ -1288,7 +1328,7 @@ function perform(raw: string, label: string, onAir = false) {
       const row = lineAt(p, site)
       if (scene !== 'payphone' || row < 0 || i > 2 || !(p.dispatch & (1 << (3 * i + row)))) return
       picked = i
-      operator = -1
+      operator = 3
       modal('payphone')
       return
     }

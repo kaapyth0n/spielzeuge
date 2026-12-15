@@ -67,6 +67,72 @@ export function rig(actor, id) {
       boot(1, 33 + 7 * tuck, 26 + 19 * tuck - 26 * drop, 12 * drop + 5 * v, 2)
     )
   }
+  // A second jump compresses the body around the centre of mass. The
+  // tuck accelerates the turn, then the lead foot unfolds for landing.
+  function roll(t) {
+    const tuck = bell(0, 0.34, 0.92, t)
+    const open = ramp(0.46, 0.89, t)
+    const variation = wide ? -1 : kick ? 1 : 0
+    const coil = pose(
+      [0, 94, -10, 18, 11 - 25 * open, 2],
+      [38 + 4 * variation, -8 + 26 * open, -4],
+      [47, -12, 2],
+      palm(-1, 96, 34, -1, 0.22, 4),
+      palm(1, 85 + 16 * open, 36, -1, 0.39, 6),
+      boot(-1, -15 - 8 * variation, 48 + 21 * open, 67, 3),
+      boot(1, 24, 64 - 11 * open, 41, 4)
+    )
+    const p = read(empty(), air(0.6 + open * 0.11), coil, Math.min(1, tuck * 1.68))
+    const angle = Math.PI * 2 * (t * 0.24 + 0.76 * ramp(0.08, 0.94, t))
+    const centre = 0.91
+    root.rotation.z = -angle
+    root.position.set(-centre * Math.sin(angle), centre * (1 - Math.cos(angle)), 0)
+    return p
+  }
+
+  // 28.3 px of travel at the same cadence as the first running stride.
+  // Stance stays in the same place on the deck as the knee absorbs the fall.
+  function touch(t) {
+    const p = run(0.5 + (10 / 24) * t)
+    const compression = bell(0, 0.32, 1, t)
+    const spring = ramp(0, 0.81, t)
+    p[0][1] -= (wide ? 21 : 16) * compression
+    p[0][3] += 11 * compression
+    p[1][0] += 13 * compression
+    p[2][0] += 11 * bell(0.09, 0.49, 1, t)
+    const falling = air(1)
+    for (const arm of [3, 4]) {
+      for (let i = 0; i < 8; i++) p[arm][i] = mix(falling[arm][i], p[arm][i], spring)
+      p[arm][1] -= 28 * compression
+    }
+    return p
+  }
+
+  function dive(t) {
+    const dart = pose(
+      [0, 82, -10, 44, -13, 6],
+      [61, -23, 5],
+      [13, -16, 0],
+      palm(-1, 91, -24, -1, 0.52, 6),
+      palm(1, 110, 67, -1, 0.29, 4),
+      boot(-1, -79, 39, 72, 2),
+      boot(1, -37, 25, 51, 3)
+    )
+    return read(empty(), air(0.56), dart, 0.35 + 0.65 * bell(0, 0.5, 1, t))
+  }
+  function recoil(t) {
+    const stagger = pose(
+      [0, 82, 0, -18, -19, 10],
+      [-26, -33, 4],
+      [-38, -24, -10],
+      palm(-1, 129, 33, -1, 0.86, 13),
+      palm(1, 81, -14, -1, 0.82, 11),
+      boot(-1, 28, 12, 9, 4),
+      boot(1, 48, 33, 5, 4)
+    )
+    return read(empty(), stagger, air(0.63), ramp(0.17, 1, t))
+  }
+
   function hang(t) {
     const f = Math.sin(Math.PI * t),
       pump = ramp(0.13, 0.96, t)
@@ -136,13 +202,41 @@ export function rig(actor, id) {
     actor.animate('idle', 0)
     let frame,
       airborne = false
-    root.rotation.y = 1.27
+    root.position.set(0, 0, 0)
+    root.rotation.set(0, 1.27, 0, 'ZYX')
     let drag = 0.25
     switch (name) {
       case 'sprint':
         frame = run(i / moves[name])
         drag = 0.58 + 0.14 * Math.sin(Math.PI * 4 * t)
         break
+      case 'roll':
+        frame = roll(t)
+        drag = 0.44 + 0.89 * bell(0, 0.61, 1, t)
+        airborne = true
+        break
+      case 'dive':
+        frame = dive(t)
+        drag = 1.16
+        airborne = true
+        break
+      case 'recoil':
+        frame = recoil(t)
+        drag = 0.2 - 0.51 * bell(0, 0.3, 1, t)
+        airborne = true
+        break
+      case 'touch':
+        frame = touch(t)
+        drag = 0.62 - 0.46 * bell(0.08, 0.58, 1, t)
+        break
+      case 'brake':
+        frame = read(transient, kneel, stand, 0.35 + 0.65 * t)
+        frame[1][0] -= 28 * (1 - t)
+        frame[2][0] -= 26 * (1 - t)
+        frame[3][2] -= 42 * (1 - t)
+        drag = -0.21 + 0.42 * t
+        break
+
       case 'vault':
         frame = air(t)
         airborne = true

@@ -78,7 +78,7 @@ function play(view, index = 0, mode = 'top') {
   return R | D
 }
 
-export function highlineReplay(seed = 982, modes = ['gold'], interval = 4, jitter = false, hero = 0) {
+export function highlineReplay(seed = 982, modes = ['gold'], interval = 4, jitter = false, hero = 0, minTicks = 3) {
   const count = modes.length
   const effects = []
   const g = run(seed, count, effects, hero)
@@ -97,7 +97,7 @@ export function highlineReplay(seed = 982, modes = ['gold'], interval = 4, jitte
     const keys = modes.map((mode, i) => {
       const p = sched[i]
       if (t >= p.now) {
-        p.now = t + (jitter ? Math.floor(dice() * interval) + 3 : interval)
+        p.now = t + (jitter ? Math.floor(dice() * interval) + minTicks : interval)
         p.apply = t + (jitter ? Math.floor(dice() * Math.min(3, p.now - t)) : 0)
         p.command = mode === 'idle' ? 0 : play(field, i, mode)
       }
@@ -139,6 +139,19 @@ export function highlineReplay(seed = 982, modes = ['gold'], interval = 4, jitte
     assert.equal(plan.length, g.view().limit + lostTicks - 1)
   }
   return { seed, count, hero, plan, effects, contacts, lines, crew, photo, result: g.result, runners: r, max }
+}
+
+function rejoin() {
+  const g = run(899, 3)
+  const [first, held, idle] = g.view().runners
+  for (let t = 0; t < 640; t++) g.tick([play(g.view(), 0, 'gold'), R, 0])
+  assert.equal(idle.rescue, 1)
+  assert.ok(idle.regroup && idle.fall === 0 && idle.assisted === 0)
+  assert.equal(held.rescue, 1)
+  g.tick([R, R, A])
+  for (let t = 0; t < 5000 && !g.result; t++) g.tick([play(g.view(), 0, 'gold'), R, play(g.view(), 2, 'low')])
+  assert.ok(first.arrival && idle.arrival && idle.assisted > 0)
+  assert.ok(!held.arrival && !held.records)
 }
 
 function falseArrivals() {
@@ -203,6 +216,7 @@ function replicate(record) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   falseArrivals()
+  rejoin()
   const expert = highlineReplay()
   const r = expert.runners[0]
   assert.ok(r.arrival.beat && r.links === 9 && r.lines === 7 && r.records === 7)
@@ -214,7 +228,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   assert.ok(lower.result.won && !lower.result.returned && lower.result.scores[0] < expert.result.scores[0])
   const absent = highlineReplay(982, ['gold', 'idle'])
   assert.ok(absent.result.won && !absent.runners[1].arrival && absent.crew.length === 1)
-  assert.ok(absent.result.scores[1] < absent.result.scores[0] * 0.1)
+  assert.equal(absent.result.scores[1], 0)
   const trio = highlineReplay(1397, ['gold', 'bridge', 'low'], 14, true)
   assert.equal(trio.crew.length, 3)
   const loss = highlineReplay(74, ['idle', 'idle', 'idle'])
@@ -233,5 +247,11 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     }
   }
   console.table(data)
+  const slow = Array.from({ length: 36 }, (_, i) =>
+    highlineReplay(899 + i * 83, ['gold', 'bridge', 'low'], 7, true, i % 3, 12)
+  )
+  const arrived = slow.reduce((n, r) => n + r.crew.length, 0)
+  assert.ok(arrived >= 100)
+  console.log('Mixed crew, 12–18 ticks per decision plus up to two ticks of delay', arrived, '/ 108 arrived')
   console.log('Tower, team rescue, delayed input, track branches, independent seats, low and high route verified')
 }

@@ -1,3 +1,4 @@
+import { speakerNames as names } from './speaker-names'
 import { $, activate, btn, fx, hush, icon, lang, portrait, say, sound, t } from './ui'
 import { contacts } from './story'
 import { counts, names as districts } from './port'
@@ -34,17 +35,6 @@ type Beat = (typeof events)[number]
 type Path = -1 | 0 | 1
 const unit = (v: number) => Math.max(0, Math.min(1, v))
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const names = () => ({
-  sol: contacts[3][0][lang],
-  grom: contacts[4][0][lang],
-  nika: contacts[5][0][lang],
-  vera: t('Вера', 'Vera', 'Vera'),
-  ruslan: contacts[1][0][lang],
-  lada: t('Лада', 'Lada', 'Lada'),
-  warden: t('Смотритель', 'Wächter', 'Warden'),
-  kira: contacts[2][0][lang],
-  vega: contacts[0][0][lang],
-})
 const heroIds = ['vega', 'ruslan', 'kira'] as const
 const motives = ['why-vega', 'why-ruslan', 'why-kira'] as const
 const chapter = () => t('Пролог · Место у окна', 'Prolog · Am Fenster', 'Prologue · Window seat')

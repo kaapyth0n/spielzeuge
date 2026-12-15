@@ -15,6 +15,7 @@ export type Room = {
   breakwater?: boolean
   mixedDrive?: boolean
   mixedBrawl?: boolean
+  tide?: boolean
   desk?: Desk
   promoted?: boolean
   team?: boolean
@@ -57,6 +58,7 @@ export class Wire {
         coast: 1,
         driveVersion,
         brawlVersion,
+        tide: 1,
       })
     socket.onmessage = (event) => {
       if (this.socket !== socket) return

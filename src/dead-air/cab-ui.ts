@@ -1,4 +1,5 @@
-import { btn, t, lang, icon } from './ui'
+import { picture } from './cab-picture'
+import { btn, t, lang } from './ui'
 import { sites } from './port'
 import {
   drops,
@@ -82,7 +83,7 @@ export function switchboard(g: Tide, site: number, selected: number, answer: num
   if (i < 0) return ''
   const row = exchange[i],
     solved = complete(p, i)
-  const { name: source, detail } = fragment(i, selected)
+  const { detail } = fragment(i, selected)
   const heard = detail[lang]
   const last = solved ? row.home[lang] : answer === 0 ? row.hint[lang] : row.question[lang]
   const reply = solved && answer === 1
@@ -94,20 +95,15 @@ export function switchboard(g: Tide, site: number, selected: number, answer: num
     'Come on foot, off duty, without a tail. Switch the receiver off.'
   )
   const ok = canBoard(g)
-  const statusWord = reply ? status + '. ' + destination + '. ' : ''
-  const voice = reply
-    ? last + ' ' + statusWord
-    : answer === 0 || answer === 2
-    ? last
-    : solved
-    ? heard
-    : last + ' ' + heard
+  // The driver and witness are distinct people. Never feed their two
+  // voices into one sentence or read the question over a replay.
+  const voice = answer === 3 ? heard : last
   const tags = [0, 1, 2]
     .filter((j) => p.dispatch & (1 << (3 * j + i)))
     .map((j) =>
       btn(
         'overhear' + j,
-        icon('cassette') + fragment(i, j).name[lang],
+        '▷　' + fragment(i, j).name[lang],
         j === selected ? 'chosen' : '',
         'aria-pressed="' + (j === selected) + '"'
       )
@@ -122,7 +118,7 @@ export function switchboard(g: Tide, site: number, selected: number, answer: num
     <p class="tx-talk">${last}</p>
     <section class="tx-panel">
       <div class="tx-tags">${tags}</div>
-      <p><b>${source[lang]}　/　</b>${heard}</p>
+      <div class="roof-window">${picture(i, solved)}<p>${heard}</p></div>
     </section>
     <div class="tx-fares">${
       solved

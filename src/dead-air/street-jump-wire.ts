@@ -1,7 +1,9 @@
 import { launchWindow, mark, rideY, type ReturnLine } from './street-jump-relay'
+import { grip, strap } from './street-jump-cast'
 import { box, path, blue, dark, white, rose, gold, text, clamp, type Ctx } from './street-art'
 import { bar, glow } from './street-jump-terminal'
-import type { Runner, Ledge } from './street-jump'
+import type { Runner } from './street-jump'
+import type { Target } from './street-jump-air'
 import { trim } from './street-sprites'
 
 const brass = '#e48861',
@@ -185,10 +187,13 @@ export function connections(c: Ctx, lines: ReturnLine[], scroll: number, t: numb
 
 export function carriage(c: Ctx, p: Runner, scroll: number, t: number, reduced: boolean) {
   if (!p.zip) return
-  const x = p.x - scroll + 8,
-    y = rideY(p.zip.track, p.x) - 61
-  bar(c, x, y, x, p.y - 60, dark, 5)
-  bar(c, x, y, x, p.y - 60, white, 1.5)
+  const x = p.x - scroll + grip.x,
+    y = rideY(p.zip.track, p.x + grip.x + (p.gear.offset ?? 0)) - 61
+  const hand = p.y + grip.y + strap(p)
+  bar(c, x, y, x, hand, dark, 5)
+  bar(c, x, y, x, hand, white, 1.5)
+  box(c, dark, x - 4, hand - 1, 9, 3)
+  box(c, trim[p.id], x - 3, hand, 7, 1)
   box(c, dark, x - 11, y - 6, 21, 10)
   for (let i = 0; i < 2; i++) {
     const u = x - 6 + i * 10
@@ -213,25 +218,36 @@ export function carriage(c: Ctx, p: Runner, scroll: number, t: number, reduced: 
     }
 }
 
-export function landing(c: Ctx, p: Runner, ledges: Ledge[], scroll: number, t: number) {
-  if (p.ledge || p.rescue || p.zip || p.stun || p.vy < 0.1) return
-  const bottom = ledges.find((l) => p.x >= l.x - 5 && p.x <= l.x + l.w + 5 && p.y <= l.y)
-  if (!bottom) return
-  const y = bottom.y
-  const x = p.x - scroll
-  const hue = trim[p.id]
-  const w = clamp(18 - (y - p.y) * 0.081, 6, 18)
+// Show the next contact. Use a cross for danger so the difference
+// stays visible without relying on colour.
+export function landing(c: Ctx, p: Runner, target: Target, scroll: number) {
+  // Mark the material point that will catch the runner, so the light
+  // rides a moving lift or skiff instead of hovering above the water.
+  const x = target.x - scroll + (target.kind === 'deck' ? target.deck.x - target.left : 0)
+  const y = target.kind === 'deck' ? target.deck.y : target.y
+  if (x < 0 || x > 640) return
+  const risk = target.kind === 'danger' || target.kind === 'water'
+  const hue = risk ? rose : target.kind === 'spring' ? gold : trim[p.id]
+  const w = clamp(10 + target.inTicks * 0.35, 10, 23)
   c.save()
-  c.globalAlpha = clamp(1.05 - (y - p.y) * 0.003, 0.4, 1)
-  c.beginPath()
-  c.ellipse(x, y - 1, w, 2, 0, 0, Math.PI * 2)
-  c.fillStyle = dark
-  c.fill()
-  box(c, hue, x - w, y - 1, 2 * w, 2)
-  if (y - p.y > 43) {
-    const d = (t >> 2) % 4
-    for (let i = 0; i < 3; i++) box(c, hue, x, y - 6 - i * 4 - d, 1, 2)
+  c.globalAlpha = clamp(1.1 - target.inTicks / 90, 0.6, 1)
+  if (!risk) {
+    c.beginPath()
+    c.ellipse(x, y - 1, w, 2, 0, 0, Math.PI * 2)
+    c.fillStyle = dark
+    c.fill()
+    box(c, hue, x - w, y - 2, w * 2, 2)
   }
+  for (const side of [-1, 1]) {
+    const cx = x + side * w
+    const top = y - 6
+    bar(c, cx, top - 3, cx - side * 5, top, dark, 6)
+    bar(c, cx, top + 3, cx - side * 5, top, dark, 6)
+    bar(c, cx, top - 3, cx - side * 5, top, hue, 2)
+    bar(c, cx, top + 3, cx - side * 5, top, hue, 2)
+  }
+  if (risk) text(c, '×', x, y - 7, rose, 17)
+  else if (target.inTicks > 12) box(c, white, x - 1, y - 7, 2, 5)
   c.restore()
 }
 

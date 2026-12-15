@@ -2,6 +2,7 @@ import { B, type Fx, type Lang, type Result } from './engine'
 import type { Runner } from './street-jump'
 import { clamp, words } from './street-art'
 import { results } from './street-cable'
+import { script } from './voice-lines'
 import { settle } from './street-jump-cast'
 
 export interface Arrival {
@@ -81,35 +82,28 @@ export function returned(runners: Runner[]) {
   return runners.reduce((b, p) => b | p.records, 0)
 }
 
+export const roofReply = (won: boolean, bands = 0) =>
+  script[!won ? 'roof-retry' : bands === 7 ? 'roof-forty' : 'roof-here']
+
 function headline(won: boolean, bands: number, lang: Lang) {
-  if (!won)
-    return words(
-      lang,
-      'Передатчик остался на крыше. Записи сверху дают ещё по три секунды.',
-      'Der Sender ist noch oben. Jedes Band auf dem Steg gibt drei Sekunden.',
-      'The transmitter is still up there. Each tape on the high walk buys three seconds.'
-    )
+  const line = roofReply(won, bands)[lang]
+  if (!won) return line
+  const quote = words(lang, '«' + line + '» ', '„' + line + '“ ', '“' + line + '” ')
   if (bands === 7)
-    return words(
-      lang,
-      '«Руслан, у тебя ещё есть место? Нас тут сорок два». Уцелели все три записи.',
-      '„Ruslan, hast du noch Platz? Wir sind zu zweiundvierzig.“ Alle drei Bänder sind da.',
-      '“Ruslan, got room for us? There are forty-two of us.” All three tapes survived.'
-    )
+    return quote + words(lang, 'Уцелели все три записи.', 'Alle drei Bänder sind da.', 'All three tapes survived.')
   if (!bands)
-    return words(
-      lang,
-      '«Вышка, слышите? Мы внизу». На верхних мостках остались три записи.',
-      '„Turm, hört ihr uns? Wir sind unten.“ Drei Bänder liegen noch auf den Stegen.',
-      '“Tower, can you hear us? We’re down here.” Three recordings are still on the catwalks.'
+    return (
+      quote +
+      words(
+        lang,
+        'На верхних мостках остались три записи.',
+        'Drei Bänder liegen noch auf den Stegen.',
+        'Three recordings are still on the catwalks.'
+      )
     )
   return (
-    words(
-      lang,
-      '«Вышка, слышите? Мы внизу». В эфире записи',
-      '„Turm, hört ihr uns? Wir sind unten.“ Auf Sendung',
-      '“Tower, can you hear us? We’re down here.” On air'
-    ) +
+    quote +
+    words(lang, 'В эфире записи', 'Auf Sendung', 'On air') +
     ' ' +
     [1, 2, 3]
       .filter((id) => bands & (1 << (id - 1)))

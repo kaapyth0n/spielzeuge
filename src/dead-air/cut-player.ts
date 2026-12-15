@@ -4,7 +4,7 @@ import { FilmSound } from './cut-foley'
 import { script } from './voice-lines'
 import { prepareDialogue } from './voice-track'
 import { clearKeys, releaseMenu } from './controls'
-import { contacts } from './story'
+import { speakerNames } from './speaker-names'
 import { $, activate, changeLanguage, hush, icon, lang, mute, say, sound, t } from './ui'
 import './cut.css'
 
@@ -179,14 +179,7 @@ class Passage {
     $('#cut-location').textContent = cue.title[lang]
     if (cue.voice) {
       const row = script[cue.voice]
-      const name =
-        row.speaker === 'vera'
-          ? t('Вера', 'Vera', 'Vera')
-          : row.speaker === 'lada'
-          ? t('Лада', 'Lada', 'Lada')
-          : row.speaker === 'warden'
-          ? t('Смотритель', 'Wächter', 'Warden')
-          : contacts[{ ruslan: 1, vega: 0, kira: 2, sol: 3, grom: 4, nika: 5 }[row.speaker]][0][lang]
+      const name = speakerNames()[row.speaker]
       const sub = $('.cut-dialogue')
       sub.dataset.speaker = row.speaker
       sub.innerHTML = `<b>${name}</b><span>${row[lang]}</span>`

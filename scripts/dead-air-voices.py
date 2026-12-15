@@ -474,6 +474,43 @@ def sessions(rows, cast, lang, name):
                 {k: {"pause": 270} for k in ids if k not in walk_pickups},
             )
 
+    # The three witnesses on the upper decks and the drivers who bring
+    # their passengers home. Single sessions make pickup seeds independent.
+    for key, part in rows.items():
+        if not key.startswith(("roof-", "cab-")):
+            continue
+        role = part["speaker"]
+        actor = cast[role]
+        design = (role == "stevedore" or (role == "ruslan" and lang == "ru")
+                  or (role == "yun" and lang != "en")
+                  or (lang == "de" and role in {"raf", "projectionist"}))
+        seed = 71 if key in {"roof-stairs", "roof-rain", "roof-check", "roof-lost"} else 42
+        if lang == "de":
+            if role == "projectionist" or key == "cab-yun-home":
+                seed = 155
+            elif key in {"cab-tamara-barge", "roof-retry"}:
+                seed = 92
+            elif key == "roof-rain":
+                seed = 501
+        elif lang == "ru" and key in {"cab-tamara-drone", "cab-raf-barge", "cab-raf-drone"}:
+            seed = 92
+        spoken = part[lang].replace("Ruslan,", "Roos-lahn,") if key in {"roof-check", "roof-forty"} and lang == "en" else part[lang]
+        description = DESIGN.get(role, actor["description"]) if design else actor["description"]
+        if key == "roof-rain" and lang == "de":
+            description = "Male native German speaker from Hamburg. Deep bass, age sixty. Conversational clear German."
+        yield (
+            [key],
+            {
+                "texts": [spoken],
+                "voices": None if design else [actor["voice"]],
+                "prompts": [f"Native {name} speaker. {description} {part['direction']} Natural, fluent pace."],
+                "seed": seed,
+                "temperature": 0.58,
+                "top_k": 34,
+                "max_tokens": 195,
+            },
+            {key: {"pause": 195 if key.startswith("roof-") else 260}},
+        )
 
 if __name__ == "__main__":
     from voices import main

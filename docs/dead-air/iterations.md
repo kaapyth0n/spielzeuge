@@ -324,6 +324,18 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 
 **Recheck.** On the tested routes the pair reached all six places in 1,080 simulated walks at 20, 30 and 60 Hz with traffic, pauses, sprinting and reloads. In the sampled 390 × 844 portrait camera run the companion went outside the frame 5 times in 4,565 samples, down from 86. Tight corners remain a risk. The route back to Ruslan and Sol could stall behind traffic when an axis fell inside the controller dead zone. Reused the walking detour for these markers and checked all six returns with an emulated controller. Both choices are playable with sound off. All 16 four-gesture combinations make distinct synth rows and leave the two field tracks alone. Simulated devices cannot establish how a particular phone feels or sounds.
 
+## 31 · Above the flood
+
+**Problem.** Following the signs got a runner stranded in the first canal. The dash through the spikes left a 61-tick cooldown. The next sign asked the player to dash again. A cable prompt could also hide an entire radio clue. A phone at street level gave another version of the story and the results screen offered no way to hear the tape again.
+
+**Review.** [Maddy Thorson's examples of forgiving platformer controls](https://www.gamespot.com/articles/celeste-dev-explains-how-they-made-their-game-feel/1100-6474775/) led to testing the last jump on both sides of the dash boundary. [Pavel's animation observation](https://www.teapawt.net/ptb_games/status/2130572529555341462) prompted a frame-by-frame check of the handhold and landing. Reviewers called out mixed-version physics, interrupting the speaker in mid-word and overwriting an active errand when following a lead.
+
+**Changes.** A clean dash on foot through the spike bank recharges B. A visible landing mark uses the same motion and moving deck positions as the actual jump. Give the second jump pressed during a dash time to fire. Repose the runner through takeoff, tucking, gliding, catching and the first footfall. A waiting partner can steer into the tailwind or take a lift back into frame. An absent player has to touch the controls to resume. Only a unanimous room uses these rules. The original movement remains available to old clients.
+
+The doctor's key, a film can and a paper boat appear under the route. Each recording has its own caption, stays available at the tower and follows the same caller to the payphone. The reply at the tower also has a recorded voice. The three callers remember their existing trips, including trips unlocked via a drone or a barge.
+
+**Recheck.** With a decision every three to six ticks and up to two ticks of delay, the sign-following bot went from zero finishes to 36 in 36 courses without upgrades. These are scripted trials. The harder goals are the nine gold releases, the shortcut gates and the express. Three-browser tests exposed a second problem. A player taking the lower route spent more than a quarter of the run off the left of the shared camera. The revised regroup is free of fall penalties. Assisted distance earns no points. Real phone input and mixed-skill groups still need observation.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -334,7 +346,7 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 | RPG | Twenty-seven loadouts share many situations where the same tactic works. | Compare no gear, recovery and burst against fixed routes, with hands on the controls. |
 | Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |
-| Platforming | Three upper detours and recovery springs share the express timetable. | Watch whether a first-time player sees the far landing on a small phone. |
+| Platforming | The landing cue assumes a steady input. Local players still share one camera. | Watch a novice and an experienced player split across the lower walks and the cables on a phone. |
 | Side race | Trick timing and rails are readable, but success depends heavily on learning the prompts. | Compare perfect tricks with a run prioritising heat and passing. |
 | Canal race | The current and buoy line compete for attention, particularly with three cameras. | Record misread buoys near traffic in split screen. |
 | Freeway | Real chassis clearance and a review help close races. Steering is still an assisted arcade model and the road network is limited. | Watch unassisted first sessions, compare missed calls and oversteer on controller and touch. |

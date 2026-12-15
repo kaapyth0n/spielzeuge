@@ -78,7 +78,7 @@ function train(c: Ctx, x: number, t: number, halt: boolean, opacity = 1) {
   const y = 135
   c.save()
   c.translate(Math.round(x), y)
-  c.globalAlpha = 0.79 * opacity
+  c.globalAlpha = 0.57 * opacity
   for (let i = 2; i >= 0; i--) {
     const u = -i * 149 - 142
     if (x + u > 641 || x + u < -274) continue
@@ -256,16 +256,16 @@ export function shoreline() {
       c.restore()
     }
     c.save()
-    c.globalAlpha = 0.59
+    c.globalAlpha = 0.43
     pylons(c, t, scroll)
     c.restore()
     c.save()
-    c.globalAlpha = 0.73
+    c.globalAlpha = 0.44
     wires(c, t, scroll)
     c.restore()
     if (express.x > scroll - 150 && express.x < scroll + 1190) {
       c.save()
-      c.globalAlpha = 0.6 * (1 - clamp(age / 43, 0, 1))
+      c.globalAlpha = 0.43 * (1 - clamp(age / 43, 0, 1))
       box(c, '#251636', 0, 116, 640, 2)
       for (let n = 0; n < 5; n++) {
         const x = 171 * n - (Math.floor(scroll * 0.76) % 171)
