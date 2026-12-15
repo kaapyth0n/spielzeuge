@@ -1111,8 +1111,17 @@ function bar() {
     )
   }
 }
+// A guest can be using an older build of either game. Start the clips
+// while they type the code, before the relay reports the mismatch.
+function prepareMatch() {
+  if (screen === 'online' || screen === 'room') prepareDialogue(sound, lang, 'pier-room', 'vega-room')
+  if (screen === 'play' && selected === 'brawl')
+    prepareDialogue(sound, lang, 'pier-warn', 'pier-knock', 'pier-keep', 'pier-hand', 'window')
+}
+
 function render(reset = false) {
   single.stop()
+  prepareMatch()
   const offset = reset ? 0 : stage.scrollTop
   if (screen === 'story' && runAt()) selected = runAt().mode
   shell.dataset.screen = screen
@@ -1310,7 +1319,6 @@ function startGame(seed: number) {
     fx,
     speak: (id: keyof typeof script) => say(script[id][lang], 0, { channel: id === 'pier-hand' ? 'clear' : 'phone' }),
   }
-  if (selected === 'brawl') prepareDialogue(sound, lang, 'pier-warn', 'pier-knock', 'pier-keep', 'pier-hand', 'window')
   if (['drive', 'side', 'top'].includes(selected)) loadRoster()
   sceneHero = config.hero
   game = make(selected, config)
@@ -1842,6 +1850,7 @@ function action(el: HTMLElement) {
       break
     case 'mute':
       mute()
+      prepareMatch()
       bar()
       if (screen === 'prologue' && !stereo) return opening.resume()
       say(t('Звук включён', 'Ton an', 'Sound on'))

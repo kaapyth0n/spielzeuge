@@ -9,12 +9,10 @@ const base = new URL(process.env.BASE_URL || 'http://127.0.0.1:8789')
 const wire = new URL('/dead-air/wire', base)
 wire.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
 
-test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 40000 }, async (t) => {
-  const health = await fetch(new URL('/dead-air/health', base), { signal: t.signal })
-  assert.equal(health.status, 200)
-  assert.equal((await health.text()).trim(), 'DEAD AIR 89.9')
-
-  async function connect(request) {
+// Each independent room has its own lifetime. A slow handshake in a
+// previous room must not spend the next one's WSS time budget.
+function connections(t) {
+  return async function connect(request) {
     const ws = new WebSocket(wire, { origin: base.origin, handshakeTimeout: 8000 })
     t.after(() => ws.terminate())
     // Queue every message and terminal close code, including packets arriving
@@ -36,7 +34,13 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
       },
     }
   }
+}
 
+test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 40000 }, async (t) => {
+  const health = await fetch(new URL('/dead-air/health', base), { signal: t.signal })
+  assert.equal(health.status, 200)
+  assert.equal((await health.text()).trim(), 'DEAD AIR 89.9')
+  const connect = connections(t)
   const host = await connect({ kind: 'create', mode: 'drive' })
   const first = await host.next()
   const code = first.code
@@ -150,12 +154,15 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
   host.leave()
   assert.equal(await crew[1].next(), 4001, 'legacy host closed the room')
   await unavailable(code, 'expired invite')
-  await studioCheck(connect)
-  for (const currentHost of [false, true]) {
-    await driveRulesCheck(connect, currentHost)
-    await brawlRulesCheck(connect, currentHost)
-  }
 })
+
+test('Radio desk rotates hosts and waits for reviews', { timeout: 40000 }, (t) => studioCheck(connections(t)))
+for (const currentHost of [false, true]) {
+  const host = currentHost ? 'a current' : 'an earlier'
+  for (const [mode, check] of [['drive', driveRulesCheck], ['brawl', brawlRulesCheck]]) {
+    test(`Mixed ${mode} rules with ${host} host`, { timeout: 40000 }, (t) => check(connections(t), currentHost))
+  }
+}
 
 async function readRoom(players, kind, predicate = () => true) {
   return Promise.all(
