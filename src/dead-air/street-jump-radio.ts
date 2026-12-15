@@ -30,12 +30,12 @@ export class RoofRadio {
     this.caption = this.hint = ''
   }
 
-  draw(c: Ctx, time: number, lang: Lang, note: string, small: boolean) {
+  draw(c: Ctx, time: number, lang: Lang, note: string, small: boolean, source: RoofRadio = this) {
     this.hint = note
     this.caption = ''
-    if (time < this.until) {
-      const label = this.channel ? mark(this.channel) + words(lang, '  +3 с', '  +3 s', '  +3 s') : '89.9'
-      const line = script[this.id][lang]
+    if (time < source.until) {
+      const label = source.channel ? mark(source.channel) + words(lang, '  +3 с', '  +3 s', '  +3 s') : '89.9'
+      const line = script[source.id][lang]
       this.caption = label + '　' + line
       if (!small) {
         const size = Math.min(14, 813 / line.length)

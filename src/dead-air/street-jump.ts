@@ -122,6 +122,7 @@ export interface Runner {
 }
 
 interface Spark {
+  owner: number
   x: number
   y: number
   vx: number
@@ -168,15 +169,65 @@ const route: [number, number, number, Deck?][] = [
   [160, 279, 238],
 ]
 
+export interface RoofState {
+  readonly runners: readonly Runner[]
+  readonly goal: number
+  readonly scroll: number
+  readonly time: number
+  readonly finale: number
+  readonly arrivals: number
+}
+export interface RoofPreview {
+  readonly confirmed: RoofState
+  readonly predicted: RoofState
+  game: Game
+  sync(waitForReturn?: boolean): void
+  present(camera: number, priorY?: number): void
+  readonly closing: boolean
+}
+
+export type RoofCue = (kind: 'jump' | 'boost', time: number, left: number, predicted: boolean) => void
+const previews = new WeakMap<Game, (cue?: RoofCue) => RoofPreview>()
+export const roofPreview = (game: Game, cue?: RoofCue) => previews.get(game)?.(cue)
+
+function artwork(hero: number, count: number) {
+  const art = painter('jump', hero, count)
+  const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return { art, reduced, cast: athletes(art, reduced), city: shoreline() }
+}
+
 export function jump(setup: Setup): Game {
+  const layers = artwork(setup.hero, setup.count)
+  const live = course(setup, layers)
+  if (setup.view !== undefined && setup.tide !== false && setup.count > 1 && live.read().runners[setup.view])
+    previews.set(live.game, (cue) => {
+      const silent = course({ ...setup, fx() {}, speak: undefined }, layers)
+      live.listen(cue)
+      silent.listen(cue)
+      return {
+        game: silent.game,
+        ...silent.follow(live.read),
+        get confirmed() {
+          return live.read()
+        },
+        get predicted() {
+          return silent.read()
+        },
+        get closing() {
+          return silent.closing || live.closing
+        },
+      }
+    })
+  return live.game
+}
+
+// Share decoded artwork only. Each course owns its controls, bodies, mutable
+// collision surfaces, particles, lights and camera clock.
+function course(setup: Setup, { art, reduced, cast, city }: ReturnType<typeof artwork>) {
   const { count, hero, fx, power } = setup
   const tide = setup.tide !== false
   const sharedRun = tide && count > 1
-  const art = painter('jump', hero, count)
-  const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const cast = athletes(art, reduced)
   const train = new Express()
-  const city = shoreline()
   const hooks = cables()
   let end = 0
   const ledges: Ledge[] = route.map(([gap, w, y, deck = 'roof'], index) => {
@@ -266,16 +317,20 @@ export function jump(setup: Setup): Game {
   let sparks: Spark[] = []
   let limit = 60 * (85 + power * 2)
   const radio = new RoofRadio(setup.speak)
+  let confirmed: (() => ReturnType<typeof read>) | undefined
+  let waitForReturn = false
+  let corrected: Runner | undefined
   const game: Game = { tick, draw }
   game.roof = radio
   Object.defineProperties(game, {
-    shutter: { get: () => !!arrivals && finale >= 149 && finale <= 180 },
-    photoTime: { get: () => first || undefined },
+    shutter: { get: () => !confirmed && !!arrivals && finale >= 149 && finale <= 180 },
+    photoTime: { get: () => (!confirmed && first) || undefined },
   })
 
   function burst(p: Runner, col: string, y = p.y) {
     for (let i = 0; i < 10; i++) {
       sparks.push({
+        owner: p.index,
         x: p.x,
         y,
         vx: (((i * 37) % 11) - 5) * 0.8,
@@ -363,7 +418,21 @@ export function jump(setup: Setup): Game {
     return sharedRun && p.rescue === 1 && ((p.regroup && !p.changed) || time - p.changed > 180)
   }
 
+  let pilotCue: RoofCue | undefined
+  function listen(cue?: RoofCue) {
+    pilotCue = cue
+  }
+  function movement(p: Runner, kind: 'jump' | 'boost') {
+    if (pilotCue && p.index === setup.view) pilotCue(kind, time, kind === 'jump' ? p.jumps : 0, !!confirmed)
+    else fx(kind)
+  }
+
+  function atMast(p: Runner) {
+    return !p.arrival && !p.rescue && p.groundedTower && p.ledge === tower && p.vy === 0 && p.x >= goal
+  }
+
   function advance(p: Runner, input: number, extra = false) {
+    if (confirmed && atMast(p)) return
     const edge = input & ~p.held
     if (input !== p.held) p.changed = time
     p.held = input
@@ -372,7 +441,9 @@ export function jump(setup: Setup): Game {
       return
     }
     if (p.rescue) {
-      if (parked(p)) return
+      // The new ledge or cable depends on where a friend actually landed.
+      // Leave the rescue sign up until the relay settles that choice.
+      if (parked(p) || (waitForReturn && p.index === setup.view && p.rescue === 1)) return
       if (!--p.rescue) respawn(p)
       return
     }
@@ -445,13 +516,13 @@ export function jump(setup: Setup): Game {
         p.grace = 0
         p.ledge = null
         burst(p, col)
-        fx('jump')
+        movement(p, 'jump')
       }
       if (boost && (!tide || !jumping)) {
         if (tide && p.queue && p.jumps) p.queue = 12
         p.charge = 61
         p.dash = 11
-        fx('boost')
+        movement(p, 'boost')
       }
     }
     const prior = p.y
@@ -593,7 +664,7 @@ export function jump(setup: Setup): Game {
   }
 
   function tick(keys: number[]) {
-    if (game.result) return
+    if (game.result || (confirmed && finale)) return
     time++
     if (time === 1) radio.tune(time)
     for (const s of sparks) {
@@ -677,7 +748,13 @@ export function jump(setup: Setup): Game {
     scroll = clamp(target, scroll - back, scroll + 11)
     raise(lines, lead, fx)
     for (const p of runners) {
-      if (p.arrival || p.rescue || !p.groundedTower || p.ledge !== tower || p.vy !== 0 || p.x < goal) continue
+      if (!atMast(p)) continue
+      // A predicted finish can still be missed on the wire. Let the runner
+      // wait at the mast until the official arrival, without a rank or winch.
+      if (confirmed) {
+        p.vx = p.dash = p.rocket = p.distress = p.gear.released = 0
+        continue
+      }
       if (!first) first = time
       dock(p, time, goal, count, ++arrivals, limit, !train.finish)
       burst(p, gold, p.y - 31)
@@ -832,19 +909,39 @@ export function jump(setup: Setup): Game {
     }
   }
 
-  function guide(lang: Lang) {
+  function guide(lang: Lang, state = read()) {
     const shared = count > 1 && setup.view === undefined
     const operator = shared && arrivals ? runners.find((p) => p.arrival) : undefined
-    const player = operator || (shared && runners.find((p) => !parked(p))) || runners[setup.view ?? 0] || runners[0]
+    const player =
+      corrected || operator || (shared && runners.find((p) => !parked(p))) || runners[setup.view ?? 0] || runners[0]
+    if (confirmed && atMast(player)) return ''
     if (parked(player)) return words(lang, 'A · ВЕРНУТЬСЯ К КОМАНДЕ', 'A · ZURÜCK ZUR CREW', 'A · REJOIN THE CREW')
-    const hint = jumpGuide(lang, player, ledges, lines, hooks, count, arrivals, time, first, train, tide)
+    // React to the current move immediately. The nine-cable bonus and the
+    // train clock, like the score panel, belong to the confirmed run.
+    const links = state.runners[player.index].links
+    const pilot = player.links === links ? player : { ...player, links }
+    const hint = jumpGuide(
+      lang,
+      pilot,
+      ledges,
+      lines,
+      hooks,
+      count,
+      state.arrivals,
+      state.time,
+      state.first,
+      state.train,
+      tide
+    )
     return shared ? 'P' + (player.index + 1) + ' · ' + hint : hint
   }
 
   function draw(c: Ctx, lang: Lang) {
     c.save()
-    const age = arrivals ? finale : 0
-    const bands = returned(runners)
+    const frame = confirmed?.() ?? read()
+    const finale = frame.finale
+    const age = frame.arrivals ? finale : 0
+    const bands = returned(frame.runners)
     c.save()
     if (age && !reduced) {
       const u = clamp((age - 5) / 92, 0, 1)
@@ -891,11 +988,12 @@ export function jump(setup: Setup): Game {
       const y = p.y
       if (
         !age &&
+        (setup.view === undefined || p.index === setup.view) &&
         !p.arrival &&
         !hold &&
         !hooks.some((h) => h.lift && !(h.lit & (1 << p.index)) && Math.abs(h.x - p.x) < 220)
       ) {
-        const target = aim(p, ledges, lines, time, goal, setup.seed, power, tide)
+        const target = aim(corrected ?? p, ledges, lines, time, goal, setup.seed, power, tide)
         // A moving deck or a live gate may change phase as the wind
         // changes. Only mark a stable surface while drafting.
         if (target && (!p.draft || (target.kind === 'deck' && ['roof', 'rail', 'spikes'].includes(target.deck.deck))))
@@ -915,7 +1013,7 @@ export function jump(setup: Setup): Game {
       if (age) continue
       if (p.distress) help(c, x, y, time, reduced)
     }
-    if (!age) readouts(c, runners, scroll)
+    if (!age) readouts(c, runners, scroll, frame.runners, setup.view)
     if (finale && !arrivals) {
       const u = clamp(finale / 84, 0, 1)
       const tide = 330 - u * u * (3 - 2 * u) * 124
@@ -930,7 +1028,8 @@ export function jump(setup: Setup): Game {
     water(c, time, scroll)
     wash(c, time, scroll)
     if (finale && !arrivals) c.restore()
-    for (const s of sparks) box(c, s.col, s.x - scroll, s.y, 2, 2)
+    for (const s of sparks) if (!confirmed || s.owner === setup.view) box(c, s.col, s.x - scroll, s.y, 2, 2)
+    if (confirmed) for (const s of frame.sparks) if (s.owner !== setup.view) box(c, s.col, s.x - scroll, s.y, 2, 2)
     if (!reduced && scroll > 1940 && scroll < 4830) {
       c.save()
       c.globalAlpha = clamp(Math.min((scroll - 1940) / 280, (4830 - scroll) / 230), 0, 1)
@@ -944,6 +1043,12 @@ export function jump(setup: Setup): Game {
       c.restore()
       return
     }
+    hud(c, lang, frame, runners[setup.view ?? 0]?.charge)
+    c.restore()
+  }
+
+  function hud(c: Ctx, lang: Lang, frame: ReturnType<typeof read>, charge: number) {
+    const { runners, hooks, time, limit, train, arrivals, first, radio: station } = frame
     for (const p of runners) {
       const x = [10, 448, 10][p.index],
         y = p.index === 2 ? 47 : 10,
@@ -956,8 +1061,9 @@ export function jump(setup: Setup): Game {
       const percent = Math.min(99, Math.floor((p.x * 100) / goal))
       text(c, p.arrival ? '✓' : percent + '%', x + 171, y + 7, p.arrival ? blue : white, 13, 'right')
       meter(c, x + 36, y + 17, 137, p.arrival ? 1 : p.x / goal, col, 5)
-      text(c, 'B', x + 40, y + 26, p.charge ? '#cf87a3' : white, 10)
-      meter(c, x + 47, y + 25, 126, 1 - p.charge / 61, p.charge ? '#ac628e' : white, 3)
+      const cooldown = p.index === setup.view ? charge : p.charge
+      text(c, 'B', x + 40, y + 26, cooldown ? '#cf87a3' : white, 10)
+      meter(c, x + 47, y + 25, 126, 1 - cooldown / 61, cooldown ? '#ac628e' : white, 3)
       if (p.streak > 1) text(c, '×' + p.streak, x + 131, y + 7, blue, 11)
       for (let j = 0; j < 3; j++) box(c, p.records & (1 << j) ? gold : '#583148', x + j * 11, y + 30, 9, 3)
     }
@@ -979,13 +1085,14 @@ export function jump(setup: Setup): Game {
       limit - time < 600 ? rose : white,
       19
     )
-    box(c, '#0b081ddb', 0, 330, 640, 24)
-    railTime(c, train, time, h.x, goal)
-    const note = guide(lang)
-    const small = typeof window !== 'undefined' && window.innerWidth <= 600 && window.innerWidth <= window.innerHeight
-    radio.draw(c, time, lang, note, small)
-    text(c, note, 320, 342, white, Math.min(13, 994 / note.length))
-    c.restore()
+    const note = guide(lang, frame)
+    const small =
+      typeof window !== 'undefined' && window.innerWidth <= 600 && window.innerWidth <= window.innerHeight &&
+      c.canvas?.id === 'game'
+    if (!small) box(c, '#0b081ddb', 0, 330, 640, 24)
+    railTime(c, train, time, h.x, goal, small ? trim[h.id] : undefined)
+    radio.draw(c, time, lang, note, small, station)
+    if (!small) text(c, note, 320, 342, white, Math.min(13, 994 / note.length))
   }
 
   callSpot(game, (i) => {
@@ -996,5 +1103,143 @@ export function jump(setup: Setup): Game {
       mark: p.arrival ? 'lift' : p.rescue ? 'assist' : p.line || p.zip ? 'wire' : p.y < 185 ? 'roof' : 'deck',
     }
   })
-  return game
+
+  function read() {
+    return {
+      runners,
+      ledges,
+      hooks,
+      lines,
+      tapes,
+      train,
+      sparks,
+      time,
+      goal,
+      scroll,
+      limit,
+      lastThud,
+      arrivals,
+      first,
+      finale,
+      hold,
+      radio,
+    }
+  }
+
+  // The source never points at the preview. Map every standing surface once.
+  // A return spring has the same index as the spike bank it belongs to.
+  function follow(source: () => ReturnType<typeof read>) {
+    confirmed = source
+    const initial = source()
+    const platforms = new Map(initial.ledges.map((p, i) => [p, ledges[i]]))
+    initial.lines.forEach((l, i) => platforms.set(l.bridge, lines[i].bridge))
+    function copyStation(l: (typeof lines)[number], from: (typeof lines)[number]) {
+      l.active = from.active
+      l.caught = from.caught
+      l.opened = from.opened
+      l.pulse = from.pulse
+      l.bridge.y = from.bridge.y
+    }
+    function sync(holdRescue = false) {
+      waitForReturn = holdRescue
+      corrected = undefined
+      const s = source()
+      ;({ time, scroll, limit, lastThud, arrivals, first, finale, hold } = s)
+      game.result = undefined
+      Object.assign(train, s.train)
+      copyRows(sparks, s.sparks)
+      copyRows(hooks, s.hooks)
+      for (let i = 0; i < tapes.length; i++) tapes[i].claimed = s.tapes[i].claimed
+      for (let i = 0; i < ledges.length; i++) {
+        const { x, y, drift, breaker } = s.ledges[i]
+        const p = ledges[i]
+        p.x = x
+        p.y = y
+        p.drift = drift
+        p.breaker = breaker
+      }
+      for (let i = 0; i < lines.length; i++) copyStation(lines[i], s.lines[i])
+      for (const p of s.runners) copyRunner(p)
+    }
+
+    function copyRunner(p: Runner) {
+      const target = runners[p.index]
+      const g = target.gear,
+        trail = g.trail
+      Object.assign(target, p)
+      target.gear = Object.assign(g, p.gear)
+      target.gear.trail = trail
+      copyRows(trail, p.gear.trail)
+      target.checkpoint = platforms.get(p.checkpoint)!
+      target.ledge = p.ledge && platforms.get(p.ledge)!
+      target.line = p.line && { ...p.line, hook: hooks[p.line.hook.id] }
+      target.zip = p.zip && { ...p.zip, track: lines[p.zip.track.id - 1] }
+      target.arrival = p.arrival && { ...p.arrival }
+      return target
+    }
+
+    // Only this controller can predict its own next input. Show friends at
+    // confirmed positions, keeping boots on the decks as the lifts advance.
+    // These edits are for drawing only. sync() starts each new simulation.
+    function present(camera: number, priorY?: number) {
+      scroll = camera
+      const s = source()
+      const pilot = runners[setup.view!]
+      // A late cable release or lift can change the airborne path by a
+      // hundred pixels at once. Ease just the drawing, keeping the real
+      // trajectory for the landing target and the next move. A touchdown
+      // always plants the boots on the deck on that exact frame.
+      if (priorY !== undefined && !pilot.rescue && !pilot.ledge && !pilot.zip && !pilot.arrival) {
+        const y = clamp(pilot.y, priorY - 32, priorY + 32)
+        if (pilot.y !== y) {
+          corrected = { ...pilot }
+          for (const dot of pilot.gear.trail) dot.y += y - pilot.y
+          pilot.y = y
+        }
+      }
+      const seat = 1 << pilot.index
+      hold = s.hold
+      Object.assign(train, s.train)
+      for (const p of s.runners) {
+        if (p.index === pilot.index) continue
+        const q = copyRunner(p)
+        if (!p.ledge || !q.ledge) continue
+        const dx = q.ledge.x - p.ledge.x,
+          dy = q.ledge.y - p.ledge.y
+        if (dx || dy) {
+          q.x += dx
+          q.y += dy
+          for (const mark of q.gear.trail) {
+            mark.x += dx
+            mark.y += dy
+          }
+        }
+      }
+      for (let i = 0; i < tapes.length; i++) tapes[i].claimed = s.tapes[i].claimed | (tapes[i].claimed & seat)
+      for (let i = 0; i < lines.length; i++)
+        if (!s.lines[i].active && !(pilot.records & (1 << i))) copyStation(lines[i], s.lines[i])
+      for (const hook of hooks) {
+        const from = s.hooks[hook.id]
+        if (!(hook.lit & seat) || from.lit & seat) Object.assign(hook, from)
+        else hook.lit = from.lit | seat
+      }
+    }
+
+    return { sync, present }
+  }
+
+  return {
+    game,
+    read,
+    follow,
+    listen,
+    get closing() {
+      return !!finale
+    },
+  }
+}
+
+function copyRows<T extends object>(to: T[], from: T[]) {
+  for (let i = 0; i < from.length; i++) to[i] = Object.assign(to[i] ?? {}, from[i])
+  to.length = from.length
 }

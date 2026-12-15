@@ -78,6 +78,8 @@ function play(view, index = 0, mode = 'top') {
   return R | D
 }
 
+export { play as roofInput }
+
 export function highlineReplay(seed = 982, modes = ['gold'], interval = 4, jitter = false, hero = 0, minTicks = 3) {
   const count = modes.length
   const effects = []

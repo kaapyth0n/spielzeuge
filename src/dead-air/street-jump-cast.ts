@@ -1,6 +1,7 @@
 import type { Runner } from './street-jump'
 import { box, clamp, gold, dark, text, type Painter, type Ctx } from './street-art'
 import { trim } from './street-sprites'
+import { pilotTag } from './roof-pilot'
 
 // Orthographic side view, two texels per logical pixel at 640×360. The
 // runner's origin is the centre of their footprint, including in the air.
@@ -280,10 +281,16 @@ export function athletes(art: Painter, reduce: boolean) {
   return { paint }
 }
 
+// Try all close positions first. The local pilot's outlined label needs
+// another pair of columns when two teammates cross over the same wire.
+const nearby = [[0, -20, 20]]
+const online = [...nearby, [-40, 40, -60, 60]]
+
 // Keep the three readouts together on a shared wire. A tiny label may
 // follow an overlapping crew member to the other side of their silhouette.
-export function readouts(c: Ctx, runners: Runner[], scroll: number) {
+export function readouts(c: Ctx, runners: Runner[], scroll: number, scores = runners, view?: number) {
   const party = runners.length > 1
+  const labelWidth = view === undefined ? 9 : 10
   const placed: { x: number; y: number; w: number }[] = []
   const covers = (x: number, y: number, width: number, own?: Runner) =>
     runners.some(
@@ -306,22 +313,24 @@ export function readouts(c: Ctx, runners: Runner[], scroll: number) {
       // At the edge of the three-player HUD, the lower partner can also
       // block all rows below. Hold the badge beside the panel until clear.
       const corner = runners.length === 3 && !p.zip && above < 90 && centre >= 174 && centre < 215
-      if (corner && !covers(218, 51, 9)) {
+      if (corner && !covers(218, 51, labelWidth)) {
         x = 218
         y = 51
       } else {
-        search: for (const rise of [0, 20, 40])
-          for (const row of [above - rise, below + rise])
-            for (const dx of [0, -20, 20]) {
-              const col = centre + dx
-              const top = runners.length === 3 && (p.zip || col < 215) ? 90 : 51
-              if (col < 11 || col > 629 || row < top || row > 294 || covers(col, row, 9, p)) continue
-              x = col
-              y = row
-              break search
-            }
+        search: for (const candidates of view === undefined ? nearby : online)
+          for (const rise of [0, 20, 40])
+            for (const row of [above - rise, below + rise])
+              for (const dx of candidates) {
+                const col = centre + dx
+                const top = runners.length === 3 && (p.zip || col < 215) ? 90 : 51
+                if (col < 11 || col > 629 || row < top || row > 294 || covers(col, row, labelWidth, p)) continue
+                x = col
+                y = row
+                break search
+              }
       }
       placed.push({ x, y, w: 10 })
+      if (p.index === view) pilotTag(c, x, y, trim[p.id])
       text(c, 'P' + (p.index + 1), x, y, trim[p.id], 11)
     }
     if (p.arrival) continue
@@ -331,16 +340,17 @@ export function readouts(c: Ctx, runners: Runner[], scroll: number) {
   // At the apex a score above the runner would be clamped onto their
   // face by the HUD. Leave the centre clear and look to either side.
   for (const p of runners) {
-    if (!p.gear.trick || p.distress || p.rescue) continue
+    const { trick, gain } = scores[p.index].gear
+    if (!trick || p.distress || p.rescue) continue
     const centre = p.x - scroll + lane(p, runners)
-    const base = Math.max(55, p.y - 83 - (49 - p.gear.trick) * 0.22)
+    const base = Math.max(55, p.y - 83 - (49 - trick) * 0.22)
     for (let i = 0; i < 18; i++) {
       const x = centre + (i % 2 ? -56 : 56)
       const y = base + Math.floor(i / 2) * 19
       if (x < 20 || x > 620 || y > 294 || (runners.length === 3 && x < 219 && y < 90)) continue
       if (covers(x, y, 22)) continue
       placed.push({ x, y, w: 20 })
-      text(c, '+' + p.gear.gain, x, y, gold, 14)
+      text(c, '+' + gain, x, y, gold, 14)
       break
     }
   }

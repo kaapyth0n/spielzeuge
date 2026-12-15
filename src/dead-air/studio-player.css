@@ -1181,8 +1181,28 @@
     font-size: 12px;
     padding: 4px;
   }
-  .sp-header .sp-heading,
-  .sp-header .sp-warning {
+  .sp-header .sp-heading {
     display: none;
+  }
+}
+@media (max-width: 419px) {
+  /* Online play continues under the mixer. Let both labels wrap within
+     the existing row and leave the four utility keys their full area. */
+  #player.studio-deck[data-online='true'] .sp-scenes {
+    flex-grow: 1;
+    min-width: min-content;
+    padding-block: 2px;
+    text-wrap: balance;
+  }
+  [data-online='true'] .sp-warning {
+    display: flex;
+    flex-basis: min-content;
+    align-items: center;
+    margin-right: 8px;
+    text-align: center;
+  }
+  .sp-warning:before {
+    flex: none;
+    margin-right: 5px;
   }
 }

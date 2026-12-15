@@ -336,6 +336,18 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 
 **Recheck.** With a decision every three to six ticks and up to two ticks of delay, the sign-following bot went from zero finishes to 36 in 36 courses without upgrades. These are scripted trials. The harder goals are the nine gold releases, the shortcut gates and the express. Three-browser tests exposed a second problem. A player taking the lower route spent more than a quarter of the run off the left of the shared camera. The revised regroup is free of fall penalties. Assisted distance earns no points. Real phone input and mixed-skill groups still need observation.
 
+## 32 · The first step online
+
+**Where the crew lost control.** Three browser pilots on a local link could take different routes to the mast. Adding 120 ms each way in a private WebSocket proxy left the same pilots with 83 slips, no recordings and no finishers. They made decisions at least 56 ms apart from each page's drawn state. Pressing the key earlier in the test driver had hidden this problem in a previous run.
+
+**Critique and research.** The three independent reviewers asked for changes to the preview, the relay and the proof of playability. The [ptb_games study of motion, light and sound](https://www.teapawt.net/ptb_games/status/2132486018511065135) suggested checking the instant of the press in motion. [GGPO](https://www.ggpo.net/) informed the silent replay, [Gabriel Gambetta](https://www.gabrielgambetta.com/client-side-prediction-server-reconciliation.html) the receipt for each processed command and [Glenn Fiedler](https://new.gafferongames.com/post/state_synchronization/) the separation of visual corrections from the simulation.
+
+**At the controls.** On the roofs only, when every client and the relay agree, a second course starts at the last shared state and plays pending movements. It follows the same moving platforms, cables and currents. Only your own number gets white brackets. Your jump and dash sound at takeoff, once. The countdown follows the local picture. Your friends stay at their confirmed positions with their feet on moving decks. The shared inputs decide the recordings, spoken messages, points, photo and outcome. A mixed room continues with its earlier controls.
+
+**Second pass.** A fall could put a player back on a guessed roof and drop them more than 130 pixels on the next update. Keep the rescue sign until the return point is known. A friend's surprise updraft could pull someone 157 pixels in one draw. Ease this airborne motion, keep the true trajectory for the landing cue and plant both feet immediately on touchdown. On a portrait phone, the train and the runner now have the width of the playfield to show a pass. The longer instruction stays under the buttons. The compact mixer once hid the warning that the match continues. It stays visible down to 320 pixels wide in the tested layouts.
+
+**Checks.** At the same 120 ms each way, 21 isolated presses went from a median of 272 ms to 16 ms between a browser input event and the first draw showing movement. In a separate repeatable comparison with a nine-packet delay, 0 of 27 simulated runners finished with the older view and 27 of 27 with the preview. Slips fell from 1,816 to 48. In 22,939 matched positions, 220 differed by more than four pixels. A late turn by a friend can still change a jump. A long interruption freezes the preview until the room catches up. These are automated inputs and mobile browser emulation. They do not measure physical display latency or how many new players can win.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -346,13 +358,13 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 | RPG | Twenty-seven loadouts share many situations where the same tactic works. | Compare no gear, recovery and burst against fixed routes, with hands on the controls. |
 | Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |
-| Platforming | The landing cue assumes a steady input. Local players still share one camera. | Watch a novice and an experienced player split across the lower walks and the cables on a phone. |
+| Platforming | The landing cue assumes steady input. The clock and the score remain behind a locally drawn takeoff. | Observe whether two people on different networks can time a cooperative lift, then repeat on a shared screen. |
 | Side race | Trick timing and rails are readable, but success depends heavily on learning the prompts. | Compare perfect tricks with a run prioritising heat and passing. |
 | Canal race | The current and buoy line compete for attention, particularly with three cameras. | Record misread buoys near traffic in split screen. |
 | Freeway | Real chassis clearance and a review help close races. Steering is still an assisted arcade model and the road network is limited. | Watch unassisted first sessions, compare missed calls and oversteer on controller and touch. |
 | Horizontal shooter | Seeded waves and a signal return reward switching floors. | Count how often both high and low routes matter after the first rescue. |
 | Vertical shooter | Escort choices change the return lane or the reward. A trained split crew wins consistently. | Compare success and damage for each barge and test a different last phase per route. |
-| Co-op | Friends keep the room and code when a player leaves. A live match still ends on a lineup change. | Try a mixed-latency group on separate devices. Measure comfort with one keyboard and one or two pads. |
+| Co-op | Only High tide can preview movement. A live match still ends on a lineup change. | Compare reaction times and missed inputs across the other modes on separate devices. |
 | Art and animation | The arcade has fewer pose samples than the street. Clothing is skinned and has no collision simulation. | Check crowd visibility, silhouettes at 1× and long runs on a handheld. |
 | Sound and voices | Streaming depends on local assets and browser playback policy. The installed narrator and the physical device affect intelligibility. | Test speech intelligibility against the score on real speakers and headphones. |
 | Distribution | Browser builds and automated input leave controller comfort, handheld thermals and store packaging untested. | Conduct unassisted sessions on physical hardware before defining a desktop release. |

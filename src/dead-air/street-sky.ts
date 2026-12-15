@@ -287,8 +287,35 @@ export function shoreline() {
   return { rear }
 }
 
-export function railTime(c: Ctx, express: Express, t: number, playerX: number, goal: number) {
+export function railTime(c: Ctx, express: Express, t: number, playerX: number, goal: number, portraitInk?: string) {
   // The train arrow is a split time reference even when it races offscreen.
+  const color = express.stop ? (t % 24 < 14 ? rose : white) : express.ahead ? blue : gold
+  const d = playerX - express.x
+  const delta = express.finish
+    ? '◆'
+    : Math.abs(d) < 226
+    ? '≈'
+    : (d >= 0 ? '+' : '−') + Math.min(99, Math.floor(Math.abs(d) / 226))
+  if (portraitInk) {
+    // The phone puts the longer control hint below the buttons. Use the
+    // full width here so the tiny train and runner can pass on two rails.
+    const pin = (x: number) => 69 + Math.round(502 * clamp(x / goal, 0, 1))
+    const train = pin(express.x)
+    const user = pin(playerX)
+    box(c, '#07061af5', 0, 328, 640, 32)
+    box(c, '#47355d', 54, 342, 532, 3)
+    for (let x = 69; x < 572; x += 25) box(c, '#a093b7', x, 342, 2, 3)
+    box(c, portraitInk, 69, 340, user - 69, 2)
+    path(c, white, user - 10, 329, user + 10, 329, user, 342)
+    path(c, portraitInk, user - 6, 331, user + 6, 331, user, 339)
+    const paint = express.stop ? rose : gold
+    path(c, paint, train - 14, 347, train + 8, 347, train + 14, 353, train + 14, 357, train - 14, 357)
+    for (let dx = -12; dx < 9; dx += 6) box(c, dark, train + dx, 349, 4, 4)
+    box(c, white, train + 10, 353, 5, 3)
+    text(c, '07', 26, 344, paint, 21)
+    text(c, delta, 613, 344, color, 20)
+    return
+  }
   c.save()
   c.translate(0, 255)
   box(c, '#07061ad9', 206, 57, 228, 17)
@@ -300,14 +327,7 @@ export function railTime(c: Ctx, express: Express, t: number, playerX: number, g
     user = 236 + u(playerX)
   path(c, gold, dot - 3, 65, dot + 3, 65, dot, 71)
   path(c, blue, user - 3, 67, user + 3, 67, user, 62)
-  const color = express.stop ? (t % 24 < 14 ? rose : white) : express.ahead ? blue : gold
   text(c, '07', 224, 66, color, 11)
-  const d = playerX - express.x
-  const delta = express.finish
-    ? '◆'
-    : Math.abs(d) < 226
-    ? '≈'
-    : (d >= 0 ? '+' : '−') + Math.min(99, Math.floor(Math.abs(d) / 226))
   text(c, delta, 420, 66, color, 11)
   c.restore()
 }

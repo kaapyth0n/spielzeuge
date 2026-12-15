@@ -36,13 +36,20 @@ function choices(mode, count, move) {
   }
   if (move === 'shield') assert.equal(q.guard, helper)
 }
+// The finish fixtures start mid-race. A car on the 3D starting grid is
+// stationary and cannot cover the final 0.1 units in the first tick.
+function approach(r, id, gap) {
+  const car = r.cars[id]
+  car.s = r.finish - gap
+  car.v = car.pace
+}
 function runIn(mode, far) {
   const g = race(mode, 42, 3)
   const r = g.race,
     q = r.relay
   for (const [i, s] of q.crew.entries()) {
     Object.assign(s, { stamps: 2, active: 150, driven: 250 })
-    r.cars[i].s = r.finish - [0.1, 78, far ? 720 : 130][i]
+    approach(r, i, [0.1, 78, far ? 720 : 130][i])
   }
   q.train = r.finish - 30
   g.tick([A, A, A])
@@ -74,7 +81,7 @@ function rescue(mode) {
     r = g.race,
     q = r.relay
   q.crew[0].stamps = q.crew[1].stamps = 2
-  r.cars[0].s = r.finish - 0.1
+  approach(r, 0, 0.1)
   q.free = { s: r.finish - 12, x: 0, from: 0, life: 1 }
   g.tick([A, A])
   assert.ok(q.crew[0].docked)

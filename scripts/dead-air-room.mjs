@@ -180,7 +180,19 @@ try {
   await click(host, 'next')
   await track(['Выше прилива', 'Über der Flut', 'High tide'])
   await start()
+  // The countdown and pose can run ahead. The current call is common
+  // to all devices, including after a language change during playback.
+  await all((p, i) =>
+    p
+      .locator('.roof-cc')
+      .filter({ hasText: ['Три ленты', 'Drei Bänder', 'Three tapes'][i] })
+      .waitFor({ state: 'attached' })
+  )
+  await mobile.locator('#bar [data-action="lang"]').tap()
+  await mobile.locator('.roof-cc').filter({ hasText: 'Три ленты' }).waitFor()
+  await mobile.locator('.pad [data-bit="16"]').tap()
   await guest.locator('#bar [data-action="radio"]').tap()
+  await guest.locator('.sp-warning').waitFor()
   await click(mobile, 'back')
   await screen(mobile, 'online')
   players.pop()

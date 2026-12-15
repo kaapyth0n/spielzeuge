@@ -103,6 +103,7 @@ import { single } from './night-single'
 import { limit } from './surge-model'
 import { receipt as cabReceipt } from './cab-lines'
 import { callMenu, playable } from './roof-calls'
+import { roofView } from './roof-view'
 import { roofReply } from './street-jump-end'
 import { roofTapes } from './street-jump-radio'
 import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
@@ -289,6 +290,7 @@ let lastRace: Race | undefined
 let editedRace = false
 let raceSeed = 0
 const shell = $('#shell')
+let rooftop: ReturnType<typeof roofView>
 let game: Game | undefined,
   preview: Game | undefined,
   paused = false,
@@ -1311,6 +1313,7 @@ function showScreen(next: Screen, words: string) {
   if (next !== 'play') {
     game?.dispose?.()
     game = undefined
+    rooftop = undefined
   }
   clearKeys()
   paused = false
@@ -1358,6 +1361,10 @@ function startGame(seed: number) {
   if (['drive', 'side', 'top'].includes(selected)) loadRoster()
   sceneHero = config.hero
   game = make(selected, config)
+  rooftop =
+    selected === 'jump' && online() && wire.room?.echo && wire.room.tide
+      ? roofView(game, wire.room.slot, fx)
+      : undefined
   bout.unload()
   if (isRing()) bout.load(game, selected === 'duel', config)
   film.unload()
@@ -1446,8 +1453,8 @@ function finish(result: Result) {
 function advance(input: number[]) {
   if (!game || paused) return
   if (countdown > 0) {
-    if (countdown % 40 === 0) fx('select')
-    if (--countdown === 0) fx('boost')
+    if (!rooftop && countdown % 40 === 0) fx('select')
+    if (--countdown === 0 && !rooftop) fx('boost')
     return
   }
   if (game.splice?.winding) {
@@ -1527,29 +1534,32 @@ function paint() {
     return
   }
   if (ctx.canvas.width === 1280) ctx.scale(2, 2)
-  game.draw(ctx, lang)
-  if (game.roof) {
+  const shown = rooftop?.show(wire.forecast(), countdown) ?? game
+  shown.draw(ctx, lang)
+  if (shown.roof) {
     const cc = $('.roof-cc')
     const hint = $('.roof-move')
-    if (cc && cc.textContent !== game.roof.caption) cc.textContent = game.roof.caption
-    if (hint && hint.textContent !== game.roof.hint) hint.textContent = game.roof.hint
+    if (cc && cc.textContent !== shown.roof.caption) cc.textContent = shown.roof.caption
+    if (hint && hint.textContent !== shown.roof.hint) hint.textContent = shown.roof.hint
   }
   if (selected === 'brawl') updateMonitor(game)
   if (selected === 'side' || selected === 'top')
     feed.listen(game, countdown, inGame() ? sound.output : undefined, wire.room?.slot)
-  still.capture(game, selected, ctx.canvas)
-  if (countdown > 0) {
+  if (shown === game) still.capture(game, selected, ctx.canvas)
+  const countIn = rooftop?.countIn ?? Math.ceil(countdown / 40)
+  if (countIn > 0) {
     ctx.fillStyle = '#0c082598'
     ctx.fillRect(0, 0, 640, 360)
     ctx.textAlign = 'center'
     ctx.fillStyle = '#fef5ea'
     ctx.font = '64px "Russo One",sans-serif'
-    ctx.fillText(String(Math.ceil(countdown / 40)), 320, 196)
+    ctx.fillText(String(countIn), 320, 196)
     ctx.font = '18px "Russo One",sans-serif'
     ctx.fillStyle = '#55ffe6'
     ctx.fillText(track()[0][lang].toUpperCase(), 320, 233)
   }
   ctx.restore()
+  return shown
 }
 let lastFrame = 0,
   previewTick = 0
@@ -1593,11 +1603,11 @@ function frame(now: number) {
         time -= 1000 / 60
       }
     }
-    paint()
+    const shown = paint()
     if (game && callingCrew()) {
       calls.print(lang)
       const view = $<HTMLCanvasElement>('#game')?.getContext('2d')
-      if (view && !game.shutter) calls.point(game, view)
+      if (view && !game.shutter) calls.point(shown ?? game, view)
     }
   } else if (preview && now - previewTick > 45) {
     previewTick = now
@@ -1915,7 +1925,7 @@ function action(el: HTMLElement) {
       if (screen === 'prologue' && !stereo) return
       if (screen === 'result' && selected === 'jump')
         return say($('.roof-answer')?.innerText || roofReply(score.won, score.returned)[lang])
-      if (screen === 'play' && game?.roof?.caption && !paused) return
+      if (screen === 'play' && game?.roof && $('.roof-cc')?.textContent && !paused) return
       say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':

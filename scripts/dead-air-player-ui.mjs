@@ -121,9 +121,17 @@ async function check(width, height, lang, scene, online = false) {
         await page.screenshot({ path: resolve(folder, id + '-' + key + '.jpg'), quality: 94, animations: 'disabled' })
     }
     async function layout(key) {
-      const result = await page.evaluate(() => {
+      const result = await page.evaluate((live) => {
         const fail = []
         const host = document.querySelector('#player')
+        const warning = host.querySelector('.sp-warning')
+        const label = warning.getBoundingClientRect()
+        const controls = document.querySelector('#bar .utilities').getBoundingClientRect()
+        const scenes = host.querySelector('.sp-scenes').getBoundingClientRect()
+        const visible = label.width && label.height && getComputedStyle(warning).visibility === 'visible'
+        const fits = label.left >= scenes.right + 4 && label.right <= controls.left - 4 && label.bottom <= scenes.bottom
+        if (live !== Boolean(visible) || (live && !fits))
+          fail.push(['match warning', warning.textContent, label.toJSON()])
         if (host.scrollWidth > host.clientWidth + 1 || host.scrollHeight > host.clientHeight + 1)
           fail.push(['scroll', host.scrollWidth - host.clientWidth, host.scrollHeight - host.clientHeight])
         for (const el of document.querySelectorAll(
@@ -150,7 +158,7 @@ async function check(width, height, lang, scene, online = false) {
             ])
         }
         return fail
-      })
+      }, online)
       if (result.length) errors.push([id, key, result])
     }
     // Starting at the selector, the D-pad must reach every control, including
@@ -259,6 +267,7 @@ async function check(width, height, lang, scene, online = false) {
     assert.equal(await page.evaluate(() => window.state.muted), false)
     await page.locator('#bar [data-action=lang]').click()
     assert.notEqual(await page.locator('html').getAttribute('lang'), lang)
+    await layout('language')
     await page.keyboard.press('0')
     assert.equal(await page.evaluate(() => window.events.filter((e) => e[0] === 'pick' && e[1] === 'auto').length), 1)
     await page.keyboard.press('Escape')
@@ -290,6 +299,7 @@ try {
   await check(320, 568, 'de', 'world', true)
   await check(568, 320, 'en', 'play', true)
   await check(390, 844, 'ru', 'home')
+  await check(390, 844, 'en', 'play', true)
   await check(844, 390, 'de', 'world')
   await check(960, 540, 'en', 'play')
   assert.deepEqual(errors, [])

@@ -358,3 +358,81 @@ async function studioCheck(connect) {
   players[0].send({ kind: 'mode', mode: 'drive', breakwater: true })
   await read('lobby', (m) => !m.coast && !m.breakwater && m.mode === 'drive')
 }
+
+test(
+  'High tide sends private receipts, keeps shared masks and clears queued inputs on restart',
+  { timeout: 40000 },
+  async (t) => {
+    const connect = connections(t)
+    const current = { desk: 1, tide: 1, echo: 1 }
+    const a = await connect({ kind: 'create', mode: 'jump', ...current })
+    const { code } = await a.next()
+    const b = await connect({ kind: 'join', code, ...current })
+    const crew = [a, b]
+    const lobby = (echo, aborted = false) =>
+      readRoom(crew, 'lobby', (m) => m.tide && !!m.echo === echo && m.aborted === aborted)
+    await lobby(true)
+    const old = await connect({ kind: 'join', code, desk: 1, tide: 1 })
+    crew.push(old)
+    await lobby(false)
+    await startRoom(crew)
+    a.send({ kind: 'keys', keys: 16 })
+    for (const p of crew) {
+      let mask = await p.next()
+      while (mask[0] === 0) mask = await p.next()
+      assert.deepEqual(mask, [16, 0, 0])
+    }
+    crew.pop().leave()
+    await lobby(true, true)
+    crew.push(await connect({ kind: 'join', code, ...current }))
+    await lobby(true)
+    async function start() {
+      crew[0].send({ kind: 'start' })
+      const [{ run }] = await readRoom(crew, 'start', (m) => Number.isSafeInteger(m.run) && m.run > 0)
+      return run
+    }
+    const run = await start()
+    const change = (seq, keys) => a.send({ kind: 'keys', keys, seq, run, at: 9000 })
+    // Clamped to at most two extra packets. Press and release may coalesce.
+    change(1, 80)
+    change(2, 0)
+    change(1, 1)
+    let frame = 0,
+      ack = 0,
+      pulse = false
+    while (ack !== 2 || !pulse) {
+      frame++
+      let packet = await a.next()
+      if (packet.kind === 'ack') {
+        assert.equal(packet.run, run)
+        assert.equal(packet.frame, frame)
+        assert.ok(packet.received <= frame && frame - packet.received <= 2)
+        assert.ok(packet.seq > ack && packet.seq <= 2)
+        ack = packet.seq
+        packet = await a.next()
+      }
+      assert.ok(Array.isArray(packet))
+      for (const p of crew.slice(1)) assert.deepEqual(await p.next(), packet)
+      if (!ack) assert.deepEqual(packet, [0, 0, 0])
+      else if (!pulse || ack === 1) {
+        assert.deepEqual(packet, [80, 0, 0])
+        pulse = true
+      } else assert.deepEqual(packet, [0, 0, 0])
+    }
+    for (const p of crew) assert.deepEqual(await p.next(), [0, 0, 0])
+    // Hand over the same invite to the next host, then send a delayed
+    // input from the prior run. It cannot move anyone or retire seq 1.
+    crew.shift().leave()
+    await lobby(true, true)
+    const next = await start()
+    assert.notEqual(next, run)
+    b.send({ kind: 'keys', run, seq: 1, keys: 1, at: 1 })
+    b.send({ kind: 'keys', run: next, seq: 1, keys: 2, at: 1 })
+    const [m] = await readRoom([b], 'ack')
+    assert.equal(m.run, next)
+    assert.equal(m.seq, 1)
+    assert.equal(m.frame, m.received)
+    assert.deepEqual(await b.next(), [2, 0])
+    for (let i = 1; i <= m.frame; i++) assert.deepEqual(await crew[1].next(), [i === m.frame ? 2 : 0, 0])
+  }
+)

@@ -28,6 +28,7 @@ function send(ws, msg) {
 // Friends on older builds still share the original quick lobby. The new
 // controls arrive only when every seat can draw the same desk.
 const hasDesk = (room) => room.players.every((player) => player.desk)
+const hasEcho = (room) => room.mode === 'jump' && room.players.every((p) => p.tide && p.echo)
 const hasCoast = (room) => room.players.every((player) => player.coast)
 // The relay sends inputs only. Different tyre rules would put the same
 // cars in different places, even on the original course.
@@ -98,6 +99,7 @@ function lobby(room, aborted = false, promoted = false) {
       // The roof run has a legacy path. Only lift the old dash rules
       // when every peer (and the relay) can agree before the first tick.
       ...(room.mode === 'jump' && room.players.every((p) => p.tide) ? { tide: true } : {}),
+      ...(hasEcho(room) ? { echo: true } : {}),
       ...(mixedBrawl(room) ? { mixedBrawl: true } : {}),
     })
   )
@@ -118,6 +120,24 @@ function leave(ws) {
     }
   } else lobby(room, room.frame >= 0, i === 0)
 }
+// Target frames smooth arrival jitter. Never let an input wait for more
+// than two extra packets, go backwards or carry into the next round.
+// All edges in one bin share the legacy OR latch. Keep the final held
+// state separately so that a released tap lasts exactly one packet.
+function queueInput(ws, room, m) {
+  if (m.run !== room.run || !Number.isSafeInteger(m.seq) || m.seq <= ws.seq || !Number.isSafeInteger(m.at)) return
+  ws.seq = m.seq
+  const next = room.frame + 1
+  const tail = ws.queue.at(-1)
+  const at = Math.min(next + 2, Math.max(next, tail?.at ?? 0, m.at))
+  const keys = m.keys & 127
+  const entry = { at, received: next, seq: m.seq, keys, held: keys }
+  if (at === tail?.at) {
+    entry.held |= tail.held
+    ws.queue[ws.queue.length - 1] = entry
+  } else ws.queue.push(entry)
+}
+
 sockets.on('connection', (ws, req) => {
   if (sockets.clients.size > 300 || (process.env.ORIGIN && req.headers.origin !== process.env.ORIGIN))
     return ws.close(4003)
@@ -149,6 +169,7 @@ sockets.on('connection', (ws, req) => {
       if (!room || room.players.length >= 3 || room.frame >= 0) return ws.close(4002, 'unavailable')
       ws.room = room
       ws.tide = m.tide === 1
+      ws.echo = m.desk === 1 && m.echo === 1
       ws.desk = m.desk === 1
       ws.coast = ws.desk && m.coast === 1
       ws.driveVersion = Number.isSafeInteger(m.driveVersion) && m.driveVersion > 0 ? m.driveVersion : 1
@@ -160,6 +181,8 @@ sockets.on('connection', (ws, req) => {
     const host = room.players[0] === ws
     const modern = hasDesk(room)
     if (m.kind === 'keys' && Number.isInteger(m.keys) && room.frame >= 0) {
+      if (ws.queue) return queueInput(ws, room, m)
+      if (m.run !== undefined) return
       ws.keys = m.keys & (room.mode === 'surge' || modern ? 127 : 63)
       ws.held |= ws.keys
     }
@@ -201,12 +224,15 @@ sockets.on('connection', (ws, req) => {
       if (mixedDrive(room) || mixedBrawl(room)) return lobby(room)
       room.frame = 0
       const seed = randomInt(2 ** 30)
+      const echo = hasEcho(room)
+      room.run = (room.run ?? 0) + 1
       room.players.forEach((s) => {
         s.finished = false
-        s.keys = s.held = 0
+        s.keys = s.held = s.seq = 0
+        s.queue = echo ? [] : undefined
         s.request = undefined
         s.review = false
-        send(s, { kind: 'start', seed })
+        send(s, { kind: 'start', seed, ...(echo ? { run: room.run } : {}) })
       })
     }
     if (m.kind === 'end' && room.frame >= 0 && !room.ending) {
@@ -229,6 +255,14 @@ setInterval(() => {
       continue
     }
     const packet = room.players.map((s) => {
+      const next = s.queue?.[0]
+      if (next && next.at === room.frame) {
+        s.queue.shift()
+        s.keys = next.keys
+        // Private receipt immediately before the ordinary shared array.
+        send(s, { kind: 'ack', run: room.run, frame: room.frame, seq: next.seq, received: next.received })
+        return next.held
+      }
       const mask = s.keys | s.held
       s.held = 0
       return mask

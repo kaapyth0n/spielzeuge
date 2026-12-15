@@ -43,6 +43,7 @@
     "test:dead-air-coop": "node scripts/dead-air-surge-room.mjs && node scripts/dead-air-race-team-room.mjs",
     "test:dead-air-night-shift": "node scripts/dead-air-contact-relay.mjs && node scripts/dead-air-current-relay.mjs && node scripts/dead-air-surge-links.mjs && node scripts/dead-air-surge-night.mjs && node scripts/dead-air-air-booth.mjs && node scripts/dead-air-couch.mjs",
     "test:dead-air-show": "node scripts/dead-air-show.mjs",
+    "test:dead-air-echo": "node scripts/dead-air-jump-preview.mjs && node scripts/dead-air-jump-online.mjs",
     "test:dead-air-roofs": "node scripts/dead-air-jump-aim.mjs && node scripts/dead-air-roofs.mjs && node scripts/dead-air-roof-calls.mjs",
     "test:dead-air-skyline": "node scripts/dead-air-highline.mjs && node scripts/dead-air-shoot-waves.mjs && node scripts/dead-air-return.mjs && node scripts/dead-air-shoot-paint.mjs && node scripts/dead-air-cabs.mjs",
     "test:dead-air-depth": "node scripts/dead-air-streets.mjs && node scripts/dead-air-races.mjs && node scripts/dead-air-shoot.mjs && node scripts/dead-air-port.mjs",
