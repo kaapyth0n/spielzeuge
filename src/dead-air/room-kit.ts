@@ -64,6 +64,17 @@ export class Kit {
   private lamps: number[] = []
   private motors: Motor[] = []
   private variants: { body: Kit; show: (keepsakes: number) => boolean }[] = []
+  private loose?: { body: Kit; pivot: T.Group }[]
+
+  // Handled props have their own pivot but share the room's one material.
+  piece(draw: (body: Kit) => void) {
+    const body = new Kit()
+    const pivot = new T.Group()
+    draw(body)
+    this.loose ??= []
+    this.loose.push({ body, pivot })
+    return pivot
+  }
 
   when(show: (keepsakes: number) => boolean, draw: (body: Kit) => void) {
     const body = new Kit()
@@ -255,6 +266,13 @@ export class Kit {
     const material = cabinetShader(id, texture, clocks)
     const stage = new T.Mesh(this.geometry(), material)
     root.add(stage)
+    if (this.loose) {
+      for (const { body, pivot } of this.loose) {
+        pivot.add(new T.Mesh(body.geometry(), material))
+        root.add(pivot)
+      }
+      this.loose = undefined
+    }
     const movers = this.motors.map(({ frame, axis, angle, body }) => {
       const pivot = new T.Group()
       pivot.matrixAutoUpdate = false

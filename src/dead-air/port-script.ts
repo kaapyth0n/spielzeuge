@@ -3,6 +3,7 @@
 import { line, type Text } from './story'
 import type { Port, Tide } from './tide'
 import { sites, dist, counts } from './port'
+import { labels, studioLive } from './port-indoors'
 import { fieldObjects, switchLine } from './port-probe-state'
 import { clue, traced } from './port-probe-scan'
 import type { TakeId } from './voice-lines'
@@ -33,7 +34,9 @@ export const heroVoice: TakeId[] = ['why-vega', 'why-ruslan', 'why-kira']
 // bearing into the receiver. The last few metres are the player's to solve.
 export const signalBase = 26
 const approaches = [
-  { x: -48, z: 14, name: line('Западный склад', 'Westlager', 'West warehouse') },
+  // On the pavement and just outside automatic alignment. Looking
+  // towards the handset and taking one real bearing identifies it.
+  { x: -50.9, z: 18.5, name: line('Западный склад', 'Westlager', 'West warehouse') },
   { x: 38, z: -14, name: line('Северный берег', 'Nordufer', 'North bank') },
   { x: 47, z: 14, name: line('Южные перила', 'Südgeländer', 'South railing') },
 ]
@@ -49,9 +52,17 @@ export function airRoute(p: Port) {
       skill: traced(p.radio, n) ? line('Осмотри устройство', 'Gerät untersuchen', 'Inspect the device') : frequency(n),
     }
   const f = frequency(n)
+  const range = dist(p, approaches[n])
+  const listenHere = n === 0 && range < 1.35
   const skill =
-    dist(p, approaches[n]) < 12 ? line('Включи FM · ' + f.ru, 'FM einschalten · ' + f.de, 'Turn on FM · ' + f.en) : f
-  return { ...approaches[n], skill }
+    listenHere && p.ride
+      ? line('Слезь с байка', 'Steig ab', 'Dismount')
+      : n === 0 && !listenHere
+      ? line('Красная трубка · FM 89,2', 'Roter Hörer · FM 89,2', 'Red handset · FM 89.2')
+      : range < 12
+      ? line('Включи FM · ' + f.ru, 'FM einschalten · ' + f.de, 'Turn on FM · ' + f.en)
+      : f
+  return { ...approaches[n], skill, listenHere }
 }
 
 export type Lead = { label: Text; next: Text; site?: number; signal?: number; course?: number }
@@ -120,6 +131,30 @@ export function investigation(p: Port): Lead | undefined {
       ),
     }
   return { signal: n, label: fieldObjects[n].name, next: receivers[n] }
+}
+// Entering a room en route to a different destination must not replace
+// a waypoint, an active street investigation or a visit to a neighbour.
+export function departureLead(g: Tide, room: number) {
+  const { p } = g
+  if (p.target !== room || p.course || g.visiting >= 0) return
+  if (room === 7 && !studioLive(g) && !p.radio.bus && p.radio.clues & clue.tape) return investigation(p)
+  if (room === 9 && !p.radio.relay && p.radio.clues & clue.ticket) return investigation(p)
+}
+export function studioStep(g: Tide) {
+  const { p } = g
+  if (p.room !== 7) return
+  if (studioLive(g))
+    return { target: 'mixer', tip: line('К пульту · выйти в эфир', 'Am Pult auf Sendung', 'Go live at the desk') }
+  if (p.radio.bus || p.radio.vera) return
+  if (!(p.radio.clues & clue.tape)) return { target: 'tape', tip: labels.tape }
+  const phone = departureLead(g, 7)?.signal === 0 || (p.course === signalBase && g.visiting < 0)
+  if (!phone)
+    return { target: 'door', tip: line('На улицу · к своей цели', 'Hinaus zum Ziel', 'Step outside to continue') }
+  const known = traced(p.radio, 0) || p.radio.seen & 1
+  const tip = known
+    ? line('На улицу · к телефону', 'Hinaus · zum Telefon', 'Step outside · phone')
+    : line('На улицу · западный склад', 'Hinaus · Westlager', 'Outside · west warehouse')
+  return { target: 'door', tip }
 }
 export function leads(g: Tide): Lead[] {
   const p = g.p
@@ -229,7 +264,7 @@ export function lastLine(p: Port): TakeId {
   if (p.radio.vera || p.radio.clues & clue.reply) return 'cue-line'
   if (p.ending < 0 && onAir(p) && p.saved !== 7) return 'cue-count'
   if (p.radio.bus || p.radio.clues & clue.contact) return 'cue-phone'
-  if (p.radio.clues & clue.tape) return 'cue-tape'
+  if (p.radio.clues & clue.tape) return 'reel-flip'
   if (p.saved === 1 && !(p.landing & 3) && p.target === 7 && investigation(p)?.site === 7) return 'nika-answer'
   if (p.saved & 1) return 'cue-lada'
   return 'cue-glass'

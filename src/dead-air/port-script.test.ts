@@ -1,11 +1,77 @@
 import { describe, expect, it } from 'vitest'
 import { fresh, Tide } from './tide'
 import { clue } from './port-probe-scan'
-import { actIndex, airRoute, followLead, investigation, invite, lastLine, leads, onAir } from './port-script'
+import { eventFor } from './port-stories'
+import {
+  actIndex,
+  airRoute,
+  departureLead,
+  followLead,
+  investigation,
+  invite,
+  lastLine,
+  leads,
+  onAir,
+  signalBase,
+  studioStep,
+} from './port-script'
 
 const night = () => new Tide(fresh(), { hero: 1, gear: [], relations: Array(6).fill(0), cash: 0, xp: 0 }, () => {})
 
 describe('Route 07', () => {
+  it('keeps the broadcast desk in focus until air time, even with a known tape or phone', () => {
+    const g = night()
+    const p = Object.assign(g.p, { target: 7, room: 7, saved: 3 })
+    expect(studioStep(g)?.target).toBe('mixer')
+    p.radio.clues |= clue.tape
+    expect(studioStep(g)?.target).toBe('mixer')
+    p.room = 0
+    expect(departureLead(g, 7)).toBeUndefined()
+    p.room = 7
+    p.course = signalBase
+    expect(studioStep(g)?.target).toBe('door')
+    p.course = 0
+    p.radio.bus = 1
+    expect(studioStep(g)?.target).toBe('mixer')
+    p.ending = 0
+    expect(studioStep(g)).toBeUndefined()
+  })
+  it.each([0, 1])('defers unrelated directions on the walk to the handset (rescued groups: %i)', (saved) => {
+    const g = night()
+    const p = Object.assign(g.p, { x: -22, z: 18, saved, entered: 1, target: 7, course: signalBase })
+    p.radio.clues |= clue.tape
+    expect(eventFor(g)).toBeUndefined()
+    p.course = 0
+    expect(eventFor(g)?.id).toBe(saved ? 29 : 19)
+    p.course = signalBase
+    p.radio.bus = 1
+    expect(eventFor(g)?.id).toBe(saved ? 29 : 19)
+  })
+  it('keeps manual destinations, radio leads and visits when leaving the studio', () => {
+    const g = night()
+    const p = g.p
+    p.target = p.room = 7
+    expect(studioStep(g)?.target).toBe('tape')
+    expect(departureLead(g, 7)).toBeUndefined()
+    p.radio.clues |= clue.tape
+    expect(lastLine(p)).toBe('reel-flip')
+    expect(studioStep(g)?.target).toBe('door')
+    expect(departureLead(g, 7)?.signal).toBe(0)
+    p.target = 0
+    expect(departureLead(g, 7)).toBeUndefined()
+    p.target = 7
+    for (const course of [1, 9, 22, signalBase + 1]) {
+      p.course = course
+      expect(departureLead(g, 7)).toBeUndefined()
+    }
+    p.course = 0
+    g.visiting = 3
+    expect(departureLead(g, 7)).toBeUndefined()
+    g.visiting = -1
+    p.radio.bus = 1
+    expect(departureLead(g, 7)).toBeUndefined()
+    expect(studioStep(g)).toBeUndefined()
+  })
   it('starts on the two calls and keeps the signal off the map until the tape is heard', () => {
     const g = night(),
       p = g.p

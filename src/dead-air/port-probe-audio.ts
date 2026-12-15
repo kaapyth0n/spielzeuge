@@ -135,10 +135,10 @@ export function actionSound(g: Tide, id: string, key = '') {
       contact(out, t)
       friction(out, t + 0.03, 0.67)
       tone(out, t + 0.062, key === 'flip' ? 790 : 183, 0.283, 0.049, { to: key === 'flip' ? 123 : 758, glide: 0.197 })
-      if (key === 'play' || key === 'sync')
+      if (key === 'sync')
         for (let i = 0; i < 3; i++) {
           tap(out, t + 0.17 + i * 0.32, -0.33, 0.102)
-          if (key === 'sync') tap(out, t + 0.55 + i * 0.32, 0.47, 0.066, true)
+          tap(out, t + 0.55 + i * 0.32, 0.47, 0.066, true)
         }
       return
     }

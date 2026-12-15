@@ -642,6 +642,14 @@
   justify-content: center;
   padding-top: 4px;
 }
+#port[data-view='3d'] .pr-cassette {
+  display: none;
+}
+@media (max-height: 620px) {
+  .pr-cassette {
+    display: none;
+  }
+}
 .pr-cassette i {
   width: 21px;
   height: 21px;
@@ -686,9 +694,6 @@
   }
 }
 @media (max-height: 520px) {
-  .pr-cassette {
-    display: none;
-  }
   #port.pr-take #pr-dialog:has(.pr-souvenir) {
     padding-top: 35px;
   }

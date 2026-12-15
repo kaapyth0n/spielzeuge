@@ -1,18 +1,23 @@
 import { arrived, ashore, berth, rendezvous } from './port-reunion'
 import { venueSound } from './room-foley'
-import { actionSound } from './port-probe-audio'
+import { studioReel } from './studio-reel'
+import { script as lines } from './voice-lines'
+import { line } from './story'
+import { actionSound, clearAction } from './port-probe-audio'
 import type { Take } from './port-stage'
-import { $, lang } from './ui'
+import { $, lang, sound } from './ui'
 import { changeRoom, furniture, isHost } from './port-indoors'
 import { detail, isDetail, type Cue } from './port-relics'
-import { radioNear, radioObjects } from './port-probe'
+import { radioNear, radioObjects, tune } from './port-probe'
 import { radioTalk, radioChoose } from './port-probe-dialog'
 import { roomName } from './port-room-map'
 import type { Tide } from './tide'
 import { lineCard } from './port-radio'
 
 export function propsFor(g: Tide) {
+  const reel = studioReel()
   let cue: Cue | undefined,
+    tapeSide: Take['tapeSide'],
     porcelain: Take['porcelain'],
     id = ''
   function soundFor(item: string, key = '') {
@@ -38,6 +43,8 @@ export function propsFor(g: Tide) {
     const next = nearby()
     if (!next) return false
     id = next.id
+    tapeSide = undefined
+    if (id === 'tape') reel.reset(!!g.p.radio.bus)
     porcelain = id === 'nika' && g.p.berth ? 'sisters' : undefined
     if (id === 'door') {
       changeRoom(g, 0)
@@ -67,7 +74,28 @@ export function propsFor(g: Tide) {
         : option.key === 'brew'
         ? 'sill'
         : undefined
+    if (id === 'tape') {
+      tapeSide = option.key === 'play' ? 'play' : 'back'
+      if (tapeSide === 'play') {
+        if (sound.output) clearAction(sound.output)
+        return true
+      }
+    }
     soundFor(id, id === 'relay' && !blown && g.p.radio.fuse ? 'fuse' : option.key)
+    return true
+  }
+  function preset() {
+    const r = g.p.radio
+    if (id !== 'tape' || !cue || !reel.matched || r.bus || nearby()?.id !== 'tape') return false
+    tune(g, 892 - r.freq)
+    tapeSide = 'back'
+    cue = {
+      person: 5,
+      title: line('Западный склад · 89,2 FM', 'Westlager · 89,2 FM', 'West warehouse · 89.2 FM'),
+      line: lines['reel-tune'],
+      choices: [],
+    }
+    soundFor(id, 'flip')
     return true
   }
   function script(site: number, inspect: boolean): Take | undefined {
@@ -82,6 +110,7 @@ export function propsFor(g: Tide) {
       text,
       site: inspect ? -1 : site,
       object,
+      tapeSide: object === 'tape' ? tapeSide : undefined,
       porcelain: object === 'nika' ? porcelain : undefined,
       reunion: !!g.p.berth,
       preview: inspect ? cue?.preview : undefined,
@@ -110,9 +139,11 @@ export function propsFor(g: Tide) {
   }
   return {
     nearby,
+    reel,
+    preset,
     interact,
     choose,
     script,
-    card: () => (cue ? lineCard(g, cue) : ''),
+    card: () => (tapeSide === 'play' ? reel.markup() : cue ? lineCard(g, cue) : ''),
   }
 }

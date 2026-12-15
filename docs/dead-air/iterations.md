@@ -276,6 +276,16 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 
 **A second visit.** Recording the public route exposed two missing spoken responses when the old menu closed. Close it first, then let Lada speak. On WebKit, a cached clip sometimes resolved just before the mixer finished resuming. The playback test checks the URL of the actual buffer that reached the mixer. During the bus scene, bring the three taps forward in the mix. A separate visit after reloading exposed a car stuck against the kerb as it straightened. Keep the lane beside waiting pedestrians and retain a 7 cm gap outside the existing clearance. The first sweep got stuck in 15 of 1,068 cases. The expanded sweep reached the studio from all 327 sampled positions at 12 traffic phases each.
 
+## 27 · The window seat on tape
+
+**What was missing?** The first portrait shot centred the mixing desk. Both Nika and the object named in the instruction were off-screen. Choosing Play sounded three evenly spaced knocks while Nika explained a difference the player could never hear. All three reviewers wanted the drifting reply to be audible. The [level design workshop](https://www.gamedeveloper.com/design/level-design-in-a-day-your-questions-answered) and [practical examples of guiding attention](https://www.gamedeveloper.com/design/level-design-tips-and-tricks) informed the doorway sightline, the lamp and the choice to leave control with the player.
+
+**Two passes.** On a first visit for the tape, movement narrows the doorway view. Later visits use the regular camera. A separate close-up follows the teaspoon and the labelled cassette as it turns. Vera’s request for the window seat plays on the old line. A recorded pair of taps repeats exactly, but the sound from the water follows by 703 ms and then 1163 ms. Jogging the second strip auditions the printed taps in opposite ears. The player can bring them into phase without a timer. The other sound is still 460 ms late. The desk’s fixed 380 ms loudspeaker echo is a separate recording. A player can also just turn the cassette over. Either route supplies the existing clue. The optional preset reuses the dial and never fabricates a bearing. The 16 bits in the evidence log were already spoken for.
+
+**Continuity.** A street playthrough exposed a waypoint in the traffic lane, a misleading straight-line distance and calls sending the player away from the warehouse. The route now stops on the pavement in range of a real signal. Nearby side stories wait while the player is following this lead. A broadcast assignment still points at the mixing desk. Accepting an escort saves the group before the next animation frame, including when the player immediately reloads.
+
+**Checks.** Compare a direct studio visit, one after Lada’s rescue, and a return with the phone solved. Run `npm run test:dead-air-reel` in Chromium and with `ENGINE=webkit` for the rendered audio, waveform controls, manual input, transcripts, interruption, mute, language changes, fallback, and the preserved dial. Tests on emulated phones cover both orientations and the software map. They cannot tell whether a newcomer will connect the sound with the bus unaided.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

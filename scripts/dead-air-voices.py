@@ -85,6 +85,7 @@ CROSSINGS = (
     (155, "cue-last seat-two"),
     (342, "lada-gate lada-lead lada-halt lada-go"),
     (155, "nika-answer"),
+    (155, "reel-label reel-match reel-flip reel-tune"),
     (42, "tune-1 tune-2 tune-3"),
 )
 CLOSE_MIC = {

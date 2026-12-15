@@ -335,6 +335,103 @@ export function transmitters(s: Kit) {
   })
 }
 
+export function cassette(kit: Kit) {
+  // Both faces sit on the shell. A turnover keeps the reel holes and
+  // the steel gate in exactly the same place relative to one another.
+  const tape = kit.piece((s) => {
+    s.box(0, -0.033, 0, 0.461, 0.064, 0.263, ink, 0.014)
+    s.box(0, 0.011, 0, 0.453, 0.021, 0.259, rust, 0.014)
+    s.top(0, 0.0355, 0, 0.449, 0.254, art(print.tape, white, 0.48))
+    s.top(0, -0.0355, 0, 0.449, -0.254, art(print.tapeB, white, 0.45))
+    // Metal guides, ribs and exposed oxide along the edge seen mid-turn.
+    for (const d of sides) {
+      s.dial(d * 0.115, -0.004, 0.132, 0.013, 0.008, black, 8)
+      s.dial(d * 0.115, -0.004, 0.14, 0.006, 0.001, chrome, 8)
+      for (let j = 0; j < 7; j++) s.front(d * (0.15 + j * 0.009), -0.017, 0.132, 0.004, 0.03, lead)
+    }
+    s.front(0, -0.019, 0.135, 0.196, 0.024, steel)
+    for (const x of [-0.066, 0, 0.066]) s.front(x, -0.015, 0.136, 0.046, 0.016, 0x542631)
+  })
+  // Vera wound the loose tape back onto the spindle with a teaspoon.
+  const spoon = kit.piece((s) => {
+    s.wire(
+      [
+        [0, 0, 0],
+        [-0.008, 0.052, 0],
+        [-0.117, 0.181, 0],
+        [-0.143, 0.224, 0],
+      ],
+      0.009,
+      chrome,
+      7
+    )
+    s.at(
+      -0.158,
+      0.258,
+      0,
+      -0.17,
+      () => {
+        const edge = (i: number): Vec => [Math.cos((i * Math.PI) / 8) * 0.031, Math.sin((i * Math.PI) / 8) * 0.055, 0]
+        for (let i = 0; i < 16; i++) {
+          const a = edge(i),
+            b = edge(i + 1)
+          s.quad(a, b, [b[0] * 0.78, b[1] * 0.83, -0.008], [a[0] * 0.78, a[1] * 0.83, -0.008], chrome)
+          s.quad(
+            [a[0] * 0.78, a[1] * 0.83, -0.008],
+            [b[0] * 0.78, b[1] * 0.83, -0.008],
+            [0, 0, -0.013],
+            [0, 0.001, -0.013],
+            shine(0x909db7, 0.74)
+          )
+        }
+      },
+      -0.2,
+      0.49
+    )
+  })
+  tape.name = 'Studio cassette'
+  spoon.name = 'Winding spoon'
+  function ease(t: number) {
+    const u = Math.max(0, Math.min(1, t))
+    return u * u * (3 - 2 * u)
+  }
+  let lifted = 0,
+    turn = 0,
+    origin = 0,
+    last = 0
+  let reverse = false
+  const pose = (side: 'back' | 'play' | undefined, elapsed: number, reduced: boolean) => {
+    const t = reduced ? 1 : elapsed
+    // A replay or tuning to side B resets the shot clock. Leave the
+    // spoon on the table until the player exits the close-up.
+    lifted = side ? Math.max(lifted, t) : 0
+    const remove = ease(lifted / 0.34)
+    const tilt = ease((lifted - 0.09) / 0.25)
+    // Leave the spindle first, then lay the spoon flat alongside the mat.
+    spoon.position.set(
+      4.128 - 0.223 * remove,
+      1.053 + 0.54 * remove * (1 - remove) - 0.065 * remove,
+      1.65 + 0.072 * remove
+    )
+    spoon.rotation.set(-1.53 * tilt, -0.82 + 0.23 * tilt, 0, 'YXZ')
+    // A player can interrupt a flip, replay side A or change language
+    // midway through the shot. Turn back from the angle already on screen.
+    if (!side) turn = 0
+    if (reverse !== (side === 'back') || last > t || !side) {
+      origin = turn
+      reverse = side === 'back'
+    }
+    last = t
+    turn = origin + (Number(reverse) - origin) * ease((t - (reverse ? 0.18 : 0)) / 0.52)
+    const angle = Math.PI * turn
+    const lift = Math.sin(angle)
+    tape.position.set(4.25, 1.0175 + 0.18 * lift, 1.65)
+    tape.rotation.set(-angle, -0.19 + 0.075 * lift, 0, 'YXZ')
+  }
+  pose(undefined, 0, false)
+  return pose
+}
+
 export function transfer(s: Kit) {
   const x = 4.64,
     z = 1.56
@@ -348,54 +445,7 @@ export function transfer(s: Kit) {
   // The same cassette motif is stamped on the transport, but only the loose
   // original sits in the pool of light at the clue coordinate.
   s.top(4.21, 0.969, 1.61, 0.91, 0.617, 0x352535)
-  s.at(4.25, 0.982, 1.65, -0.19, () => {
-    s.box(0, 0, 0, 0.461, 0.059, 0.263, ink, 0.014)
-    s.box(0, 0.046, 0, 0.453, 0.021, 0.259, rust, 0.014)
-    s.top(0, 0.071, 0, 0.449, 0.254, art(print.tape, white, 0.48))
-    for (const d of sides) s.dial(d * 0.115, 0.028, 0.132, 0.013, 0.008, black, 8)
-    s.front(0, 0.013, 0.135, 0.211, 0.024, steel)
-    // Vera wound the loose tape back onto the spindle with a teaspoon.
-    s.at(-0.12, 0.071, 0.023, -0.63, () => {
-      s.wire(
-        [
-          [0, 0, 0],
-          [-0.008, 0.052, 0],
-          [-0.117, 0.181, 0],
-          [-0.143, 0.224, 0],
-        ],
-        0.009,
-        chrome,
-        7
-      )
-      s.at(
-        -0.158,
-        0.258,
-        0,
-        -0.17,
-        () => {
-          const edge = (i: number): Vec => [
-            Math.cos((i * Math.PI) / 8) * 0.031,
-            Math.sin((i * Math.PI) / 8) * 0.055,
-            0,
-          ]
-          for (let i = 0; i < 16; i++) {
-            const a = edge(i),
-              b = edge(i + 1)
-            s.quad(a, b, [b[0] * 0.78, b[1] * 0.83, -0.008], [a[0] * 0.78, a[1] * 0.83, -0.008], chrome)
-            s.quad(
-              [a[0] * 0.78, a[1] * 0.83, -0.008],
-              [b[0] * 0.78, b[1] * 0.83, -0.008],
-              [0, 0, -0.013],
-              [0, 0.001, -0.013],
-              shine(0x909db7, 0.74)
-            )
-          }
-        },
-        -0.2,
-        0.49
-      )
-    })
-  })
+  s.at(4.25, 0.971, 1.65, -0.19, () => s.top(0, 0, 0, 0.475, 0.283, 0x1c1329))
   s.top(4.25, 0.974, 1.283, 0.424, 0.024, glow(gold, 1.43))
   s.box(5.193, 0.963, 1.432, 0.723, 0.113, 0.603, ink, 0.034)
   s.top(5.193, 1.081, 1.44, 0.691, 0.572, art(print.desk))

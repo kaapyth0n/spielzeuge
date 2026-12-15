@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { circulation } from './port-flow'
 import { destination, directions, routeDistance } from './port-path'
 import { patrolSight } from './port-patrol'
+import { changeRoom, furniture } from './port-indoors'
+import { radioChoose } from './port-probe-dialog'
+import { listen, radioNear, radioToggle, traced, tune } from './port-probe-scan'
+import { departureLead, followLead, signalBase } from './port-script'
 import { dist, pt, route, sites } from './port'
 import { fresh, readPort, Tide, type DriverInput } from './tide'
 
@@ -21,21 +25,21 @@ function walk(p = fresh(), phase = 0) {
     flow.advance((time += dt), dt, [p], false)
     if (g.battle.active) throw Error('Walking the guide should not start a fight')
   }
-  function follow(id: number) {
+  function follow(id: number | (() => boolean)) {
     const goal = destination(g)
     const predicted = routeDistance(g)
     let distance = 0,
       input = rest
     for (let n = 0; n < 60 * 55; n++) {
-      if (dist(p, goal) < 2.75 && g.nearest() === id) {
+      if (typeof id === 'number' ? dist(p, goal) < 2.75 && g.nearest() === id : id()) {
         // Include the remaining metres to the centre of the marker.
         expect(Math.abs(distance + dist(p, goal) - predicted)).toBeLessThan(3 + 0.07 * distance)
         return
       }
       if (n % 10 === 0) {
         const q = directions(g).find((v) => dist(v, p) > 4) ?? goal
-        const d = dist(p, q)
-        input = g.range >= 7 ? rest : { x: (q.x - p.x) / d, z: (q.z - p.z) / d, sprint: false }
+        const angle = Math.atan2(q.x - p.x, p.z - q.z) - p.bearing
+        input = g.range >= 7 ? rest : { x: Math.sin(angle), z: -Math.cos(angle), sprint: false }
         const drone = g.patrol.threat
         if (drone && !g.cooldown && drone.alert > 0.62 && dist(p, drone) < g.radius - 0.7 && patrolSight(p, drone))
           g.pulse()
@@ -53,10 +57,47 @@ function walk(p = fresh(), phase = 0) {
     g.deposit(3)
     expect(p.saved).toBe(1 << id)
   }
-  return { g, follow, returnToBus }
+  return { g, follow, returnToBus, tick }
 }
 
 describe('Port compass', () => {
+  it.each([
+    { x: 6.99, z: 50.13, saved: 0, choice: 'play', phase: 3 },
+    { x: 10, z: 46.88, saved: 1, choice: 'flip', phase: 15 },
+  ])('leads from the studio to a real bearing after $choice and a reload', ({ x, z, saved, choice, phase }) => {
+    const p = { ...fresh(), x, z, saved, target: 7, clock: phase }
+    const studio = walk(p)
+    expect(changeRoom(studio.g, 7)).toBe(true)
+    for (let i = 0; i < 84; i++) studio.tick({ x: 0.94, z: -0.33, sprint: false })
+    expect(furniture(studio.g)?.id).toBe('tape')
+    radioChoose(studio.g, 'tape', choice)
+    expect(changeRoom(studio.g, 0)).toBe(true)
+    expect(followLead(studio.g, departureLead(studio.g, 7)!)).toBe(true)
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(p) })
+    try {
+      const { g, tick, follow } = walk(readPort(), phase)
+      expect(g.p.course).toBe(signalBase)
+      expect(g.p.saved).toBe(saved)
+      expect(g.p.radio.on).toBe(false)
+      const rest = { x: 0, z: 0, sprint: false }
+      follow(() => dist(g.p, destination(g)) < 1.35)
+      radioToggle(g)
+      tune(g, 892 - g.p.radio.freq)
+      for (let i = 0; i < 60; i++) tick(rest)
+      expect(listen(g)).toBe(false)
+      expect(g.p.radio.marks).toHaveLength(0)
+      expect(radioNear(g)).toBeUndefined()
+      g.p.bearing += Math.PI / 3
+      for (let i = 0; i < 60; i++) tick(rest)
+      expect(listen(g)).toBe(true)
+      expect(traced(g.p.radio)).toBe(true)
+      expect(g.p.radio.marks).toHaveLength(1)
+      radioToggle(g)
+      follow(() => radioNear(g) === 'callbox')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
   it.each([0, 1, 5, 9, 15, 31])('crosses from the bus to the studio after reloading at phase %i', (phase) => {
     for (const [x, z] of [
       [9.89, 40],

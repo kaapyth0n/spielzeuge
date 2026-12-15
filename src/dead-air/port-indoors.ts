@@ -1,6 +1,7 @@
 import { clamp, dist, mix, pt, sites, turn } from './port'
 import { isRoomId, roomOpen, roomSpots, type RoomId } from './room-plan'
 import { line, type Text } from './story'
+import { clue } from './port-probe-scan'
 import type { Port, Tide, DriverInput } from './tide'
 
 export type InteriorId = RoomId | 0
@@ -73,13 +74,37 @@ export function admission(g: Tide, id: number) {
     g.nearest() === id
   )
 }
+export function studioLive(g: Tide) {
+  const { p } = g
+  return p.target === 7 && !p.course && g.visiting < 0 && p.ending < 0 && !!(p.saved & (p.saved - 1))
+}
+export const waitingForTape = (g: Tide) => !studioLive(g) && !g.p.radio.bus && !(g.p.radio.clues & clue.tape)
+
+// The first crossing of the studio door opens the wider view. A restored
+// save inside the room has no entrance cue, including on older profiles.
+const entranceZ = 3.12
+const arrivals = new WeakMap<Tide, number>()
+export function studioFrame(g: Tide) {
+  const prior = arrivals.get(g)
+  if (!prior) return 0
+  const p = g.p
+  // Only the player's movement or turn narrows the view. Pausing, looking
+  // up and pinching never pan the camera or alter the walking direction.
+  const t = Math.min(1, Math.max(Math.hypot(p.rx, p.rz - entranceZ) / 3.87, Math.abs(p.ra)))
+  const amount = Math.min(prior, 1 - t * t * (3 - 2 * t))
+  if (amount) arrivals.set(g, amount)
+  else arrivals.delete(g)
+  return amount
+}
 export function changeRoom(g: Tide, id: InteriorId) {
   const p = g.p
   if (id && !admission(g, id)) return false
   if (!id && !p.room) return false
+  arrivals.delete(g)
+  if (id === 7 && !(p.entered & 1) && waitingForTape(g)) arrivals.set(g, 1)
   if (id) {
     p.rx = 0
-    p.rz = 3.12
+    p.rz = entranceZ
     p.ra = 0
     p.ry = Math.PI
     p.entered |= { 7: 1, 9: 2, 8: 4, 1: 8 }[id]

@@ -1,5 +1,6 @@
 import { script } from './voice-lines'
 import { dist, sites } from './port'
+import { signalBase } from './port-script'
 import { line, type Text } from './story'
 import { bit, hour, night, rescued, type Tide } from './tide'
 
@@ -307,7 +308,10 @@ export function eventFor(game: Tide): Call | undefined {
     return callFrom(game, 30)
   if (fresh(28) && rescued(p) >= 25 && p.ending < 0 && p.saved !== 7) return callFrom(game, 28)
   const toStudio = p.saved === 1 && p.target === 7 && !(p.entered & 1) && !(p.landing & 3)
-  if (fresh(29) && p.saved && !toStudio && rescued(p) < 25 && !game.active(4)) return callFrom(game, 29)
+  // The warehouse route crosses the blind alley's trigger. Leave its echo
+  // and Sol's clinic invitation unread until the player leaves this lead.
+  const toPhone = p.course === signalBase && !p.radio.bus
+  if (fresh(29) && p.saved && !toStudio && !toPhone && rescued(p) < 25 && !game.active(4)) return callFrom(game, 29)
 
   if (fresh(7) && p.ending === 0) return callFrom(game, 7)
 
@@ -339,7 +343,7 @@ export function eventFor(game: Tide): Call | undefined {
 
   if (fresh(18) && !game.bridge && (near(5) || near(12))) return callFrom(game, 18)
 
-  if (fresh(19) && missing(14) && !p.ride) return callFrom(game, 19)
+  if (fresh(19) && !toPhone && missing(14) && !p.ride) return callFrom(game, 19)
 
   if (fresh(20) && missing(15)) return callFrom(game, 20)
 

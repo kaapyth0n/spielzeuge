@@ -244,7 +244,7 @@ export function loftStatus(g: Tide, set: (s: string, x: string) => void) {
   $('#port').classList.toggle('pr-loft', q.active)
   set('[data-port=sprint] span', floating ? t('Пике', 'Sturzflug', 'Dive') : t('Рывок', 'Sprint', 'Sprint'))
   if (!q.active) {
-    if (vent) {
+    if (vent && ((!p.course && p.target !== 7) || p.course === 22 + vent.id) && g.visiting < 0) {
       set('#pr-hint', mark(vent.id) + ' · ' + locals[vent.id].name[lang])
       set('#pr-tip', t('C · вверх к кольцу', 'C · hoch zum Ring', 'C · up to the ring'))
     }

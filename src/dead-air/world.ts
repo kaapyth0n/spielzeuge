@@ -3,6 +3,7 @@ import { chapterLabel, marker, pages, slate, taskHint } from './port-chapter'
 import {
   actIndex,
   canRoute,
+  departureLead,
   followLead,
   invite,
   investigation,
@@ -380,6 +381,7 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  things.reel.unmount()
   endCabSound()
   cancelLine()
   stopSign()
@@ -554,7 +556,8 @@ function message() {
 // warm the current stop and language. VoiceTrack coalesces duplicate loads.
 function prepareStop(id: number) {
   if (p.below || !sound.speech) return
-  if (p.room === 7) prepareDialogue(sound, lang, 'windowroom')
+  if (p.room === 7)
+    prepareDialogue(sound, lang, 'windowroom', 'window', 'reel-label', 'reel-match', 'cue-tape', 'reel-tune', 'reel-flip')
   else if (id === 0 && !(p.saved & 1)) prepareDialogue(sound, lang, 'lada-gate', 'lada-lead')
   else if (id === 3) {
     prepareDialogue(sound, lang, 'bus')
@@ -730,6 +733,7 @@ function playRider(phrase?: string) {
   }
 }
 function modal(next: Page, speak = true, after = 0) {
+  things.reel.unmount()
   gossip.reset()
   if (scene === 'ridehome' && next !== scene) windowRide.close()
   if (next !== 'broadcast' && (speak || next !== scene)) cancelLine()
@@ -875,7 +879,8 @@ function modal(next: Page, speak = true, after = 0) {
     if (view && take) repaint()
   }
   if (portraitLink && view) repaint()
-  if (speak) say(message(), scene === 'neighbour' ? speaker.delay : after)
+  const listening = scene === 'inspect' && things.reel.mount(speak)
+  if (speak && !listening) say(message(), scene === 'neighbour' ? speaker.delay : after)
   checkpoint()
 }
 function interact() {
@@ -934,6 +939,16 @@ export function portBack() {
 }
 export function portAction(raw: string, label: string) {
   if (!enabled) return false
+  if (scene === 'inspect' && things.reel.active) {
+    if (raw === 'reelleft' || raw === 'reelright') {
+      things.reel.jog(raw === 'reelleft' ? -1 : 1)
+      return true
+    }
+    if (raw === 'reeltune') {
+      if (things.preset()) modal('inspect')
+      return true
+    }
+  }
   if (/^cat(start[01]|listen[012]|gift[012]|log|jump|end)$/.test(raw)) {
     command(raw, label)
     return true
@@ -1071,9 +1086,7 @@ function command(raw: string, label = '') {
   // Only an actual discovery hands the route on. Opening an object,
   // backing out or replaying an old line must preserve a custom marker.
   const recovered = (!radioBus && p.radio.bus) || (!relay && p.radio.relay)
-  const leaving =
-    !p.room &&
-    ((room === 7 && !p.radio.bus && p.radio.clues & 4) || (room === 9 && !p.radio.relay && p.radio.clues & 32))
+  const leaving = room && !p.room ? departureLead(game, room) : undefined
   if (canRoute(game)) {
     if (!seat && invite(p) && (!p.course || p.course >= signalBase)) {
       p.target = 3
@@ -1083,8 +1096,8 @@ function command(raw: string, label = '') {
       p.course = 0
       p.target = game.goal()
       p.radio.on = false
-    } else if ((recovered || (leaving && p.target === room)) && (!p.course || p.course >= signalBase)) {
-      const relay = investigation(p)
+    } else if (leaving || (recovered && (!p.course || p.course >= signalBase))) {
+      const relay = leaving ?? investigation(p)
       if (relay) followLead(game, relay)
     }
     if (recovered || leaving || vera !== p.radio.vera || seat !== invite(p)) {
@@ -1093,8 +1106,10 @@ function command(raw: string, label = '') {
     }
   }
   if (room !== p.room) {
-    if (p.room) passage(portScene(roomShots[p.room], sites[p.room].name))
-    else dissolve()
+    if (p.room) {
+      if (p.room === 7) prepareStop(7)
+      passage(portScene(roomShots[p.room], sites[p.room].name))
+    } else dissolve()
   } else if (p.below !== below) {
     if (p.below && !p.trainUsed && !p.drained) passage(portScene('metro', sites[site].name))
     else dissolve()
@@ -1545,15 +1560,16 @@ function perform(raw: string, label: string, onAir = false) {
       modal('talk')
       return
     // Dismiss the old dialogue before the new line starts. Closing it
-    // afterwards also cancels the freshly requested recording.
+    // afterwards also cancels the freshly requested recording. Fall through
+    // to the regular refresh and save after the escort state has changed.
     case 'lead':
       modal('', false)
       game.escort(site)
-      return
+      break
     case 'drop':
       modal('', false)
       game.deposit(site)
-      return
+      break
     case 'supply':
       game.switch(site)
       modal('', false)
@@ -1653,6 +1669,11 @@ function key(e: KeyboardEvent) {
     }
     return
   }
+  if (things.reel.active && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+    e.preventDefault()
+    things.reel.jog(code === 'ArrowLeft' ? -1 : 1)
+    return
+  }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
   if (scene === 'payphone' && /^(Digit|Numpad)[1-3]$/.test(code)) {
     e.preventDefault()
@@ -1697,6 +1718,10 @@ matchMedia('(orientation: portrait)').addEventListener?.('change', () => {
 })
 window.addEventListener('blur', () => {
   if (enabled) {
+    if (things.reel.active) {
+      things.reel.stop()
+      hush()
+    }
     resetInput()
     streetAudio(undefined)
     checkpoint()
@@ -1704,6 +1729,10 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (enabled && document.hidden) {
+    if (things.reel.active) {
+      things.reel.stop()
+      hush()
+    }
     endCabSound()
     resetInput()
     streetAudio(undefined)
@@ -1780,6 +1809,7 @@ export function runPort(elapsed: number) {
   const controller = pad()
   if (!enabled || !thumbs || playingScene()) return
   if (scene) {
+    things.reel.step()
     if (scene === 'ridehome') {
       if (windowRide.step(elapsed / 1000, p)) {
         p.windowSeat = p.berth ? 2 : 1
@@ -2044,9 +2074,7 @@ function refresh() {
         : t('Осмотр · E', 'Untersuchen · E', 'Examine · E')
     )
     tip =
-      p.room === 7 && !p.radio.bus && !(p.radio.clues & 4)
-        ? labels.tape[lang]
-        : p.room === 9 && !p.radio.relay && !(p.radio.clues & 32)
+      p.room === 9 && !p.radio.relay && !(p.radio.clues & 32)
         ? labels.ticket[lang]
         : roomObjective(game)[lang]
   }

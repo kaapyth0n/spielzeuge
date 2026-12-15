@@ -11,7 +11,7 @@ export type RadioTalk = { aside?: Text; title: Text; person: number; line: Text;
 const choice = (key: string, ru: string, de: string, en: string): Choice => ({ key, label: line(ru, de, en) })
 const titles: Record<string, Text> = {
   mixer: line('Монтажный пульт', 'Mischpult', 'Mixing desk'),
-  tape: line('Сторона Б', 'Seite B', 'Side B'),
+  tape: line('Кассета Веры', 'Veras Kassette', 'Vera’s tape'),
   ticket: line('Билет вместо чека', 'Fahrkarte statt Bon', 'A ticket for a receipt'),
   jukebox: line('Радиола', 'Musikbox', 'Jukebox'),
   ...Object.fromEntries(fieldObjects.map((o) => [o.id, o.name])),
@@ -137,17 +137,10 @@ function furnishing(g: Tide, id: string): RadioTalk {
       explain
     )
   if (id === 'tape')
-    return page(
-      g,
-      id,
-      line(
-        'Вместо карандаша в катушку вставлена чайная ложка. На наклейке рукой Веры написано «Седьмой вниз».',
-        'Im Wickelkern steckt ein Teelöffel. Auf dem Etikett steht in Veras Schrift „Sieben runter“.',
-        'There’s a teaspoon in the spool. Vera’s handwriting on the label says “Seven down”.'
-      ),
-      voice,
-      choice('flip', 'Перевернуть кассету', 'Kassette wenden', 'Flip the tape')
-    )
+    return {
+      ...page(g, id, script['reel-label'], voice, choice('flip', 'Перевернуть', 'Wenden', 'Flip')),
+      person: 5,
+    }
   if (id === 'ticket')
     return page(
       g,
@@ -540,28 +533,13 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
   }
   if (id === 'tape') {
     r.clues |= clue.tape
-    r.on = true
-    if (key === 'play' && !r.bus) {
-      const tape = page(g, id, script['cue-tape'], close)
-      tape.title = contacts[5][0]
-      tape.aside = line(
-        'На обороте — «89,2 · телефон у западного склада».',
-        'Auf der Rückseite steht „89,2 · Telefon am Westlager“.',
-        'On the back, “89.2 · West warehouse phone”.'
-      )
-      return tape
+    if (!r.bus) r.on = true
+    if (key === 'play') return { ...radioTalk(g, id), line: script.window, person: -1 }
+    return {
+      ...page(g, id, script['reel-flip'], voice),
+      title: line('Сторона Б · 89,2 FM', 'Seite B · 89,2 FM', 'Side B · 89.2 FM'),
+      person: 5,
     }
-    return key === 'flip'
-      ? answer(
-          'На обороте гравировка. «89,2. Телефон у склада. Три коротких удара. Не забудь ложку».',
-          'Hinten eingeritzt. „89,2. Telefon am Lager. Dreimal kurz klopfen. Löffel mitbringen.“',
-          'Scratched on the back. “89.2. Warehouse phone. Three short taps. Bring a spoon.”'
-        )
-      : answer(
-          'Вера смеётся, коротко вдыхает и просит место у окна. На третьем стуке щёлкает нож монтажного стола.',
-          'Vera lacht, holt kurz Luft und bittet um einen Fensterplatz. Beim dritten Klopfen klickt das Schnittmesser.',
-          'Vera laughs, takes a breath and asks for a window seat. On the third tap a splicing blade clicks.'
-        )
   }
   if (id === 'ticket') {
     r.on = true

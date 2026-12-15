@@ -113,9 +113,9 @@ export function summary(p: Port) {
     )
   if (p.radio.clues & clue.tape)
     return t(
-      'Слова на ленте повторяются секунда в секунду. Ответ каждый раз запаздывает по-разному.',
-      'Das Band wiederholt die Worte auf die Sekunde genau. Nur die Antwort kommt jedes Mal anders.',
-      'The words loop at exactly the same interval. The reply never does.'
+      'На кассете Вера оставила частоту 89,2. У западного склада ищи телефон с красной трубкой.',
+      'Vera hat 89,2 auf die Kassette geschrieben. Am Westlager steht ein Telefon mit rotem Hörer.',
+      'Vera wrote 89.2 on the tape. Look for a phone with a red handset by the west warehouse.'
     )
   if (p.saved)
     return t(

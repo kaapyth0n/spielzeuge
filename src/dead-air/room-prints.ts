@@ -14,7 +14,8 @@ export const print = {
   rack: [0, 768, 1024, 256],
   chart: [1024, 512, 1024, 512],
   desk: [0, 1024, 768, 512],
-  tape: [768, 1024, 512, 256],
+  tape: [768, 1024, 512, 128],
+  tapeB: [768, 1152, 512, 128],
   meter: [768, 1280, 512, 256],
   page: [1280, 1024, 256, 512],
   umbrella: [1280, 1024, 256, 256],
@@ -388,31 +389,56 @@ export function roomAtlas(id: RoomId) {
       type(String(j + 1).padStart(2, '0'), x + 23, 481, 22, cream, 34, 2)
     }
   })
-  tile(print.tape, (w, h) => {
-    rect(0, 0, w, h, '#232035')
-    rect(19, 20, 474, 180, '#e6c695')
-    rect(24, 26, 464, 67, '#fff0d7')
-    for (let i = 0; i < 4; i++) rect(23, 107 + i * 22, 466, 21, [pink, red, '#e98644', gold][i])
-    rect(74, 108, 365, 86, ink)
-    for (const x of [118, 394]) {
-      disc(x, 151, 35, '#e4b476')
-      disc(x, 151, 24, ink)
-      for (let i = 0; i < 8; i++) disc(x + Math.cos(i * 0.785) * 22, 151 + Math.sin(i * 0.785) * 22, 4, '#e4b476')
-    }
-    type('A   89.9', 163, 64, 44, '#312440', 227, 2)
-    c.save()
-    c.translate(361, 59)
-    c.rotate(-0.08)
-    type('7', -15, 0, 49, '#902d45', 58, 1)
-    line('#902d45', 5, 26, -18, 26, 19, 14, 9)
-    line('#902d45', 5, 26, 19, 37, 8)
-    c.restore()
-    rect(185, 136, 137, 27, '#514358')
-    for (let i = 0; i < 9; i++) rect(196 + i * 15, 141, 3, i % 2 ? 8 : 16, ivory)
-    path(iron, 46, 252, 89, 209, 424, 209, 466, 252)
-    for (const x of [139, 182, 339, 382]) disc(x, 229, 9, ink)
-    bolts(2, 2, 508, 252)
-  })
+  // Two sides share a single atlas slot. Reverse the physical deck
+  // features on B but keep the writing upright after the turnover.
+  function label(back: boolean) {
+    tile(back ? print.tapeB : print.tape, (w) => {
+      c.save()
+      c.scale(1, 0.5)
+      if (back) {
+        c.translate(0, 256)
+        c.scale(1, -1)
+      }
+      rect(0, 0, w, 256, '#232035')
+      rect(19, 20, 474, 180, '#e6c695')
+      rect(24, 26, 464, 67, '#fff0d7')
+      const bands = back ? [cyan, '#3db8bc', '#4676a6', '#514d81'] : [pink, red, '#e98644', gold]
+      for (let i = 0; i < 4; i++) rect(23, 107 + i * 22, 466, 21, bands[i])
+      rect(74, 108, 365, 86, ink)
+      for (const x of [118, 394]) {
+        disc(x, 151, 35, '#e4b476')
+        disc(x, 151, 24, ink)
+        for (let i = 0; i < 8; i++) disc(x + Math.cos(i * 0.785) * 22, 151 + Math.sin(i * 0.785) * 22, 4, '#e4b476')
+      }
+      if (back) {
+        c.save()
+        c.translate(0, 119)
+        c.scale(1, -1)
+        rect(34, 32, 56, 54, ink)
+        type('B', 62, 62, 48, cyan, 48, 2)
+        type('89.2', 218, 62, 65, ink, 207, 2)
+        for (const x of [350, 386, 444]) line('#9e2340', 11, x - 5, 75, x + 4, 45)
+        c.restore()
+      } else {
+        type('A  89.9', 198, 64, 46, '#312440', 208, 2)
+        c.save()
+        c.translate(361, 59)
+        c.rotate(-0.08)
+        type('7', -15, 0, 49, '#902d45', 58, 1)
+        line('#902d45', 5, 26, -18, 26, 19, 14, 9)
+        line('#902d45', 5, 26, 19, 37, 8)
+        c.restore()
+      }
+      rect(185, 136, 137, 27, '#514358')
+      for (let i = 0; i < 9; i++) rect(196 + i * 15, 141, 3, i % 2 ? 8 : 16, ivory)
+      path(iron, 46, 252, 89, 209, 424, 209, 466, 252)
+      for (const x of [139, 182, 339, 382]) disc(x, 229, 9, ink)
+      bolts(2, 2, 508, 252)
+      c.restore()
+    })
+  }
+  label(false)
+  if (radio) label(true)
   tile(print.meter, (w, h) => {
     rect(0, 0, w, h, ink)
     for (const x of [11, 263]) {

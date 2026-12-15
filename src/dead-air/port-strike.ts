@@ -265,6 +265,9 @@ export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
     set('.pr-counters b', b.combo ? '× ' + b.combo : '')
     $('.pr-crush i').style.width = clamp100(hp) + '%'
   }
+  const goal = optional(g)
+  const listenHere = !!goal && 'listenHere' in goal && goal.listenHere
+  root.classList.toggle('pr-tune-here', listenHere)
   const jump = water >= 0 && !close && !p.radio.on
   // Passing a gang on the way to a shelter must not steal the selected route.
   if (close && !b.active && (p.course === b.near + 1 || b.provoked > 0)) {
@@ -278,12 +281,10 @@ export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
   } else if (jump) {
     set('#pr-hint', gaps[water].name[lang] + '  ' + (bit(p.ferries, water) ? '✓' : countBits(l.crossed) + '/3'))
     set('#pr-tip', t('Прыгай по понтонам', 'Über Pontons springen', 'Jump across the pontoons'))
-  } else {
-    const goal = optional(g)
-    if (goal) {
-      set('#pr-hint', goal.name[lang] + ' · ' + Math.round(dist(p, goal)) + ' m')
-      set('#pr-tip', goal.skill[lang])
-    }
+  } else if (goal) {
+    // Keep the compass route length until the receiver takes over.
+    if (listenHere) set('#pr-hint', goal.name[lang])
+    set('#pr-tip', goal.skill[lang])
   }
 }
 const clamp100 = (x: number) => Math.max(0, Math.min(100, x * 100))

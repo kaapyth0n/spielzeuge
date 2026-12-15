@@ -113,6 +113,7 @@ export function cabinetShader(id: RoomId, texture: T.Texture, clocks: Clocks) {
     ${illumination(id)}
     uniform sampler2D decor;
     uniform int power;
+    uniform float waitingTape;
     varying vec2 tile;
     varying vec2 face;
     varying vec3 hue;
@@ -168,6 +169,20 @@ export function cabinetShader(id: RoomId, texture: T.Texture, clocks: Clocks) {
         float rim=1.-max(0.,dot(N,V));rim*=rim;
         outColor+=(vec3(.46,.65,.82)*line+vec3(.95,.29,.12)*low+vec3(.23,.32,.49)*rim)*gloss*.43;
       }
+      ${id === 7 ? `
+      // The lamp lights the mat even after the cassette is turned over.
+      // The edge catches a slow glint only until the first inspection.
+      if(world.y>.95 && world.y<1.06) {
+        vec2 q=world.xz-vec2(4.25,1.65);
+        float pool=1.-smoothstep(.02,.28,dot(q,q));
+        if(world.y<.98) outColor+=pool*vec3(.34,.129,.028)*max(0.,N.y);
+        vec2 local=mat2(.982,-.189,.189,.982)*q;
+        if(world.y>.981 && abs(local.x)<.235 && abs(local.y)<.141) {
+          float phase=fract(time*.24)*3.-.3;
+          float glint=1.-smoothstep(.0,.066,abs(local.x+local.y*.39-phase));
+          outColor+=vec3(.98,.63,.22)*(.19*(1.-max(0.,N.y))+waitingTape*glint);
+        }
+      }` : ''}
       gl_FragColor=vec4(outColor,1.);
       #include <colorspace_fragment>
     }`,

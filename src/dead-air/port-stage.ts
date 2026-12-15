@@ -6,7 +6,7 @@ import { clamp, dist, mix, pt, type Point } from './port'
 import { goldCup, prop } from './room-stories'
 import { room } from './room-view'
 import { roomBoxes, roomSpots, type RoomId } from './room-plan'
-import { localPoint, resident, furnishings } from './port-indoors'
+import { localPoint, resident, furnishings, studioFrame, waitingForTape } from './port-indoors'
 import { createActor, type ActorMood, type ActorPerformance } from './actors'
 import { contact } from './port-light'
 import { setupShot, type ShotKind } from './port-shot'
@@ -16,6 +16,7 @@ import type { Tide } from './tide'
 // the actors' breath, eye contact and the framing of a line moving.
 export type Take = {
   porcelain?: 'sill' | 'sisters'
+  tapeSide?: 'back' | 'play'
   street?: number
   human?: boolean
   reunion?: boolean
@@ -129,6 +130,11 @@ function insert(camera: T.PerspectiveCamera, item: string, bits: number, bottom:
     return true
   }
   switch (item) {
+    case 'tape':
+      // Leave space for the spoon on the left and the transport below.
+      frame(4.08, 1.9, 2.28, 4.21, 1.05, 1.65, 52, Math.max(1.16, 0.77 / camera.aspect))
+      camera.rotateX(-Math.max(0, gap - 0.34) * 0.31)
+      return true
     case 'booth':
       return frame(-4.83, 1.97, -3.11, -5.56, 1.49, -4.47, 44)
     case 'dispatch':
@@ -173,34 +179,55 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     zoom = 2.61
   function follow(g: Tide, id: RoomId, pitch: number, dt: number) {
     const p = g.p
-    const max = (camera.aspect < 0.9 ? 2.54 : 2.84) * g.cameraDistance
+    // Frame the host and the lamp together at the threshold. A shorter
+    // boom on phones keeps the player large enough in the wider lens.
+    const reveal = id === 7 ? studioFrame(g) : 0
+    const narrow = reveal * clamp((1.5 - camera.aspect) / 1.04, 0, 1)
+    const max = mix(camera.aspect < 0.9 ? 2.54 : 2.84, 1.77, narrow) * g.cameraDistance
     const s = Math.sin(p.ra),
       c = Math.cos(p.ra)
-    const shoulder = camera.aspect < 0.9 ? 0.2 : 0.5
+    const shoulder = mix(camera.aspect < 0.9 ? 0.2 : 0.5, 0.13, narrow)
     const x = -s + (c * shoulder) / max,
       z = c + (s * shoulder) / max
     let free = max
     for (let d = 0.13; d <= max + 0.066; d += 0.066) {
-      if (blocked(id, p.rx + x * d, p.rz + z * d, 0.16)) {
-        free = Math.max(0.13, d - 0.078)
+      const u = p.rx + x * d,
+        v = p.rz + z * d
+      if (blocked(id, u, v, 0.16)) {
+        free = Math.min(free, Math.max(0.13, d - 0.078))
         break
+      }
+      // Walking right runs the end of the boom across the locker corner.
+      // Give the lens a little lateral clearance before it reaches the edge.
+      if (reveal && d > max * 0.45) {
+        for (const b of roomBoxes[id]) {
+          if (b.h <= 1.49) continue
+          const clearance = Math.max(Math.abs(u - b.x) - b.a, Math.abs(v - b.z) - b.b) - 0.16
+          free = Math.min(free, d - 0.078 + 2.1 * clearance)
+        }
       }
     }
     if (id !== prior) zoom = free
     zoom = Math.min(free, mix(zoom, free, 1 - Math.exp(-dt * 6.8)))
     prior = id
-    const arm = clamp(zoom / max, 0, 1)
     const lift = clamp(1 - zoom / 2.29, 0, 1)
     const sway = reduced ? 0 : Math.min(1, g.speed / 3) * Math.sin(g.walk * 5) * 0.011
     camera.position.set(
       p.rx + zoom * x,
-      clamp(1.68 + zoom * (0.211 + pitch * 0.64) + 0.86 * lift + sway, 1.19, id === 7 ? 4.1 : 3.64),
+      clamp(1.68 + zoom * (0.211 + pitch * 0.64) + 0.86 * lift + 0.23 * narrow + sway, 1.19, id === 7 ? 4.1 : 3.64),
       p.rz + zoom * z
     )
-    camera.fov = (camera.aspect < 1 ? 72 : 62) + lift * 12
+    const base = (camera.aspect < 1 ? 72 : 62) + lift * 12
+    const wide = (Math.atan2(0.99, camera.aspect) * 360) / Math.PI
+    camera.fov = mix(base, Math.max(base, wide), reveal)
     camera.updateProjectionMatrix()
-    const gaze = 1.38 - 0.42 * lift - clamp(pitch, -0.56, 1.32) * 0.57
-    camera.lookAt(p.rx + s * 1.25 + c * shoulder * arm, gaze, p.rz - c * 1.25 + s * shoulder * arm)
+    const gaze = 1.38 - 0.42 * lift + 0.6 * narrow - clamp(pitch, -0.56, 1.32) * 0.57
+    const yaw = p.ra + 0.106 * reveal + 0.133 * narrow
+    camera.lookAt(
+      camera.position.x + Math.sin(yaw) * (zoom + 1.25),
+      gaze,
+      camera.position.z - Math.cos(yaw) * (zoom + 1.25)
+    )
   }
   function draw(g: Tide, id: RoomId, hero: Rig, dt: number, dark: number, pitch: number, take?: Take) {
     if (!art || current !== id) {
@@ -216,7 +243,8 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     const time = p.clock + (take?.elapsed ?? 0)
     const props = p.props | (take?.preview ?? 0) | (id === 8 && g.gold ? goldCup : 0)
     const service = id === 7 ? teaService(p) : 0
-    art.update(time, dark, p.power, p.keepsakes, props, service)
+    const waitingTape = id === 7 && !take && !reduced && waitingForTape(g)
+    art.update(time, dark, p.power, p.keepsakes, props, service, waitingTape, take)
     pair.hide()
     if (hero.root.parent !== scene) scene.add(hero.root)
     hero.root.visible = true

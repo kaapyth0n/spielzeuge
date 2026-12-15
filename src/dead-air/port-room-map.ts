@@ -6,6 +6,7 @@ import { roomBoxes } from './room-plan'
 import { contacts } from './story'
 import { lang, t, btn } from './ui'
 import { sites } from './port'
+import { studioStep } from './port-script'
 import { radioObjective } from './port-probe'
 
 export function roomName(g: Tide, id: string) {
@@ -16,7 +17,8 @@ const icon = (name: string, i: number) =>
   name === 'starter' ? 'ϟ' : name === 'projector' ? '◉' : name === 'dispatch' || name === 'booth' ? '☎︎' : symbol[i]
 const pigment = ['#ff7398', '#73fff1', '#ffe588', '#efd5ff', '#efd5ff', '#f7a94a']
 export function roomObjective(g: Tide) {
-  return g.p.room === 1 || g.p.room === 8 ? venueObjective(g) : radioObjective(g.p.radio)
+  if (g.p.room === 1 || g.p.room === 8) return venueObjective(g)
+  return studioStep(g)?.tip ?? radioObjective(g.p.radio)
 }
 export function floorGuide(g: Tide) {
   const id = g.p.room
@@ -79,7 +81,7 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   c.lineTo(-0.41, 0.44)
   c.fill()
   c.restore()
-  const target = venueTarget(g)
+  const target = studioStep(g)?.target ?? venueTarget(g)
   furnishings[id].forEach((q, i) => {
     c.save()
     c.translate(q.x, q.z)
@@ -108,10 +110,13 @@ export function layout(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
 export function localOverlay(c: C, game: Tide, view: View, w: number, h: number) {
   const { p } = game
   if (!p.room || !view) return
-  const target = venueTarget(game)
+  const target = studioStep(game)?.target ?? venueTarget(game)
   furnishings[p.room].forEach((q, i) => {
     const coords = view.project(q, q.y + 0.24)
-    if (!coords && q.id === target) {
+    // Keep the markers above Nika's face and the spoon in portrait view.
+    const raised = p.room === 7 && (q.id === 'nika' || q.id === 'tape') ? 10 : 0
+    const visible = coords && coords.y >= 0.14 && coords.y <= 0.83 && coords.x >= 0.04 && coords.x <= 0.96
+    if (!visible && q.id === target) {
       const dx = q.x - p.rx,
         dz = q.z - p.rz
       const side = dx * Math.cos(p.ra) + dz * Math.sin(p.ra)
@@ -134,10 +139,10 @@ export function localOverlay(c: C, game: Tide, view: View, w: number, h: number)
         c.restore()
       }
     }
-    if (!coords || coords.y < 0.14 || coords.y > 0.83 || coords.x < 0.04 || coords.x > 0.96) return
+    if (!visible) return
     c.save()
     const size = w < 600 ? 10 : 12
-    c.translate(coords.x * w, coords.y * h)
+    c.translate(coords.x * w, coords.y * h - raised)
     c.fillStyle = '#10091fd9'
     c.strokeStyle = pigment[i]
     c.lineWidth = 1.5

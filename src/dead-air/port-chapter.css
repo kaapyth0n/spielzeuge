@@ -76,6 +76,13 @@
 #port:has(#ws-slate > div) .pr-goal {
   visibility: hidden;
 }
+#port.pr-tune-here #pr-next svg {
+  display: none;
+}
+#port.pr-tune-here #pr-next::after {
+  content: 'FM';
+  font: 700 11px var(--face);
+}
 #port:is(.pr-paused, .pr-ready) #ws-slate,
 #port:has(.pr-use:not([hidden])) #ws-slate,
 #port:has(.pr-alert:not(:empty)) #ws-slate {
