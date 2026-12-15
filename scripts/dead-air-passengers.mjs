@@ -19,7 +19,7 @@ const app = await createServer({
         if (id === '\0chimes')
           return `import { strikeSign as strike } from '/src/dead-air/port-signals.ts'
             export { thirdKnock } from '/src/dead-air/port-signals.ts'
-            export function strikeSign(id,n){ globalThis.chime(id,n); strike(id,n) }`
+            export function strikeSign(id,n,...mix){ globalThis.chime(id,n); strike(id,n,...mix) }`
       },
     },
   ],

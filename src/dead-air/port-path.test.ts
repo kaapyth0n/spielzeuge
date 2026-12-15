@@ -57,6 +57,40 @@ function walk(p = fresh(), phase = 0) {
 }
 
 describe('Port compass', () => {
+  it.each([0, 1, 5, 9, 15, 31])('crosses from the bus to the studio after reloading at phase %i', (phase) => {
+    for (const [x, z] of [
+      [9.89, 40],
+      [10, 40.09],
+      [11, 40.5],
+      [12.5, 40.5],
+      [13, 39],
+      [15, 40.5],
+    ]) {
+      const p = { ...fresh(), x, z, clock: 28.8, target: 7, saved: 1 }
+      const g = new Tide(p, { hero: 0, cash: 0, xp: 0, gear: [0, 0, 0], relations: Array(6).fill(0) }, () => {})
+      const flow = circulation()
+      let time = 0
+      while (time < phase) flow.advance((time += 0.05), 0.05, [pt(0, 58)], false)
+      flow.reset(p, false)
+      g.trafficFree = (x, z) => flow.free(x, z, p, false)
+      // Replay the phone's 25 ms frames, including the brief pause before
+      // touching the stick and the two physics steps per rendered frame.
+      const frame = 1 / 40
+      for (let i = 0; i < 32; i++) flow.advance((time += frame), frame, [p], false)
+      let input = { x: 0, z: 0, sprint: false }
+      for (let i = 0; i < 12 / frame && g.nearest() !== 7; i++) {
+        if (i % 10 === 0) {
+          const q = directions(g).find((q) => dist(p, q) > 4) ?? destination(g)
+          const scale = 0.84 / dist(p, q)
+          input = { x: (q.x - p.x) * scale, z: (q.z - p.z) * scale, sprint: false }
+        }
+        g.tick(1 / 60, input)
+        g.tick(frame - 1 / 60, input)
+        flow.advance((time += frame), frame, [p], false)
+      }
+      expect(g.nearest(), `Walking from ${x},${z} stopped at ${p.x},${p.z}`).toBe(7)
+    }
+  })
   it('keeps the group moving after reloading at the Works kerb', () => {
     const q = pt(-28.25, 48.87)
     const save = { ...fresh(), ...q, clock: 8.55, escort: 0, van: [q], target: 3 }

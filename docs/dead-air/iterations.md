@@ -274,6 +274,8 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 
 **Checks.** The initial mobile route probes went from 40/72 to 72/72 arrivals in traffic, and from 29/60 to 60/60 on short starts around the works. Replay the walk with live traffic at ten and thirty animation frames per second in `scripts/dead-air-passengers.mjs`. Track every worker through the door and check the saved manifest after a reload. The browser test in `scripts/dead-air-signals.mjs` checks that the reply clears the bus action in all three languages. `scripts/dead-air-escort-foley.mjs` checks actual output for distance, side, stopping and mute. These checks measure legibility and continuity. They cannot establish whether a new player can infer the significance of the knock unaided. The two larger groups still use representative trios.
 
+**A second visit.** Recording the public route exposed two missing spoken responses when the old menu closed. Close it first, then let Lada speak. On WebKit, a cached clip sometimes resolved just before the mixer finished resuming. The playback test checks the URL of the actual buffer that reached the mixer. During the bus scene, bring the three taps forward in the mix. A separate visit after reloading exposed a car stuck against the kerb as it straightened. Keep the lane beside waiting pedestrians and retain a 7 cm gap outside the existing clearance. The first sweep got stuck in 15 of 1,068 cases. The expanded sweep reached the studio from all 327 sampled positions at 12 traffic phases each.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |

@@ -240,13 +240,16 @@ export function stopSign() {
   } catch {}
   rhythmBus = undefined
 }
-export function strikeSign(id: number, beat: number, delay = 0) {
+export function strikeSign(id: number, beat: number, delay = 0, overSpeech = false) {
   const source = sound.output
   if (!source || !sound.hasEffects || document.hidden) return
   try {
     if (!beat || rhythmBus?.context !== source.context) {
       stopSign()
-      rhythmBus = bus(source, 1)
+      // The story signal competes with a close-miked voice. Pull the
+      // score back just for the answer. Leave the radio puzzle unchanged.
+      if (overSpeech) sound.duck(thirdKnock + 0.4)
+      rhythmBus = bus(source, overSpeech ? 2.84 : 1)
     }
     const out = rhythmBus
     const ctx = out.context,

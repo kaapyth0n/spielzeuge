@@ -434,15 +434,17 @@ export function passengers(game: Tide): Community {
       if (answering?.group === m.group) m.salute = p.clock + (m.index ? 0.14 * m.index : 0.51 + 0.5 * (m.group + 1))
     }
     if (!m.index && dt < 0.54 && !p.below && dist(m, p) < 18) {
+      const reply =
+        m.group === 0 && !!m.aboard && event?.group === 0 && event.place === 0 && p.saved === 1 && !p.radio.vera
       for (const beat of [0, 1]) {
         const at = m.signal + 0.5 * (m.group + 1) * beat
-        if (state.time < at && p.clock >= at) strikeSign(m.group, beat)
+        if (state.time < at && p.clock >= at) strikeSign(m.group, beat, 0, reply)
       }
       // The last neighbours may still be boarding when Lada is already
       // seated. A scan then plays her two-beat call without another answer.
-      if (m.group === 0 && m.aboard && event?.group === 0 && event.place === 0 && p.saved === 1 && !p.radio.vera) {
+      if (reply) {
         const at = m.signal + thirdKnock
-        if (state.time < at && p.clock >= at) strikeSign(0, 2)
+        if (state.time < at && p.clock >= at) strikeSign(0, 2, 0, true)
       }
     }
     const elapsed = p.clock - m.salute

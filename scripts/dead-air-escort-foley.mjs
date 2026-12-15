@@ -110,6 +110,43 @@ try {
   assert.equal(result.afterStop, 0)
   assert(result.repeat < 1e-7)
   for (const [key, pair] of Object.entries(result.silent)) assert.deepEqual(pair, [0, 0], key)
+
+  // The two original taps must read over Lada’s line without raising
+  // the gain for a radio puzzle or bypassing the user's effects setting.
+  const knocks = await page.evaluate(async () => {
+    const { sound } = await import('/src/dead-air/ui.ts')
+    const { strikeSign, thirdKnock } = await import('/src/dead-air/port-signals.ts')
+    const rate = 24000
+    async function render(story, volume) {
+      const ctx = new OfflineAudioContext(2, 2 * rate, rate)
+      sound.ctx = { state: 'running' }
+      sound.master = ctx.createGain()
+      sound.master.connect(ctx.destination)
+      sound.volume('effects', volume)
+      strikeSign(0, 0, 0, story)
+      strikeSign(0, 1, 0.5, story)
+      if (story) strikeSign(0, 2, thirdKnock, true)
+      const pcm = await ctx.startRendering()
+      return [0, 1].map((ear) => {
+        const samples = pcm.getChannelData(ear)
+        function rms(start) {
+          const part = samples.subarray(Math.floor(start * rate), Math.floor((start + 0.2) * rate))
+          return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length)
+        }
+        return [rms(0), rms(0.5), rms(thirdKnock), samples.reduce((v, s) => Math.max(v, Math.abs(s)), 0)]
+      })
+    }
+    return { bus: await render(true, 100), radio: await render(false, 100), off: await render(true, 0) }
+  })
+  for (const ear of [0, 1]) {
+    const bus = knocks.bus[ear],
+      radio = knocks.radio[ear]
+    assert(bus[0] > 2 * radio[0] && bus[1] > 2 * radio[1] && bus[2] > 0.015)
+    assert.equal(radio[2], 0)
+    assert(bus[3] < 0.75)
+    assert.equal(knocks.off[ear][3], 0)
+  }
+  assert(knocks.bus[0][2] > 1.5 * knocks.bus[1][2])
 } finally {
   await browser?.close()
   await server.close()

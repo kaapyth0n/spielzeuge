@@ -94,6 +94,7 @@ export function phase(time: number, junction: number, across: boolean) {
 
 export function circulation() {
   const cars: Car[] = []
+  const passingMargin = 0.19
   function fleet(road: Car['road'], count: number, phase: number) {
     const first = cars.length
     for (let i = 0; i < count; i++) {
@@ -161,7 +162,9 @@ export function circulation() {
     for (const c of cars) {
       if (c.hidden || Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue
       const gap = clearance(c, x, z, ride)
-      if (gap < 0 && (ride || gap < clearance(c, p.x, p.z, false) - 0.00001)) return false
+      // Leave room for the wheels to straighten without pinning a walker.
+      // The kerb has 9.5 cm of clearance beside a car at full offset.
+      if (gap < (ride ? 0 : 0.07) && (ride || gap < clearance(c, p.x, p.z, false) - 0.00001)) return false
     }
     return true
   }
@@ -261,7 +264,17 @@ export function circulation() {
         }
         const extent = (c.kind === 3 ? 1.27 : 2.17) + (bike ? 1.27 * along + 0.44 * across : 0.36)
         const width = (c.kind === 3 ? 0.44 : 1.075) + (bike ? 1.27 * across + 0.44 * along : 0.36)
-        if (ahead < extent || Math.abs(side) > width + 0.19) continue
+        // On a straight, hold the lane if drifting to the shoulder would
+        // squeeze someone waiting beside us. Keep the normal brake and
+        // final hull check, including while the wheels straighten.
+        if (
+          !bike &&
+          c.straight > 3 &&
+          ahead < extent + 4 &&
+          Math.abs(side - (shoulder - c.offset)) < width + passingMargin
+        )
+          shoulder = c.offset
+        if (ahead < extent || Math.abs(side) > width + passingMargin) continue
         space = Math.min(space, ahead - extent - (bike ? 1.48 : 0.83))
       }
       space = Math.max(0, space)
