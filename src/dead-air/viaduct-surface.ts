@@ -1,10 +1,11 @@
 import { section, surfVertex, surfFragment } from './viaduct-surf'
+import { readyToRelease } from './race-corner'
 import { carAngle } from './race-tyres'
 import type { WetRoad } from './viaduct-mirror'
 import * as T from 'three'
 import { rng } from './engine'
 import type { Race, Driver } from './races'
-import { railFace, roadFrame } from './viaduct-course'
+import { bend, jumping, railFace, roadFrame } from './viaduct-course'
 import type { Day } from './viaduct-sky'
 
 // Packing the small-scale variation into one repeating map keeps the number
@@ -45,6 +46,8 @@ function asphalt(low: boolean) {
   return map
 }
 const vertexShader = `
+attribute float camber;
+varying float curve;
 #ifdef BREAKWATER
 ${surfVertex}
 #endif
@@ -57,6 +60,7 @@ void main(){
  tide=wake;
  ends=span;
  #endif
+ curve=camber;
  road=uv;world=position;normalW=normal;
  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
  lens=gl_Position;
@@ -68,6 +72,8 @@ varying vec4 tide;
 varying vec2 ends;
 #endif
 uniform float station;
+uniform vec4 traction;
+varying float curve;
 uniform float time;
 uniform float goal;
 uniform float far;
@@ -230,6 +236,28 @@ void main(){
  tar+=vec3(.39,.482,.49)*mask(x-6.304,.028,dx)*fade*worn;
  float stud=mask(x-2.062,.083,dx)*mask(mod(s+3.,10.)-1.6,.119,dz)*fade;
  tar+=vec3(.557,.736,.961)*stud*max(0.,1.-dz*.89);
+ // Inset lamps along the outside of a bend. Their load follows lateral
+ // acceleration (curvature * speed squared) rather than a timer. The same
+ // glass goes cold when the driver can release a charged drift.
+ if(x>4.25 && abs(depth)<110.){
+   float curbSide=sign(road.x);
+   float tight=-curve*curbSide;
+   float release=traction.y*(1.-smoothstep(19.,44.,abs(depth)));
+   float weight=smoothstep(.32,.52,tight)*smoothstep(.38,1.11,tight*traction.x*(1.+.14*film));
+   float lit=max(weight*(1.-smoothstep(66.,109.,abs(depth))),release*smoothstep(.12,.34,tight));
+   float pace=traction.w*(1.-smoothstep(6.,30.,abs(depth)));
+   float rub=max(0.,curbSide*traction.z)*(1.-smoothstep(.91,5.1,abs(depth-1.)));
+   vec3 amber=mix(vec3(1.,.48,.062),vec3(.033,1.,.872),release);
+   float band=abs(mod(s+x*1.69,12.)-6.);
+   float bar=mask(band-1.2,.569,dz);
+   float vane=box(4.84,5.61,x,dx);
+   float led=mask(x-6.061,.161,dx);
+   float wash=wall*glass;
+   tar=mix(tar,amber,lit*max(led,.941*vane*bar));
+   tar+=amber*lit*(.63*wash+.47*vane*bar);
+   tar+=vec3(.247,.419,1.)*pace*(.74*wash+.96*mask(x-5.628,.048,dx));
+   tar+=vec3(1.,.419,.04)*rub*(1.49*wash+1.43*led+1.91*mask(x-6.412,.134,dx));
+ }
  if(s>-24.&&s<6.){
    float row=abs(mod(s+1.414,8.)-4.);
    float grid=abs(mod(road.x+2.057,4.114)-2.057);
@@ -254,12 +282,18 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
     normals: number[] = [],
     water: number[] = [],
     uv: number[] = [],
+    camber: number[] = [],
     indices: number[] = []
   const start = -452,
     end = race.finish + 489
   const step = low ? 4 : 2.5
   for (let s = start; s < end; s += step) {
     if (race.breakwater) section(s, water)
+    // A signed byte per vertex. The racing lanes around the ramps and the
+    // finish stay clear, leaving those signals to the runway and timing lights.
+    const b = jumping(s) || s < 35 || s > race.finish - 58 ? 0 : bend(race, s)
+    const sample = Math.round(T.MathUtils.clamp(b * 100000, -127, 127))
+    camber.push(sample, sample)
     const m = roadFrame(race, s).elements
     const i = pos.length / 3
     for (const x of [-railFace - 0.08, railFace + 0.08]) {
@@ -269,11 +303,13 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
     }
     if (i > 0) indices.push(i - 2, i - 1, i + 1, i - 2, i + 1, i)
   }
+  const traction = day.uniforms.traction.value
   const lamps = Array.from({ length: 3 }, () => new T.Matrix4())
   const turn = new T.Matrix4()
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  geo.setAttribute('camber', new T.Int8BufferAttribute(camber, 1, true))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   if (race.breakwater) {
     const cross = new T.InterleavedBuffer(new Float32Array(water), 6)
@@ -303,6 +339,18 @@ export function ribbon(scene: T.Scene, race: Race, day: Day, low: boolean, wet?:
   return {
     floor,
     update(s: number, reverse = false, pilot?: Driver) {
+      if (pilot && pilot.arrived === undefined && !reverse && race.t > 0) {
+        const p = pilot
+        // 127 steps of .00001 convert the signed attribute back to curvature.
+        // Every split-screen pass gets the current car's grip and release cue.
+        const earned = p.burst ? T.MathUtils.smoothstep((p.exitUntil ?? 0) - race.t, 0, 13) : 0
+        traction.set(
+          p.v * p.v * 1.27,
+          readyToRelease(p) || p.settle ? 1 : earned,
+          Math.sign(p.x) * Math.min(1, (p.rail ?? 0) / 8),
+          day.reduced ? 0 : T.MathUtils.smoothstep(p.v, 1.18, 1.62)
+        )
+      } else traction.set(0, 0, 0, 0)
       if (low) {
         let count = 0
         function add(p: Driver) {

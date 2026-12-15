@@ -156,7 +156,14 @@ function engine(out: AudioNode, kind: Motor, car: number, coast: boolean) {
         ? 0.044 + ready * 0.062
         : (flying ? 0.039 : 0.078 + 0.057 * load) * quiet * clutch * (1 + 0.11 * focus + 0.18 * launch)
       const opening = grid ? 340 + ready * 353 : 314 + 728 * load + 244 * track + (wire ? 235 : 0)
-      mine.drive(t, rate, torque, opening, side ? 0 : -p.vx * 2, 0.048)
+      // The slow, uneven engine leans on its low exhaust note under
+      // load. The faster six opens up in the high gears. Vary colour,
+      // never the acceleration of a chassis or its tyre feedback.
+      const low = kind === 'drive' && car === 1
+      const high = kind === 'drive' && car === 2
+      const emphasis = low ? 1.09 + 0.1 * load : high ? 0.88 + 0.08 * rpm : 1
+      const filter = low ? 0.85 : high ? 1 + 0.22 * rpm : 1
+      mine.drive(t, rate, torque * emphasis, opening * filter, side ? 0 : -p.vx * 2, 0.048)
       set(master.gain, p.hit > 23 ? 0.54 : 0.97, t, 0.051)
       set(reflection.gain, tunnel ? 0.38 : gate ? 0.23 : wire ? 0.1 : 0, t, 0.11)
       const road = grid

@@ -38,7 +38,10 @@ export class RivalField {
       if (p.human) continue
       const style = this.minds.length
       const level = race.league ? 0 : (style * step + offset) % 3
-      const interval = race.league ? [5, 4, 4][style] : [5, 7, 10][level]
+      // A ten-tick rhythm happened to land almost every brake release
+      // in the sweet spot. Give the least experienced street driver
+      // a longer read and recovery, without touching car performance.
+      const interval = race.league ? [5, 4, 4][style] : [5, 7, race.mode === 'drive' ? 14 : 10][level]
       p.rival = { index: style, action: 'run', target: -1, since: 0 }
       this.minds.push({
         style,
@@ -173,8 +176,8 @@ function choose(r: Race, p: Driver, d: Mind) {
   // A rival alongside or the line in reach justifies spending that reserve.
   const stint = r.league ? (r.mode === 'drive' ? 79 : r.mode === 'top' ? 74 : 69) : [60, 54, 41][d.level]
   const rest = r.league
-    ? (r.mode === 'side' ? [84, 71, 81] : r.mode === 'top' ? [66, 54, 62] : [48, 36, 41])[d.style]
-    : (r.mode === 'side' ? [98, 104, 121] : r.mode === 'top' ? [83, 94, 123] : [52, 70, 99])[d.level] +
+    ? (r.mode === 'side' ? [84, 71, 81] : r.mode === 'top' ? [66, 54, 62] : [57, 47, 55])[d.style]
+    : (r.mode === 'side' ? [98, 104, 121] : r.mode === 'top' ? [83, 94, 123] : [52, 70, 150])[d.level] +
       (kai ? 8 : ruta ? -6 : 0)
   if (p.heat >= ceiling || d.shot >= stint) {
     d.coast = r.t + rest

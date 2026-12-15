@@ -1,3 +1,4 @@
+import { turnCue } from './race-corner'
 import { paint, sprintCue } from './race-photo'
 import { approachNeedle } from './race-sport-guide'
 import { branchHud } from './race-side-hud'
@@ -243,7 +244,8 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
 
   const side = race.mode === 'side'
   const gate = gateStrip(c, lang, race, p, w, h, my, compact, text)
-  const special = sprintCue(race, p, lang) || gate
+  const driving = race.mode === 'drive'
+  const special = sprintCue(race, p, lang) || gate || (driving && turnCue(p, lang))
   const note =
     p.lock && p.key & A
       ? release[lang]
@@ -251,7 +253,7 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
       ? events.burn[lang]
       : special
       ? special
-      : p.drift >= 7
+      : !driving && p.drift >= 7
       ? events.skid[lang] + ' +'
       : p.flash
       ? events[p.event][lang]

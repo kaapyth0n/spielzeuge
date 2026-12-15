@@ -101,6 +101,8 @@ void main(){
 }`
 const fragmentShader = `
 uniform sampler2D labels;
+uniform float station;
+uniform vec4 traction;
 #ifdef ROAD_MIRROR
 uniform vec4 grade;
 #endif
@@ -132,10 +134,20 @@ void main(){
     float spread=smoothstep(.0,7.,flood-world.y);
     if(flow<-.67+spread*.286)discard;
     vec2 uv=tile+vec2(.0006,.0023)*flow*spread;
-    vec4 a=texture2D(labels,uv);
   #else
-    vec4 a=texture2D(labels,tile);
+    vec2 uv=tile;
   #endif
+  #ifdef MOVING
+    // Tile 7 is the AURORA cloth print. The opposite face has its own
+    // reading direction when the finish camera looks back down the deck.
+    #ifdef MIRROR
+      bool back=gl_FrontFacing;
+    #else
+      bool back=!gl_FrontFacing;
+    #endif
+    if(back && tile.x>.75 && tile.y>.5 && tile.y<.75)uv.x=1.75-uv.x;
+  #endif
+  vec4 a=texture2D(labels,uv);
   float d=distance(world,cameraPosition);
   if(a.a<.391||d>far)discard;
   float opacity=1.-smoothstep(far*.735,far,d);
@@ -145,7 +157,12 @@ void main(){
   vec3 sunset=mix(vec3(1.,.876,1.),vec3(.588,.868,1.065),night);
   sunset=mix(sunset,vec3(.948,.984,1.),morn);
   vec3 color=hue;
-  if(mode<.5){
+  if(mode>11.5){
+    // Release cue on the two chevrons nearest the charged drift. Distant
+    // boards retain the approach colour, including on switchbacks.
+    float ready=traction.y*(1.-smoothstep(19.,44.,abs(-world.z-station)));
+    color=mix(hue,hue.bgr*vec3(.39,1.67,.87),ready);
+  }else if(mode<.5){
     color*=sunset;
     color+=vec3(.023,.011,.029)*(1.-night);
   }else if(mode<1.5){

@@ -22,7 +22,7 @@ export class Splice {
     this.record()
   }
   get ready() {
-    return !this.used && this.r.cars[0].arrived === undefined && this.r.t >= 60
+    return !this.used && this.r.deadline === undefined && this.r.cars[0].arrived === undefined && this.r.t >= 60
   }
   record() {
     const r = this.r,

@@ -20,6 +20,7 @@ export function overhead(c: CanvasRenderingContext2D, pilots: Driver[], finish: 
   camera.up.set(-1, 0, 0)
   camera.lookAt(0, 0, 0)
   const rigs: ReturnType<typeof interceptor>[] = []
+  const traffic = { cars: pilots, course: () => 0 }
   try {
     renderer.setSize(c.canvas.width, c.canvas.height, false)
     const ambient = new T.HemisphereLight(0xffeff2, 0x423c75, 1.3)
@@ -32,7 +33,7 @@ export function overhead(c: CanvasRenderingContext2D, pilots: Driver[], finish: 
       scene.add(rig.group)
       rig.group.position.set(p.x * 6.3, 0, finish - p.s)
       rig.group.rotation.y = -carAngle(p)
-      rig.update(p, t, pilots)
+      rig.update(p, t, traffic)
       // Keep the body, running gear and shadow. Turn off speed-line particles
       // and lens flare for the line scan.
       rig.group.children.forEach((node) => {

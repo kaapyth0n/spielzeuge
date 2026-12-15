@@ -29,7 +29,20 @@ export function daylight(race: Race, low: boolean) {
   return {
     coast: !!race.breakwater,
     reduced,
-    uniforms: { sun, light, fog, time, far, station, Rain, flood, thunder, beam, lens },
+    uniforms: {
+      sun,
+      light,
+      fog,
+      time,
+      far,
+      station,
+      Rain,
+      flood,
+      thunder,
+      beam,
+      lens,
+      traction: { value: new T.Vector4() },
+    },
     update(pos: number, ticks: number) {
       const dark = s(pos, 967, 1117)
       const dawn = s(pos, 2461, 2593)

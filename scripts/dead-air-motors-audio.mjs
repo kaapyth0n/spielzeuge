@@ -43,6 +43,7 @@ try {
     const { circulation } = await import('/src/dead-air/port-flow.ts')
     const sampleRate = 24000
     const db = (x) => Math.round(100 * Math.log10(Math.max(1e-12, x))) / 10
+    const engines = []
     let reference
     async function record(id, duration, render) {
       const ctx = new OfflineAudioContext(4, Math.round((duration + 0.3) * sampleRate), sampleRate)
@@ -82,6 +83,17 @@ try {
       const [l, r, hl, hr] = [0, 1, 2, 3].map((i) => buffer.getChannelData(i))
       const n = sampleRate * duration
       if (id === 'drive' || id === 'crew') reference = l.slice()
+      // Compare the left-channel waveforms under identical controls.
+      // A volume difference alone doesn't establish distinct engines.
+      const residuals = []
+      if (id.startsWith('seawall')) {
+        for (const other of engines) {
+          let power = 0
+          for (let i = 0; i < n; i++) power += (other[i] - l[i]) ** 2
+          residuals.push(db(power / n))
+        }
+        engines.push(l.slice())
+      }
       const compare = id === 'repeat' || id === 'net'
       let delta = 0
       const pcm = window.savePcm ? new Int16Array(n * 2) : undefined
@@ -127,7 +139,7 @@ try {
         high: db(high / n),
         width: total ? db(side / total) : null,
         tail,
-        delta: compare ? db(delta / n) : null,
+        delta: compare ? db(delta / n) : residuals.length ? Math.min(...residuals) : null,
         cost,
       }
     }
@@ -304,6 +316,7 @@ try {
   assert.ok(m.bike.p90 > m.spawn.p90 + 3, 'audible ride')
   assert.ok(m.rain.rms > m.spawn.rms, 'weather')
   assert.ok(m.metro.p90 > m.dry.p90 + 5, 'tide')
+  assert.ok(m.seawall1.delta > -48 && m.seawall2.delta > -48, 'chassis waveform separation')
   assert.equal(new Set([m.seawall0.rms, m.seawall1.rms, m.seawall2.rms]).size, 3, 'engine colours')
   for (const id of ['drive', 'top', 'side', 'crew', 'net', 'seawall0', 'seawall1', 'seawall2']) {
     const s = m[id]

@@ -14,6 +14,7 @@ import {
 import { runningGear } from './interceptor-ride'
 import { friction } from './race-friction'
 import type { Driver } from './races'
+import type { Traffic } from './race-plume'
 import { playerColors } from './race-art'
 import { Panels, sides, clamp, curve } from './interceptor-mesh'
 import { coachwork } from './interceptor-paint'
@@ -160,10 +161,10 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
     drive.set(t * 1.6, 0, 0.088 + 0.063 * Math.sin(t * 2.7), 0)
     climate.district.value.set(course ? 0.78 : 0.28, 0.55, 0, 0)
   }
-  function update(pilot: Driver, t: number, cars?: Driver[]) {
+  function update(pilot: Driver, t: number, traffic?: Traffic) {
     const road = friction(pilot, t)
     const ride = gear.advance(pilot, t, road)
-    exposure(climate, pilot, cars, t, reduced)
+    exposure(climate, pilot, traffic?.cars, t, reduced)
     climate.chassis.value.set(ride.roll, ride.rotor, road.contact, ride.spin)
     rain.update(pilot, t, road.spray, road.direction, ride.roll)
     const injury = clamp(pilot.hit / 42)
@@ -198,7 +199,7 @@ export function interceptor(id: number, low: boolean, chassis = id, reduced = fa
         tires.setMatrixAt(index++, matrix.matrix)
       }
     tires.instanceMatrix.needsUpdate = true
-    fx.update(pilot, t, road, ride, reduced)
+    fx.update(pilot, t, road, ride, reduced, traffic)
   }
   return {
     group,

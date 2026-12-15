@@ -153,7 +153,7 @@ async function run(lang, width, height, n, flat, reduce = false) {
       assert(await button('retrace').count())
       assert.match(await page.locator('#stage').innerText(), /перемоткой|Rücklauf|Rewind used/i)
       const advice = await button('coach').getAttribute('title')
-      const before = await page.evaluate(() => localStorage.getItem('dead-air.sunset.2'))
+      const before = await page.evaluate(() => localStorage.getItem('dead-air.sunset.3'))
       await click('coach')
       await tick(8)
       assert((await page.locator('.vhs-advice').innerText()).includes(advice))
@@ -162,7 +162,7 @@ async function run(lang, width, height, n, flat, reduce = false) {
       await tick(272)
       assert.equal(await button('take').innerText(), '▶')
       await click('eject')
-      assert.equal(before, await page.evaluate(() => localStorage.getItem('dead-air.sunset.2')))
+      assert.equal(before, await page.evaluate(() => localStorage.getItem('dead-air.sunset.3')))
       await click('retrace')
     } else {
       await click('pause')

@@ -270,7 +270,8 @@ function drills(mode) {
   assert.ok(move.race.cars.every((p) => !p.human || p.burst > 0))
   const tower = race(mode),
     watch = tower.race.relay
-  tower.race.cars[1].s = tower.race.finish - 0.1
+  // This car is crossing at cruising speed, not leaving the starting grid.
+  Object.assign(tower.race.cars[1], { s: tower.race.finish - 0.1, v: 1 })
   tower.tick([0, A])
   assert.ok(watch.crew[1].docked)
   assert.equal(watch.camera(tower.race, tower.race.cars[1]).id, 0)

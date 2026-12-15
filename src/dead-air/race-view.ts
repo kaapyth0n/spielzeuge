@@ -168,7 +168,7 @@ export function createRaceView(race: Race, preview: boolean) {
     for (const o of race.cars) {
       const obj = garage[o.id]
       pose(race, obj.group, o)
-      obj.update(o, race.t, race.cars)
+      obj.update(o, race.t, race)
     }
     works.update(race.t)
     relay?.update()

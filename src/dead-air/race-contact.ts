@@ -7,7 +7,8 @@ import { carAngle, edgeOfRoad, deckRise, bankAngle, apronLimit } from './race-ty
 const width = 1.35,
   centre = 1.31,
   half = 6.3
-export function footprint(race: Race, p: Driver) {
+export { width as hullWidth, centre as hullCentre }
+export function footprint(race: Pick<Race, 'course'>, p: Driver) {
   const u = half * (race.course(p.s + 0.5) - race.course(p.s - 0.5))
   const road = Math.atan(u)
   const angle = road + carAngle(p)
@@ -58,7 +59,7 @@ function overlap(a: Hull, b: Hull) {
 }
 const clamp = (p: Driver, v: number) =>
   apronLimit(p, Math.abs(v) > 0.646 ? Math.sign(v) * Math.min(Math.abs(v), edgeOfRoad(p, Math.sign(v))) : v)
-const live = (p: Driver) => p.arrived === undefined
+const live = (p: Driver) => p.arrived === undefined && p.dnfStation === undefined
 const smooth = (a: number, b: number, t: number) => a + (b - a) * t
 
 function response(r: Race, a: Driver, b: Driver, side: boolean, sign: number, fx: (id: Fx) => void) {
@@ -68,8 +69,6 @@ function response(r: Race, a: Driver, b: Driver, side: boolean, sign: number, fx
   if (!live(leader) || !live(follower)) {
     // The classified car, and only that car, gives way when the second
     // participant has yet to cross. Never transfer an artificial boost to it.
-    if (!live(follower) && closing > 0) follower.v = leader.v
-    else if (!live(leader) && closing > 0) leader.v = follower.v
     if (side) {
       if (!live(a)) a.vx = Math.min(0, a.vx * sign) * sign
       if (!live(b)) b.vx = Math.max(0, b.vx * sign) * sign
@@ -111,6 +110,20 @@ function response(r: Race, a: Driver, b: Driver, side: boolean, sign: number, fx
   }
 }
 
+// Measure both overhangs from the rear axle. The tall roof rack on
+// chassis 4 reaches 2.075 m. A nose-down landing adds up to another
+// half metre even on the lower cars. Include room for suspension roll.
+function clearance(upper: Driver, lower: Driver) {
+  const roof = lower.chassis === 4 ? 2.16 : 1.65
+  const drop = Math.max(-3.76 * upper.pitch, 1.14 * upper.pitch)
+  const lift = Math.max(3.76 * lower.pitch, -1.14 * lower.pitch)
+  return Math.max(1.86, roof + drop + lift)
+}
+function above(a: Driver, b: Driver) {
+  const h = a.flight - b.flight
+  return Math.abs(h) > 1.86 && (h > 0 ? h > clearance(a, b) : -h > clearance(b, a))
+}
+
 // A slower car can pass under the jumper. If it is still underneath
 // during descent, skim above the roof and slide into a free slot instead
 // of projecting a metre sideways when the height threshold is crossed.
@@ -124,8 +137,8 @@ function landing(r: Race, p: Driver) {
   let shape: Hull | undefined
   for (const q of r.cars) {
     if (p === q || Math.abs(q.s - p.s) > 6.75 || was - (q.vault ?? 0) < 1.86) continue
-    const roof = q.flight + (q.chassis === 4 ? 2.16 : 1.955) + Math.max(0, -p.pitch - 0.035) * 2.87
-    if (roof < p.flight || !overlap((shape ??= footprint(r, p)), footprint(r, q))) continue
+    const roof = q.flight + clearance(p, q) + 0.025
+    if (roof > was + 0.045 || roof < p.flight || !overlap((shape ??= footprint(r, p)), footprint(r, q))) continue
     floor = Math.max(floor, roof)
     clear = p.x > q.x ? 1 : -1
     if (Math.abs(q.x + clear * 0.465) > 0.78) clear *= -1
@@ -151,7 +164,13 @@ export function paintTrade(r: Race, fx: (id: Fx) => void, settle = false) {
         landing(r, p)
       }
   const poses: (Hull | undefined)[] = []
-  for (const p of cars) if (!live(p)) p.x = clamp(p, p.x)
+  let planned: number[] | undefined
+  for (const p of cars)
+    if (!live(p)) {
+      planned ??= []
+      planned[p.id] = p.s
+      p.x = clamp(p, p.x)
+    }
   // Normally the first unchanged sweep exits. A six-car bunch on a
   // banked run-out can take 39 alternating passes to unload the tail.
   for (let n = 0; n < 48; n++) {
@@ -160,7 +179,7 @@ export function paintTrade(r: Race, fx: (id: Fx) => void, settle = false) {
       const a = cars[n % 2 ? cars.length - 1 - i : i]
       for (let j = i + 1; j < cars.length; j++) {
         const b = cars[n % 2 ? cars.length - 1 - j : j]
-        if (Math.abs(a.s - b.s) > 7.1 || Math.abs(a.flight - b.flight) > 1.86) continue
+        if (Math.abs(a.s - b.s) > 7.1 || above(a, b)) continue
         const hit = overlap((poses[a.id] ??= footprint(r, a)), (poses[b.id] ??= footprint(r, b)))
         if (!hit) continue
         let { cross, length, sign, forward } = hit
@@ -170,7 +189,12 @@ export function paintTrade(r: Race, fx: (id: Fx) => void, settle = false) {
         // A quick rear impact at a corner can close over half a metre
         // in one tick. Resolve along the approach when a lateral shift
         // would force the rear car sideways through the guard rail.
-        const closing = (a.v - b.v) * forward
+        // The next car in a run-out queue also inherits the distance
+        // pushed from behind. Ignoring it turns a bumper hit into a
+        // sideways pass that cuts the corner between two clear frames.
+        const va = planned && !live(a) ? a.v + a.s - planned[a.id] : a.v
+        const vb = planned && !live(b) ? b.v + b.s - planned[b.id] : b.v
+        const closing = (va - vb) * forward
         const rearHit = cross > (closing > 0.28 ? 0.095 : 0.17) && closing > 0.14 && length < closing + 0.16
         let side = cross < length && !rearHit && (n < 14 || cross < 0.01 || length > 0.2)
         if (mixed && side) {
@@ -223,6 +247,17 @@ export function paintTrade(r: Race, fx: (id: Fx) => void, settle = false) {
     }
     if (!changed) break
   }
+  // Transfer the distance actually displaced by bumper contact, once
+  // for the whole queue. A door rub transfers no forward impulse. Never
+  // change the throttle or crossing time of a driver still on the clock.
+  if (planned && !settle)
+    for (const p of cars) {
+      if (live(p)) continue
+      const push = p.s - planned[p.id]
+      p.v = Math.max(0, p.v + Math.max(-0.135, Math.min(0.135, push)))
+      if (Math.abs(push) > 0.08 && r.t - (p.touch?.tick ?? -Infinity) > 24)
+        p.touch = { tick: r.t, x: 0, z: push > 0 ? 0.95 : -3.4, force: Math.min(Math.abs(push), 0.6) }
+    }
 }
 
 // Arm once the other axle has a clear lead. Rocking side to side or

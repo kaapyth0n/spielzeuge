@@ -270,6 +270,28 @@ try {
         }
       }
       test(approach.jumpLine === fork.sign, 'missed ramp')
+      // Inspect the submitted flame and ember vertices, including cone tips.
+      // The long chassis reaches 3.8 m ahead of its rear axle in the hull.
+      const jet = car.group.getObjectByName('exhaust and sparks').geometry
+      function tips(gap, x) {
+        const p = { ...base, s: 40, x: 0, v: 1.4, chassis: id, boost: true }
+        const q = { ...base, s: 40 - gap, x: x / 6.3, chassis: 4 }
+        car.update(p, 0, { cars: [p, q], course: () => 0 })
+        const ends = [0, 0]
+        const pos = jet.attributes.position
+        for (let k = 0; k < jet.drawRange.count; k++) {
+          const vertex = jet.index.getX(k)
+          const side = Number(pos.getX(vertex) > 0)
+          ends[side] = Math.max(ends[side], pos.getZ(vertex))
+        }
+        return ends
+      }
+      const free = tips(8, 0)
+      test(free.every((z) => z > 1.6), 'missing free exhaust')
+      test(tips(5.44, 0).every((z) => z > 1.4 && z < 1.55), 'plume entering following bonnet')
+      test(tips(4.98, 0).every((z) => z < 1.08), 'plume crossing touching bumpers')
+      const offset = tips(5.44, 1.84)
+      test(offset[0] === free[0] && offset[1] < 1.55, 'both outlets blocked by one corner')
       car.dispose()
       return {
         id,

@@ -1,3 +1,4 @@
+import { plumeLimit } from './race-plume'
 import { surfAt, swells } from './race-breakwater'
 import { paint as paintCar } from './race-photo'
 import { carAngle, deckRise as height } from './race-tyres'
@@ -21,7 +22,7 @@ function chassis(space: Model, pitch: number): Model {
 
 // A low wedge, rear window louvers, box flares, full-width spoiler and afterburners.
 // Model coordinates in metres, origin at the rear axle, forward is +Z.
-function coupe(m: Model, face: Face, p: Driver, t: number) {
+function coupe(m: Model, face: Face, p: Driver, t: number, race?: Race) {
   const paint = paintCar(p)
   const ink = '#100a29'
   const metal = '#35305c'
@@ -73,10 +74,12 @@ function coupe(m: Model, face: Face, p: Driver, t: number) {
     rect('#c7a6dd', x + 0.19, 0.17, -1.02, 0.53, 0.15)
     rect(ink, x + 0.22, 0.18, -1.03, 0.46, 0.115)
     rect('#343559', i * 0.98 - 0.07, 0.93, -0.58, 0.14, 0.28)
-    if (p.boost || p.burst) {
-      const z = -2.55 + 0.43 * Math.sin(t * 3 + i)
+    if (race && (p.boost || p.burst)) {
+      const limit = plumeLimit(race, p, 0.894 * (x + 0.46))
+      if (limit <= 1.05) continue
+      const z = -Math.min(limit, 2.55 - 0.43 * Math.sin(t * 3 + i))
       face('#56fff7', m(x + 0.16, 0.41, -1.05), m(x + 0.73, 0.41, -1.05), m(x + 0.46, 0.25, z))
-      face('#fffde4', m(x + 0.27, 0.37, -1.05), m(x + 0.64, 0.37, -1.05), m(x + 0.46, 0.24, z + 0.4))
+      face('#fffde4', m(x + 0.27, 0.37, -1.05), m(x + 0.64, 0.37, -1.05), m(x + 0.46, 0.24, -1.05 + (z + 1.05) * 0.72))
     }
   }
   if (p.drift) {
@@ -594,7 +597,7 @@ export function drawDrive(c: Ctx, race: Race, p: Driver, w: number, ghost?: Mira
       // Emit each model after the ground beneath its tail and exhaust.
       if (o.s - 3 < s || o.s - 3 >= s + 5) continue
       const m = chassis(model(o.s, o.x * halfWidth, carAngle(o), o.flight), o.pitch)
-      coupe(m, face, o, t)
+      coupe(m, face, o, t, race)
       if (o === p) {
         for (const d of [-1, 1]) {
           const [x, y, k] = project(m(d * 0.85, 0.71, -1))

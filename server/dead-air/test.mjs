@@ -120,6 +120,10 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
   mode = 'drive'
   host.send({ kind: 'mode', mode, team })
   expectLobby(await read())
+  await start()
+  await waitForKeys([0, 0, 0])
+  host.send({ kind: 'end' })
+  await returnToLobby(false)
   team = false
   mode = 'top'
   host.send({ kind: 'mode', mode })
@@ -147,7 +151,70 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
   assert.equal(await crew[1].next(), 4001, 'legacy host closed the room')
   await unavailable(code, 'expired invite')
   await studioCheck(connect)
+  for (const currentHost of [false, true]) await driveRulesCheck(connect, currentHost)
 })
+
+async function readRoom(players, kind, predicate = () => true) {
+  return Promise.all(
+    players.map(async (p, i) => {
+      for (;;) {
+        const m = await p.next()
+        if (Array.isArray(m)) continue
+        assert.equal(m.kind, kind)
+        assert.ok(predicate(m, i), JSON.stringify(m))
+        return m
+      }
+    })
+  )
+}
+async function startRoom(players) {
+  players[0].send({ kind: 'start' })
+  const packets = await readRoom(players, 'start')
+  assert.ok(Number.isInteger(packets[0].seed) && packets.every((m) => m.seed === packets[0].seed))
+}
+
+async function driveRulesCheck(connect, currentHost) {
+  const current = { desk: 1, coast: 1, driveVersion: 2 }
+  // An older host supports the desk and handover. An older guest in
+  // the other run predates even the desk. Neither sent a rules version.
+  const previous = currentHost ? {} : { desk: 1, coast: 1 }
+  const host = await connect({ kind: 'create', mode: 'drive', ...(currentHost ? current : previous) })
+  const players = [host]
+  const [first] = await readRoom(players, 'lobby', (m) => m.mixedDrive === undefined)
+  const { code } = first
+  const join = (version) => connect({ kind: 'join', code, ...version })
+  const lobby = (mode, mixed, check = () => true) =>
+    readRoom(players, 'lobby', (m, i) =>
+      m.code === code && m.slot === i && m.count === players.length && m.mode === mode &&
+      m.mixedDrive === (mixed ? true : undefined) && !m.aborted && check(m)
+    )
+  players.push(await join(currentHost ? previous : current))
+  await lobby('drive', true)
+  host.send({ kind: 'start' })
+  await lobby('drive', true)
+
+  // The same two clients can play another mode and return to the desk.
+  host.send({ kind: 'mode', mode: 'side', team: true })
+  await lobby('side', false, (m) => m.team)
+  await startRoom(players)
+  host.send({ kind: 'end' })
+  await lobby('side', false)
+  players.push(await join(current))
+  await lobby('side', false)
+  host.send({ kind: 'mode', mode: 'drive', team: true, breakwater: true })
+  const route = (m) => m.team && !!m.breakwater === !currentHost
+  await lobby('drive', true, route)
+  host.send({ kind: 'start' })
+  await lobby('drive', true, route)
+
+  // Removing the odd version, including by host promotion, unlocks
+  // the new race immediately without changing the invite or mode.
+  players.splice(currentHost ? 1 : 0, 1)[0].leave()
+  await lobby('drive', false, (m) => m.promoted === !currentHost && route(m))
+  await startRoom(players)
+  players[0].send({ kind: 'end' })
+  await lobby('drive', false)
+}
 
 // In an updated room the crew can pass the dial around. Old builds above
 // still see exactly the original, smaller packet set.
@@ -156,24 +223,8 @@ async function studioCheck(connect) {
   const first = await players[0].next()
   const { code } = first
   const enter = (coast = 1) => connect({ kind: 'join', code, desk: 1, coast })
-  async function read(kind, predicate = () => true) {
-    return Promise.all(
-      players.map(async (p, i) => {
-        for (;;) {
-          const m = await p.next()
-          if (Array.isArray(m)) continue
-          assert.equal(m.kind, kind)
-          assert.ok(predicate(m, i), JSON.stringify(m))
-          return m
-        }
-      })
-    )
-  }
-  async function start() {
-    players[0].send({ kind: 'start' })
-    const packets = await read('start')
-    assert.ok(packets.every((m) => m.seed === packets[0].seed))
-  }
+  const read = (kind, predicate) => readRoom(players, kind, predicate)
+  const start = () => startRoom(players)
   for (let n = 2; n <= 3; n++) {
     players.push(await enter())
     await read('lobby', (m, i) => m.slot === i && m.desk.requests.length === n && !m.promoted)

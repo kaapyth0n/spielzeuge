@@ -15,6 +15,8 @@ const { races } = await load('races'),
   { roadFrame } = await load('viaduct-course')
 const { Stripe } = await load('race-flag')
 const { paintTrade } = await load('race-switch')
+const direct = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+const interceptor = direct && (await load('interceptor')).interceptor
 await server.close()
 const box = [
   [-3.65, 1.036],
@@ -24,6 +26,21 @@ const box = [
   [-3.755, 1.133],
   [-3.65, 1.036],
 ]
+// Project the measured roof and both ends of the underbody onto the
+// deck normal. A pitched nose can reach a roof more than 2 m below it.
+const heights = [1.327, 1.441, 1.398, 1.562, 2.075, 1.284]
+export function clearsRoof(a, b) {
+  const gap = Math.abs(a.flight - b.flight)
+  if (gap <= 1.86) return false
+  const [upper, lower] = a.flight > b.flight ? [a, b] : [b, a]
+  const [nose, tail] = box[lower.chassis]
+  const [front, back] = box[upper.chassis]
+  const up = Math.sin(upper.pitch),
+    down = Math.sin(lower.pitch)
+  const roof = heights[lower.chassis] * Math.cos(lower.pitch) - Math.min(nose * down, tail * down)
+  const underside = gap - Math.max(front * up, back * up)
+  return underside > roof + 0.06
+}
 export function body(r, p) {
   const [nose, tail] = box[p.chassis]
   const m = roadFrame(r, p.s).elements
@@ -105,7 +122,7 @@ function run(mode, seed, count = 3) {
         for (const z of box[p.chassis]) rail = Math.max(rail, Math.abs(reach - z * Math.sin(yaw)) + w - 6.72)
       }
       for (const q of r.cars) {
-        if (q.id >= p.id || Math.abs(q.s - p.s) > 7.1 || Math.abs(q.flight - p.flight) > 1.86) continue
+        if (q.id >= p.id || Math.abs(q.s - p.s) > 7.1 || clearsRoof(q, p)) continue
         const gap = separation(body(r, p), body(r, q))
         pairs++
         if (gap < worst) {
@@ -122,7 +139,41 @@ function run(mode, seed, count = 3) {
   }
   return { worst, worstAfter, sideMax, jump, sMin, over, after, bumps, record, sides, pairs, ticks, rail, reverse }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (direct) {
+  // Keep the independent test dimensions in step with both mesh budgets.
+  const { Box3 } = await import('three')
+  for (const low of [false, true]) {
+    for (const id of box.keys()) {
+      const car = interceptor(id, low, id)
+      const { min, max } = new Box3().setFromObject(car.group.getObjectByName('sprung chassis'), true)
+      assert.deepEqual(
+        [min.x, max.x, min.z, max.z, max.y].map((value) => +value.toFixed(3)),
+        [-1.324, 1.324, ...box[id], heights[id]]
+      )
+      car.dispose()
+    }
+  }
+
+  // Second Sunset ramp. At this pose the front lip actually intersected
+  // the tall car's roof rack despite 2.38 m of rear-axle clearance.
+  const { race } = races('drive', { count: 2, level: 0, power: 0, hero: 0, seed: 2227, fx() {} })
+  race.cars.length = 2
+  const [jumper, truck] = race.cars
+  Object.assign(jumper, {
+    s: 3094.2673,
+    x: -0.2213,
+    v: 1.8508,
+    flight: 2.3811,
+    vault: 2.5795,
+    pitch: -0.1093,
+    jumpLine: 1,
+  })
+  Object.assign(truck, { s: 3097.2285, x: -0.1778, v: 1.2568, heading: 0.1327, chassis: 4 })
+  assert.ok(!clearsRoof(jumper, truck) && separation(body(race, jumper), body(race, truck)) < 0)
+  paintTrade(race, () => {})
+  assert.ok(clearsRoof(jumper, truck))
+  assert.ok(jumper.flight < jumper.vault + 0.05 && jumper.x === -0.2213)
+
   const modes = ['traffic', 'pinch', 'weave', 'pile']
   for (const mode of modes) {
     const tests = Array.from({ length: Number(process.env.N ?? 8) }, (_, i) => run(mode, 4120 + 7915 * i))

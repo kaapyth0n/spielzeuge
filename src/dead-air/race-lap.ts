@@ -1,7 +1,6 @@
 import type { Driver, Race } from './races'
 
 export const club = 899031
-const personal = 'dead-air.sunset.2'
 const interval = 5
 type Frame = [number, number, number, number, number]
 type Tape = { time: number; frames: Frame[]; headings?: number[] }
@@ -80,9 +79,13 @@ function restore(key: string): Tape | undefined {
 }
 export class Timelapse {
   best?: Tape
+  // Keep the old moving-start tape intact. It can pace the first lap
+  // but cannot veto a standing-start personal record on either road.
+  readonly archive?: Tape
   private readonly key: string
   constructor(breakwater = false) {
-    this.key = breakwater ? 'dead-air.breakwater.1' : personal
+    this.key = breakwater ? 'dead-air.breakwater.2' : 'dead-air.sunset.3'
+    this.archive = restore(breakwater ? 'dead-air.breakwater.1' : 'dead-air.sunset.2')
     this.best = restore(this.key)
   }
   private take: Frame[] = []
@@ -103,7 +106,7 @@ export class Timelapse {
     if (!this.active) return
     const { t, cars, finish } = race
     const p = cars[0]
-    if (p.arrived !== undefined && t > Math.ceil(p.arrived)) {
+    if (p.dnfStation !== undefined || (p.arrived !== undefined && t > Math.ceil(p.arrived))) {
       this.rival = undefined
       return
     }
@@ -112,8 +115,9 @@ export class Timelapse {
       this.take.push(frame(p))
       this.headings.push(Math.round((p.heading ?? p.vx * 4.85) * 1000))
     }
-    if (this.best && t < this.best.time) {
-      const { time, frames } = this.best
+    const pace = this.best ?? this.archive
+    if (pace && t < pace.time) {
+      const { time, frames } = pace
       const index = Math.floor(t / interval)
       const f = frames[index],
         g = frames[index + 1],
@@ -122,7 +126,7 @@ export class Timelapse {
       const x = frames[this.line][0],
         y = frames[this.line + 1][0]
       const cross = this.line * interval + ((p.s * 10 - x) / (y - x)) * Math.min(interval, time - this.line * interval)
-      const yaw = this.best.headings
+      const yaw = pace.headings
       this.rival = {
         heading: yaw ? (yaw[index] + (yaw[index + 1] - yaw[index]) * part) * 0.001 : undefined,
         s: at(f, g, part, 0) * 0.1,
@@ -132,9 +136,9 @@ export class Timelapse {
         pitch: at(f, g, part, 4) * 0.001,
         delta: (t - cross) / 60,
       }
-    } else if (this.best && !end) {
-      const f = this.best.frames.at(-1)!
-      this.rival = { s: finish, x: f[1] / 1000, vx: 0, flight: 0, pitch: 0, delta: (t - this.best.time) / 60 }
+    } else if (pace && !end) {
+      const f = pace.frames.at(-1)!
+      this.rival = { s: finish, x: f[1] / 1000, vx: 0, flight: 0, pitch: 0, delta: (t - pace.time) / 60 }
     } else this.rival = undefined
     const crossed = p.arrived ?? t
     if (end && (!this.best || crossed < this.best.time)) {

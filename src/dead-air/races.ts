@@ -1,5 +1,6 @@
 import { breakwaterCourse, breakwaterGates, rideSurf, brine } from './race-breakwater'
 import type { Arc } from './race-vault'
+import { cornerExit } from './race-corner'
 import { driveTyres } from './race-tyres'
 import { countPasses } from './race-contact'
 import { lockOn, type Hunt } from './race-cup'
@@ -49,6 +50,13 @@ export interface Driver {
   roll?: number
   slip?: number
   rail?: number
+  pressure?: number
+  dnfStation?: number
+  settle?: number
+  sideSlip?: number
+  banked?: number
+  impulse?: number
+  exitUntil?: number
   arrived?: number
   rival?: SportRival
   kick: number
@@ -221,7 +229,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       s: id < count ? 0 : relay ? [23, 12, -13][id - count] : [9.5, 5.8, -8][slot(id)],
       x: [0, -0.62, 0.62][id < count ? id : ((relay ? id - count : slot(id)) + 1) % 3],
       vx: 0,
-      v: 0.42,
+      v: drive ? 0 : 0.42,
       boost: false,
       charge: 72,
       hit: 0,
@@ -235,6 +243,12 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       lock: 0,
       burst: 0,
       drift: 0,
+      settle: 0,
+      sideSlip: 0,
+      banked: 0,
+      impulse: 0,
+      exitUntil: 0,
+      pressure: 0,
       flip: 0,
       stunt: false,
       draft: false,
@@ -265,6 +279,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     p.charge = Math.max(0, p.charge - (12 - 6 * glance))
     p.boost = p.stunt = false
     p.burst = p.drift = p.chain = p.flip = 0
+    p.exitUntil = 0
     if (p.branch) p.branch.mix = 0
     p.event = 'crash'
     p.flash = 31
@@ -272,11 +287,11 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   }
   function bonus(p: Driver, event: Driver['event'], charge: number, burst = 0) {
     p.charge = Math.min(100, p.charge + charge)
-    p.heat = Math.max(0, p.heat - 12)
+    p.heat = Math.max(0, p.heat - (drive && event === 'skid' ? 6 : 12))
     p.flash = 28
     p.event = event
     p.burst = Math.max(p.burst, burst)
-    if (p.human) fx('coin')
+    if (p.human) fx(drive && event === 'skid' ? 'slipstream' : 'coin')
   }
   function advance(p: Driver) {
     p.chain++
@@ -334,15 +349,9 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     if (drive) {
       guideFork(p)
       const net = p.arc && !p.rail && Math.abs(p.vx) > 0.007
-      driveTyres(p, steering, bend, brake, !!(input & D), breakwater)
+      const distance = driveTyres(p, steering, bend, brake, !!(input & D), breakwater)
       if (net && p.rail) p.touch = { tick: race.t, x: Math.sign(p.x), z: -1.3, force: 0.16 }
-      if (brake && !p.jumpLine && steering && Math.abs(bend) > 0.00017 && steering * bend > 0 && p.v > 0.71) {
-        p.drift = Math.min(28, p.drift + 1)
-      } else if (!brake) {
-        if (p.drift >= 7 && !p.hit) bonus(p, 'skid', 11, 14 + Math.round(p.drift * 0.92))
-        p.drift = 0
-      } else p.drift = Math.max(0, p.drift - 1)
-      return
+      return distance
     }
     const drift = -(course(s + p.v) - course(s)) * 0.55 + race.current(s)
     const control = brake ? 0.035 : 0.03
@@ -356,6 +365,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       p.v *= 0.966
       p.drift = 0
     }
+    return p.v
   }
   // Crossings count only when the rear axle, after physical contacts,
   // actually clears a gate. Keep the two existing air/boat rules in order.
@@ -395,7 +405,11 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     }
     const launch = !race.relay && sprint(race, p, input)
     if (ignition && human) fx(launch ? 'slipstream' : 'boost')
-    const rush = p.kickUntil > race.t ? 0.56 : p.burst ? (drive && p.burst > 69 ? 0.59 : 0.26) : 0
+    // A clean exit is strong enough to save the nitro for a later pass.
+    // Stacking both helps less. The ramp and the final sprint still win.
+    const exit = (p.exitUntil ?? 0) > race.t && p.burst > 0
+    const rush =
+      p.kickUntil > race.t ? 0.56 : drive && p.burst > 69 ? 0.59 : exit ? (p.boost ? 0.35 : 0.52) : p.burst ? 0.26 : 0
     const aim = brake
       ? drive
         ? 0.72
@@ -405,11 +419,16 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       : p.pace + (p.boost ? 0.38 : 0) + (breakwater ? brine(p, race.t, rush) : rush) - (p.lock ? 0.16 : 0)
     const pull = race.relay?.crew[p.id]?.pull ?? 0
     if (p.arc) p.v *= 0.99948
-    else p.v += (aim + pull - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
+    else {
+      const change = (aim + pull - p.v) * (brake ? 0.093 : p.hit > 21 ? 0.008 : p.boost || p.burst ? 0.074 : 0.033)
+      // First gear is traction-limited. Braking should never be a
+      // faster way off the grid than automatic throttle.
+      const launch = p.boost ? 0.026 : brake ? 0.011 : lift ? 0.015 : 0.019
+      p.v += drive && p.v < 0.72 ? Math.min(change, launch) : change
+    }
     if (side) ride(p, input)
-    else steer(p, input, brake)
+    p.s += side ? p.v : steer(p, input, brake)
     p.key = input
-    p.s += p.v
     if (drive) {
       // Once on a ramp the vertical position has to be known before
       // resolving other cars. There are no obstacles inside this zone.
@@ -518,6 +537,14 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         // On the single tick of mounting a ramp, bank projects the new
         // suspension height sideways. Settle that displacement once.
         if (mounted) paintTrade(race, fx, true)
+        for (const p of cars) {
+          if (p.arrived !== undefined) continue
+          const exit = cornerExit(p, bendAt(race, p.s))
+          if (exit) {
+            p.exitUntil = race.t + exit
+            bonus(p, 'skid', 11, exit)
+          }
+        }
         countPasses(race)
       } else branchFinish(race, bonus, advance)
       rank()
@@ -555,7 +582,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         else if (drive) drawDrive(c, race, camera, w)
         else drawCanal(c, race, camera, w)
         c.restore()
-        const speed = drive ? 244 : side ? 178 : 135
+        const speed = drive ? 216 : side ? 178 : 135
         if (race.relay) relayRaster(c, race, p, lang, w, h, speed)
         else if (!scoreboard(c, race, p, lang, w, h)) {
           drawHud(c, lang, race, p, w, h, count, speed)

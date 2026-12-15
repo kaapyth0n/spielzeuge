@@ -24,6 +24,7 @@ import '@fontsource/ibm-plex-mono/cyrillic-600.css'
 import '@fontsource-variable/manrope'
 import './style.css'
 import { airBooth } from './air-booth'
+import { script } from './voice-lines'
 import { Midnight, courses } from './race-cup'
 import {
   finishTrick,
@@ -641,11 +642,16 @@ function arcade() {
   </section>`
 }
 function clubPick() {
-  const best = (drivingCoast() ? feed.coast : feed.sunset).best
+  const { best, archive } = drivingCoast() ? feed.coast : feed.sunset
   const label = trial()
     ? t('Клубная трасса', 'Clubstrecke', 'Club circuit')
     : t('Свободный заезд · ◀◀ ×1', 'Freie Fahrt · ◀◀ ×1', 'Free race · ◀◀ ×1')
-  return btn('course', label + ' ' + (trial() && best ? ' ◇ ' + stamp(best.time) : '') + ' ↻', 'club-switch')
+  const pace = best
+    ? ' ◇ ' + stamp(best.time)
+    : archive
+    ? ' · ' + t('Архив', 'Archiv', 'Archive') + ' ' + stamp(archive.time)
+    : ''
+  return btn('course', label + (trial() ? pace : '') + ' ↻', 'club-switch')
 }
 function card(button: string, n: number) {
   return `<article class="card">
@@ -740,7 +746,9 @@ function lobby() {
     ${show.requests(wire.room!, { mode: selected, team: team(), breakwater: drivingCoast() })}
     </article>
     ${card(
-      slot === 0
+      wire.room?.mixedDrive
+        ? hint(script['vega-room'][lang])
+        : slot === 0
         ? pla('start', t('Начать', 'Start', 'Start'), count < 2 ? 'disabled' : '')
         : hint(t('Ждём старта от ведущего', 'Warte auf den Host', 'Waiting for host')),
       1
@@ -880,6 +888,13 @@ function report() {
               ? t('Новый личный рекорд', 'Neue persönliche Bestzeit', 'New personal best')
               : t('Личный рекорд', 'Persönliche Bestzeit', 'Personal best')
           }　${stamp(feed.lap.best.time)}</span>`
+        : ''
+    }
+    ${
+      personal && feed.lap.archive
+        ? `<span>${t('Архив · старт с хода', 'Archiv · fliegender Start', 'Archive · rolling start')}　${stamp(
+            feed.lap.archive.time
+          )}</span>`
         : ''
     }
     ${
@@ -1539,13 +1554,15 @@ function connect(joinCode?: string) {
       show.lobby(r)
       go(
         'room',
-        (r.promoted && r.slot === 0 ? t('Ты ведёшь. ', 'Du bist Host. ', 'You’re hosting. ') : '') +
-          track()[0][lang] +
-          '. ' +
-          r.count +
-          ' ' +
-          t('в комнате', 'im Raum', 'in room') +
-          (r.team ? '. ' + subtitle() : '')
+        r.mixedDrive
+          ? script['vega-room'][lang]
+          : (r.promoted && r.slot === 0 ? t('Ты ведёшь. ', 'Du bist Host. ', 'You’re hosting. ') : '') +
+              track()[0][lang] +
+              '. ' +
+              r.count +
+              ' ' +
+              t('в комнате', 'im Raum', 'in room') +
+              (r.team ? '. ' + subtitle() : '')
       )
     },
     launch,

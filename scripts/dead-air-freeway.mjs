@@ -135,7 +135,7 @@ async function run(lang, width, height, n, flat) {
         )
       assert.equal(await race(replay.length), replay.length)
       await page.locator('.stopwatch').waitFor()
-      const clock = await page.evaluate(() => JSON.parse(localStorage.getItem('dead-air.sunset.2')).time)
+      const clock = await page.evaluate(() => JSON.parse(localStorage.getItem('dead-air.sunset.3')).time)
       assert.equal(Math.ceil(clock), replay.length - 132)
       const now = await page.locator('.stopwatch').innerText()
       const stamps = now.match(/\d+:\d+\.\d{3}/g)

@@ -83,7 +83,7 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
       if (p.human) fx('jump')
     } else {
       p.apron = sign
-      if (p.x * sign >= -0.264) return
+      if (p.dnfStation !== undefined || p.x * sign >= -0.264) return
       p.cooling = 1
       p.hotChannel = hot && !p.hit
       call(p, race.t, 'ice')
@@ -92,7 +92,7 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
       if (p.human) fx('boost')
     }
   }
-  if (p.cooling) {
+  if (p.cooling && p.dnfStation === undefined) {
     if (d < 90 && p.x * sign < -0.25) {
       p.cooling++
       p.charge = Math.min(100, p.charge + 0.82)
@@ -143,7 +143,7 @@ export function launchLane(race: Race, p: Driver, before: number, fx: Beep, hot 
     if (p.human) fx('select')
     return
   }
-  if (before < fork.entry + target && d >= target) {
+  if (p.dnfStation === undefined && before < fork.entry + target && d >= target) {
     // On Breakwater the ring intersects the actual flight path.
     // Sunset keeps its original arcade line and club ghosts.
     const x = p.x + sign * centre

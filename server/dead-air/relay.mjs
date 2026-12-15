@@ -29,6 +29,10 @@ function send(ws, msg) {
 // controls arrive only when every seat can draw the same desk.
 const hasDesk = (room) => room.players.every((player) => player.desk)
 const hasCoast = (room) => room.players.every((player) => player.coast)
+// The relay sends inputs only. Different tyre rules would put the same
+// cars in different places, even on the original course.
+const mixedDrive = (room) =>
+  room.mode === 'drive' && room.players.some((s) => s.driveVersion !== room.players[0].driveVersion)
 const course = (room, m) => m.mode === 'drive' && m.breakwater === true && hasCoast(room)
 const together = (mode, choice) => choice === true && ['drive', 'top', 'side', 'surge'].includes(mode)
 function resetDesk(room) {
@@ -88,6 +92,7 @@ function lobby(room, aborted = false, promoted = false) {
       ...(hasDesk(room) ? { desk: desk(room), promoted } : {}),
       ...(room.team ? { team: true } : {}),
       ...(hasCoast(room) ? { coast: true, breakwater: room.breakwater } : {}),
+      ...(mixedDrive(room) ? { mixedDrive: true } : {}),
     })
   )
 }
@@ -139,6 +144,7 @@ sockets.on('connection', (ws, req) => {
       ws.room = room
       ws.desk = m.desk === 1
       ws.coast = ws.desk && m.coast === 1
+      ws.driveVersion = Number.isSafeInteger(m.driveVersion) && m.driveVersion > 0 ? m.driveVersion : 1
       room.players.push(ws)
       resetDesk(room)
       return lobby(room)
@@ -184,6 +190,7 @@ sockets.on('connection', (ws, req) => {
     }
     if (!host) return
     if (m.kind === 'start' && room.frame < 0 && room.players.length > 1) {
+      if (mixedDrive(room)) return lobby(room)
       room.frame = 0
       const seed = randomInt(2 ** 30)
       room.players.forEach((s) => {

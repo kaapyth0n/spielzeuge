@@ -101,7 +101,7 @@ export function scoreboard(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
   ink(c, 'P' + bx + '　' + title, 71, 13, paper, 14, bw - 93, false, true)
   ink(
     c,
-    a < 0 ? Math.ceil(r.finish - p.s) + (l === 'ru' ? ' м' : ' m') : photoStamp(r, p.arrived!),
+    a < 0 ? Math.ceil(r.finish - (p.dnfStation ?? p.s)) + (l === 'ru' ? ' м' : ' m') : photoStamp(r, p.arrived!),
     71,
     33,
     tone,
@@ -181,6 +181,9 @@ export function racingCall(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
     c.restore()
     return
   }
+  // On the first green frame an AI may already plan an attack while
+  // everyone is motionless. Let the grid get moving before driver calls.
+  if (r.mode === 'drive' && r.t <= 18) return
   const list = r.cars.filter((q) => q.rival && q.arrived === undefined)
   if (!list.length) return
   const opening = r.t > 18 && r.t < 163

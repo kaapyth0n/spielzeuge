@@ -2,7 +2,7 @@
 // footprint. Include the launch deck, net, two-car landings and run-out.
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { body, separation } from './dead-air-clearance.mjs'
+import { body, clearsRoof, separation } from './dead-air-clearance.mjs'
 import { pilot } from './dead-air-races.mjs'
 import { breakwaterPilot } from './dead-air-race-breakwater.mjs'
 
@@ -74,7 +74,7 @@ for (const plan of ['traffic', 'pinch', 'weave', 'pile', 'shore']) {
           rail = Math.max(rail, reach - 6.72)
         }
         for (const q of r.cars) {
-          if (p.id <= q.id || Math.abs(q.s - p.s) > 7.1 || Math.abs(q.flight - p.flight) > 1.86) continue
+          if (p.id <= q.id || Math.abs(q.s - p.s) > 7.1 || clearsRoof(q, p)) continue
           const gap = separation(body(r, p), body(r, q))
           comparisons++
           if (q.arrived !== undefined || p.arrived !== undefined) {

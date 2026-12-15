@@ -1,10 +1,10 @@
 import type { Game } from './engine'
 import type { Driver, Race } from './races'
 import { clamp } from './races'
-import { $, btn, lang, t, say, sound } from './ui'
+import { $, btn, lang, t, say, sound, hush } from './ui'
 import { stamp } from './race-lap'
 import { Feed } from './race-feed'
-import { raceNote, tip, type Note } from './race-coach'
+import { raceNote, showPedals, tip, type Note } from './race-coach'
 
 const angle = () => [
   t('Погоня', 'Verfolgung', 'Chase'),
@@ -103,7 +103,7 @@ export class Cassette {
         if (g.result) list.push({ time: t, type: 'exit' })
       }
     this.film.push(cars.map((p) => ({ ...p })))
-    if (g.result) this.note = raceNote(this.film, this.slot, step, !!this.road?.breakwater)
+    if (g.result) this.note = raceNote(this.film, this.slot, step, !!this.road?.breakwater, this.road?.gates)
     this.until = t
   }
   trim(t: number) {
@@ -115,7 +115,7 @@ export class Cassette {
     return this.film.length > 1
   }
   get advice() {
-    return this.note ? tip(this.note, t) : ''
+    return this.note ? tip(this.note, lang) : ''
   }
   lesson() {
     return this.note
@@ -164,7 +164,9 @@ export class Cassette {
       <div class="vhs-console">
       ${
         this.reviewing && this.note
-          ? `<div class="vhs-advice"><b>89.9 · ${stamp(this.note.time)}</b> ${this.advice}</div>`
+          ? `<div class="vhs-advice"><b>${t('ВЕГА', 'VEGA', 'VEGA')} · ${stamp(this.note.time)}</b> ${
+              this.advice
+            }</div>`
           : ''
       }
       <div class="vhs-seek">
@@ -208,14 +210,18 @@ export class Cassette {
     this.reviewing = false
     $('.vhs-advice')?.remove()
   }
-  scrub(n: number) {
+  scrub(n: number, seek = true) {
+    if (this.reviewing && seek) {
+      this.resume()
+      hush()
+    }
     this.playing = false
     this.playhead = clamp(n, 0, this.until)
     this.dirty = true
     this.show(0)
   }
   suspend() {
-    if (this.active) this.scrub(this.playhead)
+    if (this.active) this.scrub(this.playhead, false)
   }
   action(act: string) {
     if (['driver', 'rewind', 'forward'].includes(act) || (act === 'take' && !this.playing)) this.resume()
@@ -250,7 +256,10 @@ export class Cassette {
         say(t('Скорость', 'Tempo', 'Speed') + ' ' + this.speed)
         break
       case 'still': {
-        this.scrub(this.playhead)
+        // Render the clean frame for export, then restore Vega’s instruments.
+        this.playing = false
+        this.dirty = true
+        this.show(0, true)
         const moment = Math.round(this.playhead),
           driver = this.driver
         try {
@@ -261,6 +270,8 @@ export class Cassette {
           say(t('Снимок', 'Foto', 'Photo'))
         } catch {
           say(t('Кадр недоступен', 'Foto nicht verfügbar', 'Photo unavailable'))
+        } finally {
+          this.dirty = true
         }
         break
       }
@@ -270,7 +281,7 @@ export class Cassette {
     this.show(0)
     return true
   }
-  show(ms: number) {
+  show(ms: number, clean = false) {
     if (!this.active || !this.road) return
     const canvas = $<HTMLCanvasElement>('#vhs')
     const c = canvas?.getContext('2d')
@@ -298,6 +309,12 @@ export class Cassette {
       shot: this.camera,
     })
     c.restore()
+    if (!clean && this.reviewing && this.note) {
+      c.save()
+      c.scale(canvas.width / 640, canvas.height / 360)
+      showPedals(c, race.cars[this.driver], lang, this.playhead - this.note.time, this.note, race.gates)
+      c.restore()
+    }
     if (this.dirty) {
       this.controls()
       this.dirty = false

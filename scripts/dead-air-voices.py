@@ -341,6 +341,55 @@ def sessions(rows, cast, lang, name):
             {key: {"pause": 265}},
         )
 
+    # The short racing notes are heard over the engine. Keep one
+    # speaker and favour the takes with a quick, intelligible onset.
+    pickups = {
+        "en": {"vega-catch": 71, "vega-jump-right": 92, "vega-jump-left": 92, "vega-room": 71},
+        "de": {"vega-rail": 71, "vega-follow": 92},
+        "ru": {"vega-catch": 71, "vega-sprint": 71, "vega-rail": 71},
+    }[lang]
+    # Vega in the replay booth. Preserve her Russian VoiceDesign and
+    # the original CustomVoice actor in the other two languages.
+    for seed, group in (
+        (42, "vega-catch vega-exit vega-rail"),
+        (71, "vega-follow vega-jump vega-heat"),
+        (1913, "vega-sprint vega-start vega-room"),
+        (42, "vega-gate-left vega-water-left vega-jump-left"),
+        (71, "vega-gate-right vega-water-right vega-jump-right"),
+    ):
+        ids = group.split()
+        design = lang == "ru"
+        description = DESIGN["vega"] if design else "A composed and encouraging racing coach aged 27. Speak at a natural pace."
+        yield (
+            ids,
+            {
+                "texts": [rows[key][lang] for key in ids],
+                "voices": None if design else [cast["vega"]["voice"]] * len(ids),
+                "prompts": [f"Native {name} speaker. {description} {rows[key]['direction']}" for key in ids],
+                "seed": seed,
+                "temperature": 0.62,
+                "top_k": 34,
+                "max_tokens": 122,
+            },
+            {key: {"pause": 230} for key in ids if key not in pickups},
+        )
+    for key, seed in pickups.items():
+        design = lang == "ru"
+        description = DESIGN["vega"] if design else "A confident female racing coach, age 27."
+        yield (
+            [key],
+            {
+                "texts": [rows[key][lang]],
+                "voices": None if design else [cast["vega"]["voice"]],
+                "prompts": [f"Native {name} speaker. {description} Calm, clear instructions. Speak at a natural pace."],
+                "seed": seed,
+                "temperature": 0.58,
+                "top_k": 32,
+                "max_tokens": 114,
+            },
+            {key: {"pause": 230}},
+        )
+
 
 if __name__ == "__main__":
     from voices import main

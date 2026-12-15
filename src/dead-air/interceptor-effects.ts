@@ -18,6 +18,7 @@ import {
 import { beamHeight, exhaust, waist } from './interceptor-lamps'
 import { clamp, sides, tau } from './interceptor-mesh'
 import type { Driver } from './races'
+import { plumeLimit, type Traffic } from './race-plume'
 import type { Friction } from './race-friction'
 import type { Ride } from './interceptor-ride'
 import type { Plan } from './interceptor-shell'
@@ -201,6 +202,7 @@ export function wake(group: Group, plan: Plan, color: string) {
   const { low } = plan
   const glow = batch(true),
     ash = batch(false)
+  glow.mesh.name = 'exhaust and sparks'
   group.add(glow.mesh, ash.mesh)
   const tint = new Color(color)
   const jetX = exhaust(plan)
@@ -225,15 +227,20 @@ export function wake(group: Group, plan: Plan, color: string) {
     backfire = -180
   let prior = false
 
-  function flame(p: Driver, t: number, s: number, power: number, flow: number, ride: Ride) {
+  function flame(p: Driver, t: number, s: number, power: number, flow: number, ride: Ride, traffic?: Traffic) {
     const ox = jetX * s + ride.roll * 0.541
+    const limit = traffic ? plumeLimit(traffic, p, ox, flow) : Infinity
+    if (limit <= 1.055) return
     const outlet = ride.heave - 2.31 * ride.pitch + ride.roll * ox
     const locked = p.lock > 0
     const a = locked ? ember : blue,
       b = locked ? orange : cyan
     const speed = p.boost || p.burst > 0
-    const span =
+    const span = Math.min(
+      limit - 1.028,
       (speed ? 1.67 + 0.27 * clamp(p.v - 1) : locked ? 0.45 : 0.76) * power * (1 + 0.127 * Math.sin(t * 0.961 + s))
+    )
+    power *= clamp((limit - 1.055) / 0.25)
     const delta = -flow * span
     const count = low ? 5 : 9
     for (let layer = 0; layer < (low ? 2 : 3); layer++) {
@@ -264,16 +271,18 @@ export function wake(group: Group, plan: Plan, color: string) {
       const phase = fract(i * 0.618 + t * 0.062)
       const k = i * 2.39 + t * 0.141
       const radius = (0.057 + 0.173 * phase) * power
-      const x = ox + delta * phase + Math.cos(k) * radius
-      const y = 0.269 + outlet + Math.sin(k) * radius * 0.83 + phase * phase * 0.132
       const z = 1.065 + phase * span * 1.13
+      if (z >= limit) continue
+      const trail = Math.min(limit - z, span * (0.32 + 0.22 * Math.sin(k)))
+      const x = ox - flow * (z - 1.028) + Math.cos(k) * radius
+      const y = 0.269 + outlet + Math.sin(k) * radius * 0.83 + phase * phase * 0.132
       glow.fleck(
         x,
         y,
         z,
-        delta * 0.19,
+        -flow * trail,
         0.043,
-        span * (0.32 + 0.22 * Math.sin(k)),
+        trail,
         0.012 + (i % 3) * 0.008,
         i % 3 === 0 ? pearl : b,
         (1 - phase) * power
@@ -499,7 +508,7 @@ export function wake(group: Group, plan: Plan, color: string) {
       }
   }
 
-  function update(p: Driver, t: number, road: Friction, ride: Ride, reduced: boolean) {
+  function update(p: Driver, t: number, road: Friction, ride: Ride, reduced: boolean, traffic?: Traffic) {
     const fresh = t !== last
     const cut = t < last || t - last > 8 || Math.abs(p.s - previousS) > 16
     const boost = p.boost || p.burst > 0
@@ -526,7 +535,7 @@ export function wake(group: Group, plan: Plan, color: string) {
       if (road.rail) scrape(p, t, Math.sign(road.rail), Math.abs(road.rail))
       if (p.draft) draft(p, t, road.direction)
     }
-    if (power > 0.01) for (const s of sides) flame(p, t, s, power * (reduced ? 0.44 : 1), road.direction, ride)
+    if (power > 0.01) for (const s of sides) flame(p, t, s, power * (reduced ? 0.44 : 1), road.direction, ride, traffic)
     glow.submit()
     ash.submit()
     prior = boost

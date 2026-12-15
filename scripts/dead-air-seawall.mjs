@@ -28,8 +28,8 @@ if (shots) await mkdir(shots, { recursive: true })
 const errors = []
 
 const port = 'dead-air.port.1',
-  clock = 'dead-air.breakwater.1',
-  sunset = 'dead-air.sunset.2'
+  clock = 'dead-air.breakwater.2',
+  sunset = 'dead-air.sunset.3'
 const road = ['Волнорез', 'Wellenbrecher', 'Breakwater']
 async function run(lang, width, height, flat, full = false, field = false) {
   const p = await browser.newPage({ viewport: { width, height }, isMobile: width < 1000, hasTouch: true })

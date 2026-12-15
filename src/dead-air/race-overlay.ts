@@ -1,3 +1,4 @@
+import { banked, releaseAt, settleTicks, turnCue } from './race-corner'
 import { surfAt, swells } from './race-breakwater'
 import { paint, sprintCue, scoreboard, racingCall } from './race-photo'
 import { approachNeedle, pointer } from './race-sport-guide'
@@ -28,11 +29,8 @@ const notices = {
   crash: say('УДАР', 'UNFALL', 'CRASH'),
   charge: say('ЗАРЯД', 'LADUNG', 'CHARGE'),
   close: say('ВПРИТИРКУ', 'HAARSCHARF', 'NEAR MISS'),
-  drift: say('ЗАНОС', 'DRIFT', 'DRIFT'),
   letgo: say('ОТПУСТИ A', 'A LOSLASSEN', 'RELEASE A'),
-  skid: say('ВЫХОД', 'SCHUB', 'DRIFT BOOST'),
   burn: say('ПЕРЕГРЕВ', 'ÜBERHITZT', 'OVERHEAT'),
-  hold: say('ДЕРЖИ', 'HALTEN', 'HOLD'),
   brake: say('ТОРМОЗ', 'BREMSE', 'BRAKE'),
 }
 function write(
@@ -125,11 +123,7 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
     : p.heat >= 82 && p.boost
     ? 'letgo'
     : active ??
-      (p.drift > 0
-        ? p.drift >= 7
-          ? 'drift'
-          : 'hold'
-        : p.flash && (p.event === 'skid' || p.event === 'charge' || p.event === 'close')
+      (p.flash && (p.event === 'charge' || p.event === 'close')
         ? p.event
         : p.draft
         ? 'tow'
@@ -137,19 +131,23 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
         ? 'brake'
         : undefined)
   const coast = seaCall(p, race, lang)
+  const special = sprintCue(race, p, lang) || coast
+  const turn =
+    !special && !p.lock && !p.hit && n !== 'letgo' && active !== 'ring' && active !== 'jump' ? turnCue(p, lang) : ''
   const note =
-    sprintCue(race, p, lang) ||
-    coast ||
+    special ||
+    turn ||
     (p.ventUntil > race.t && !p.hit && !p.lock
       ? { ru: 'ПАРОВОЙ РЫВОК', de: 'DAMPFSCHUB', en: 'STEAM BOOST' }[lang]
       : n
       ? notices[n][lang]
       : '')
   if (!note && !p.chain) return
-  const shade = p.hit || p.lock || (p.water ?? 0) > 0.65 ? pink : p.drift || n === 'ring' ? gold : ice
+  const shade =
+    p.hit || p.lock || (p.water ?? 0) > 0.65 ? pink : (p.drift && p.drift < releaseAt) || n === 'ring' ? gold : ice
   const label =
     note +
-    (coast
+    (special || turn
       ? ''
       : n === 'ring'
       ? ' ×' + p.rings
@@ -162,12 +160,15 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   const narrow = w < 335
   const width = clamp(label.length * 7 + 21, 42, narrow ? 125 : 164)
   const u = w / 2 - width / 2,
-    v = narrow ? 111 : 324
+    v = w < 425 ? 105 : 324
   plate(c, u, v, width, 16, ink + 'ce')
   line(c, shade, 1.3, u + 1, v + 16, u + width - 4, v + 16)
   write(c, label, w / 2, v + 8.8, narrow ? 9 : 10.5, shade, 'center', width - 9)
   if (coast && p.towing && !p.hit) line(c, gold, 2.4, u + 1, v + 16, u + 1 + (width - 5) * p.towing, v + 16)
-  else if (p.drift) line(c, gold, 2, u + 1, v + 18, u + (width * p.drift) / 28, v + 18)
+  else if (turn && (p.drift || p.settle)) {
+    const filled = p.settle ? p.settle / settleTicks : Math.min(p.drift / releaseAt, 1)
+    line(c, shade, 2.7, u + 1, v + 16, u + 1 + (width - 5) * filled, v + 16)
+  }
 }
 const carLabel = say('АВТО', 'AUTO', 'CAR')
 const pathLabel = say('ИНЕРЦИЯ', 'TRÄGHEIT', 'INERTIA')
@@ -260,16 +261,17 @@ function nav(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
   if (legend) needleLegend(c, lang, w, compact)
   line(c, '#635b7b', 1.4, left, y + 23, left + width, y + 23)
   line(c, ahead < 38 ? gold : ice, 1.85, left, y + 23, left + width * (1 - ahead / 138), y + 23)
-  if (!race.relay && !compact && ahead > 12) {
+  if (!race.relay && (!compact || w >= 315) && ahead > 12) {
     write(c, Math.round(ahead) + (lang === 'ru' ? ' м' : ' m'), left - 12, y + 6, 10, paper, 'right', 50, true)
   }
-  if (!almost && !airborne && w > 460 && (!race.relay || w >= 490)) {
+  if (!almost && !airborne && !surge && w >= 306 && (!race.relay || w >= 490)) {
     const turn = bendAt(race, p.s + 33)
-    if (Math.abs(turn) > 0.0005 && !p.drift && !p.jumpLine) {
+    if (Math.abs(turn) > 0.0005 && !p.drift && !p.settle && !p.jumpLine && !p.lock && !p.hit && !banked(p, turn)) {
       const right = turn > 0
-      const end = legend ? w - 142 : w
-      plate(c, end - 68, 46, 57, 15, ink + 'a5')
-      write(c, right ? 'B  ▶▶' : '◀◀  B', end - 40, 54, 10, gold, 'center')
+      const end = !compact && legend ? w - 142 : w
+      const row = compact ? (legend ? 77 : 55) : 46
+      plate(c, end - 68, row, 57, 15, ink + 'ca')
+      write(c, right ? 'B  ▶▶' : '◀◀  B', end - 40, row + 8, 10, gold, 'center')
     }
   }
 }
@@ -320,15 +322,32 @@ function order(c: Ctx, lang: Lang, p: Driver, race: Race, w: number, trace?: Mir
         true
       )
   }
-  if (!compact) {
-    // Wing mirrors indicate a challenger in the blind spot without covering the road.
-    for (const dir of [-1, 1]) {
-      const other = race.cars.find((o) => o !== p && p.s - o.s > 0 && p.s - o.s < 16 && Math.sign(o.x - p.x) === dir)
-      if (!other) continue
-      const u = dir < 0 ? 8 : w - 8,
-        v = 222 + (p.s - other.s) * 2
-      poly(c, paint(other), u, v, u - dir * 6, v + 11, u - dir * 2, v + 26)
+  // The closest rear quarter on each side gets a mirror. Leave the
+  // centreline clear even on a phone. The white tip means alongside.
+  if (race.t < 35) return
+  for (const dir of [-1, 1]) {
+    let closest: Driver | undefined,
+      gap = 16
+    for (const o of race.cars) {
+      const d = p.s - o.s
+      if (
+        o.arrived !== undefined ||
+        d < -1 ||
+        d >= gap ||
+        (o.x - p.x) * dir < 0.12 ||
+        Math.abs(o.flight - p.flight) > 2
+      )
+        continue
+      closest = o
+      gap = d
     }
+    if (!closest) continue
+    const u = dir < 0 ? 5 : w - 5,
+      v = 212 + gap * 2.4
+    const shade = paint(closest)
+    line(c, ink + 'e6', 7, u - dir * 6, v - 10, u, v, u - dir * 6, v + 10)
+    line(c, shade, 3.2, u - dir * 6, v - 10, u, v, u - dir * 6, v + 10)
+    if (gap < 5) line(c, paper, 2, u - dir * 3, v - 5, u, v, u - dir * 3, v + 5)
   }
 }
 export function dashboard(c: Ctx, race: Race, views: Driver[], lang: Lang, countdown: number, trace?: Mirage) {
