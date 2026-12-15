@@ -132,6 +132,8 @@ export const fresh = () => ({
 })
 export type Port = ReturnType<typeof fresh>
 export type Crew = {
+  dockLights?: number
+  dockCut?: number
   hero: number
   gear: number[]
   relations: number[]

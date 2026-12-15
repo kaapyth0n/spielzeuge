@@ -1,3 +1,4 @@
+import { approach } from './dock-run'
 import { turnCue } from './race-corner'
 import { paint, sprintCue } from './race-photo'
 import { approachNeedle } from './race-sport-guide'
@@ -265,9 +266,10 @@ export function drawHud(c: Ctx, lang: Lang, race: Race, p: Driver, w: number, h:
   if (note || p.chain >= 2) {
     const word = note + (p.chain >= 2 && !p.lock ? ' ×' + p.chain : '')
     const eventY = h < 190 ? h - 20 : h - 40
-    panel(c, 3, eventY, word.length * 7 + 11, 16, backing)
+    const eventX = side && h < 190 && word.length > 9 ? 432 : 3
+    panel(c, eventX, eventY, word.length * 7 + 11, 16, backing)
     const lost = special && (p.branch?.sign === 'spray' || p.branch?.sign === 'miss')
-    text(word, 8, eventY + 8.5, 11, p.lock || p.hit || lost ? '#ff7892' : p.drift || special ? '#ffcf6a' : '#abfff9')
+    text(word, eventX + 5, eventY + 8.5, 11, p.lock || p.hit || lost ? '#ff7892' : p.drift || special ? '#ffcf6a' : '#abfff9')
   }
 }
 
@@ -293,11 +295,16 @@ export function gateStrip(
     const gap = next.s - p.s
     panel(c, mx - 3, my, span + 7, 25, backing)
     if (side) {
-      const wire = race.branches?.some((q) => q.s === next.s + 5)
-      const item = next.type === 'drone' ? '↓' : wire ? 'B →' : 'B ↑'
-      const second = race.gates.find((g) => g.s > next.s && g.s - next.s < 66 && g.type !== 'pad')
-      const combo = second ? (second.type === 'drone' ? '  › ↓' : next.type === 'block' ? ' ×2' : '  › B') : ''
-      text(item + combo, mx + 8, my + 10, 14, wire ? '#ffd77a' : gap < 34 ? '#ffbd68' : '#a2fff5')
+      const gate = approach(race, p, next)
+      const item = next.type === 'drone' ? '↓' : p.jump || gap < gate.start ? '·' : 'B'
+      const combo = gate.next && !gate.tandem ? (gate.next.type === 'drone' ? ' › ↓' : ' › B') : ''
+      text(item + combo, mx + 8, my + 10, 14, gate.mount ? '#ffd77a' : gate.now ? '#a2fff5' : '#efdfde')
+      // Two crates under a single arc. A second B press has no effect in flight.
+      if (gate.tandem) {
+        const x = mx + span - 24
+        line(c, '#fff3c8', 1.6, x - 18, my + 16, x - 10, my + 6, x, my + 3, x + 10, my + 6, x + 18, my + 16)
+        for (const dx of [-9, 1]) panel(c, x + dx, my + 11, 7, 7, '#ff6968')
+      }
     } else {
       const px = (x: number) => mx + span * (0.5 + 0.47 * x)
       for (let j = 0; j < 3; j++) panel(c, mx + (span * j) / 3 + 1, my + 3, span / 3 - 2, 9, '#32355d')

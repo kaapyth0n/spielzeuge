@@ -3,6 +3,7 @@ import { contacts } from './story'
 import { exchange } from './cab-lines'
 
 export const speakerNames = () => ({
+  mother: t('Мама Руслана', 'Ruslans Mutter', 'Ruslan’s mum'),
   rita: t('Рита', 'Rita', 'Rita'),
   recordlock: t('Эхо · шлюз', 'Echo · Schleuse', 'Echo · Lock'),
   recorddock: t('Эхо · причал', 'Echo · Kai', 'Echo · Quay'),

@@ -1,3 +1,4 @@
+import { spinLength } from './dock-run'
 import { A, B, D, L, R, U } from './engine'
 import type { Driver, Gate, Race } from './races'
 
@@ -251,7 +252,7 @@ export function trick(race: Race, p: Driver, input: number) {
   const cable = action & R && race.branches!.some((q) => q.s >= p.s && q.s - p.s < 51)
   if (cable) return
   b.trick = action & U ? 0 : action & L ? -1 : 1
-  b.duration = b.trick === 1 ? 18 : b.trick === -1 ? 31 : 25
+  b.duration = spinLength(b.trick)
   p.stunt = true
   p.flip = b.duration
 }
@@ -350,6 +351,7 @@ function take(race: Race, q: Branch, k: number, p: Driver, first: boolean, bonus
     b.draft = 0
     b.target = -1
     if (side) {
+      p.lastRail = q.id
       b.mix = 0
       p.jump = p.flip = 0
       p.stunt = false

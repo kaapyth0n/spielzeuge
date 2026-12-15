@@ -45,6 +45,8 @@ export interface Setup {
   tide?: boolean
   /** Opt in only when the full crew supports the revised escort and return rules. */
   convoy?: boolean
+  /** Initial radio sectors for an eligible private trip. */
+  dockLights?: number
   breakwater?: boolean
   splice?: boolean
   league?: boolean
@@ -73,7 +75,7 @@ export interface Result {
 export interface Game {
   splice?: import('./race-splice').Splice
   tick(keys: number[]): void
-  draw(c: CanvasRenderingContext2D, lang: Lang): void
+  draw(c: CanvasRenderingContext2D, lang: Lang, width?: number): void
   result?: Result
   convoy?: import('./shoot-radio').ConvoyRadio
   roof?: import('./street-jump-radio').RoofRadio

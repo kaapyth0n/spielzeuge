@@ -477,7 +477,7 @@ def sessions(rows, cast, lang, name):
     # Singles for port jobs, vehicles, witnesses and conversations.
     # One take per session keeps pickup seeds independent.
     for key, part in rows.items():
-        if key == "meet-night" or not key.startswith(("roof-", "cab-", "convoy-", "fare-", "run-", "meet-")):
+        if key == "meet-night" or not key.startswith(("roof-", "cab-", "convoy-", "fare-", "run-", "meet-", "dock-")):
             continue
         role = part["speaker"]
         actor = cast[role]
@@ -536,6 +536,14 @@ def sessions(rows, cast, lang, name):
             seed = 155
             if key == "run-gyro":
                 spoken = spoken.replace("Gyro.", "Jai-ro.")
+        if key.startswith("dock-"):
+            if role == "mother":
+                design = True
+                seed = 92
+            elif role == "ruslan" and lang == "de":
+                design = True
+                description = "A mature man in his late thirties, an easy and conversational male baritone. Natural fluent speech."
+                seed = 501
         if key.startswith("meet-"):
             # Use the same character designs as the lines at the six lookouts.
             if role == "sol":
@@ -571,6 +579,27 @@ def sessions(rows, cast, lang, name):
             seed = 92
         if key == "meet-vega-place" and lang == "en":
             seed = 92
+        if key == "dock-call" and lang != "de":
+            direction = "A warm and natural conversational tone. Speak with a smile, smoothly, in one breath."
+            seed = 92
+        if key == "dock-launch" and lang == "en":
+            description = "A young woman. Lively, casual and confident."
+            direction = "Give friendly advice in a clear conversational voice."
+            seed = 92
+        if key in {"dock-third", "dock-room", "dock-late", "dock-bell", "dock-second"} and lang == "ru":
+            direction = "A warm maternal voice, age 50. Clear, precise standard Russian."
+            seed = 155
+        if key == "dock-late" and lang == "ru":
+            seed = 501
+        if key in {"dock-deck", "dock-ask", "dock-part"} and lang == "ru":
+            direction = "Quiet, tender and conversational, a little smile."
+            seed = 92
+        if key == "dock-deck" and lang == "ru":
+            seed = 155
+        if key == "dock-again" and lang == "en":
+            seed = 92
+            direction = "A calm and welcoming voice. Pronounce every word clearly."
+
         if key == "roof-rain" and lang == "de":
             description = "Male native German speaker from Hamburg. Deep bass, age sixty. Conversational clear German."
         yield (

@@ -41,6 +41,11 @@ const crank = {
   top: { pulses: 74, pitch: 89, gap: [0.94, 1.06, 1], hiss: 0.52 },
 }
 export type Motor = keyof typeof crank
+const bikeVoices = [
+  crank.side,
+  { pulses: 74, pitch: 104, gap: [0.61, 1.39], hiss: 0.16 },
+  { pulses: 108, pitch: 142, gap: [0.89, 1.01, 1.1], hiss: 0.24 },
+]
 const roadVoices = [
   crank.drive,
   { pulses: 72, pitch: 79, gap: [0.791, 1.187, 0.875, 1.147], hiss: 0.21 },
@@ -48,7 +53,8 @@ const roadVoices = [
 ]
 function exhaust(ctx: BaseAudioContext, kind: Motor, car: number) {
   return tape(ctx, kind + ':' + car, () => {
-    const { gap, pulses, pitch, hiss } = kind === 'drive' ? roadVoices[car] ?? crank.drive : crank[kind]
+    const profile = kind === 'drive' ? roadVoices : kind === 'side' ? bikeVoices : undefined
+    const { gap, pulses, pitch, hiss } = profile?.[car] ?? crank[kind]
     const random = rng(7483 * pulses)
     const samples = ctx.createBuffer(1, rate * 3, rate)
     const data = samples.getChannelData(0)

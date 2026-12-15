@@ -47,13 +47,7 @@ export const calls: Call[] = [
     'Ich erkenne ihre Schrift am Anhänger. Hinter meinem Namen ein kleiner Mond statt eines Kommas.',
     'I know her handwriting on that tag. A little crescent moon after my name, where the comma goes.'
   ),
-  call(
-    4,
-    ruslan,
-    'Помнишь голос «Осторожно, двери закрываются»? Мама. Записала за один дубль.',
-    'Die Stimme von „Zurückbleiben, bitte!“ kennst du, oder? Meine Mutter. Gleich beim ersten Versuch.',
-    'Remember the voice that said “Stand clear of the doors”? My mum. Got it in one take.'
-  ),
+  { id: 4, person: ruslan, line: script['dock-call'] },
   call(
     5,
     kira,

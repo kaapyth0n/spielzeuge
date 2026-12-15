@@ -1,3 +1,4 @@
+import { BusDeck } from './dock-deck'
 import { songAt } from './courier-sound'
 import { runs, titles } from './courier-copy'
 import { courierLine, departure, onDispatch, parcelHUD, speakingOrder } from './courier-ui'
@@ -189,12 +190,14 @@ type Page =
   | 'rules'
   | 'guide'
   | 'pages'
+  | 'intercom'
   | 'ridehome'
   | 'talk'
   | 'walktrace'
   | 'broadcast'
   | ''
 const windowRide = new LastRide()
+const intercom = new BusDeck()
 let dossier = -1
 let presented = -1
 function presentAct() {
@@ -505,6 +508,18 @@ export function canPinCall(i: number) {
     !p.course &&
     game.visiting < 0
   )
+}
+export function canPinBus() {
+  return tape.dockLights === 7 && canRoute(game) && !p.course && game.visiting < 0 && !p.radio.on
+}
+export function pinBus() {
+  if (!canPinBus()) return false
+  p.target = 3
+  notice = { message: script['dock-way'], fx: 'select' }
+  expires = p.clock + 5.6
+  scene = ''
+  saveFares()
+  return true
 }
 export function canPinDiner() {
   return canRoute(game) && !p.course && game.visiting < 0 && !p.radio.on && game.nearest() !== 9
@@ -953,6 +968,8 @@ function modal(next: Page, speak = true, after = 0) {
           ? fieldBook(game)
           : scene === 'map'
           ? mapHtml()
+          : scene === 'intercom'
+          ? intercom.markup(tape)
           : scene === 'ridehome'
           ? windowRide.markup(p)
           : scene === 'pages'
@@ -1209,7 +1226,7 @@ export function portAction(raw: string, label: string) {
       'people',
       'mods',
     ].includes(raw) ||
-    /^(pin|dossier|overhear|setfare|visitfare|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
+    /^(intercom|pin|dossier|overhear|setfare|visitfare|station|lookfor|converse|rider|tapback|taplisten|lend|replayfm|vent|roof|pick|path|date|carriage|trackscore|busride|way|job|cast|train|memory)\d+$/.test(
       raw
     )
   ) {
@@ -1364,6 +1381,10 @@ function perform(raw: string, label: string, onAir = false) {
   )
     game.visiting = -1
   switch (act) {
+    case 'intercom':
+      if ((scene !== 'talk' && scene !== 'intercom') || site !== 3 || game.nearest() !== 3 || !canRoute(game)) return
+      if (intercom.advance(i, tape, scene === 'talk')) modal('intercom')
+      return
     case 'windowride':
       if (scene !== 'talk' || site !== 3 || game.nearest() !== 3 || !canRoute(game) || !readyForSeat(p)) return
       windowRide.start(p)

@@ -35,9 +35,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Красный причал', 'Roter Kai', 'Red docks'),
     line('Мотогонка сбоку', 'Motorrad · Seitenansicht', 'Side view · bikes'),
     line(
-      'Войди в тройку. A нитро, отпусти до перегрева. B прыжок, ↓ пригнись. Над барьером ↑ сальто, ← охлаждение, → рывок или рельс. На рельсе повторяй стрелки. На дороге собери все три трюка подряд в любом порядке.',
-      'In die Top 3. A Nitro, vor Überhitzung loslassen. B Sprung, ↓ ducken. Über der Hürde ↑ Salto, ← kühlen, → Schub oder Schiene. Dort den Pfeilen folgen. Auf der Straße alle drei Tricks in beliebiger Reihenfolge landen.',
-      'Finish top three. A nitro, release before overheating. B jump, ↓ duck. Over a barrier ↑ flip, ← cool, → dash or grind. Match the arrows on the rail. On the road, land all three tricks in any order.'
+      'Войди в тройку. B на светлой полосе, ↓ под дроном. A нитро, следи за нагревом. Сальто по желанию, пока горят ← ↑ →. Жёлтая → ведёт на рельс. Повторяй стрелки.',
+      'In die Top 3. B am hellen Streifen, ↓ unter Drohnen. A Nitro, Hitze beachten. Saltos sind freiwillig, solange ← ↑ → leuchten. Gelbes → führt auf die Schiene. Dort den Pfeilen folgen.',
+      'Finish top three. B on the bright strip, ↓ under drones. A for nitro, watch the heat. Flips are optional while ← ↑ → glow. Gold → leads onto a rail. Match the arrows there.'
     ),
   ],
   fly: [

@@ -389,6 +389,16 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 
 **Checks.** Across the same 1,728 combinations of character, conversation, language and screen size, at least one answer was partly hidden in 708 cases before the change. In 274 even the centres of all answers were hidden. After the change every button and caption fit before scrolling. Separate touch tests check the journal, reloads, both directions of the walk, a wrong answer, the mixer and the promise. The dialogue analyser measures output with music and effects off. Handheld performance, player intuition and physical speaker quality need in-person play.
 
+## 37 · The seconds after the announcement
+
+**Before.** In a 568×320 three-way split, touch controls covered more than 5% of a rider in 144 of 1,185 samples. Riders shared a rigid pose. The jump prompt suggested a flip even in the last moments of a jump when every flip ends in a crash. The same skyline repeated all the way to the flag.
+
+**Review.** The [Trials University interview](https://www.redbull.com/int-en/trials-university-trials-rising-ubisoft-interview) and [RedLynx on Trials Fusion](https://www.gamedeveloper.com/design/q-a-welcome-to-the-future---designing-i-trials-fusion-i-) informed the decision to teach the basic jump first. [Pavel’s browser animation experiments](https://www.teapaw.org/ptb_games/status/2128087661349085476) prompted a silhouette test at actual split-screen size. All three reviewers warned about timing, the scope of the work and the lack of a protocol version for dock physics. The race rules stay the same. The lights observe resolved moves and write to a separate part of the local profile only after a finish.
+
+**After.** A single moving band marks takeoff for one or two obstacles. Arrows dim as each type of flip becomes unsafe. The three riders lean over different frames and settle onto both wheels. An antenna responds in the inlet, at the pumps and at the depot. In an early test, course 42973 had no barrier in the middle district. Ducking under a drone with nitro now also recovers a signal. The fragments lead to a conversation about which part of an old announcement belongs to the whole bus.
+
+**Checks.** After moving controls, none of the 1,185 samples showed that overlap. Across 80,976 isolated approaches the band gave no unsafe takeoff signal. It identified 9,564 of 10,237 possible jumps over a pair, as it leaves out potential acceleration from a future pickup. On 32 courses, a scripted rider updating inputs every 267 ms with five ticks of delay averaged 3.03 collisions using a fixed distance and 0.50 using the band. At 333 ms, podium finishes rose from 69% to 100%, while first place remained rare. These are simulations. Device performance, learnability and real reaction times remain open.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -400,7 +410,7 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 | Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |
 | Platforming | The landing cue assumes steady input. The clock and the score remain behind a locally drawn takeoff. | Observe whether two people on different networks can time a cooperative lift, then repeat on a shared screen. |
-| Side race | Trick timing and rails are readable, but success depends heavily on learning the prompts. | Compare perfect tricks with a run prioritising heat and passing. |
+| Side race | The strip deliberately misses a few tight dual-barrier opportunities. | Watch whether a first-time player clears both crates in one jump and recognises the choice of three ways to recover a voice. |
 | Canal race | The current and buoy line compete for attention, particularly with three cameras. | Record misread buoys near traffic in split screen. |
 | Freeway | Real chassis clearance and a review help close races. Steering is still an assisted arcade model and the road network is limited. | Watch unassisted first sessions, compare missed calls and oversteer on controller and touch. |
 | Horizontal shooter | The split route rewards drone deliveries, but the response still needs two timed decisions. | Count how often both high and low routes matter after the first rescue. |

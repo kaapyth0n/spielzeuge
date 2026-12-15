@@ -1,9 +1,11 @@
+import { readDock } from './dock-run'
 import { emptySleeve, readSleeve } from './sleeve'
 import type { Mode } from './engine'
 import { readKit } from './kit'
 export const SAVE = 'dead-air.tape.1'
 export function restore() {
   const initial = {
+    ...readDock(),
     sleeve: emptySleeve(),
     kit: 0,
     purr: 0,
@@ -28,6 +30,7 @@ export function restore() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE) || 'null')
     if (!data) return initial
+    Object.assign(data, readDock(data))
     data.kit = readKit(data.kit)
     data.purr = data.clue === 5 && Number.isInteger(data.purr) && data.purr > 0 && data.purr <= 3 ? data.purr : 0
     data.pawGift = data.clue === 5 && data.pawGift === true

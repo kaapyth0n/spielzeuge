@@ -1,3 +1,4 @@
+import { canMount } from './dock-run'
 import { U, type Lang } from './engine'
 import type { Driver, Race } from './races'
 import { line, panel, poly, type Ctx, type Ink } from './race-art'
@@ -66,7 +67,8 @@ export function branchHud(
     panel(c, mx, my + 21, span * Math.max(0, 1 - gap / 54), 2, gold)
   } else {
     const next = race.branches!.find((q) => q.s > p.s && q.s - p.s < (side ? 95 : 108))
-    if (next) cue = side ? hook[lang] : lineUp[lang]
+    if (next && !side) cue = lineUp[lang]
+    if (next && side && !p.stunt && canMount(race, p, next)) cue = hook[lang]
   }
   // Leave the playfield clear in three-player and portrait splits.
   if (cue && !race.relay && h > 190 && w >= 315) {

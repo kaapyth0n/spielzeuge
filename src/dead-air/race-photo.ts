@@ -171,6 +171,7 @@ export function racingCall(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
       : word(l, 'СЛЕД', 'SOG', 'DRAFT')
     const gap = (delta > 0 ? '+' : '−') + Math.round(Math.abs(delta)) + (l === 'ru' ? ' м' : ' m')
     c.save()
+    if (r.mode === 'side') c.translate(197, 4 - y)
     rect(c, 8, y, 139, 38, night)
     portrait(c, id, 10, y + 1, 32)
     ink(c, info.name[l].toUpperCase(), 47, y + 9, info.color, 12, 52, false, true)
@@ -208,6 +209,7 @@ export function racingCall(c: C, r: Race, p: Driver, l: Lang, w: number, h: numb
   const x = compact ? (h < 190 ? 100 : 6) : 8
   if (compact && r.mode === 'drive' && w < 230 && !opening) return
   c.save()
+  if (r.mode === 'side') c.translate((compact ? 230 : 205) - x, 4 - y)
   rect(c, x, y, wid, size, night)
   rect(c, x, y, 2, size, info.color)
   portrait(c, other.index, x + 2, y, size)

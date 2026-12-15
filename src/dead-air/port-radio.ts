@@ -1,6 +1,6 @@
 import { waybills } from './courier-ui'
 import { marker, seatLabel, summary } from './port-chapter'
-import { invite, readyForSeat } from './port-script'
+import { canRoute, invite, readyForSeat } from './port-script'
 import { script } from './voice-lines'
 import { callIn, echoReturn } from './cab-meeting'
 import { departures, phone } from './cab-ui'
@@ -212,6 +212,12 @@ export function atSite(g: Tide, id: number) {
   if (id === 3 && !busy && readyForSeat(p)) {
     words = invite(p) ? script['cue-last'][lang] : summary(p)
     option('windowride', seatLabel(), true)
+  }
+  if (id === 3 && g.crew.dockLights === 7 && canRoute(g)) {
+    const cut = g.crew.dockCut
+    if (!readyForSeat(p) || (cut && !invite(p)))
+      words = script[cut === 1 ? 'dock-room' : cut === 2 ? 'dock-bell' : 'dock-complete'][lang]
+    option('intercom0', icon('cassette') + t('Голос семёрки', 'Die Stimme der Sieben', 'Voice of the seven'), !cut)
   }
   if (id === 3 || (id === 4 && g.active(4))) {
     if (p.escort >= 0) {

@@ -159,8 +159,8 @@ function engine(out: AudioNode, kind: Motor, car: number, coast: boolean) {
       // The slow, uneven engine leans on its low exhaust note under
       // load. The faster six opens up in the high gears. Vary colour,
       // never the acceleration of a chassis or its tyre feedback.
-      const low = kind === 'drive' && car === 1
-      const high = kind === 'drive' && car === 2
+      const low = !canal && car === 1
+      const high = !canal && car === 2
       const emphasis = low ? 1.09 + 0.1 * load : high ? 0.88 + 0.08 * rpm : 1
       const filter = low ? 0.85 : high ? 1 + 0.22 * rpm : 1
       mine.drive(t, rate, torque * emphasis, opening * filter, side ? 0 : -p.vx * 2, 0.048)
@@ -219,7 +219,7 @@ export class MotorMix {
   private silent = new WeakSet<AudioNode>()
   play(out: AudioNode | undefined, p: Driver, race: Race, countdown: number) {
     const kind = race.mode
-    const car = kind === 'drive' && p.chassis >= 0 ? p.chassis % 3 : 0
+    const car = (kind === 'drive' || kind === 'side') && p.chassis >= 0 ? p.chassis % 3 : 0
     const coast = !!race.breakwater
     if (
       !out ||

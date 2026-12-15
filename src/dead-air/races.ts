@@ -1,3 +1,4 @@
+import { DockRun } from './dock-run'
 import { breakwaterCourse, breakwaterGates, rideSurf, brine } from './race-breakwater'
 import type { Arc } from './race-vault'
 import { cornerExit } from './race-corner'
@@ -89,6 +90,8 @@ export interface Driver {
   hit: number
   flash: number
   jump: number
+  landedAt?: number
+  lastRail?: number
   duck: boolean
   key: number
   pace: number
@@ -113,6 +116,7 @@ export interface Gate {
   phase?: number
 }
 export interface Race {
+  dock?: DockRun
   breakwater?: boolean
   hunt?: Hunt
   closing?: number
@@ -259,6 +263,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     })
   )
   const race: Race = { ...track, mode, cars, t: 0, league: !!setup.league && !relay }
+  if (side && count === 1 && !setup.league && setup.view === undefined && setup.dockLights !== undefined)
+    race.dock = new DockRun(setup.dockLights)
   if (breakwater) {
     race.breakwater = true
     for (const p of cars) Object.assign(p, { water: 0, towing: 0, surfs: 0, surfUntil: 0, swell: -1 })
@@ -328,6 +334,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     const down = !!(input & D)
     if (p.jump) {
       p.jump = Math.max(0, p.jump - (down ? 3 : 1))
+      if (!p.jump) p.landedAt = race.t
       if (p.flip) p.flip--
       trick(race, p, input & (race.relay?.crew[p.id]?.reply ? L | R : U | L | R))
       if (!p.jump && p.stunt) {
@@ -546,7 +553,10 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
           }
         }
         countPasses(race)
-      } else branchFinish(race, bonus, advance)
+      } else {
+        branchFinish(race, bonus, advance)
+        race.dock?.step(race)
+      }
       rank()
       if (race.relay) {
         // The tape and train decide the mission. Every chassis keeps
@@ -560,12 +570,12 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       game.result = stripe.step(race)
       splice?.record()
     },
-    draw(c, lang) {
+    draw(c, lang, width = 640) {
       const views = setup.view === undefined ? cars.slice(0, count) : [cars[setup.view]]
       for (const [index, p] of views.entries()) {
         const x = side ? 0 : Math.floor((640 * index) / views.length)
         const y = side ? Math.floor((360 * index) / views.length) : 0
-        const w = side ? 640 : Math.floor((640 * (index + 1)) / views.length) - x
+        const w = side ? width : Math.floor((640 * (index + 1)) / views.length) - x
         const h = side ? Math.floor((360 * (index + 1)) / views.length) - y : 360
         c.save()
         c.translate(x, y)
@@ -578,7 +588,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
           c.translate(Math.cos(p.hit * 2) * shake, Math.sin(p.hit * 3) * shake)
         }
         const camera = race.relay?.camera(race, p) ?? p
-        if (side) drawDocks(c, race, camera, h)
+        if (side) drawDocks(c, race, camera, h, w)
         else if (drive) drawDrive(c, race, camera, w)
         else drawCanal(c, race, camera, w)
         c.restore()

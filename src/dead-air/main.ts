@@ -1,3 +1,4 @@
+import { DockRadio, dockCard, dockResult, dockHelp, lightPad } from './dock-radio'
 import { playPicture } from './cab-picture'
 import {
   bindScenes,
@@ -26,6 +27,7 @@ import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-mono/cyrillic-600.css'
 import '@fontsource-variable/manrope'
 import './style.css'
+import './dock.css'
 import { airBooth } from './air-booth'
 import { script } from './voice-lines'
 import { prepareDialogue } from './voice-track'
@@ -80,6 +82,8 @@ import {
   pinCall,
   canPinDiner,
   pinDiner,
+  canPinBus,
+  pinBus,
   quitPort,
   resetInput,
   runPort,
@@ -207,7 +211,13 @@ const drivingCoast = () =>
   selected === 'drive' &&
   !inCup &&
   (online() ? !!wire.room?.breakwater : (session === 'local' || (pitFromField && session === 'field')) && pit.coast)
-const driverId = () => (selected === 'drive' && count() === 1 && !online() ? (pitFromField ? pit.driver : pit.hero) : 0)
+let bikePilot = tape.hero
+let dockRadio: DockRadio | undefined
+function driverId() {
+  if (count() !== 1 || online()) return 0
+  if (selected === 'side' && session === 'local' && !inCup) return bikePilot
+  return selected === 'drive' ? (pitFromField ? pit.driver : pit.hero) : 0
+}
 let clubTrack = !!feed.lap.best,
   tideTrial = false
 const trial = () => (drivingCoast() ? tideTrial : clubTrack)
@@ -657,6 +667,8 @@ function card(button: string, n: number) {
   }${toggleTeam()}${help()}${controls(n)}${
     selected === 'drive' && screen === 'arcade' && n === 1
       ? clubPick()
+      : selected === 'side' && screen === 'arcade' && n === 1
+      ? dockCard(who(bikePilot), tape)
       : isRing() && screen === 'arcade'
       ? `<div class="ring-pick">${
           btn('fighter', 'P1 · ' + who(fighter) + ' · ' + styleName(fighter, lang) + ' ↻') +
@@ -772,6 +784,11 @@ function updateMonitor(game: Game) {
 }
 
 function playing() {
+  const guide = game?.dojo
+    ? ''
+    : selected === 'side' && !team()
+    ? t('B на полосе · ↓ под дроном · A нитро', 'B am Streifen · ↓ unter Drohnen · A Nitro', 'B on strip · ↓ under drones · A nitro')
+    : subtitle()
   const names = [
     t('Влево', 'Links', 'Left'),
     t('Вправо', 'Rechts', 'Right'),
@@ -787,18 +804,24 @@ function playing() {
         )
       : t('Подать знак', 'Signal geben', 'Send a signal'),
   ]
+  if (selected === 'side') {
+    names[3] = t('Вниз · пригнуться или быстрее приземлиться', 'Abwärts · Ducken oder schneller landen', 'Down · Duck or land faster')
+    names[4] = t('A · Нитро', 'A · Nitro', 'A · Nitro')
+    names[5] = t('B · Прыжок', 'B · Sprung', 'B · Jump')
+  }
   const button = (bit: number, label: string) =>
     `<button data-bit="${bit}" aria-label="${bit === 48 ? 'A + B' : names[Math.log2(bit)]}" ${
       selected === 'surge' && (bit === 16 || bit === 32)
         ? 'data-call="' + (bit === 16 ? t('Рывок', 'Sprint', 'Dash') : t('Щит', 'Schild', 'Shield')) + '"'
         : ''
     }>${label}</button>`
-  return `<div class="cabinet${game?.convoy ? ' convoy' : ''}">
+  return `<div class="cabinet${selected === 'side' ? ' dock-race' : ''}${game?.convoy ? ' convoy' : ''}">
     ${pierMonitor()}
+    ${dockRadio ? '<div class="dock-air" role="status"></div>' : ''}
     ${game?.convoy ? '<canvas class="convoy-signals" width="444" height="92" aria-hidden="true"></canvas>' : ''}
     ${service() >= 0 ? '<div class="roof-cc" role="status"></div>' : ''}
     <canvas id="game" ${
-      ['drive', 'brawl', 'duel', 'surge', 'jump'].includes(selected)
+      ['drive', 'brawl', 'duel', 'surge', 'jump', 'side'].includes(selected)
         ? 'class="chase" width="1280" height="720"'
         : 'width="640" height="360"'
     } aria-label="${track()[0][lang]}"></canvas>
@@ -816,7 +839,7 @@ function playing() {
     </div>
     ${service() >= 0 ? '<div class="roof-move"></div>' : ''}
     ${game?.dojo ? drillNav() : ''}
-    <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${game?.dojo ? '' : subtitle()} ${controls(
+    <div class="guide">${online() ? 'P' + (wire.room!.slot + 1) + ' · ' : ''}${guide} ${controls(
     online() ? 1 : count()
   )}</div>
     ${
@@ -824,6 +847,7 @@ function playing() {
         ? `<div class="overlay"><div class="panel middle">${title(t('Пауза', 'Pause', 'Pause'))}${help()}${controls(
             count()
           )}
+    ${dockRadio ? dockHelp(tape) : ''}
     ${isRing() ? movesHelp() : selected === 'surge' ? shiftManual(lang) : ''}
     ${pla('pause', t('Продолжить', 'Weiter', 'Resume'))}${btn('exit', t('Выйти', 'Verlassen', 'Exit'))}</div></div>`
         : ''
@@ -955,6 +979,7 @@ function results() {
         : t('Сбой сигнала', 'Signalverlust', 'Signal lost')
     }</h1>
     ${report()}${race ? finalTimes(race) : ''}
+    ${race?.dock ? dockResult(race, tape, canPinBus()) : ''}
     ${
       lastRace?.breakwater
         ? hint(
@@ -1301,6 +1326,7 @@ function showScreen(next: Screen, words: string) {
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'prologue' && next !== 'prologue') opening.dispose()
   if (screen === 'world' && next !== 'world') quitPort()
+  if (next !== 'play') dockRadio = undefined
   if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
   if (next !== 'play') {
     game?.dispose?.()
@@ -1333,6 +1359,10 @@ function startGame(seed: number) {
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
+    dockLights:
+      selected === 'side' && (session === 'local' || session === 'field') && count() === 1 && !inCup
+        ? tape.dockLights
+        : undefined,
     splice: freeDrive(),
     tide: !online() || wire.room?.tide === true,
     convoy: !online() || wire.room?.convoy === true,
@@ -1355,6 +1385,7 @@ function startGame(seed: number) {
   if (['drive', 'side', 'top'].includes(selected)) loadRoster()
   sceneHero = config.hero
   game = make(selected, config)
+  dockRadio = config.dockLights === undefined ? undefined : new DockRadio()
   rooftop =
     selected === 'jump' && online() && wire.room?.echo && wire.room.tide
       ? roofView(game, wire.room.slot, fx)
@@ -1378,6 +1409,7 @@ function finish(result: Result) {
   editedRace = !!game?.splice?.used
   lastRace = game && 'race' in game ? (game.race as Race) : undefined
   still.finish(lastRace, wire.room?.slot)
+  if (lastRace?.dock) result.transmission = script[lastRace.dock.finish(lastRace.cars[0], tape)]
   if (inCup && lastRace && midnight.finish(lastRace)) {
     result.transmission = answer(midnight)
     fitBike(midnight.tune, midnight.wins > 0)
@@ -1447,6 +1479,7 @@ function finish(result: Result) {
 function advance(input: number[]) {
   if (!game || paused) return
   if (countdown > 0) {
+    if (dockRadio) dockRadio.tick((game as Game & { race: Race }).race, countdown)
     if (!rooftop && countdown % 40 === 0) fx('select')
     if (--countdown === 0 && !rooftop) fx('boost')
     return
@@ -1461,6 +1494,7 @@ function advance(input: number[]) {
   if (grouped() && count() > 1) show.pulse()
   if (callingCrew()) input = calls.tick(game, selected, input, chime)
   game.tick(input)
+  if (dockRadio) dockRadio.tick((game as Game & { race: Race }).race, 0)
   bout.tape?.record(game, input)
   still.step()
   if (selected === 'drive') {
@@ -1527,9 +1561,24 @@ function paint() {
     ctx.restore()
     return
   }
-  if (ctx.canvas.width === 1280) ctx.scale(2, 2)
+  const dockWidth =
+    selected === 'side' && !team() && (count() === 1 || online()) && innerWidth < 900 && innerHeight > innerWidth
+      ? 496
+      : 640
+  if (selected === 'side' && ctx.canvas.width !== dockWidth * 2) {
+    ctx.restore()
+    ctx.canvas.width = dockWidth * 2
+    ctx.canvas.style.aspectRatio = String(dockWidth / 360)
+    ctx.save()
+  }
+  if (ctx.canvas.width === 1280 || selected === 'side') ctx.scale(2, 2)
   const shown = rooftop?.show(wire.forecast(), countdown) ?? game
-  shown.draw(ctx, lang)
+  if (selected === 'side') {
+    shown.draw(ctx, lang, dockWidth)
+    const race = (shown as Game & { race: Race }).race
+    lightPad(race, $('.dock-race .pad'), wire.room?.slot)
+    dockRadio?.paint(race)
+  } else shown.draw(ctx, lang)
   if (shown.convoy && innerWidth <= 600 && innerWidth <= innerHeight) {
     shown.convoy.monitor($<HTMLCanvasElement>('.convoy-signals'))
   }
@@ -1551,10 +1600,10 @@ function paint() {
     ctx.textAlign = 'center'
     ctx.fillStyle = '#fef5ea'
     ctx.font = '64px "Russo One",sans-serif'
-    ctx.fillText(String(countIn), 320, 196)
+    ctx.fillText(String(countIn), dockWidth / 2, 196)
     ctx.font = '18px "Russo One",sans-serif'
     ctx.fillStyle = '#55ffe6'
-    ctx.fillText(track()[0][lang].toUpperCase(), 320, 233)
+    ctx.fillText(track()[0][lang].toUpperCase(), dockWidth / 2, 233)
   }
   ctx.restore()
   return shown
@@ -1922,6 +1971,8 @@ function action(el: HTMLElement) {
         showStereo()
       }
       if (screen === 'prologue' && !stereo) return
+      if (screen === 'play' && !paused && dockRadio) return dockRadio.repeat()
+      if (screen === 'result' && selected === 'side' && score.transmission) return say(score.transmission[lang])
       if (screen === 'result' && selected === 'jump')
         return say($('.roof-answer')?.innerText || roofReply(score.won, score.returned)[lang])
       if (screen === 'result' && (selected === 'run' || selected === 'fly'))
@@ -2121,6 +2172,18 @@ function action(el: HTMLElement) {
         film.start(act === 'coach')
         render()
         say(act === 'coach' ? film.advice : label)
+      }
+      break
+    case 'bikePilot':
+      bikePilot = (bikePilot + 1) % 3
+      render()
+      say(who(bikePilot))
+      break
+    case 'pinBus':
+      if (screen === 'result' && lastRace?.dock && pinBus()) {
+        session = 'field'
+        fromBus = false
+        go('world', script['dock-way'][lang])
       }
       break
     case 'fighter':
