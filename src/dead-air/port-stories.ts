@@ -323,6 +323,9 @@ export function eventFor(game: Tide): Call | undefined {
 
   if (fresh(11) && p.jams > 0 && game.cooldown > 0 && !game.guards.some((g) => g.pursuit)) return callFrom(game, 11)
 
+  // Dispatch owns the channel during a run. Kira can still tell the
+  // soup story as the rider passes the diner on a later visit.
+  if (p.job < 0 && fresh(12) && p.packages && p.escort < 0 && near(9, 17)) return callFrom(game, 12)
   if (p.job >= 0) {
     if (fresh(12) && p.seconds > 10 && p.moves > 0) return callFrom(game, 12)
     return

@@ -1,3 +1,4 @@
+import { brakeDisc, runnerTrim } from './kit-frame'
 import * as T from 'three'
 import { Batch, aqua, pink, gold, dark, edge, iron, white, ink, sides } from './architecture-mesh'
 import { spans } from './port'
@@ -10,6 +11,7 @@ export function model(b: Batch) {
 export function motor() {
   const b = new Batch()
   fairing(b, true, false)
+  runnerTrim(b)
   const bike = model(b)
   bike.name = 'Runner bike'
   for (const [radius, z, width] of [
@@ -18,6 +20,7 @@ export function motor() {
   ]) {
     const tyre = new Batch()
     wheel(tyre, 0, 0, 0, radius, width, aqua, 32, true)
+    brakeDisc(tyre, width)
     const disk = model(tyre)
     disk.position.set(0, radius, z)
     disk.userData.radius = radius

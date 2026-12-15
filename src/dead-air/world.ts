@@ -1,3 +1,6 @@
+import { songAt } from './courier-sound'
+import { runs, titles } from './courier-copy'
+import { courierLine, departure, onDispatch, parcelHUD, speakingOrder } from './courier-ui'
 import { printFare } from './cab-print'
 import {
   afterChoice,
@@ -248,6 +251,12 @@ function air() {
   const delta = Math.min(0.18, Math.max(0, now - previousFrame))
   previousFrame = now
   logLight()
+  if (onDispatch(game)) {
+    gossip.reset()
+    answerAt = 0
+    box.hidden = true
+    return
+  }
   // Nika can call while we are still at the bus. A player who left the
   // route or started another conversation owns the channel immediately.
   if (answerAt) {
@@ -358,10 +367,16 @@ const pressed = new Set<string>()
 let thumbs: ReturnType<typeof portTouch> | undefined
 let padButtons = 0
 const game = new Tide(readPort(), tape, (n) => {
+  if (courierLine(game, n.message)) {
+    fx(n.fx)
+    expires = 0
+    if (game.p.job < 0 || game.p.moves > 0) say(n.message[lang], 0, { channel: 'phone' })
+    return
+  }
   notice = n
   expires = game.p.clock + (n.message === script['cue-lada'] ? 5.9 : n.message === script['lada-lead'] ? 4.6 : 3.45)
   fx(n.fx)
-  say(n.message[lang])
+  if (!speakingOrder(game)) say(n.message[lang])
 })
 const p = game.p
 // Keep the driver's instructions readable after the modal disappears,
@@ -480,6 +495,18 @@ export function canPinCall(i: number) {
     game.visiting < 0
   )
 }
+export function canPinDiner() {
+  return canRoute(game) && !p.course && game.visiting < 0 && !p.radio.on && game.nearest() !== 9
+}
+export function pinDiner() {
+  if (!canPinDiner()) return false
+  p.target = 9
+  notice = { message: script['run-orders'], fx: 'select' }
+  expires = p.clock + 5.6
+  scene = ''
+  saveFares()
+  return true
+}
 export function pinCall(i: number) {
   if (!canPinCall(i)) return
   p.target = stops[i]
@@ -592,9 +619,9 @@ export function portMarkup() {
  <div class="pr-line"><i id="pr-life"></i></div><div class="pr-line pr-boost"><i id="pr-gas"></i></div>
  </div>
  <div id="ws-slate" aria-hidden="true"></div>
- <div class="pr-goal"><span class="ws-chapter"></span><button type="button" class="ws-press" data-port="pages" aria-labelledby="pr-hint" aria-describedby="pr-tip"></button><span id="pr-next" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 23 22 12 16 1 22Z"/></svg></span><div id="pr-hint"></div><div id="pr-tip"></div></div>
+ <div class="pr-goal"><span class="ws-chapter"></span><button type="button" class="ws-press" data-port="pages" aria-labelledby="pr-hint" aria-describedby="pr-tip parcel"></button><span id="pr-next" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 23 22 12 16 1 22Z"/></svg></span><div id="pr-hint"></div><div id="pr-tip"></div><div id="parcel" hidden></div></div>
  <button data-port="map" class="pr-radar" aria-label="${mapLabel()}"><canvas id="pr-mini" width="300" height="300"></canvas><span>M　 /　 ${mapLabel()}</span></button>
- <div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
+ <div id="parcel-say" role="status" hidden><b></b><span></span></div><div id="pr-air" role="status" hidden></div><div class="pr-alert" role="status"></div>
  ${recPanel()}
  <div class="pr-use" hidden>${button('interact', 'E', '')}${button('chat', 'U', '')}</div>
  <div id="pr-speed" hidden><div id="pr-reverse" role="status"></div><i id="pr-velocity"></i> <small>${t(
@@ -626,6 +653,7 @@ function message() {
 // warm the current stop and language. VoiceTrack coalesces duplicate loads.
 function prepareStop(id: number) {
   if (p.below || !sound.speech) return
+  if (id === 9 && p.job < 0) prepareDialogue(sound, lang, 'run-orders', ...runs.map((run) => run[0].id))
   const clips = fareWarm(game, id)
   if (clips.length) prepareDialogue(sound, lang, ...clips)
   const caller = lineAt(p, id)
@@ -1284,7 +1312,11 @@ function command(raw: string, label = '') {
   } else if (train < 0 && p.train >= 0) passage(portScene('dispatch', sites[26].name))
   else if (saved !== p.saved) safeArrival()
   else if (!bridge && game.bridge) passage(portScene('bridge', sites[5].name))
-  else if (job < 0 && p.job >= 0) passage(portScene('delivery', sites[9].name))
+  else if (job < 0 && p.job >= 0) {
+    const line = departure(game)
+    passage({ ...portScene('delivery', titles[p.job], String(p.job)), voice: line.id })
+    if (!playingScene()) say(line[lang], 0, { channel: 'phone' })
+  }
 }
 function perform(raw: string, label: string, onAir = false) {
   if (raw === 'film' && view && ready && !remote && !p.room && (!scene || scene === 'map' || scene === 'photo')) {
@@ -1787,8 +1819,13 @@ function perform(raw: string, label: string, onAir = false) {
       say(label)
       return
     case 'job':
-      game.delivery(i)
       modal('', false)
+      game.delivery(i)
+      if (p.job >= 0) {
+        if (sound.speech) prepareDialogue(sound, lang, ...runs[p.job].slice(1).map((row) => row.id), 'run-late')
+        refresh()
+        checkpoint()
+      }
       return
     case 'rest':
       p.clock = Math.ceil((p.clock + 1) / 460) * 460
@@ -2026,6 +2063,7 @@ function pad() {
   } catch {}
   return { skills: 0, x: 0, z: 0, turn: 0, look: 0, sprint: false }
 }
+let reprise = false
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
   const controller = pad()
@@ -2102,7 +2140,10 @@ export function runPort(elapsed: number) {
     flying = game.loft.active
   const beforeFinish = game.battle.outcome
   const kicked = game.leap.kicked
+  const delivery = p.job,
+    stop = p.moves
   for (let dt = elapsed / 1000; dt > 1e-8; dt -= 1 / 60) game.tick(Math.min(dt, 1 / 60), input)
+  if (delivery >= 0 && (p.job !== delivery || stop !== p.moves)) checkpoint()
   if (boarded !== p.saved || (!flying && game.loft.active)) {
     checkpoint()
     resetInput()
@@ -2140,7 +2181,7 @@ export function runPort(elapsed: number) {
   }
   if (p.clock - savedAt > 2) checkpoint()
   repaint()
-  streetAudio(game, view?.cars, view?.landing)
+  streetAudio(game, view?.cars, view?.landing, reprise)
 }
 function repaint() {
   const glassCanvas = $<HTMLCanvasElement>('#pr-glass')
@@ -2258,8 +2299,7 @@ function refresh() {
           'Lower left to move · right to look'
         )
       : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
-  if (p.job >= 0) tip = '◇ ' + (p.moves + 1) + ' / 3　' + p.seconds.toFixed(1) + ' s'
-  else if (p.out >= 0)
+  if (p.out >= 0)
     tip =
       (tape.sleeve.scenes[p.out].heart === 2 ? '♥ ' : '◇ ') +
       contacts[p.out][0][lang] +
@@ -2416,16 +2456,19 @@ function refresh() {
   set('.pr-alert', knocks + (msg || surfaceAnswer(game)))
   $('.pr-alert').classList.toggle('danger', threat)
   $('#pr-hit').style.opacity = String(game.flash * 1.6)
+  const tapeOn = tapeTrack(game)
+  reprise = !tapeOn && !!sound.musicOutput && songAt(game)
   fieldMusic(
     game.battle.active || !!game.battle.outcome,
     !!p.room || p.below,
-    tapeTrack(game) || (game.loft.roof === 3 && p.loft.quests === 15),
+    tapeOn || reprise || (game.loft.roof === 3 && p.loft.quests === 15),
     game.battle.pack === 3
   )
   if (!scene && game.speed > 0.15 && $('#ws-slate').firstChild) $('#ws-slate').replaceChildren()
   else if (!scene && !msg && expires <= p.clock) presentAct()
   streetStatus(game, set)
   kitUpdate(game)
+  parcelHUD(game, set)
   loftStatus(game, set)
   air()
 }

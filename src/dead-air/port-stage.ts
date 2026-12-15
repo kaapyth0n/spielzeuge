@@ -246,7 +246,7 @@ export function interiors(camera: T.PerspectiveCamera, stage: Stage, reduced: bo
     const props = p.props | (take?.preview ?? 0) | (id === 8 && g.gold ? goldCup : 0)
     const service = id === 7 ? teaService(p) : 0
     const waitingTape = id === 7 && !take && !reduced && waitingForTape(g)
-    art.update(time, dark, p.power, p.keepsakes, props, service, waitingTape, take)
+    art.update(time, dark, p.power, p.keepsakes, props, service, waitingTape, take, g.kit, p.courier.stars)
     pair.hide()
     if (hero.root.parent !== scene) scene.add(hero.root)
     hero.root.visible = true

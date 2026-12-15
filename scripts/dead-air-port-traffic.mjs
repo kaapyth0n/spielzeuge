@@ -13,6 +13,7 @@ const { circulation } = await load('port-flow')
 const { parking } = await load('port-parking')
 const { obstacles, dist, sites, route, clamp } = await load('port')
 const { Tide, fresh } = await load('tide')
+const { courierHint } = await load('courier')
 const { carShell } = await load('port-cars')
 const { stepAside, roomForBike } = await load('port-chassis')
 await vite.close()
@@ -40,7 +41,7 @@ function start(x = 0, z = 58, bearing = 0) {
   const p = { ...fresh(), x, z, bearing }
   const notices = []
   const g = new Tide(p, { gear: [0, 0, 0], hero: 0, relations: [0, 0, 0, 0, 0, 0], xp: 0, cash: 0 }, (e) =>
-    notices.push(e.message)
+    notices.push(e)
   )
   return { p, g, notices }
 }
@@ -179,15 +180,18 @@ for (const fast of [false, true]) {
   g.tick(dt, fast ? sprint : idle)
   assert.equal(p.moves, 1)
   assert(Math.abs(p.seconds - (seconds - dt + (fast ? 3 : 0))) < 1e-6)
-  if (fast) for (const lang of ['ru', 'de', 'en']) assert(notices.at(-1)[lang].includes('+3'))
+  assert.equal(g.lastHandoff.boost, fast)
+  assert.equal(notices.at(-1).fx, fast ? 'boost' : 'coin')
+  for (const lang of ['ru', 'de', 'en']) assert(notices.at(-1).message[lang]?.trim())
   g.ride()
   g.tick(dt, idle)
   assert.equal(p.job, 0)
   assert(Math.abs(p.seconds - (seconds - 2 * dt + (fast ? 3 : 0))) < 1e-6)
 }
 
-function deliveries(job, period, reverse, n) {
+function deliveries(job, period, reverse, n, aimForStar = false) {
   let wins = 0,
+    stars = 0,
     worst = 0,
     hints = 0,
     elapsed = 0
@@ -244,8 +248,21 @@ function deliveries(job, period, reverse, n) {
                   z: gas ? -1 : 0,
                   sprint: gas && Math.abs(d) < 0.29 && Math.abs(bend) < 0.37,
                 }
+          if (aimForStar && p.clock >= until) {
+            const range = dist(p, sites[g.destination])
+            // Ease the throttle at the clinic. Save turbo on the approach
+            // to the depot, then use it on straights and into the docks.
+            if (job === 0 && leg === 1 && range < 10 && gas) keys = { ...keys, z: -0.32, sprint: false }
+            if (job === 1) {
+              if (leg === 0 && range < 46) keys.sprint = false
+              if (leg === 1 && Math.abs(aim) < 0.48 && gas) keys.sprint = true
+              if (leg === 1 && range < 12 && Math.abs(d) < 0.95) keys = { ...keys, z: -1, sprint: true }
+            }
+          }
         }
-        if (g.guards.some((q) => !q.stun && dist(q, p) < g.radius - 1)) g.pulse()
+        if (aimForStar && job === 2) {
+          if (courierHint(g).pulse && !g.cooldown) g.pulse()
+        } else if (g.guards.some((q) => !q.stun && dist(q, p) < g.radius - 1)) g.pulse()
       }
       frame(keys)
       const u = body(p, 3)
@@ -256,10 +273,15 @@ function deliveries(job, period, reverse, n) {
       blocked = g.speed < 0.42 ? blocked + dt : 0
       worst = Math.max(worst, blocked)
     }
-    if (p.packages) wins++
+    if (p.packages) {
+      wins++
+      assert.equal(p.courier.best[job], Math.round((p.clock - startTime) * 100) / 100)
+    } else assert.equal(p.courier.best[job], 0)
+    assert.equal(g.lastDelivery.star, !!(p.courier.stars & (1 << job)))
+    if (g.lastDelivery.star) stars++
     elapsed += p.clock - startTime
   }
-  return { job, period, reverse, n, wins, hints, mean: +(elapsed / n).toFixed(2), worst: +worst.toFixed(2) }
+  return { job, period, reverse, n, wins, stars, hints, mean: +(elapsed / n).toFixed(2), worst: +worst.toFixed(2) }
 }
 const count = Number(process.env.PORT_TRIPS || 12)
 const rows = []
@@ -277,3 +299,11 @@ assert(
   'delivery reachability'
 )
 assert(rows.filter((r) => r.reverse).reduce((a, r) => a + r.wins, 0) >= 0.85 * 9 * count, 'held-key strategy')
+
+// A rider with no equipment or upgrades can earn every badge in traffic.
+const attempts = [0, 1, 2].map((job) => deliveries(job, 6, true, 8, true))
+console.table(attempts)
+assert(
+  attempts.every((r) => r.stars >= r.n / 2),
+  'stock bike mastery'
+)

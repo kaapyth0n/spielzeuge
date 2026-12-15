@@ -38,6 +38,7 @@
     "test:dead-air-fighters": "node scripts/dead-air-street-combat.mjs && node scripts/dead-air-street-pressure.mjs && node scripts/dead-air-street-circuit.mjs && node scripts/dead-air-ring-pivot.mjs && node scripts/dead-air-ring-motion.mjs && node scripts/dead-air-rivals.mjs && node scripts/dead-air-rewind.mjs && node scripts/dead-air-ring-finale.mjs && node scripts/dead-air-ring-gesture.mjs && node scripts/dead-air-review.mjs",
     "test:dead-air-ring": "node scripts/dead-air-ring.mjs && node scripts/dead-air-cable.mjs && node scripts/dead-air-shoot-escort.mjs && node scripts/dead-air-dojo.mjs && node scripts/dead-air-roofs.mjs",
     "test:dead-air-performance": "node scripts/dead-air-delivery.mjs && node scripts/dead-air-acting.mjs && node scripts/dead-air-strands.mjs && node scripts/dead-air-eyes.mjs && node scripts/dead-air-groom.mjs && node scripts/dead-air-lamplight.mjs",
+    "test:dead-air-courier": "node scripts/dead-air-kit-ui.mjs && node scripts/dead-air-courier-ui.mjs && node scripts/dead-air-courier-sound.mjs",
     "test:dead-air-night": "node scripts/dead-air-sleeve.mjs && node scripts/dead-air-venues.mjs && node scripts/dead-air-kit.mjs && node scripts/dead-air-kit-ui.mjs && node scripts/dead-air-venues-ui.mjs && node scripts/dead-air-night.mjs",
     "test:dead-air-storm": "node scripts/dead-air-surge.mjs && node scripts/dead-air-race-team.mjs && node scripts/dead-air-surge-ui.mjs && node scripts/dead-air-race-team-ui.mjs",
     "test:dead-air-coop": "node scripts/dead-air-surge-room.mjs && node scripts/dead-air-race-team-room.mjs",

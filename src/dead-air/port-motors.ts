@@ -133,7 +133,15 @@ export function motors(scene: T.Scene) {
     local.set(sx, 0, 0, x, 0, c * sy, -s * sz, y, 0, s * sy, c * sz, z, 0, 0, 0, 1)
     mesh.setMatrixAt(mesh.count++, transform.multiplyMatrices(matrix, local))
   }
-  function lights(moto: boolean, speed: number, braking: boolean, turn: number, strength: number, reversing = false) {
+  function lights(
+    moto: boolean,
+    speed: number,
+    braking: boolean,
+    turn: number,
+    strength: number,
+    reversing = false,
+    player = false
+  ) {
     const floor = -Math.PI * 0.5
     function flare(x: number, y: number, z: number, w: number, h: number, tint: number, gain: number, angle = floor) {
       glow.setColorAt(glow.count, color.setHex(tint).multiplyScalar(gain * strength))
@@ -150,7 +158,16 @@ export function motors(scene: T.Scene) {
     for (const f of sides) {
       const x = width * f
       flare(x, head, moto ? 1.01 : 2.14, 1.43, 0.67, 0xaff7ff, 1.45, 0)
-      flare(x, rear, -length, 1.08, braking ? 0.68 : 0.38, lamp, braking ? 2.1 : 1, 0)
+      flare(
+        x,
+        rear,
+        -length,
+        player ? 0.61 : 1.08,
+        player ? (braking ? 0.32 : 0.19) : braking ? 0.68 : 0.38,
+        lamp,
+        player ? (braking ? 1.2 : 0.7) : braking ? 2.1 : 1,
+        0
+      )
       if (speed > 1) flare(x, 0.035, -length - trail * 0.37, moto ? 0.22 : 0.34, trail, lamp, 0.79)
       if (turn * f < 0 && time % 0.72 < 0.36) {
         flare(x * 1.21, head, length, 0.49, 0.43, 0xff9b30, 2.1, 0)
@@ -277,7 +294,7 @@ export function motors(scene: T.Scene) {
             m.rotation.set(game.roll / m.userData.radius, m.position.z > 0 ? game.bars : 0, 0, 'YXZ')
           }
       matrix.makeRotationY(p.yaw).setPosition(p.x, 0.018, p.z)
-      lights(true, game.speed, game.braking || game.speed < 1 || game.impact > 0, 0, 1)
+      lights(true, game.speed, game.braking || game.speed < 1 || game.impact > 0, 0, 1, false, true)
     }
     for (const mesh of batches) {
       mesh.visible = mesh.count > 0

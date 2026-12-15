@@ -1,3 +1,5 @@
+import { badges, socketRack } from './kit-rig'
+import { cargo } from './kit-cargo'
 import { cabWindows } from './cab-view'
 import { walkStage } from './port-walk-stage'
 import { walkTraces } from './port-walk-traces'
@@ -141,6 +143,9 @@ export function createView(canvas: HTMLCanvasElement) {
   const curve = lightTrail(scene)
   const bikeShadow = contact(1.33, 3.38, 0.95)
   bike.add(bikeShadow)
+  const socket = socketRack(bike),
+    stars = badges(bike),
+    boxes = cargo(scene, bike, reduced)
   // Two diffused strips on the pavement, aligned with the bike but independent of its lean.
   const skirt = new T.Mesh(
     new T.PlaneGeometry(3.1, 4.6).rotateX(-Math.PI / 2),
@@ -356,9 +361,14 @@ export function createView(canvas: HTMLCanvasElement) {
     const contact = hero.root.userData.shadow as T.Mesh
     contact.visible = !game.leap.air
     bike.visible = p.ride && !take
+    if (bike.visible) {
+      socket.update(game.kit, dt, reduced)
+      stars.update(p.courier.stars)
+    }
     curve(game, bike.visible)
     bike.position.set(p.x, 0.02, p.z)
     bike.rotation.set(0, p.yaw, game.lean, 'YXZ')
+    boxes.update(game, !!take)
     skirt.visible = bike.visible && (game.gold || game.tune >= 0)
     if (skirt.visible) {
       skirt.position.set(p.x, 0.056, p.z)
@@ -552,6 +562,9 @@ export function createView(canvas: HTMLCanvasElement) {
     },
     dispose() {
       still?.dispose()
+      socket.dispose()
+      stars.dispose()
+      boxes.dispose()
       windows.dispose()
       rooms.dispose()
       sub?.dispose()

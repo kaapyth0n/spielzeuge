@@ -369,6 +369,16 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 
 **Checks.** Walking straight along the route at ten-tick decision intervals worked on 116 of 120 simulated round trips with keyboard or analogue controls. In four cases a car was in the way near Sea Station. Allowing the pilot to take a step sideways after 1.25 seconds without progress brought that to 120. The route tests include both bridge states and old saves. A second test covers all 4,096 combinations of route, tape and street decisions. On several small screens a talk button was below the fold. We moved it to the top, put the name on the street control and tested the tap position. The original door, phone and escort actions remain available. Input simulation and browser emulation leave unaided players on physical devices to test.
 
+## 35 · Kira’s night shift
+
+**Before.** Three delivery jobs used the same briefing and stops with different symbols. With no input beyond ordinary riding, a stock bike could pass both time bonuses. On a 320×568 phone the expanded shop had 1,685 pixels of content and 453 pixels of room. None of the nine modules appeared on the first screen.
+
+**Review.** [Dan Taylor on optional risks](https://www.gamedeveloper.com/design/ten-principles-of-good-level-design-part-2-), [Blackbird’s interface talk](https://gdcvault.com/play/1027036/Cutting-Apart-The-Diegetic-Interface) and [Pavel’s browser rendering experiment](https://www.teapaw.org/ptb_games/status/2132128519068979549) informed the route choice, redundant cues and chase camera checks. All three independent plan reviews asked for revisions. We dropped the 0.62 second finish window, separated the time bonus from the optional task and let an ordinary bike earn every mark. The provisional hardware and audio were retained after measuring them in play.
+
+**After.** The rider can see each module at Vega’s bench and in the street. Three deliveries have a recipient, a reason to ride differently and a sound that stays at the location. The singer’s four notes become an eight-second synth phrase. An old save can finish its route without a fabricated time. Entering the workbench preserves a running job. Switching equipment breaks unfinished turbo distance.
+
+**Checks.** An unchanged pilot at 200 ms input intervals reproduced 972 earlier runs across all combinations. A deliberate approach earned 72, 53 and 72 of 72 possible stars on each route, compared with 23, 0 and 2 with ordinary controls. Tests at 100, 200 and 267 ms input intervals covered the stock bike and Courier. In 1,944 further attempts across all 27 layouts and both bridge states every layout earned each star at least once. The mobile pilot earned all three with the stick, boost and pulse using touch input. These tests check reachability. Human first attempts remain unmeasured.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -376,7 +386,7 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 | World | Four interiors and the metro still leave most doors closed. Four of the street workers can change routes. | Observe whether a newcomer finds a familiar neighbour again without opening the map. |
 | Narrative and investigation | Broadcasts respond to discoveries. Two circuit orders converge before the last rhythm. The reply on the water still requires both. | Hide the destination marker for a new group and note where the trail goes cold. |
 | Dating | Six landmarks retain twelve possible outcomes with individual follow-up messages. Guests still rely on the player to start a second conversation. | Return after a broken promise and evaluate whether the other person takes initiative. |
-| RPG | Twenty-seven loadouts share many situations where the same tactic works. | Compare no gear, recovery and burst against fixed routes, with hands on the controls. |
+| RPG | Every layout can earn each star. The mail run has the largest difference between attempts. | Watch first-time riders choose a stretch of road for boost and see whether they save enough for the dock. |
 | Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |
 | Platforming | The landing cue assumes steady input. The clock and the score remain behind a locally drawn takeoff. | Observe whether two people on different networks can time a cooperative lift, then repeat on a shared screen. |

@@ -1,3 +1,5 @@
+import { motor } from './traffic'
+import { badges, socketRack, type RackState } from './kit-rig'
 import * as T from 'three'
 import { rng } from './engine'
 import { Panels, carbon, ink as rubber } from './interceptor-mesh'
@@ -69,9 +71,18 @@ export function coupe(root: T.Group) {
   const dome = new T.HemisphereLight(0xfaf5ff, 0xa957ec, 1.56)
   key.position.set(-2.6, 5.6, 4)
   rim.position.set(1.7, 2.6, -4.71)
-  root.add(coupe, key, rim, dome)
+  const bike = motor(),
+    socket = socketRack(bike),
+    stars = badges(bike)
+  bike.position.set(-4.42, 1.246, -5.325)
+  bike.rotation.y = Math.PI / 2 + 0.067
+  root.add(coupe, key, rim, dome, bike)
+  let last = 0
   return {
-    update(t: number, night: number, bits: number) {
+    update(t: number, night: number, bits: number, gear?: RackState, badges = 0) {
+      if (gear) socket.update(gear, Math.max(0, Math.min(0.1, t - last)), !t)
+      stars.update(badges)
+      last = t
       headlights.visible = !!(bits & prop.car)
       drive.z = bits & prop.car ? 0.43 + 0.13 * Math.sin(t * 5) : 0
       coupe.position.y = deck + (bits & prop.car ? 0.003 * Math.sin(t * 56) : 0)
@@ -79,7 +90,11 @@ export function coupe(root: T.Group) {
       rim.intensity = 2.53 + 0.19 * Math.sin(t * 3.48)
       key.intensity = 2.56 - 0.55 * night
     },
-    dispose: () => tires.dispose(),
+    dispose() {
+      socket.dispose()
+      stars.dispose()
+      tires.dispose()
+    },
   }
 }
 
@@ -198,18 +213,18 @@ function shopWindow(s: Kit) {
     slab(s, -0.898, 0.108, 0, 1.34, 6, cherry)
     slab(s, 0.539, 0.108, 0, 1.384, 6, cherry)
     s.box(0, 1.122, 0, 2.94, 0.085, 1.01, grain)
-    for (let i = 0; i < 6; i++)
-      bottle(
-        s,
-        -1.239 + i * 0.191,
-        1.22,
-        -0.128 + Math.cos(i) * 0.138,
-        0.244 + (i % 3) * 0.131,
-        i % 2 ? green : orange,
-        i
-      )
-    s.box(0.7, 1.215, 0, 0.946, 0.436, 0.466, black, 0.046)
-    s.front(0.7, 1.272, 0.251, 0.837, 0.329, art(print.meter, white, 0.69))
+    // Rubber mat and chocks under the city runner. Nothing projects
+    // beyond the existing bench footprint into the walkable aisle.
+    s.box(0, 1.207, 0, 2.858, 0.039, 0.986, black)
+    for (const end of sides) {
+      s.box(1.151 * end, 1.244, 0, 0.125, 0.101, 0.609, steel)
+      s.box(1.15 * end, 1.344, 0, 0.123, 0.018, 0.611, danger)
+      s.tube([end * 1.447, 1.199, -0.421], [end * 1.447, 2.921, -0.421], 0.042, steel)
+    }
+    s.box(0, 2.881, -0.417, 3.02, 0.108, 0.19, black)
+    s.box(0, 2.852, -0.361, 2.84, 0.061, 0.122, sky)
+    s.halo(0, 2.85, -0.28, 3.08, 0.63, cold, 0.17)
+    s.front(0, 1.139, 0.509, 2.913, 0.037, sky)
   })
   s.at(4.53, 0, -5.436, 0, () => {
     rack(s, 3.42, 2.593, 3)

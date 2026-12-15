@@ -1,3 +1,4 @@
+import { courierSound } from './courier-sound'
 import { streetLines } from './line-foley'
 import { cornerSound } from './cab-audio'
 import { escortFoley } from './escort-foley'
@@ -85,6 +86,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
     [33, 60, 64, 69],
   ]
   const score = music && music.context === ctx ? bus(music, 0) : undefined
+  const deliveries=courierSound(streets,score)
   let beat = 0,
     stroke = 0
   function projector(game: Tide, t: number) {
@@ -113,9 +115,10 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
   }
   let landed: Landing | undefined
   let first = true
-  function update(game: Tide, cars: Passing[], foot?: Landing) {
+  function update(game: Tide, cars: Passing[], foot?: Landing,reprise=false) {
     const t = ctx.currentTime
     const { p, speed, scan } = game
+    deliveries(game,t,reprise)
     projector(game, t)
     const listen = passage(game)
     escort(game, t, listen)
@@ -192,7 +195,7 @@ export function streetScene(output: AudioNode, music?: AudioNode) {
 let active: ReturnType<typeof streetScene> | undefined
 const unsupported = new WeakSet<AudioNode>()
 
-export function streetAudio(game: Tide | undefined, cars: Passing[] = [], foot?: Landing) {
+export function streetAudio(game: Tide | undefined, cars: Passing[] = [], foot?: Landing,reprise=false) {
   const output = game && !document.hidden ? sound.output : undefined
   const music = output && 'musicOutput' in sound ? (sound.musicOutput as AudioNode | undefined) : undefined
   if (active && (active.output !== output || active.music !== music)) {
@@ -207,7 +210,7 @@ export function streetAudio(game: Tide | undefined, cars: Passing[] = [], foot?:
   try {
     clearAction(output)
     active ??= streetScene(output, music)
-    active.update(game, cars, foot)
+    active.update(game, cars, foot,reprise)
   } catch {
     unsupported.add(output)
     try {

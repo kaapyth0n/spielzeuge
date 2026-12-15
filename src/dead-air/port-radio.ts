@@ -1,3 +1,4 @@
+import { waybills } from './courier-ui'
 import { marker, seatLabel, summary } from './port-chapter'
 import { invite, readyForSeat } from './port-script'
 import { script } from './voice-lines'
@@ -17,7 +18,7 @@ import { stationInfo, undergroundPanel } from './port-underground'
 import { t, lang, btn, portrait, icon } from './ui'
 import { sites, counts, tone, dist } from './port'
 import { contacts, tracks } from './story'
-import { bit, cells, countBits, jobs, rescued, type Tide } from './tide'
+import { bit, cells, countBits, rescued, type Tide } from './tide'
 
 export const voices = () => [
   t(
@@ -57,11 +58,7 @@ export const voices = () => [
     'Siehst du die Dellen? So habe ich die Gassen gezählt. Nimm das Motorrad. Man hört es von Weitem.',
     'See those dents? That’s how I counted the alleys. Take the bike. They’ll hear you coming.'
   ),
-  t(
-    'Бульон ещё горячий. Три адреса, и батарея твоя. Срезай через переулки, в пути не тормози.',
-    'Die Suppe ist noch heiß. Drei Adressen für eine Zelle. Nimm die Gassen, halte unterwegs nicht an.',
-    'Soup’s still hot. Three drops for a cell. Cut through the alleys. Don’t stop at the doors.'
-  ),
+  script['run-orders'][lang],
   t(
     'На крыше остался передатчик Руслана. На плёнке тридцать секунд до потопа.',
     'Ruslans Sender liegt noch auf dem Dach. Dreißig Sekunden vor der Flut, auf Band.',
@@ -125,6 +122,7 @@ export function atSite(g: Tide, id: number) {
     s = sites[id],
     busy = p.out >= 0 || p.escort >= 0 || p.job >= 0
   const here = id === 12 ? 5 : id
+  let intro = ''
   let choices = ''
   const option = (act: string, label: string, hot = false, ok = true) => {
     choices += btn(act, label, hot ? 'hot' : '', ok ? '' : 'disabled')
@@ -266,26 +264,12 @@ export function atSite(g: Tide, id: number) {
   if (id === 8 && !busy) option('midnight', '◆ ' + t('Ночная лига', 'Nachtliga', 'Midnight league'))
   if (id === 8) option('mods', heroLabel() + ' / ' + t('Прокачка', 'Upgrades', 'Upgrades'), true)
   if (id === 9 && !busy) {
-    if (p.ending !== 2)
-      choices += desc(
-        t(
-          'Дроны ищут посылки. Если тебя заметили, сверни в переулок или дай импульс.',
-          'Drohnen suchen Pakete. Wenn sie dich entdecken, bieg in eine Gasse ab oder löse einen Puls aus.',
-          'Drones look for parcels. If spotted, turn into an alley or use a pulse.'
-        )
-      )
-    if (p.best)
-      choices += desc(t('Лучший запас времени', 'Bester Zeitpuffer', 'Best time left') + ' · ' + p.best + ' s')
-    for (let j = 0; j < 3; j++)
-      option(
-        'job' + j,
-        (bit(p.packages, j) ? '✓ ' : '') +
-          jobs[j].map((k) => sites[k].glyph).join(' → ') +
-          ' · ' +
-          g.deliveryTime(j) +
-          ' s' +
-          (bit(p.packages, j) ? '' : ' · +1 ϟ')
-      )
+    const { guide, slips } = waybills(g)
+    const fitting = btn('mods', '⚙ ' + t('Настроить байк', 'Bike einstellen', 'Tune bike'))
+    if (s.actor !== g.crew.hero) {
+      intro = '<div class="pr-lines bill-intro">' + stats(g) + choices + guide + fitting + '</div>'
+      choices = slips
+    } else choices += guide + slips + fitting
   }
   if (id === 13) {
     for (let i = 14; i < 17; i++) if (bit(p.found, i)) choices += desc('0' + (i - 13) + '　' + voices()[i])
@@ -334,7 +318,7 @@ export function atSite(g: Tide, id: number) {
       closeLabel()
     )}</div></article>`
   if (s.actor !== undefined && s.actor !== g.crew.hero && s.actor !== p.out) {
-    return spoken(g, s.actor, s.name[lang], words, stats(g) + choices)
+    return spoken(g, s.actor, s.name[lang], words, (intro ? '' : stats(g)) + choices, false, intro)
   }
   return `<article class="port-talk"><div class="pr-speaker">${
     s.actor !== undefined ? portrait(s.actor) : `<i>${s.glyph}</i>`
@@ -342,7 +326,7 @@ export function atSite(g: Tide, id: number) {
     g
   )}<div data-voice>${words}</div>${choices}${btn('closeport', closeLabel())}</article>`
 }
-function spoken(g: Tide, id: number, title: string, words: string, choices: string, line07 = false) {
+function spoken(g: Tide, id: number, title: string, words: string, choices: string, line07 = false, intro = '') {
   const named = id >= 0 && id < contacts.length
   const who = named ? contacts[id][0][lang] : title
   const where =
@@ -357,6 +341,7 @@ function spoken(g: Tide, id: number, title: string, words: string, choices: stri
   <div class="pr-script">
    <header>${named ? portrait(id) : ''}<div><small>${where}</small><h2>${who}</h2></div></header>
    <div data-voice>${words}</div>
+   ${intro}
   </div>
   <div class="pr-lines">${choices}${btn(
     'closeport',

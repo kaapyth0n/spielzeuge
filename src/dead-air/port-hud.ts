@@ -7,6 +7,7 @@ import { listens, onMap } from './sleeve-locations'
 import { tape } from './profile'
 import { streets, duelHud } from './port-strike-map'
 import { kitMap, kitGlass } from './kit-glass'
+import { ridePixel } from './kit-pixel'
 import { layout, localOverlay } from './port-room-map'
 import { aerials } from './port-receiver'
 import { directions, destination } from './port-path'
@@ -223,14 +224,16 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
   }
   localMap(c, g, style)
   heights(c, g, style)
-  arrow(
-    c,
-    '#fff',
-    p.x,
-    p.z,
-    city ? 3.1 : hud ? 2.36 : 1.36 / Math.sqrt(reception),
-    g.loft.gliding && !city && style === 'flat' ? Math.PI - p.yaw : p.bearing
-  )
+  if (style === 'flat' && p.ride && !p.below && !g.loft.active) ridePixel(c, g, scale)
+  else
+    arrow(
+      c,
+      '#fff',
+      p.x,
+      p.z,
+      city ? 3.1 : hud ? 2.36 : 1.36 / Math.sqrt(reception),
+      g.loft.gliding && !city && style === 'flat' ? Math.PI - p.yaw : p.bearing
+    )
   c.restore()
   if (hud) {
     c.save()

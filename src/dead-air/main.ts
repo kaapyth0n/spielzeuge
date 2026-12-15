@@ -18,7 +18,8 @@ import { quickTip } from './ring-coach'
 import { watchRing } from './ring-log'
 import { styleName, styleHint } from './ring-style'
 import { pawLoadout } from './ginger-link'
-import { kitAction, kitPanel } from './kit-ui'
+import { kitAction, kitPanel, mountKit } from './kit-ui'
+import { unpack } from './kit'
 import '@fontsource/russo-one/latin-400.css'
 import '@fontsource/russo-one/cyrillic-400.css'
 import '@fontsource/ibm-plex-mono/latin-600.css'
@@ -77,6 +78,8 @@ import {
   rememberRoute,
   canPinCall,
   pinCall,
+  canPinDiner,
+  pinDiner,
   quitPort,
   resetInput,
   runPort,
@@ -533,13 +536,28 @@ function date() {
   }</div></article></section>`
 }
 function mods() {
+  const recharge = unpack(tape.kit)[2] === 2 ? 1 : 2
   const labels = [
-    t('Мотор · гонки', 'Motor · Rennen', 'Engine · racing'),
-    t('Импульс · шутеры', 'Puls · Shooter', 'Pulse · shooters'),
-    t('Каркас · улицы', 'Rahmen · Straße', 'Frame · streets'),
+    t('Мотор · байк +1 м/с', 'Motor · Bike +1 m/s', 'Engine · bike +1 m/s'),
+    t('Импульс · +1 м, −0,6 с', 'Puls · +1 m, −0,6 s', 'Pulse · +1 m, −0.6 s'),
+    t(
+      `Каркас · урон от дронов −3, отдых +${recharge}/с`,
+      `Rahmen · Drohnenschaden −3, Erholung +${recharge}/s`,
+      `Frame · drone damage −3, recovery +${recharge}/s`
+    ),
   ]
   return `<section class="panel middle">${group()}${title(t('Прокачка', 'Upgrades', 'Upgrades'))}
-    ${kitPanel()}${pawLoadout()}
+    ${kitPanel(harbour().courier.stars)}
+    ${
+      session === 'field' && canPinDiner()
+        ? btn(
+            'todiner',
+            '☆ ' + t('Заказы у Киры · проложить путь', 'Kiras Aufträge · Route setzen', 'Kira’s jobs · set route'),
+            'kit-trip'
+          )
+        : ''
+    }
+    ${pawLoadout()}
     ${kicker(t('Боец', 'Kämpfer', 'Fighter'))}
     <div class="fighters">${[0, 1, 2]
       .map((i) => btn('hero' + i, portrait(i) + who(i), active(tape.hero === i), partner() === i ? 'disabled' : ''))
@@ -558,9 +576,9 @@ function mods() {
       .join('')}</div>
     ${hint(
       t(
-        'Больше скорости, прочности и времени. С 3-го уровня все навыки получают +1. Улучшения действуют в кампании.',
-        'Mehr Tempo, Energie und Zeit. Ab Stufe 3 alle Fähigkeiten +1. Gilt in der Kampagne.',
-        'Gain speed, health and time. Level 3 grants +1 to all skills. Upgrades apply in the campaign.'
+        'В Архиве мотор помогает в гонках, импульс в шутерах, каркас в остальных главах. С 3-го уровня все навыки получают +1.',
+        'Im Archiv hilft der Motor bei Rennen, der Puls in Shootern und der Rahmen in allen anderen Kapiteln. Ab Stufe 3 steigen alle Fähigkeiten um 1.',
+        'In the Archive the engine boosts racing, the pulse helps in shooters and the frame helps in other chapters. Level 3 grants +1 to all skills.'
       )
     )}
   </section>`
@@ -1180,6 +1198,7 @@ function render(reset = false) {
   $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
   bar()
   stage.innerHTML = views[screen]()
+  if (screen === 'mods') mountKit()
   if (screen === 'result' && !bout.active) {
     still.print()
     if (service() >= 0) playPicture()
@@ -2274,6 +2293,9 @@ function action(el: HTMLElement) {
     case 'mods':
       go('mods')
       break
+    case 'todiner':
+      if (screen === 'mods' && session === 'field' && pinDiner()) go('world', script['run-orders'])
+      break
     case 'kit':
       kitAction(i, render)
       break
@@ -2291,7 +2313,9 @@ function action(el: HTMLElement) {
         fx('coin')
         save()
         render()
-        say(label)
+        const level = tape.gear[i]
+        const part = [t('Мотор', 'Motor', 'Engine'), t('Импульс', 'Puls', 'Pulse'), t('Каркас', 'Rahmen', 'Frame')][i]
+        say(part + t('. Уровень ', '. Stufe ', '. Level ') + level + t('. Осталось ', '. Rest ', '. Balance ') + tape.cash)
       }
       break
     }

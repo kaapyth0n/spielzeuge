@@ -1,3 +1,15 @@
+import {
+  carry,
+  deliverySeconds,
+  emptyCourier,
+  emptyRun,
+  parcelImpact,
+  readCourier,
+  relayPulse,
+  type Handoff,
+  type DeliveryResult,
+} from './courier'
+import { courierNotice } from './courier-copy'
 import { readAfterglow } from './cab-aftermath'
 import { complete } from './cab-lines'
 import { script } from './voice-lines'
@@ -113,6 +125,7 @@ export const fresh = () => ({
   damBest: 0,
   dispatch: 0,
   taxi: 0,
+  courier: emptyCourier(),
   afterglow: 0, // Two bits per taxi destination. 1 and 2 are the two installations.
   radio: readRadioSave(undefined),
   loft: readLoft(),
@@ -131,7 +144,8 @@ export type Crew = {
 export function readPort(): Port {
   const p = fresh()
   try {
-    const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
+    const save = JSON.parse(localStorage.getItem(PORT_SAVE) || 'null')
+    const obj = { ...p, ...save }
     obj.memories = Number.isInteger(obj.memories) ? obj.memories & 63 : 0
     obj.answers = Number.isInteger(obj.answers) ? obj.answers & obj.memories : 0
     obj.motifs = Number.isInteger(obj.motifs) && obj.motifs >= 0 ? obj.motifs & 0x3fffffff : 0
@@ -161,6 +175,7 @@ export function readPort(): Port {
     obj.taxi = Number.isInteger(obj.taxi)
       ? obj.taxi & 7 & (obj.dispatch | (obj.dispatch >> 3) | (obj.dispatch >> 6))
       : 0
+    obj.courier = readCourier(save?.courier, obj)
     obj.afterglow = readAfterglow(obj)
     obj.landing &= 63
     obj.knocks &= 7
@@ -179,7 +194,7 @@ export function readPort(): Port {
     if (obj.windowSeat === 2 && !obj.berth) obj.windowSeat = 1
     if (
       !Object.entries(p).every(([key, v]) =>
-        key === 'radio' || key === 'loft' || key === 'airwaves' || key === 'daywalk'
+        key === 'courier' || key === 'radio' || key === 'loft' || key === 'airwaves' || key === 'daywalk'
           ? true
           : Array.isArray(v)
           ? Array.isArray(obj[key]) &&
@@ -270,6 +285,9 @@ export type DriverInput = {
   guard?: boolean
 }
 export class Tide {
+  private courierKit = -1
+  lastHandoff?: Handoff
+  lastDelivery?: DeliveryResult
   readonly partner = new Companion()
   trafficFree?: {
     (x: number, z: number, yaw?: number): boolean
@@ -332,6 +350,12 @@ export class Tide {
   exhaustion = false
   constructor(p: Port, crew: Crew, inform: (note: Notice) => void) {
     this.p = p
+    if (p.job >= 0) {
+      this.cooldown = p.courier.cooldown
+      this.stamina = p.courier.stamina
+      this.exhaustion = p.courier.exhaustion
+      this.impact = p.courier.impact
+    }
     this.crew = crew
     this.inform = inform
     this.checkWalk()
@@ -735,6 +759,7 @@ export class Tide {
       this.p.yaw = yaw
     }
     this.p.ride = !this.p.ride
+    if (this.p.job === 1 && this.p.courier.progress === 0) this.p.courier.streak = 0
     this.kit.releaseBike()
     this.vx = this.vz = this.lean = this.cameraFree = this.bank = this.overdrive = 0
     this.pinned = this.bars = 0
@@ -854,7 +879,7 @@ export class Tide {
   }
   deliveryTime(job: number) {
     return (
-      [51, 48, 38][job] +
+      deliverySeconds[job] +
       (bit(this.p.favours, 1) ? 4 : 0) +
       (this.crew.relations[2] === 3 ? 8 : 0) +
       (this.p.keepsakes & 4 ? 5 : 0)
@@ -862,18 +887,25 @@ export class Tide {
   }
   delivery(job: number) {
     const p = this.p
-    if (p.out >= 0 || p.escort >= 0 || p.job >= 0) return
+    if (
+      !Number.isInteger(job) ||
+      !jobs[job] ||
+      p.out >= 0 ||
+      p.escort >= 0 ||
+      p.job >= 0 ||
+      p.train >= 0 ||
+      p.below ||
+      p.room ||
+      this.battle.active ||
+      this.loft.active
+    )
+      return
+    this.lastDelivery = this.lastHandoff = undefined
+    Object.assign(p.courier, emptyRun(this))
     p.job = job
     p.seconds = this.deliveryTime(job)
     p.moves = 0
-    this.inform(
-      report(
-        'Три посылки. На байке от 22 км/ч без удара — +3 с за каждую из первых двух.',
-        'Drei Pakete. Mit dem Bike ab 22 km/h ohne Aufprall gibt es an den ersten zwei Zielen je +3 s.',
-        'Three parcels. Ride through the first two markers at 22 km/h or faster without crashing for +3 s each.',
-        'boost'
-      )
-    )
+    this.inform({ message: courierNotice(job, 'start'), fx: 'boost' })
   }
   private eligibleCompanion(id: number) {
     return (
@@ -980,6 +1012,10 @@ export class Tide {
     if (p.escort >= 0 && p.course === 9) p.course = 0
     p.escort = -1
     p.train = -1
+    if (p.job >= 0) {
+      if (p.moves < 3) this.lastHandoff = undefined
+      Object.assign(p.courier, emptyRun())
+    }
     p.job = -1
     p.moves = 0
     p.target = this.goal()
@@ -1002,6 +1038,7 @@ export class Tide {
     this.kit.sync(this)
     if (this.cooldown > 0 && !this.kit.second(this, night(this.p))) return
     this.cooldown = this.pulsePeriod
+    relayPulse(this)
     this.scan = 0.75
     if (
       this.p.rangeLights === 1 &&
@@ -1063,6 +1100,7 @@ export class Tide {
       c = this.crew
     if (c.relations[3] === 3) p.power &= ~(1 << 4)
     p.clock += dt
+    const previousLaunch = this.kit.launch
     this.kit.tick(this, dt)
     if (
       this.visiting >= 0 &&
@@ -1262,7 +1300,10 @@ export class Tide {
       this.impact = 0.38
       this.kit.crash()
       this.stamina = Math.max(0, this.stamina - 24)
-      if (p.job >= 0) p.seconds -= 1.5
+      if (p.job >= 0) {
+        p.seconds -= 1.5
+        parcelImpact(p)
+      }
       this.inform(
         p.job >= 0
           ? report('Удар! −1,5 с', 'Aufprall! −1,5 s', 'Impact! −1.5 s', 'hit')
@@ -1288,28 +1329,11 @@ export class Tide {
     if (p.out >= 0 || p.target >= 28) this.partner.traffic(dt, yielded && this.speed < 0.4)
     if (p.escort >= 0 || p.out >= 0) this.follow(dt)
     if (p.job >= 0) {
-      p.seconds -= dt
-      if (p.seconds <= 0) {
-        this.abandon()
-        this.inform(
-          report('Срок вышел. Вернись в кафе.', 'Zeit um. Zurück zum Imbiss.', 'Time up. Return to the diner.', 'hit')
-        )
-      } else if (dist(p, sites[this.destination]) < 4) {
-        p.moves++
-        if (p.moves === 3) {
-          if (!bit(p.packages, p.job)) p.reserve++
-          p.packages |= 1 << p.job
-          p.best = Math.max(p.best, Math.ceil(p.seconds))
-          this.gain(130, 100)
-          this.abandon()
-          this.inform(
-            report('Посылки доставлены! +100 ₡', 'Alle Pakete zugestellt! +100 ₡', 'Delivery complete! +100 ₡')
-          )
-        } else if (p.ride && !this.impact && Math.round(this.speed * 3.6) >= 22) {
-          p.seconds += 3
-          this.inform(report('Передача с ходу! +3 с', 'Übergabe in Fahrt! +3 s', 'Rolling delivery! +3 s', 'boost'))
-        } else this.inform(report('Есть! Дальше.', 'Weiter!', 'Delivered. Next stop.'))
-      }
+      // Refitting interrupts a turbo run. Keep any already completed leg.
+      if (p.job === 1 && p.courier.progress === 0 && this.courierKit !== this.kit.code) p.courier.streak = 0
+      this.courierKit = this.kit.code
+      const update = carry(this, dt, -input.z, this.kit.launch > previousLaunch)
+      if (update) this.inform({ message: courierNotice(update.job, update.stage), fx: update.fx })
     }
     if (!p.below) {
       const reveal = this.scan > 0 ? this.cacheRadius : 7

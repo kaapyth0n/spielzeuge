@@ -477,7 +477,7 @@ def sessions(rows, cast, lang, name):
     # The three witnesses on the upper decks and the drivers who bring
     # their passengers home. Single sessions make pickup seeds independent.
     for key, part in rows.items():
-        if not key.startswith(("roof-", "cab-", "convoy-", "fare-")):
+        if not key.startswith(("roof-", "cab-", "convoy-", "fare-", "run-")):
             continue
         role = part["speaker"]
         actor = cast[role]
@@ -529,6 +529,13 @@ def sessions(rows, cast, lang, name):
         description = DESIGN.get(voice, actor["description"]) if design else actor["description"]
         if key == "fare-voices" and lang == "ru":
             description = "A mature Russian woman. A warm female voice, with a hint of huskiness. A grandmother in a good mood."
+        if key.startswith("run-") and role == "vega" and key != "run-cradle":
+            description = "Female mechanic in her late twenties. Bright clear midrange female studio voice. Friendly conversational explanation. Smooth, matter of fact, calm and precise."
+            seed = 92
+        if (lang, key) in {("de", "run-decoy"), ("en", "run-gyro"), ("en", "run-decoy"), ("ru", "run-escort")}:
+            seed = 155
+            if key == "run-gyro":
+                spoken = spoken.replace("Gyro.", "Jai-ro.")
         if key == "roof-rain" and lang == "de":
             description = "Male native German speaker from Hamburg. Deep bass, age sixty. Conversational clear German."
         yield (

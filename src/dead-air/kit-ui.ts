@@ -1,4 +1,6 @@
 import './kit.css'
+import { script } from './voice-lines'
+import { bikePrint } from './kit-print'
 import { tape, save } from './profile'
 import { btn, fx, lang, say, t } from './ui'
 import { pack, unpack, type Socket } from './kit'
@@ -48,47 +50,96 @@ function voice(code: number) {
   ].join('. ')
 }
 const pressed = (on: boolean) => 'aria-pressed="' + on + '"'
-function fullPanel() {
+let focusAxis = -1
+const advice = [
+  script['run-stock'],
+  script['run-courier'],
+  script['run-escort'],
+  script['run-shade'],
+  script['run-duel'],
+]
+const hands = [
+  [script['run-stock'], script['run-gyro'], script['run-winch']],
+  [script['run-regular'], script['run-mirror'], script['run-decoy']],
+  [script['run-empty'], script['run-repeat'], script['run-phase']],
+]
+
+function fullPanel(stars: number) {
   const layout = unpack(draft)
   const changed = draft !== tape.kit
   const preset = presets.map((p, i) => btn('kit' + (3 + i), p.name[lang], '', pressed(p.code === draft))).join('')
   const body = layout
     .map((slot, i) => {
-      const m = cards[i][slot]
       const options = cards[i]
         .map((pick, j) =>
-          btn('kit' + (10 + i * 3 + j), glyph(pick.symbol) + '<b>' + pick.name[lang] + '</b>', '', pressed(slot === j))
+          btn(
+            'kit' + (10 + i * 3 + j),
+            glyph(pick.symbol) + '<b>' + pick.name[lang] + '</b>',
+            '',
+            pressed(slot === j) + ' aria-label="' + sockets[i][lang] + ' · ' + pick.name[lang] + '"'
+          )
         )
         .join('')
-      return `<section class="kit-slot kit-slot-${i}">
-     <h3>0${i + 1}　${sockets[i][lang]}</h3>
-     <div class="kit-options" role="group" aria-label="${sockets[i][lang]}">${options}</div>
-     <p>${m.action[lang]}</p>
-     ${m.price ? `<p class="kit-cost"><b aria-hidden="true">−</b> ${m.price[lang]}</p>` : ''}
-   </section>`
+      return `<section class="kit-slot kit-slot-${i}" role="group" aria-label="${sockets[i][lang]}">
+      <h3><span>0${i + 1}</span>${sockets[i][lang]}</h3>
+      ${options}
+    </section>`
     })
     .join('')
+  const entry = focusAxis < 0 ? undefined : cards[focusAxis][layout[focusAxis]]
+  const index = presets.findIndex((p) => p.code === draft)
+  const tip = entry ? hands[focusAxis][layout[focusAxis]] : advice[index]
+  const detail = entry ? entry.action[lang] : lead(draft)
+  const cost = entry?.price?.[lang]
+  const subtitle = entry ? sockets[focusAxis][lang] + ' ／ ' + entry.name[lang] : name(draft)
   return `<div id="kit-board">
-     <div class="kit-types" role="group" aria-label="${t(
-       'Готовые сборки',
-       'Voreinstellungen',
-       'Presets'
-     )}">${preset}</div>
-     <div class="kit-lead">${lead(draft)}</div>
-     ${body}
-     ${layout[2] ? `<div class="kit-charge"><b aria-hidden="true">▰▰▰</b> ${charging[lang]}</div>` : ''}
-     <div class="kit-actions">
-       ${btn('kit2', t('Отмена', 'Abbrechen', 'Cancel'))}
-       ${btn(
-         'kit1',
-         changed ? t('Установить', 'Einbauen', 'Install') : t('Установлено', 'Eingebaut', 'Installed'),
-         'kit-apply',
-         changed ? '' : 'disabled'
-       )}
-     </div>
-   </div>`
+    <div class="kit-bay">
+      <div id="kit-cycle" data-bike-code="${draft}" data-bike-stars="${stars}"${
+    focusAxis < 0 ? '' : ' data-bike-slot="' + focusAxis + '"'
+  }>${bikePrint(draft, stars)}
+        <div class="kit-stamp"><span>89.9</span>　V / ${String(draft).padStart(2, '0')}</div>
+        <div class="kit-awards" aria-label="${t('Знаки курьера', 'Kurierabzeichen', 'Courier badges')}">${[0, 1, 2]
+    .map((i) => '<i class="kit-slot-' + i + '">' + (stars & (1 << i) ? '★' : '☆') + '</i>')
+    .join('')}</div>
+      </div>
+      <div class="kit-types" role="group" aria-label="${t(
+        'Готовые сборки',
+        'Voreinstellungen',
+        'Presets'
+      )}">${preset}</div>
+    </div>
+    <div class="kit-rack">
+      <div class="kit-sockets">${body}</div>
+      <div class="kit-info" aria-live="polite">
+        <b>${subtitle}</b>
+        ${cost ? '<p class="kit-cost">− ' + cost + '</p>' : ''}
+        <p>${detail}</p>
+        ${focusAxis === 2 && layout[2] ? '<p>' + charging[lang] + '</p>' : ''}
+      </div>
+    </div>
+    <div class="kit-actions">
+      <span>${tip ? tip[lang] : only()}</span>
+      ${btn('kit2', t('Отмена', 'Abbrechen', 'Cancel'))}
+      ${btn(
+        'kit1',
+        changed ? t('Установить', 'Einbauen', 'Install') : t('Установлено', 'Eingebaut', 'Installed'),
+        'kit-apply',
+        changed ? '' : 'disabled'
+      )}
+    </div>
+  </div>`
 }
-export function kitPanel() {
+export function mountKit() {
+  const host = document.getElementById('kit-cycle')
+  if (!host) return
+  void import('./kit-preview')
+    .then(({ previewBike }) => {
+      if (host.isConnected) previewBike(host)
+    })
+    .catch(() => {})
+}
+
+export function kitPanel(stars = 0) {
   // Closing the parent screen discards the preview. Rendering a language
   // change, on the other hand, keeps the unsaved choices visible.
   if (open && !document.getElementById('kit-rig')) open = false
@@ -104,13 +155,13 @@ export function kitPanel() {
   )}</b><small>${caption}</small></span><i class="kit-pins">${marks}</i><strong aria-hidden="true">${
     open ? '−' : '+'
   }</strong>`
-  return `<div id="kit-rig">${btn(
+  return `<div id="kit-rig" class="${open ? 'kit-open' : ''}">${btn(
     'kit0',
     summary,
     'kit-expand',
     'aria-expanded="' + open + '"' + (open ? ' aria-controls="kit-board"' : '')
   )}
- ${open ? fullPanel() : ''}</div>`
+ ${open ? fullPanel(stars) : ''}</div>`
 }
 export function kitAction(i: number, render: () => void) {
   if (!document.getElementById('kit-rig')) return
@@ -120,7 +171,8 @@ export function kitAction(i: number, render: () => void) {
     open = i === 0 && !open
     draft = tape.kit
     focus = 0
-    note = open ? [title(), only(), voice(draft)].join('. ') : voice(draft)
+    focusAxis = -1
+    note = open ? script['run-bench'][lang] : voice(draft)
   } else if (!open) return
   else if (i === 1) {
     if (draft === tape.kit) return
@@ -128,24 +180,26 @@ export function kitAction(i: number, render: () => void) {
     save()
     open = false
     focus = 0
-    note = t('Установлено. ', 'Eingebaut. ', 'Installed. ') + voice(draft)
+    note = script['run-fitted'][lang]
     fx('coin')
   } else if (i >= 3 && i < 3 + presets.length) {
     draft = presets[i - 3].code
-    note = voice(draft)
+    focusAxis = -1
+    note = advice[i - 3][lang]
   } else if (i >= 10 && i < 19) {
     const axis = Math.floor((i - 10) / 3)
     const which = ((i - 10) % 3) as Socket
     const layout = unpack(draft)
     layout[axis] = which
     draft = pack(layout)
-    const m = cards[axis][which]
-    note = [sockets[axis][lang], m.name[lang], m.action[lang]].join('. ') + (m.price ? ' ' + m.price[lang] : '')
+    focusAxis = axis
+    note = hands[axis][which][lang]
   } else return
   render()
   const next = document.querySelector<HTMLElement>('#kit-rig [data-action="kit' + focus + '"]')
   next?.focus({ preventScroll: true })
-  next?.scrollIntoView({ block: 'nearest' })
+  if (!open) next?.scrollIntoView({ block: 'nearest' })
+  else document.getElementById('stage')?.scrollTo(0, 0)
   say(note)
 }
 

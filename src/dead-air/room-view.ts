@@ -1,3 +1,4 @@
+import type { RackState } from './kit-rig'
 import { porcelain, sill } from './room-porcelain'
 import * as T from 'three'
 import { cinema, projection } from './room-cinema'
@@ -52,7 +53,9 @@ export function room(scene: T.Scene, id: RoomId) {
       props = 0,
       tea = 0,
       waitingTape = false,
-      take?: { tapeSide?: 'back' | 'play'; elapsed: number }
+      take?: { tapeSide?: 'back' | 'play'; elapsed: number },
+      gear?: RackState,
+      stars = 0
     ) {
       const t = reduced ? 0 : clock
       clocks.time.value = t
@@ -65,7 +68,7 @@ export function room(scene: T.Scene, id: RoomId) {
       move(t, id === 1 || id === 8 ? props : keepsakes)
       loose?.(take?.tapeSide, take?.elapsed ?? 0, reduced)
       service?.update(t, tea, reduced)
-      car?.update(t, night, props)
+      car?.update(t, night, props, gear, stars)
     },
     dispose() {
       root.removeFromParent()
