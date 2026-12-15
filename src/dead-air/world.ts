@@ -109,6 +109,7 @@ import { listen, radioToggle, tune, radioObjective, selectSignal } from './port-
 import type { Take } from './port-stage'
 import { inviteWalk, rendezvous, WalkScene } from './port-walks'
 import { walkLine, walkRiff } from './walk-phrase'
+import { askQuestion, questionFor } from './date-question'
 import { contacts, line } from './story'
 import { portScene, rollCall, roomShots } from './cut-list'
 import { dissolve, passage, playingScene } from './cut-player'
@@ -479,6 +480,16 @@ export function locateRecord(i: number) {
   return true
 }
 export const partner = () => game.p.out
+export const dateQuestion = (id: number) => questionFor(game, id)
+export function askDate(id: number) {
+  const question = askQuestion(game, id)
+  if (question?.source === 'call') {
+    // The city is unmounted here. A reply counts as reading just this call.
+    if (transmission?.id === question.call) transmission = undefined
+    saveFares()
+  }
+  return question?.response
+}
 export const strollLabel = (id: number) => inviteWalk(game, id)
 export const walkWith = (id: number) => (game.stroll(id) ? walkLine(id, 'go')[lang] : '')
 export const followTrace = (id: number) => game.followTrace(id)?.[lang]

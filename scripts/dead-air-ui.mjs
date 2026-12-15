@@ -27,10 +27,14 @@ async function check(index, missing = false) {
     viewport: { width, height },
     hasTouch: true,
     isMobile: index < 3,
+    serviceWorkers: 'block',
     reducedMotion: 'reduce',
   })
   page.setDefaultTimeout(7500)
   page.on('pageerror', (e) => errors.push(e.message))
+  // Exercise device speech when the packaged Archive recording is unavailable.
+  // The Archive and meeting tests cover playback of the actual files.
+  if (!missing) await page.route('**/dead-air/voices/*/*.mp3', (route) => route.abort())
   await page.addInitScript((missing) => {
     if (missing) {
       for (const key of ['localStorage', 'speechSynthesis', 'AudioContext', 'webkitAudioContext'])
@@ -84,13 +88,14 @@ async function check(index, missing = false) {
   await act('story')
   await screen('story')
   if (!missing) {
-    const voices = await page.evaluate(() => window.voices)
-    assert.ok(voices.length)
-    assert.equal(voices.at(-1)[0].slice(0, 2), lang)
-    assert.equal(voices.at(-1)[1], await page.locator('[data-voice]').innerText())
+    const expectSpeech = async (locale) => {
+      await page.waitForFunction((l) => window.voices.at(-1)?.[0].slice(0, 2) === l, locale)
+      assert.equal(await page.evaluate(() => window.voices.at(-1)[1]), await page.locator('[data-voice]').innerText())
+    }
+    await expectSpeech(lang)
     await act('lang')
+    await expectSpeech(locales[(index + 1) % 3])
     assert.ok(await page.evaluate(() => window.cancels > 0))
-    assert.equal(await page.evaluate(() => window.voices.at(-1)[0].slice(0, 2)), locales[(index + 1) % 3])
     await act('mute')
     await page.reload()
     await screen('home')

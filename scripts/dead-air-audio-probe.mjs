@@ -52,7 +52,8 @@ export function audioProbe() {
     }),
   })
   AudioNode.prototype.connect = function (destination, ...args) {
-    if (destination === this.context.destination) {
+    // Only silence real speakers. Offline contexts render the player's WAV file.
+    if (destination === this.context.destination && !('startRendering' in this.context)) {
       const monitor = this.context.createAnalyser()
       monitor.fftSize = samples.length
       const quiet = this.context.createGain()

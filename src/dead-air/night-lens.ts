@@ -5,7 +5,8 @@ import { lampX, lampZ, print, seed } from './night-forge'
 // A mirror view of the compartment lies under a layer of varnish. It is
 // rendered at deliberately lower resolution than the actors, then stretched
 // into the grain by the varnish shader. Local shadows hold the props down.
-function varnish(mirror: T.Texture, time: { value: number }, key: KeyShadow) {
+type Table = 'carriage' | 'cafe' | 'counter'
+function varnish(mirror: T.Texture, time: { value: number }, key: KeyShadow, setting: Table) {
   const random = seed(97)
   const grain = print(1024, 512, (g) => {
     g.fillStyle = '#451a20'
@@ -33,6 +34,7 @@ function varnish(mirror: T.Texture, time: { value: number }, key: KeyShadow) {
       time,
       ...key,
       grain: { value: grain },
+      counter: { value: setting === 'carriage' ? 0 : setting === 'cafe' ? 1 : 2 },
       mirror: { value: mirror },
       wrists: { value: wrists },
       tips: { value: tips },
@@ -49,7 +51,7 @@ function varnish(mirror: T.Texture, time: { value: number }, key: KeyShadow) {
     ${penumbra}
     uniform sampler2D grain, mirror;
     uniform vec3 wrists[2],tips[8];
-    uniform float time;
+    uniform float time,counter;
     varying vec2 p;
     varying vec4 clip;
     float ellipse(vec2 center,vec2 size){vec2 q=(p-center)/size;return exp(-dot(q,q));}
@@ -82,6 +84,10 @@ function varnish(mirror: T.Texture, time: { value: number }, key: KeyShadow) {
       float shade=ellipse(vec2(-30.,56.),vec2(7.7))*1.13+ellipse(vec2(29.,100.),vec2(8.))+
         ellipse(vec2(-53.,44.),vec2(10.))+ellipse(vec2(57.,46.),vec2(25.,11.))*.91+
         ellipse(vec2(1.,66.),vec2(14.,8.))*.78;
+      if(counter>.5){
+        shade=ellipse(vec2(.2,57.),vec2(12.,7.))*.89;
+        if(counter<1.5)shade+=ellipse(vec2(-26.8,55.),vec2(9.5,8.3))*1.03;
+      }
       for(int i=0;i<2;i++){
         vec3 h=wrists[i];
         shade+=ellipse(h.xz+vec2(-sign(h.x)*2.1,2.1),vec2(6.6,7.9))*.93/(1.+abs(h.y)*.081);
@@ -98,7 +104,7 @@ function varnish(mirror: T.Texture, time: { value: number }, key: KeyShadow) {
       float hand=shadow(vec3(p.x,0.,p.y),.16,1.58);
       c*=1.-hand*.59;
       c*=.81;
-      c*=1.-.52*rect(vec2(59.,44.),vec2(18.,7.),1.);
+      if(counter<.5)c*=1.-.52*rect(vec2(59.,44.),vec2(18.,7.),1.);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`,
@@ -159,6 +165,7 @@ function glare(source: T.Texture) {
     render,
     resize,
     map: second.texture,
+    blur,
     dispose() {
       first.dispose()
       second.dispose()
@@ -241,7 +248,8 @@ export function lens(
   scene: T.Scene,
   time: { value: number },
   small: boolean,
-  key: KeyShadow
+  key: KeyShadow,
+  setting: Table = 'carriage'
 ) {
   const near = 4,
     far = 472
@@ -253,7 +261,7 @@ export function lens(
     colorSpace: T.SRGBColorSpace,
   })
   const mirror = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace })
-  const { table, grain, wrists, tips } = varnish(mirror.texture, time, key)
+  const { table, grain, wrists, tips } = varnish(mirror.texture, time, key, setting)
   scene.add(table)
   const post = new T.Scene()
   const gate = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
@@ -285,6 +293,22 @@ export function lens(
     camera.aspect = w / h
     mat.uniforms.pixel.value.set(1 / ((840 * w) / h), 1 / 840)
   }
+  function prepare() {
+    resize()
+    try {
+      renderer.setRenderTarget(movie)
+      const main = renderer.compileAsync(scene, camera)
+      quad.material = halo.blur
+      const glare = renderer.compileAsync(post, gate)
+      quad.material = mat
+      renderer.setRenderTarget(null)
+      const frame = renderer.compileAsync(post, gate)
+      return Promise.all([main, glare, frame])
+    } finally {
+      quad.material = mat
+      renderer.setRenderTarget(null)
+    }
+  }
   function draw(target: T.Vector3, focus: T.Vector3, blur: number) {
     camera.lookAt(target)
     camera.updateProjectionMatrix()
@@ -314,5 +338,5 @@ export function lens(
     mat.dispose()
     quad.geometry.dispose()
   }
-  return { camera, wrists, tips, draw, resize, dispose }
+  return { camera, wrists, tips, draw, resize, prepare, dispose }
 }

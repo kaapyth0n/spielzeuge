@@ -446,13 +446,18 @@ export class BandMesh {
     for (let j = 0; j < n; j++)
       this.quad(pt(j, r - w * 0.5), pt(j, r + w * 0.5), pt(j + 1, r + w * 0.5), pt(j + 1, r - w * 0.5), p)
   }
-  emit(scene: T.Scene, air: Air, sheet: T.Texture, name: string, scroll = 1, glow = false) {
-    if (!this.position.length) return () => {}
+  geometry(indexed = true) {
     const mesh = new T.BufferGeometry()
     mesh.setAttribute('position', new T.Float32BufferAttribute(this.position, 3))
     mesh.setAttribute('dye', new T.Uint8BufferAttribute(this.dye, 4, true))
     mesh.setAttribute('uv', new T.Uint16BufferAttribute(this.uv, 2, true))
     mesh.setAttribute('joint', new T.Float32BufferAttribute(this.joint, 4))
+    if (indexed) mesh.setIndex(this.order)
+    return mesh
+  }
+  emit(scene: T.Scene, air: Air, sheet: T.Texture, name: string, scroll = 1, glow = false) {
+    if (!this.position.length) return () => {}
+    const mesh = this.geometry(false)
     const select =
       scroll === 1 && !glow && !air.uniforms.roof.value ? quayWindow(mesh, this.position, this.order, air) : undefined
     if (!select) mesh.setIndex(this.order)

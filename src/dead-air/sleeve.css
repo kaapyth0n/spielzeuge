@@ -616,22 +616,6 @@
   .nt-sheet:has(.mx-target) .mx-status {
     font-size: 13px;
   }
-  .on-date #stage .encounter {
-    margin-top: 24vh;
-  }
-  .on-date #stage .encounter p {
-    font-size: 15px;
-    line-height: 1.35;
-    margin: 12px 0;
-  }
-  .on-date #stage .encounter button {
-    font-size: 14px;
-    padding: 0.56em 0.7em;
-    min-height: 38px;
-  }
-  .on-date #stage .encounter .choices {
-    gap: 6px;
-  }
 }
 .mx-guide[aria-pressed='true'] {
   border-color: var(--honey);
@@ -713,5 +697,51 @@
 @media (prefers-reduced-motion: reduce) {
   .nt-rest canvas {
     transition: none;
+  }
+}
+
+/* Keep the way to the two promises beside the speaker on small screens. */
+.nt-sheet .nt-scroll {
+  display: none;
+}
+.nt-sheet .nt-memory[data-piece]:not(.nt-current) {
+  color: inherit;
+}
+.nt-sheet .nt-current {
+  color: var(--honey);
+}
+@media (max-height: 720px), (max-width: 850px) {
+  .nt-sheet:has(.nt-scroll) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 7px;
+  }
+  .nt-sheet:has(.nt-scroll) > :not(small, .nt-scroll) {
+    grid-column: 1 / -1;
+  }
+  .nt-sheet .nt-scroll {
+    display: inline-flex;
+    color: var(--honey);
+    font: 750 13px/1.15 'Manrope Variable', sans-serif;
+    min-height: 36px;
+    padding: 5px 8px;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .nt-sheet:has(.nt-scroll) h1 {
+    font-size: clamp(17px, 4vw, 22px);
+    margin: 0;
+  }
+  .nt-sheet:has(.nt-scroll) p {
+    font-size: 14px;
+    line-height: 1.36;
+  }
+  #car-story:has(.nt-scroll) {
+    padding: 10px 12px;
+  }
+}
+@media (max-height: 670px) and (orientation: portrait) {
+  .night-seat:has(.nt-scroll) {
+    grid-template-rows: min(31vh, 64vw) minmax(0, 1fr);
   }
 }

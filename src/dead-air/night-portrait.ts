@@ -5,9 +5,21 @@ import { penumbra, type KeyShadow } from './night-shadow'
 
 // Light the painted surface in carriage space. The azimuth of the lamp
 // stays fixed as the camera moves. Window light catches the hair from behind.
-export function portraitMaterial(time: { value: number }, tender: { value: number }, key: KeyShadow) {
+export type PortraitLight = { keyColor: T.Vector3; edgeColor: T.Vector3 }
+export function portraitMaterial(
+  time: { value: number },
+  tender: { value: number },
+  key: KeyShadow,
+  light?: PortraitLight
+) {
   return new T.ShaderMaterial({
-    uniforms: { time, tender, ...key },
+    uniforms: {
+      time,
+      tender,
+      ...key,
+      keyColor: { value: light?.keyColor ?? new T.Vector3(1, 1, 1) },
+      edgeColor: { value: light?.edgeColor ?? new T.Vector3(0.11, 0.68, 1.42) },
+    },
     side: T.DoubleSide,
     vertexShader: `
     #include <common>
@@ -40,6 +52,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       ${hairLighting}
     varying vec2 vPatch;
     uniform float time,tender;
+    uniform vec3 keyColor,edgeColor;
     ${penumbra}
     float band(float a,float b,float x){
       return 1.-smoothstep(a,b,abs(x));
@@ -54,8 +67,8 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       float passer=smoothstep(4.5,5.67,mod(time,18.))*(1.-smoothstep(6.91,8.04,mod(time,18.)));
       float gleam=passer*(.52+.47*sin(time*32.+world.x*.046));
       float line=exp(-pow(abs(20.*fract(time*.128+.117+world.x*.004)-8.),2.));
-      vec3 blue=vec3(.11,.68,1.42)*(.91+.25*pulse)+vec3(.88,.057,.24)*line+vec3(.39,.091,.012)*gleam;
-      vec3 gold=vec3(1.,.51,.22);
+      vec3 blue=edgeColor*(.91+.25*pulse)+vec3(.88,.057,.24)*line+vec3(.39,.091,.012)*gleam;
+      vec3 gold=keyColor*vec3(1.,.51,.22);
       vec3 c=paint.rgb;
       if(vPatch.x<0.) c=iris(vPatch,c);
       float r=paint.a;
@@ -86,7 +99,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       float pore=smoothstep(.22,.91,abs(dot(n,normalize(vec3(-.6,.41,.69)))));
       float occ=shadow(world,mix(.45,.22,pore),.48+.38*cloth);
       vec3 dark=vec3(.17,.11,.26)+.09*side;
-      vec3 light=vec3(1.02,.778,.674)*(.81+.22*spot);
+      vec3 light=keyColor*vec3(1.02,.778,.674)*(.81+.22*spot);
       vec3 color=c*mix(dark,light,warm)*ink;
       color+=blue*c*.33*side*side;
       float shine=smoothstep(.82,.92,glint);
@@ -118,7 +131,7 @@ export function portraitMaterial(time: { value: number }, tender: { value: numbe
       color+=fiber*blue*((.017+.051*line)*smoothstep(.51,.91,n.x));
       if(r>1.3)color+=.19*c+gold*spec*.61+blue*pow(side,7.)*.14;
       color=unvarnish(color,c,bindPoint,n,facing,spot,r,vPatch);
-      if(vPatch.x>1.5)color=hairSurface(c,vPatch,n,lamp,eye,rim,vec3(1.13,.862,.831),occ);
+      if(vPatch.x>1.5)color=hairSurface(c,vPatch,n,lamp,eye,rim,keyColor*vec3(1.13,.862,.831),occ);
       color*=.68+.29*smoothstep(-1.,34.,world.y);
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>

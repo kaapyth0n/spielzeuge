@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import type { NightStage, NightMood } from './night-stage'
 import { Lamplight, invitation } from './sleeve-light'
 import { tape, save } from './profile'
@@ -152,19 +153,17 @@ export class NightBooth {
   }
   private intro() {
     const { q, n, data, id } = this
-    const old =
-      q.slight & 2 ? n.listen[lang] : data.walk & (1 << id) ? strolls[id][data.answers & (1 << id) ? 4 : 2][lang] : ''
-    const opening =
-      id === 1 && tape.ticketStamps === 3
-        ? t(
-            'Теперь я знаю, для кого был билет. Но у меня до сих пор рука тянется пересчитать салон. Запишешь со мной одну вещь?',
-            'Jetzt weiß ich, für wen der Fahrschein war. Trotzdem zähle ich immer noch alle durch. Nimmst du etwas mit mir auf?',
-            'I know who the ticket was for now. I still feel the urge to count everyone on board. Record something with me?'
-          )
-        : n.open[lang]
+    const walk = data.walk & (1 << id) ? strolls[id][data.answers & (1 << id) ? 4 : 2][lang] : ''
+    const memory = q.slight & 2 ? n.listen[lang] : ''
+    const opening = id === 1 && tape.ticketStamps === 3 ? script['meet-ruslan-ticket'][lang] : n.open[lang]
     this.pose(0, 'sad')
     return (
-      phrase((old ? old + ' ' : '') + opening) +
+      phrase(
+        [memory, walk, opening]
+          .filter(Boolean)
+          .map((part) => `<span data-piece>${part}</span>`)
+          .join(' ')
+      ) +
       aside(t('Что пообещаешь?', 'Was versprichst du?', 'What will you promise?')) +
       n.vow.map((v, i) => btn('pledge' + (i + 1), `<b>${label(i + 1)}</b>${v[lang]}`, 'nt-choice')).join('') +
       footer(mix() + list())
@@ -379,24 +378,31 @@ export class NightBooth {
     const context = page === 'first' || page === 'dock' || page === 'final'
     const witness =
       id === 5 && this.data.vera
-        ? t(
-            'Вера заняла нам столик у окна.',
-            'Vera hat uns die Plätze am Fenster freigehalten.',
-            'Vera saved us the window seats.'
-          )
+        ? script['meet-nika-window'][lang]
         : id === 1 && tape.clue === 5 && !tape.purr
-        ? t(
-            'Рыжий опять спит у меня на плече. Гром починил ему камеру.',
-            'Der Kater schläft wieder auf meiner Schulter. Grom hat seine Kamera repariert.',
-            'Ginger’s asleep on my shoulder again. Grom fixed his camera.'
-          )
+        ? script['meet-ruslan-ginger'][lang]
         : ''
     if (this.arrival && context && witness && this.q.trust !== 1)
-      content = content.replace('<p data-voice>', '<p data-voice><span class="nt-memory">' + witness + '</span> ')
+      content = content.replace(
+        '<p data-voice>',
+        '<p data-voice><span class="nt-memory" ' + (page === 'first' ? 'data-piece' : '') + '>' + witness + '</span> '
+      )
     if (context && id === 1 && tape.purr) content += ticketButton()
     if (context && this.q.trust !== 1) content += invitation(this.id, this.q.memory)
     return `<div class="nt-sheet">
-     <small>89.9　/　0${id + 1}　·　${this.info || (this.mixing ? mixTitle() : who(id))}</small>
+     ${
+       page === 'first'
+         ? btn(
+             'seeChoices',
+             '↓ ' + t('К обещанию', 'Zum Versprechen', 'To the promise'),
+             'nt-scroll',
+             'aria-controls="car-story"'
+           )
+         : ''
+     }
+     <small>89.9　/　0${id + 1}　·　${
+      this.info ? `<span role="status">${this.info}</span>` : this.mixing ? mixTitle() : who(id)
+    }</small>
      <h1>${n.name[lang]}</h1>
      ${content}</div>`
   }
@@ -420,6 +426,26 @@ export class NightBooth {
   private voice() {
     this.words = $('#car-story [data-voice]')?.innerText || ''
     return this.words || mixTitle()
+  }
+  // Run each recollection on its own sample clock. The conversation is
+  // already readable in full even if playback is off or never finishes.
+  introduction() {
+    const parts = Array.from(document.querySelectorAll<HTMLElement>('#car-story [data-piece]'))
+    if (!parts.length) return false
+    const read = (i: number) => {
+      const part = parts[i]
+      if (!part?.isConnected) return
+      this.words = part.textContent || ''
+      say(this.words, 0, {
+        onStart: () => part.classList.add('nt-current'),
+        onEnd: () => {
+          part.classList.remove('nt-current')
+          read(i + 1)
+        },
+      })
+    }
+    read(0)
+    return true
   }
   key(e: KeyboardEvent) {
     if (this.lamp) return this.lamp.key(e)
@@ -493,9 +519,30 @@ export class NightBooth {
         ?.focus({ preventScroll: true })
     const words = this.voice()
     if (this.lamp?.waiting) hush()
-    else if (!this.requesting) say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words)
+    else if (this.info === script['meet-nika-saved'][lang]) {
+      // Nika confirms the recording from the studio before our guest resumes.
+      const status = article.querySelector('[role=status]')
+      this.words = ''
+      say(this.info, 0, {
+        channel: 'phone',
+        onEnd: () => {
+          if (!status?.isConnected || this.introduction()) return
+          this.words = words
+          say(words)
+        },
+      })
+    } else if (!this.requesting && !this.introduction())
+      say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words)
   }
   action(act: string, i: number) {
+    if (act === 'seeChoices') {
+      const first = $<HTMLButtonElement>('#car-story [data-action=pledge1]')
+      if (first) {
+        first.scrollIntoView({ block: 'center' })
+        first.focus({ preventScroll: true })
+      }
+      return true
+    }
     if (act === 'lamplight' && this.q.trust !== 1 && !this.ticket && ['dock', 'first', 'final'].includes(this.page)) {
       this.lamp = new Lamplight(this.id)
       this.info = ''
@@ -565,7 +612,7 @@ export class NightBooth {
           fx('coin')
           return true
         } else if (q.pledge) this.bond(2)
-        this.info = t('Записано', 'Aufgenommen', 'Recorded')
+        this.info = script['meet-nika-saved'][lang]
         this.page =
           this.before === 'decision' || (q.pledge && !q.cut && signature(q, id))
             ? 'decision'
@@ -621,6 +668,7 @@ export class NightBooth {
     return true
   }
   suspend() {
+    $('#car-story .nt-current')?.classList.remove('nt-current')
     this.ticket?.stop()
     this.rails.stop()
     if (this.mixing && this.desk.active) {

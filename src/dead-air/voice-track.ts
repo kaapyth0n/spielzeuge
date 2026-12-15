@@ -6,6 +6,7 @@ import type { Synth } from './synth'
 
 export type Reading = {
   onStart?: (duration: number) => void
+  onEnd?: () => void
   channel?: 'clear' | 'phone' | 'water'
 }
 
@@ -60,6 +61,9 @@ export function playRecording(
       sound.narration(true, id.startsWith('convoy-'))
       reading?.onStart?.(duration)
     },
-    onEnd: () => sound.narration(false),
+    onEnd() {
+      sound.narration(false)
+      reading?.onEnd?.()
+    },
   })
 }

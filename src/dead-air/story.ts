@@ -212,133 +212,61 @@ export const contacts = [
     line('Вега', 'Vega', 'Vega'),
     line('Гонщица', 'Rennfahrerin', 'Racer'),
     28,
-    line(
-      'Весь день за рулём. Хочу хоть раз увидеть закат, пока машина стоит.',
-      'Den ganzen Tag gefahren. Einmal möchte ich den Sonnenuntergang im Stehen sehen.',
-      'Been driving all day. I’d like to watch one sunset while the car is parked.'
-    ),
-    line(
-      'Папа учил меня водить на соляном озере. Знаешь, чего там больше всего не хватает?',
-      'Papa hat mir das Fahren auf dem Salzsee beigebracht. Weißt du, was dort fehlt?',
-      'Dad taught me to drive on a salt flat. You know what’s missing out there?'
-    ),
+    script['meet-vega-place'],
+    script['meet-vega-ask'],
     line('Шума волн?', 'Wellenrauschen?', 'The sound of waves?'),
     line('Камер скорости?', 'Blitzer?', 'Speed traps?'),
-    line(
-      'Возьми ключи. Сегодня я хочу ехать рядом и держать тебя за руку.',
-      'Nimm die Schlüssel. Heute will ich neben dir sitzen und deine Hand halten.',
-      'Take the keys. Tonight I want the passenger seat and your hand in mine.'
-    ),
+    script['meet-vega-close'],
   ],
   [
     line('Руслан', 'Ruslan', 'Ruslan'),
     line('Водитель', 'Busfahrer', 'Bus driver'),
     36,
-    line(
-      'Не могу уснуть без стука посуды. В депо был ночной буфет.',
-      'Ohne Geschirrklappern schlafe ich nicht ein. Früher gab es eine Nachtküche im Depot.',
-      'Can’t sleep without dishes clattering. We had a night café at the depot.'
-    ),
-    line(
-      'Я до сих пор считаю людей на каждой остановке.',
-      'Ich zähle an jeder Haltestelle immer noch die Leute.',
-      'I still count people at every stop.'
-    ),
+    script['meet-ruslan-place'],
+    script['meet-ruslan-ask'],
     line('Пойдём считать вместе.', 'Zählen wir zusammen.', 'Let’s count together.'),
     line('Пора забыть.', 'Vergiss es endlich.', 'Time to forget.'),
-    line(
-      'Я оставил два места на первом рейсе. Возле окна. Одно для тебя.',
-      'Zwei Plätze auf der ersten Fahrt. Am Fenster. Einer ist für dich.',
-      'I saved two seats on the first run. Window side. One’s for you.'
-    ),
+    script['meet-ruslan-close'],
   ],
   [
     line('Кира', 'Kira', 'Kira'),
     line('Курьер', 'Kurierin', 'Courier'),
     26,
-    line(
-      'Мне бы в толпу, где бас трясёт пол и никто не знает моего имени.',
-      'Ich will in die Menge. Der Bass lässt den Boden beben, keiner kennt mich.',
-      'Take me where the bass shakes the floor and nobody knows my name.'
-    ),
-    line(
-      'Среди ночи мне приходят письма без адреса.',
-      'Mitten in der Nacht bekomme ich Briefe ohne Adresse.',
-      'At midnight I get letters with no address.'
-    ),
+    script['meet-kira-place'],
+    script['meet-kira-ask'],
     line('Напишем ответ?', 'Schreiben wir zurück?', 'Shall we write back?'),
     line('Сожги их.', 'Verbrenn sie.', 'Burn them.'),
-    line(
-      'Это я их пишу. В этом конверте приглашение на второй танец.',
-      'Sie sind von mir. In diesem Umschlag ist eine Einladung zum zweiten Tanz.',
-      'I write them. This envelope has an invitation to a second dance.'
-    ),
+    script['meet-kira-close'],
   ],
   [
     line('Соль', 'Sol', 'Sol'),
     line('Штурман', 'Navigatorin', 'Navigator'),
     32,
-    line(
-      'Мне нужна высота. С земли звёзд почти не видно.',
-      'Ich will hoch hinaus. Von unten sieht man die Sterne kaum.',
-      'I need some altitude. You can hardly see the stars from here.'
-    ),
-    line(
-      'Сбился компас. У нас одна звезда и полбака.',
-      'Der Kompass spinnt. Ein Stern und ein halber Tank.',
-      'Compass is shot. We’ve got one star and half a tank.'
-    ),
+    script['meet-sol-place'],
+    script['meet-sol-ask'],
     line('Веди по звезде.', 'Folge dem Stern.', 'Follow the star.'),
     line('Вернёмся в порт.', 'Zurück in den Hafen.', 'Back to port.'),
-    line(
-      'Смотри. Теперь у нас своё созвездие. Два огня над водой.',
-      'Schau. Unser eigenes Sternbild. Zwei Lichter über dem Wasser.',
-      'Look. Our own constellation. Two lights over the water.'
-    ),
+    script['meet-sol-close'],
   ],
   [
     line('Гром', 'Grom', 'Grom'),
     line('Сварщик', 'Schweißer', 'Welder'),
     47,
-    line(
-      'Ни крошки с рассвета. За горячий суп отдам запасную челюсть.',
-      'Seit heute früh nichts gegessen. Für heiße Suppe gebe ich meinen Ersatzkiefer her.',
-      'Nothing to eat since dawn. I’d trade my spare jaw for a hot soup.'
-    ),
-    line(
-      'Руки дрожат с тех пор, как я закрыл шлюз.',
-      'Meine Hände zittern, seit ich die Schleuse geschlossen habe.',
-      'My hands have shaken ever since I sealed the lock.'
-    ),
+    script['meet-grom-place'],
+    script['meet-grom-ask'],
     line('Дай руку. Я рядом.', 'Gib mir die Hand. Ich bin hier.', 'Give me your hand. I’m here.'),
     line('Спрячь их.', 'Versteck sie.', 'Hide them.'),
-    line(
-      'Странно. Впервые за три года я смог продеть нитку в иголку. Зашью твою куртку?',
-      'Zum ersten Mal seit drei Jahren konnte ich Garn einfädeln. Soll ich deine Jacke flicken?',
-      'First time in three years I could thread a needle. Can I mend your jacket?'
-    ),
+    script['meet-grom-close'],
   ],
   [
     line('Ника', 'Nika', 'Nika'),
     line('Диджей', 'DJ', 'DJ'),
     30,
-    line(
-      'Однажды я поставила пластинку задом наперёд. Танцпол взорвался. Ещё раз?',
-      'Einmal lief die Platte rückwärts. Die Tanzfläche tobte. Noch mal?',
-      'I played a record backwards once. The dance floor went wild. Again?'
-    ),
-    line(
-      'Если мой голос пропадёт, как ты меня найдёшь?',
-      'Wenn meine Stimme verstummt, wie findest du mich?',
-      'If I lose my voice, how will you find me?'
-    ),
+    script['meet-nika-place'],
+    script['meet-nika-ask'],
     line('Трижды постучу.', 'Ich klopfe dreimal.', 'I’ll knock three times.'),
     line('Включу запись.', 'Ich spiele das Band ab.', 'I’ll play a tape.'),
-    line(
-      'Тук. Тук. Тук. Значит, чай. А если постучишь в четвёртый раз, я попрошу поцелуй.',
-      'Klopf. Klopf. Klopf. Das heißt Tee. Klopfst du noch einmal, bitte ich um einen Kuss.',
-      'Tap. Tap. Tap. That means tea. One more tap and I’ll ask for a kiss.'
-    ),
+    script['meet-nika-close'],
   ],
 ] as const
 export const places = [

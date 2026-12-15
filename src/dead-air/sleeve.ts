@@ -7,6 +7,7 @@ export const emptySleeve = () => ({
   scenes: Array.from({ length: 6 }, () => ({
     memory: 0,
     slight: 0,
+    replied: false,
     pledge: 0,
     cut: 0,
     heart: 0,
@@ -47,6 +48,7 @@ export function readSleeve(input: unknown): Sleeve {
     if ((pattern[3] && !(owned & 1)) || (pattern[4] && !(owned & 2))) continue
     parsed.scenes[id] = {
       memory: int(q.memory, 3) ? q.memory : 0,
+      replied: q.replied === true,
       slight,
       pledge,
       cut,

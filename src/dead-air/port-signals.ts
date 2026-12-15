@@ -1,6 +1,7 @@
 import { btn, t, lang, sound, portrait } from './ui'
 import { sites, counts, stopFor } from './port'
 import { calls, callFrom } from './port-stories'
+import { questionFor } from './date-question'
 import { contacts } from './story'
 import { play, tone, bus } from './synth'
 import { taps } from './first-light-audio'
@@ -172,9 +173,15 @@ export const routeLabel = (g: Tide) =>
 function logEntry(g: Tide, id: number) {
   const p = g.p
   const cue = callFrom(g, id)
+  const topic = questionFor(g, cue.person)
+  const label = t('Ответить', 'Antworten', 'Reply')
+  const answer =
+    topic?.source === 'call' && topic.call === id
+      ? btn('date' + cue.person, label, '', 'aria-label="' + label + ' · ' + contacts[cue.person][0][lang] + '"')
+      : ''
   return `<section class="pr-record">${portrait(cue.person)}<div><strong>${contacts[cue.person][0][lang]}</strong><p>${
     cue.line[lang]
-  }</p>${btn('replayfm' + id, (bit(p.heard, id) ? '↻ ' : '● ') + t('Повторить', 'Wiederholen', 'Replay'))}${
+  }</p>${btn('replayfm' + id, (bit(p.heard, id) ? '↻ ' : '● ') + t('Повторить', 'Wiederholen', 'Replay'))}${answer}${
     id === 30 &&
     !p.room &&
     !p.below &&

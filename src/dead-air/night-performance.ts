@@ -5,7 +5,7 @@ import { performer } from './actors-performance'
 import type { Limb } from './actors-motion'
 import type { NightMood } from './night-stage'
 import { tailored } from './night-dress'
-import { portraitMaterial } from './night-portrait'
+import { portraitMaterial, type PortraitLight } from './night-portrait'
 import type { KeyShadow } from './night-shadow'
 import type { V } from './night-forge'
 import { delivery } from './delivery'
@@ -40,6 +40,7 @@ const indicate: Cue = {
   spread: 0.2,
   point: 0.07,
 }
+const frame: Cue = { ...indicate, at: [14, 5.08, 40.2] }
 const clasp: Cue = {
   at: [14, 16.21, 32],
   ray: [-0.83, 0.23, 0.58],
@@ -113,7 +114,7 @@ function arm(limb: Limb, wide: boolean) {
     tips: T.Vector3[],
     tap: number
   ) => {
-    const pointing = pose === indicate
+    const pointing = pose === indicate || pose === frame
     const motion = pointing ? 0 : weight * emphasis
     const ease = snap ? 1 : 1 - Math.exp(-dt * 12.7)
     const relaxed = rest
@@ -201,7 +202,21 @@ function arm(limb: Limb, wide: boolean) {
     }
   }
 }
-export function guest(scene: T.Scene, id: number, time: { value: number }, reduced: boolean, key: KeyShadow) {
+export type Direction = PortraitLight & {
+  focus: { yaw: number; pitch: number; weight: number }
+  lean: number
+  tilt: number
+  smile: number
+  reach: number
+}
+export function guest(
+  scene: T.Scene,
+  id: number,
+  time: { value: number },
+  reduced: boolean,
+  key: KeyShadow,
+  direction?: Direction
+) {
   const rig = [0, 1, 2, 6, 7, 8][id],
     wide = id === 1 || id === 4
   const avatar = createActor(rig),
@@ -210,7 +225,7 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
   const mesh = pelvis.parent as T.SkinnedMesh
   const warmth = { value: 0 }
   const geometry = tailored(b, mesh, rig),
-    material = portraitMaterial(time, warmth, key)
+    material = portraitMaterial(time, warmth, key, direction)
   mesh.geometry = geometry
   mesh.material = material
   mesh.frustumCulled = false
@@ -241,6 +256,11 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     tips: T.Vector3[],
     beam?: number
   ) {
+    // The insert and farewell belong to the carriage. A directed
+    // conversation supplies its own eyeline and reaction instead.
+    const insert = !direction && shot === 3
+    const reach = direction?.reach ?? 0
+    const leaving = !direction && shot === 4
     const snap = !drawn
     const change = text !== prior || shot !== cut
     if (change) {
@@ -260,12 +280,15 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     const coast = snap ? 1 : 1 - Math.exp(-dt * 6.44)
     warmth.value = mix(warmth.value, mood === 'warm' ? 1 : 0, coast)
     const yaw = beam === undefined ? Math.atan2(cam.x, cam.z) : Math.atan2((beam - 50) * 0.265, 53) * 2.1
-    const windowLook =
-      shot === 4 ? smooth((age - duration * 0.77) * 1.12) : shot === 0 ? 0.36 * (1 - smooth(age * 1.39)) : 0
-    const target = shot === 3 ? 0.67 : 0
+    const windowLook = leaving
+      ? smooth((age - duration * 0.77) * 1.12)
+      : !direction && shot === 0
+      ? 0.36 * (1 - smooth(age * 1.39))
+      : 0
+    const target = insert ? 0.67 : 0
     focus = mix(focus, target, coast)
     angle = mix(angle, (yaw - 0.5 * windowLook * movement) * (1 - focus), coast)
-    const bodyLean = incline + 0.022 * wave1 + 0.109 * focus + 0.008 * breath
+    const bodyLean = incline + (direction?.lean ?? 0) + 0.022 * wave1 + 0.109 * focus + 0.008 * breath
     pelvis.position.set(0, -18.7, 0)
     pelvis.rotation.set(0, 0, 0)
     chest.position.set(0, 10 + 0.35 * breath, 0)
@@ -273,7 +296,7 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     head.rotation.set(
       -bodyLean + 0.015 * breath + 0.61 * focus,
       angle - posture - 0.042 * float,
-      0.15 * posture + 0.024 * wave1,
+      0.15 * posture + 0.024 * wave1 + (direction?.tilt ?? 0),
       'YXZ'
     )
     pupils.rotation.set(0.021 * focus, 0, 0)
@@ -291,11 +314,21 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
         duration,
         reduced,
         ...voice,
-        focus: shot === 3 ? { yaw: beam === undefined ? 0.045 : (beam - 50) * 0.0035, pitch: 0.29 } : undefined,
+        focus: insert ? { yaw: beam === undefined ? 0.045 : (beam - 50) * 0.0035, pitch: 0.29 } : direction?.focus,
       },
       dt,
       false
     )
+    if (direction) {
+      // Relax the brow and let the smile arrive after the eyes. Apply
+      // the lift to the same commissures as speech, preserving lip seal.
+      for (const [i, corner] of face!.corners.entries()) {
+        const lift = direction.smile * (wide ? 1.24 : 1) * (i ? 1 : 0.84)
+        corner.position.y += lift
+        corner.position.x += (i ? 1 : -1) * lift * 0.28
+        face!.brows[i].rotation.z -= (i ? 1 : -1) * lift * 0.083
+      }
+    }
     const active = age < duration + 0.54
     const wait = Math.max(0, age - duration - 0.58)
     const block = active ? Math.floor(age / 2.39) : Math.floor(wait / 4.86)
@@ -307,22 +340,26 @@ export function guest(scene: T.Scene, id: number, time: { value: number }, reduc
     const primary = [1, 0, 1, 0, 1, 0][id]
     // Nika repeats the three taps from her radio call. Grom's mechanical
     // fingers gradually steady as the conversation warms.
-    const taps = id === 5 && shot === 3 && age < 2.32 ? interval((age - 0.96) % 0.44, 0.04, 0.33, 0.13) * movement : 0
+    const taps = id === 5 && insert && age < 2.32 ? interval((age - 0.96) % 0.44, 0.04, 0.33, 0.13) * movement : 0
     const tremor = id === 4 ? movement * (1 - warmth.value) * 0.26 * Math.sin(clock * 31) : 0
     for (let i = 0; i < 2; i++) {
       const first = i === primary
       const cue =
-        shot === 3
-          ? indicate
-          : shot === 4 && block === 0 && active
+        insert || reach > 0
+          ? reach > 0 && (id === 2 || id === 5)
+            ? frame
+            : indicate
+          : leaving && block === 0 && active
           ? farewell[id]
           : active
           ? cues[mood][(seed + block) % 4]
           : [cheek, clasp, tell][(id + block) % 3]
       const weight =
-        shot === 3
+        insert || reach > 0
           ? first
-            ? smooth(age / 0.56)
+            ? insert
+              ? smooth(age / 0.56)
+              : reach
             : 0
           : first
           ? express

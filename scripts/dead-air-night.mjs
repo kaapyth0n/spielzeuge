@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright-core'
 import { createServer } from 'vite'
+import { hearRun, runAudio } from './dead-air-run-audio.mjs'
 const app = process.env.BASE_URL
   ? null
   : await createServer({
@@ -92,28 +93,9 @@ async function run(lang, width, height, flat = false) {
               return undefined
             },
           })
-      } else {
-        Object.defineProperty(window, 'speechSynthesis', {
-          value: {
-            addEventListener() {},
-            getVoices: () => [],
-            cancel() {},
-            resume() {},
-            speak(a) {
-              window.spoken = [a.lang, a.text]
-            },
-          },
-        })
-        Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-          value: class extends EventTarget {
-            constructor(text) {
-              super()
-              this.text = text
-            }
-          },
-        })
       }
     }, flat)
+    if (!flat) await runAudio(page)
     await go()
     await button('crate').waitFor()
     assert.equal(await page.locator('html').getAttribute('lang'), lang)
@@ -152,8 +134,11 @@ async function run(lang, width, height, flat = false) {
     }
     assert.equal((await read()).relations[0], 2)
     assert.equal((await read()).sleeve.scenes[0].bpm, 2)
-    await page.waitForTimeout(80)
-    assert.equal((await page.evaluate(() => window.spoken[0])).slice(0, 2), lang)
+    const saved = await page.locator('#car-story [role=status]').textContent()
+    await hearRun(page, lang, { id: 'meet-nika-saved', [lang]: saved })
+    // The current request follows the short studio confirmation.
+    const words = await page.locator('#car-story [data-voice]').innerText()
+    await page.waitForFunction((line) => window.nativeLines.at(-1) === line, words)
     await click('locate0')
     await page.locator('#port[data-view]').waitFor()
     assert.equal(await page.evaluate((name) => JSON.parse(localStorage.getItem(name)).course, save), 10)

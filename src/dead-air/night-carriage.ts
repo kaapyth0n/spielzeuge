@@ -200,7 +200,7 @@ function tea(group: T.Group, collection: Forge, x: number, z: number, turn: numb
   const decal = insignia()
   label(group, decal, [x, 4.97, z + 5.73], 4.07, 2.28, [-0.11, 0, 0], 0.89)
 }
-function steam(group: T.Group, time: { value: number }) {
+export function steam(group: T.Object3D, time: { value: number }, x = -30, z = 57) {
   const material = new T.ShaderMaterial({
     uniforms: { time },
     transparent: true,
@@ -226,7 +226,7 @@ function steam(group: T.Group, time: { value: number }) {
     }`,
   })
   const veil = new T.Mesh(new T.PlaneGeometry(19, 33), material)
-  veil.position.set(-30, 24, 57)
+  veil.position.set(x, 24, z)
   group.add(veil)
 }
 

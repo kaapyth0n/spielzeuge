@@ -474,10 +474,10 @@ def sessions(rows, cast, lang, name):
                 {k: {"pause": 270} for k in ids if k not in walk_pickups},
             )
 
-    # The three witnesses on the upper decks and the drivers who bring
-    # their passengers home. Single sessions make pickup seeds independent.
+    # Singles for port jobs, vehicles, witnesses and conversations.
+    # One take per session keeps pickup seeds independent.
     for key, part in rows.items():
-        if not key.startswith(("roof-", "cab-", "convoy-", "fare-", "run-")):
+        if key == "meet-night" or not key.startswith(("roof-", "cab-", "convoy-", "fare-", "run-", "meet-")):
             continue
         role = part["speaker"]
         actor = cast[role]
@@ -536,6 +536,41 @@ def sessions(rows, cast, lang, name):
             seed = 155
             if key == "run-gyro":
                 spoken = spoken.replace("Gyro.", "Jai-ro.")
+        if key.startswith("meet-"):
+            # Use the same character designs as the lines at the six lookouts.
+            if role == "sol":
+                design = True
+                description = "A 32-year-old woman, a lighthouse keeper with a calm feminine, silky clear voice. Naturally melodic."
+                seed = 92
+            elif role == "grom" and lang == "ru":
+                design = True
+                description = "Deep masculine voice of a Russian man aged 47. Low, gravelly, kind, confident man speaking clearly."
+                seed = 501
+            elif role == "ruslan" and lang == "de":
+                design = True
+                description = "A mature man in his late thirties, an easy and conversational male baritone. Natural fluent speech."
+                seed = 501
+            elif role == "grom" and lang == "de":
+                description = "A middle-aged man with a deep husky bass voice. Speaking with gentle authority and warmth."
+                seed = 92
+            elif lang == "en" and key in {"meet-vega-place", "meet-vega-ask", "meet-vega-peace", "meet-vega-call", "meet-vega-incoming", "meet-vega-stay"}:
+                description = "A young woman. Lively, casual and confident. Clear conversational speech."
+                seed = 155
+            elif lang == "de" and key in {"meet-vega-place", "meet-vega-tape", "meet-kira-ask", "meet-nika-instead"}:
+                description = "Clear conversational German. Calm and direct."
+                seed = 92
+        direction = part['direction']
+        if key.startswith("meet-") and (role == "sol" or (role == "grom" and lang != "en")
+                                         or (lang == "de" and (role == "ruslan" or seed == 92))
+                                         or (lang == "en" and role == "vega" and seed == 155)):
+            direction = "Warm, conversational, clear words."
+        if key == "meet-ruslan-ginger" and lang == "en":
+            description = "Conversational male baritone in his late thirties. Speak clearly, in a single breath."
+            seed = 92
+        if key == "meet-nika-share" and lang == "ru":
+            seed = 92
+        if key == "meet-vega-place" and lang == "en":
+            seed = 92
         if key == "roof-rain" and lang == "de":
             description = "Male native German speaker from Hamburg. Deep bass, age sixty. Conversational clear German."
         yield (
@@ -543,7 +578,7 @@ def sessions(rows, cast, lang, name):
             {
                 "texts": [spoken],
                 "voices": None if design else [actor["voice"]],
-                "prompts": [f"Native {name} speaker. {description} {part['direction']} Natural, fluent pace."],
+                "prompts": [f"Native {name} speaker. {description} {direction} Natural, fluent pace."],
                 "seed": seed,
                 "temperature": 0.58,
                 "top_k": 34,

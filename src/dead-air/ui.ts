@@ -90,9 +90,18 @@ export function say(text: string, after = 0, reading?: Reading) {
   const fallback = () => {
     if (!current()) return
     try {
-      voice?.speak(text, language, sound.speech, (active) => sound.narration(active), delivery.begin(text))
+      if (!voice || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+        reading?.onEnd?.()
+        return
+      }
+      const cue = delivery.begin(text)
+      voice.speak(text, language, sound.speech, (active) => sound.narration(active), (kind, at) => {
+        cue(kind, at)
+        if ((kind === 'end' || kind === 'error') && current()) reading?.onEnd?.()
+      })
     } catch {
       delivery.cancel()
+      if (current()) reading?.onEnd?.()
     }
   }
   const id = recordedLine(text, language)

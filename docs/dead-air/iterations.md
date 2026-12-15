@@ -379,13 +379,23 @@ The doctor's key, a film can and a paper boat appear under the route. Each recor
 
 **Checks.** An unchanged pilot at 200 ms input intervals reproduced 972 earlier runs across all combinations. A deliberate approach earned 72, 53 and 72 of 72 possible stars on each route, compared with 23, 0 and 2 with ordinary controls. Tests at 100, 200 and 267 ms input intervals covered the stock bike and Courier. In 1,944 further attempts across all 27 layouts and both bridge states every layout earned each star at least once. The mobile pilot earned all three with the stick, boost and pulse using touch input. These tests check reachability. Human first attempts remain unmeasured.
 
+## 36 · After midnight
+
+**Before.** Nika could ask whether a recording could replace her, accept a gift after two missed answers and never refer to the night outside. On a 568×320 screen none of the 144 tested conversations had even one reply in view. A check for horizontal overflow missed the problem.
+
+**Review.** [Kindness Coins at the Game Narrative Summit](https://www.gdcvault.com/play/1027962/Game-Narrative-Summit-Kindness-Coins) and [Lis Moberly and Kate Dollarhyde on companion reactions](https://media.gdcvault.com/gdc2025/Slides/Moberly%26Dollarhyde_Lis%26Kate_DesigningRelationshipsHow.pdf) prompted a check of what a guest can remember before and after a choice. [Pavel’s experiments with expressive faces in Three.js](https://www.teapaw.org/ptb_games/status/2128087661349085476) suggested testing how much of a gesture survives at phone size. Three independent reviews raised problems with mobile framing, repeated voice lines and the order of decisions. The new scenes share the existing actors, keep the same canvas during a conversation and have individual recordings for each invitation.
+
+**After.** A missed response opens a shot of a personal object. The player can choose to stay. The misstep survives. One actual call or one of two memories per companion can change how the two meet. The intro in Car 07 has room for both the misstep and the walk. The switch from one speaker to the next follows the end of the sample. A choice interrupts straight away.
+
+**Checks.** Across the same 1,728 combinations of character, conversation, language and screen size, at least one answer was partly hidden in 708 cases before the change. In 274 even the centres of all answers were hidden. After the change every button and caption fit before scrolling. Separate touch tests check the journal, reloads, both directions of the walk, a wrong answer, the mixer and the promise. The dialogue analyser measures output with music and effects off. Handheld performance, player intuition and physical speaker quality need in-person play.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
 | --- | --- | --- |
 | World | Four interiors and the metro still leave most doors closed. Four of the street workers can change routes. | Observe whether a newcomer finds a familiar neighbour again without opening the map. |
 | Narrative and investigation | Broadcasts respond to discoveries. Two circuit orders converge before the last rhythm. The reply on the water still requires both. | Hide the destination marker for a new group and note where the trail goes cold. |
-| Dating | Six landmarks retain twelve possible outcomes with individual follow-up messages. Guests still rely on the player to start a second conversation. | Return after a broken promise and evaluate whether the other person takes initiative. |
+| Dating | Six calls and twelve possible walk memories can change a meeting once. Later meetings still rely on the player to start a conversation. | Return after a broken promise and evaluate whether the other person takes initiative. |
 | RPG | Every layout can earn each star. The mail run has the largest difference between attempts. | Watch first-time riders choose a stretch of road for boost and see whether they save enough for the dock. |
 | Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |

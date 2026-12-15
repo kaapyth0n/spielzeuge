@@ -383,7 +383,6 @@ p {
   background: var(--pink);
 }
 .speech,
-.encounter,
 .arcade {
   display: grid;
   align-items: center;
@@ -461,16 +460,6 @@ p {
 .choices {
   display: grid;
   gap: 10px;
-}
-.encounter {
-  grid-template-columns: 1fr 1.15fr;
-  gap: 5%;
-}
-.encounter .statusline {
-  margin-top: 0;
-}
-.encounter p {
-  font-size: 18px;
 }
 .fighters button {
   font: 400 16px var(--face);
@@ -812,17 +801,9 @@ canvas {
     background: linear-gradient(0deg, #0d0722 0%, #0d0722 22%, #0d072288 46%, transparent 68%, #13072044);
   }
   .arcade,
-  .encounter,
   .hub {
     grid-template-columns: 100%;
     gap: 16px;
-  }
-  .encounter .portrait {
-    width: min(49vw, 210px);
-    margin: auto;
-  }
-  .encounter p {
-    font-size: 16px;
   }
   .arcade .tabs {
     margin: 7px 0 11px;
@@ -1130,20 +1111,6 @@ canvas {
     font-size: clamp(12px, 2vw, 16px);
   }
 }
-.on-date #sky {
-  background-position: 30% 45%;
-}
-.on-date #sky:before {
-  background: linear-gradient(90deg, transparent 30%, #10062580);
-}
-.on-date .encounter {
-  display: block;
-  width: min(46%, 590px);
-  margin-right: 1vw;
-}
-.on-date .portrait {
-  display: none;
-}
 #footer .now {
   white-space: nowrap;
 }
@@ -1199,29 +1166,6 @@ canvas {
   }
 }
 @media (max-width: 700px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
-  .on-date #sky {
-    background-size: auto 69%;
-    background-position: 14% top;
-    background-repeat: no-repeat;
-  }
-  .on-date #sky:before {
-    background: linear-gradient(0deg, #100624 32%, transparent 62%);
-  }
-  .on-date .encounter {
-    width: 100%;
-    align-self: end;
-    margin: 34vh 0 0;
-  }
-  .on-date .statusline {
-    margin: 0 0 8px;
-  }
-  .on-date .encounter h1 {
-    display: inline-block;
-    margin: 4px 14px 0 0;
-  }
-  .on-date .encounter small {
-    display: block;
-  }
   #footer .now {
     gap: 6px;
   }
@@ -1319,20 +1263,6 @@ canvas {
   }
   .hub .speech p {
     font-size: 14px;
-  }
-  .on-date .encounter {
-    width: 54%;
-    margin-right: 0;
-  }
-  .on-date .encounter p {
-    font-size: 14px;
-  }
-  .on-date .statusline {
-    margin: 0;
-  }
-  .on-date .choices button {
-    min-height: 32px;
-    padding: 8px;
   }
 }
 

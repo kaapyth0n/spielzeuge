@@ -103,27 +103,9 @@ export const calls: Call[] = [
     'Eine Streife hat sich nach dem Neustart als Toaster gemeldet. Lass ihr die Freude.',
     'One patrol drone came back online as a toaster. Let it have this.'
   ),
-  call(
-    12,
-    kira,
-    'На первой точке спросили, почему в супе поворот налево. По морковке поняли.',
-    'Beim ersten Stopp hat jemand die Linkskurve in der Suppe bemerkt. Die Möhren haben uns verraten.',
-    'First stop, they could tell we took a hard left. The carrots gave us away.'
-  ),
-  call(
-    13,
-    ruslan,
-    'Из цеха мне принесли ложку. Стёрлась до дырки. А я всё думал, кто по ночам стучит.',
-    'Ein Löffel aus dem Werk. Ein Loch drin vom Klopfen. Jetzt weiß ich, wer das nachts war.',
-    'They brought me a spoon from the works. Wore a hole clean through it. So that’s who I heard at night.'
-  ),
-  call(
-    14,
-    grom,
-    'В кино вчера море забыло свою реплику. Зал хором подсказал. Ш-ш-ш.',
-    'Gestern im Kino hat das Meer seinen Text vergessen. Der ganze Saal hat geholfen. Schschsch.',
-    'At the cinema yesterday the sea forgot its line. The whole audience whispered it. Shhh.'
-  ),
+  { id: 12, person: kira, line: script['meet-kira-incoming'] },
+  { id: 13, person: ruslan, line: script['meet-ruslan-incoming'] },
+  { id: 14, person: grom, line: script['meet-grom-incoming'] },
   call(
     15,
     sol,
@@ -131,13 +113,7 @@ export const calls: Call[] = [
     'Im Dock machen sie jeden Morgen ein leeres Bett. Für den ersten Menschen, der von draußen kommt.',
     'Every morning they make up an empty bunk at the dock. For the first person in from the street.'
   ),
-  call(
-    16,
-    sol,
-    'В клинике нет электричества. Синий огонёк в окне — это банка с планктоном.',
-    'Die Klinik hat keinen Strom. Das blaue Licht im Fenster kommt von einem Glas Plankton.',
-    'No power at the clinic. That blue glow in the window is a jar of plankton.'
-  ),
+  { id: 16, person: sol, line: script['meet-sol-incoming'] },
   call(
     17,
     sol,
@@ -152,13 +128,7 @@ export const calls: Call[] = [
     'Brücke oben. Der Kessel drüben, die Tasse hier. Immerhin hab ich Zucker.',
     'Bridge is up. Kettle on that side, mug on this one. At least I’ve got sugar.'
   ),
-  call(
-    19,
-    nika,
-    'В переулке за кафе капает вода. Три коротких, пауза. Прибавлю громкость.',
-    'In der Gasse hinterm Imbiss tropft es. Dreimal kurz, dann Pause. Ich dreh lauter.',
-    'Water dripping in the alley behind the diner. Three quick taps, a pause. Turning it up.'
-  ),
+  { id: 19, person: nika, line: script['meet-nika-incoming'] },
   call(
     20,
     sol,
@@ -187,13 +157,7 @@ export const calls: Call[] = [
     'Der Motor ist aus, die Sonne geht unter. Bleiben wir noch kurz so. Gibst du mir deine Hand?',
     'Engine off, sun going down. Let’s stay like this a little longer. Can I hold your hand?'
   ),
-  call(
-    24,
-    vega,
-    'Этот звон на разгоне — ключи в кармане. Кира зовёт меня бубном на колёсах.',
-    'Das Klingeln beim Gasgeben sind meine Schlüssel. Kira nennt mich ein Tamburin auf Rädern.',
-    'That jingle when I hit the throttle? Keys in my pocket. Kira calls me a tambourine on wheels.'
-  ),
+  { id: 24, person: vega, line: script['meet-vega-incoming'] },
   call(
     25,
     grom,

@@ -263,7 +263,26 @@ function kira(group: T.Group, g: Forge) {
     )
 }
 
-function sol(group: T.Group, g: Forge) {
+// Most shots use the single static batch. For a close interaction
+// detach just the moving part around its local spindle.
+function spindle(
+  group: T.Group,
+  g: Forge,
+  x: number,
+  z: number,
+  motion: T.Group[] | undefined,
+  build: (piece: Forge) => void
+) {
+  if (!motion) return build(g)
+  const piece = new Forge()
+  const pivot = new T.Group()
+  pivot.position.set(x, 0, z)
+  group.add(pivot)
+  motion.push(pivot)
+  build(piece)
+  piece.mount(pivot, group.userData.material).position.set(-x, 0, -z)
+}
+function sol(group: T.Group, g: Forge, motion?: T.Group[]) {
   card(group, g, [-2, 0.11, 0.44], 22, 16, 0.21, (c) => {
     c.fillStyle = '#141735'
     c.fillRect(0, 0, 22, 16)
@@ -326,18 +345,20 @@ function sol(group: T.Group, g: Forge) {
       [0, t, 0]
     )
   }
-  for (const s of [-1, 1]) {
-    g.tube(
-      s === 1 ? edge : 0xff3120,
-      [
-        [x, 2.77, z],
-        [x + 0.8 * s, 2.77, z + 1.64 * s],
-        [x + 1.66 * s, 2.77, z + 3.46 * s],
-      ],
-      0.344,
-      brass
-    )
-  }
+  spindle(group, g, x, z, motion, (piece) => {
+    for (const s of [-1, 1]) {
+      piece.tube(
+        s === 1 ? edge : 0xff3120,
+        [
+          [x, 2.77, z],
+          [x + 0.8 * s, 2.77, z + 1.64 * s],
+          [x + 1.66 * s, 2.77, z + 3.46 * s],
+        ],
+        0.344,
+        brass
+      )
+    }
+  })
   g.bead(gold, [x, 2.98, z], 0.61, brass)
 }
 
@@ -455,7 +476,7 @@ function grom(group: T.Group, g: Forge) {
   g.rod(steel, [-0.11, 0.53, 5.12], [-6.74, 0.53, -1.7], 0.102, brass)
   g.ring(edge, [0.17, 0.54, 5.37], 0.31, 0.089, brass)
 }
-function nika(group: T.Group, g: Forge) {
+function nika(group: T.Group, g: Forge, motion?: T.Group[]) {
   g.box(0x1d152c, [0, 1, 0], [20.6, 1.96, 12.58], 0, 0.49, [0, 0.07, 0])
   card(group, g, [0, 2.04, -0.2], 19.6, 10.72, 0.07, (c) => {
     c.fillStyle = ink
@@ -489,26 +510,28 @@ function nika(group: T.Group, g: Forge) {
       z = -s * 0.32
     g.disc(0xcd967e, [x, 2.24, z], 1.76, 0.17)
     g.disc(black, [x, 2.35, z], 1.41, 0.138)
-    for (let i = 0; i < 6; i++)
-      g.box(
-        0xffdabd,
-        [x + 1.28 * Math.sin((i * tau) / 6), 2.45, z + 1.28 * Math.cos((i * tau) / 6)],
-        [0.46, 0.21, 0.56],
-        0,
-        0.082,
-        [0, (i * tau) / 6, 0]
-      )
+    spindle(group, g, x, z, motion, (piece) => {
+      for (let i = 0; i < 6; i++)
+        piece.box(
+          0xffdabd,
+          [x + 1.28 * Math.sin((i * tau) / 6), 2.45, z + 1.28 * Math.cos((i * tau) / 6)],
+          [0.46, 0.21, 0.56],
+          0,
+          0.082,
+          [0, (i * tau) / 6, 0]
+        )
+    })
     for (const y of [-1, 1]) g.disc(steel, [s * 9.41 + y * 0.343, 2.26, y * 4.77 - s * 0.665], 0.262, 0.19, brass)
   }
 }
-export function keepsake(scene: T.Scene, material: T.Material, id: number) {
+export function keepsake(scene: T.Scene, material: T.Material, id: number, motion?: T.Group[]) {
   const parcel = new T.Group()
   parcel.position.set(1, 0, 66)
   parcel.rotation.y = -0.086
   scene.add(parcel)
   const g = new Forge()
   parcel.userData.material = material
-  ;[vega, ruslan, kira, sol, grom, nika][id](parcel, g)
+  ;[vega, ruslan, kira, sol, grom, nika][id](parcel, g, motion)
   g.mount(parcel, material)
   return parcel
 }

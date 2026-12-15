@@ -1,3 +1,4 @@
+import { script } from './voice-lines'
 import { line as l, type Text } from './story'
 
 type Night = {
@@ -17,26 +18,10 @@ type Night = {
 export const nights: Night[] = [
   {
     name: l('Соль в перчатках', 'Salz in den Handschuhen', 'Salt in the gloves'),
-    place: l(
-      'Сквозь стекло закат всегда зелёный. Давай хоть сегодня без стекла.',
-      'Durch Glas ist der Sonnenuntergang immer grün. Heute mal ohne?',
-      'Sunsets are always green through glass. Can we skip the glass tonight?'
-    ),
-    stumble: l(
-      'На озере все камеры принадлежали маме. Теперь у меня целый ящик папиных штрафов. На каждом он ей улыбается.',
-      'Am See gehörten die Blitzer alle Mama. Ich hab noch eine Kiste voller Strafzettel. Auf jedem lächelt Papa ihr zu.',
-      'Mum ran every speed trap on the lake. I still have a box of Dad’s tickets. He’s smiling at her in every photo.'
-    ),
-    listen: l(
-      'Я помню, как мы смеялись над штрафами. После этого в гараже стало легче дышать.',
-      'Ich weiß noch, wie wir über die Strafzettel gelacht haben. Danach bekam ich in der Werkstatt wieder Luft.',
-      'Remember how we laughed over the tickets? After that I could breathe in the garage again.'
-    ),
-    open: l(
-      'У папы была привычка на старте называть моё имя. На старой ленте он говорит «Ве…», и тут мотор всё съедает. У меня завтра первая гонка без него.',
-      'Beim Start sagte Papa immer meinen Namen. Auf dem alten Band sagt er „Ve…“, dann übertönt ihn der Motor. Morgen fahre ich zum ersten Mal ohne ihn.',
-      'Dad used to say my name at the start. On the old tape he goes “Ve…” and the engine eats the rest. Tomorrow’s my first race without him.'
-    ),
+    place: script['meet-vega-instead'],
+    stumble: script['meet-vega-pause'],
+    listen: script['meet-vega-remember'],
+    open: script['meet-vega-seat'],
     voice: [
       l(
         'Птичка отщёлкивает два такта. Как раз столько длилось наше с ним рукопожатие.',
@@ -89,26 +74,10 @@ export const nights: Night[] = [
   },
   {
     name: l('Лишний билет', 'Ein Fahrschein zu viel', 'One ticket too many'),
-    place: l(
-      'В тишине слышу, как стучит компостер. А я хочу услышать ложку о тарелку.',
-      'Wenn es still wird, höre ich den Entwerter. Ich will einen Löffel auf einem Teller hören.',
-      'In the quiet all I hear is the ticket punch. Give me a spoon rattling on a plate.'
-    ),
-    stumble: l(
-      'Забыть? Я однажды забыл пассажира на кольце. Объехал весь город, он всё ещё там стоял. С двумя чаями.',
-      'Vergessen? Einmal vergaß ich einen Fahrgast an der Schleife. Eine Runde später stand er noch da. Mit zwei Tee.',
-      'Forget? Once I left a man at the terminus. A whole circuit later he was still there. Holding two teas.'
-    ),
-    listen: l(
-      'Тот человек с чаем ещё ездит. Теперь всегда оставляю ему переднее.',
-      'Der Mann mit dem Tee fährt noch mit. Vorn ist sein Platz.',
-      'The man with the tea still rides with me. I keep the front seat for him.'
-    ),
-    open: l(
-      'Сорок две фамилии. Сорок три билета. Долго думал, кто лишний. Видишь дырочку в этом? Она в форме сердца. Только у меня такой компостер.',
-      '42 Namen. 43 Tickets. Eines zu viel. Siehst du das herzförmige Loch? Nur mein Entwerter macht das.',
-      'Forty-two names. Forty-three tickets. One too many. See this little heart-shaped hole? Mine’s the only punch that does that.'
-    ),
+    place: script['meet-ruslan-instead'],
+    stumble: script['meet-ruslan-pause'],
+    listen: script['meet-ruslan-remember'],
+    open: script['meet-ruslan-seat'],
     voice: [
       l(
         'За чаем у них всегда одно и то же. «Водитель, вам с сахаром?» Меня тоже посчитали.',
@@ -165,26 +134,10 @@ export const nights: Night[] = [
   },
   {
     name: l('Копирка', 'Blaupapier', 'Carbon copy'),
-    place: l(
-      'Там меня вечно просят передать что-нибудь по пути. Давай туда, где все перекрикивают музыку.',
-      'Da soll ich immer etwas mitnehmen. Lieber dahin, wo alle gegen die Musik anschreien.',
-      'Somebody there always asks if I’m going their way. I want somewhere too loud to ask.'
-    ),
-    stumble: l(
-      'Пробовала жечь. На чёрной бумаге становится видно, что под ней написано. Копирка, представляешь?',
-      'Hab ich versucht. Auf dem schwarzen Papier sah ich, was drunterstand. Blaupapier, stell dir vor.',
-      'I tried burning them. On the blackened paper you could see the writing underneath. Carbon paper, imagine that.'
-    ),
-    listen: l(
-      'Эту копирку я всё ещё таскаю под подкладкой. Смотри, весь бок синий.',
-      'Das Blaupapier steckt immer noch im Futter. Meine ganze Seite ist blau.',
-      'That carbon paper’s still sewn in my lining. Look, my whole side’s blue.'
-    ),
-    open: l(
-      'Сегодня пришёл ответ на моё письмо. Моим почерком, только буквы пляшут в другую сторону. Дата завтрашняя. Я очень хочу на этот танец и очень боюсь идти.',
-      'Heute kam eine Antwort in meiner Handschrift. Nur tanzen die Buchstaben andersherum. Datum von morgen. Ich will so sehr zu diesem Tanz und habe furchtbar Angst.',
-      'I got a reply in my own handwriting. Except the letters dance the other way. Tomorrow’s date. I want to go to this dance so much it scares me.'
-    ),
+    place: script['meet-kira-instead'],
+    stumble: script['meet-kira-pause'],
+    listen: script['meet-kira-remember'],
+    open: script['meet-kira-seat'],
     voice: [
       l(
         'Два шага вправо, один мне на носок. Так может танцевать только один человек.',
@@ -237,26 +190,10 @@ export const nights: Night[] = [
   },
   {
     name: l('Слепая звезда', 'Blinder Stern', 'Blind star'),
-    place: l(
-      'Света здесь столько, что я не вижу даже Большой Медведицы. Можно повыше?',
-      'Bei dem Licht sehe ich nicht mal den Großen Wagen. Geht’s höher?',
-      'It’s so bright here I can’t even see the Dipper. Any chance of going higher?'
-    ),
-    stumble: l(
-      'Домой? В порт мы и так всегда возвращаемся. Я хочу узнать, что за ним.',
-      'Heim? Im Hafen landen wir jedes Mal. Ich will wissen, was dahinter liegt.',
-      'Home? Every course I set comes back to port. I’d like to know what lies beyond it.'
-    ),
-    listen: l(
-      'Помнишь тот разговор о доме? Теперь мне любопытно, где у нас с тобой дом.',
-      'Damals wolltest du mit mir heim. Jetzt wüsste ich gern, wo wir beide zu Hause sind.',
-      'You asked me to come home. I’ve been wondering where home is for us.'
-    ),
-    open: l(
-      'Уже месяц веду корабли по огню на востоке. Вчера огонь моргнул. Трижды. А потом спросил, как меня зовут.',
-      'Seit einem Monat lotse ich Schiffe nach dem Licht im Osten. Gestern hat es dreimal geblinkt. Und mich nach meinem Namen gefragt.',
-      'For a month I’ve steered ships by the light in the east. Yesterday it blinked. Three times. Then it asked my name.'
-    ),
+    place: script['meet-sol-instead'],
+    stumble: script['meet-sol-pause'],
+    listen: script['meet-sol-remember'],
+    open: script['meet-sol-seat'],
     voice: [
       l(
         'Короткий, длинный. Я так выстукивала своё имя на стенке каюты. Кто-то выучил.',
@@ -309,26 +246,10 @@ export const nights: Night[] = [
   },
   {
     name: l('Петля', 'Die Öse', 'Eye of a needle'),
-    place: l(
-      'Согласен, красиво. Теперь скажи, где здесь кормят. Я готов съесть даже меню.',
-      'Schön hier. Und wo gibt’s Essen? Ich würde sogar die Karte verputzen.',
-      'Lovely view. Where’s the food? At this point I’d eat the menu.'
-    ),
-    stumble: l(
-      'Вот так? За спиной? В первый месяц я даже спал в рабочих рукавицах.',
-      'So? Hinterm Rücken? Den ersten Monat habe ich sogar in Arbeitshandschuhen geschlafen.',
-      'Like this? Behind my back? I spent the first month sleeping in work gloves.'
-    ),
-    listen: l(
-      'Сегодня пришёл с голыми руками. Пришлось три раза возвращаться и оставлять перчатки дома.',
-      'Heute ohne Handschuhe. Dreimal bin ich umgekehrt, um sie wieder zu Hause zu lassen.',
-      'No gloves tonight. Had to walk back three times to leave them at home.'
-    ),
-    open: l(
-      'В журнале написано, что я закрыл шлюз в четыре ровно. А в четыре ровно у меня на руке сломались часы. Вот и вся точность. Хочешь знать, сколько у нас было времени?',
-      'Laut Logbuch habe ich die Schleuse um Punkt vier geschlossen. Um Punkt vier blieb meine Uhr stehen. Willst du wissen, wie viel Zeit wir hatten?',
-      'The log says I sealed the lock at four sharp. Four sharp is when my watch stopped. Care to find out how much time we really had?'
-    ),
+    place: script['meet-grom-instead'],
+    stumble: script['meet-grom-pause'],
+    listen: script['meet-grom-remember'],
+    open: script['meet-grom-seat'],
     voice: [
       l(
         'Это пружина. Девять щелчков до упора. Каждый я тогда считал вслух.',
@@ -385,26 +306,10 @@ export const nights: Night[] = [
   },
   {
     name: l('Дорожка тишины', 'Eine Spur Stille', 'A track of silence'),
-    place: l(
-      'Хочу, чтобы под ногами дрожало. И чтобы за пультом сегодня стоял кто-нибудь другой.',
-      'Ich will den Boden beben spüren. Heute steht jemand anders am Pult.',
-      'I want to feel the floor shake. And I want somebody else on the decks tonight.'
-    ),
-    stumble: l(
-      'А если запись начнёт говорить за меня? На ней я всегда в хорошем настроении.',
-      'Was, wenn die Aufnahme für mich spricht? Auf Band habe ich immer gute Laune.',
-      'What if that recording starts speaking for me? I’m always in a good mood on tape.'
-    ),
-    listen: l(
-      'На той записи я хохотала, потому что под столом Вера щекотала меня пером.',
-      'Auf der Aufnahme lachte ich, weil Vera mich unterm Tisch mit einer Feder kitzelte.',
-      'I was laughing on that tape because Vera was under the desk tickling me with a feather.'
-    ),
-    open: l(
-      'В моих позывных есть секунда тишины. В прямом эфире я всегда боюсь, что кто-нибудь решит, будто город умер. Сегодня хочу выдержать целых восемь.',
-      'In meinem Jingle ist eine Sekunde Stille. Ich fürchte immer, jemand könnte denken, die Stadt sei tot. Heute möchte ich acht Sekunden schaffen.',
-      'There’s a second of silence in my jingle. I’m always afraid someone will think the city died. Tonight I want to hold it for eight.'
-    ),
+    place: script['meet-nika-instead'],
+    stumble: script['meet-nika-pause'],
+    listen: script['meet-nika-remember'],
+    open: script['meet-nika-seat'],
     voice: [
       l(
         'Слышишь? Это моя ладонь на виниле. Я в первый раз остановила пластинку, пока она ещё пела.',

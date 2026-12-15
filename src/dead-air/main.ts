@@ -63,7 +63,7 @@ import {
   partner,
   walkWith,
   followTrace,
-  strollLabel,
+  askDate,
   portMarkup,
   mountPort,
   checkpoint,
@@ -114,8 +114,10 @@ import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
 import { relayHint } from './relay-race'
 import './surge.css'
 import { tape, rank, power, crewCount, save } from './profile'
-import { greeting, bondLabel } from './sleeve-bonds'
-import { chapters, tracks, modes, contacts, places, endings, lastCall, line, type Text } from './story'
+import { Meeting, answerChime, dateBadge, stay } from './date-scene'
+const meeting = new Meeting()
+import { bondLabel } from './sleeve-bonds'
+import { chapters, tracks, modes, contacts, endings, lastCall, line, type Text } from './story'
 import { castLabel, choice, dialHint, evidence, playback, tapeLabel } from './archive'
 import {
   $,
@@ -471,7 +473,7 @@ function dates() {
     ${btn('crate', icon('cassette') + t('Вагон 07', 'Wagen 07', 'Car 07'), 'nt-roster')}
     <div class="people">${contacts
       .map((c, i) =>
-        btn('date' + i, `${portrait(i)}<strong>${who(i)}, ${c[2]}</strong>${c[1][lang]}<b>${affinity(i)}</b>`)
+        btn('date' + i, `${portrait(i)}${session === 'field' ? dateBadge(i) : ''}<strong>${who(i)}, ${c[2]}</strong>${c[1][lang]}<b>${affinity(i)}</b>`)
       )
       .join('')}</div>
     ${hint(
@@ -484,57 +486,9 @@ function dates() {
   </section>`
 }
 function date() {
-  const c = contacts[contact],
-    v = tape.relations[contact]
-  const q = tape.sleeve.scenes[contact]
-  const cabin = pla(
-    'carriage' + contact,
-    q.trust === 1
-      ? t('Попробовать помириться', 'Versöhnung versuchen', 'Try to make up')
-      : t('Вагон 07', 'Wagen 07', 'Car 07') + ' · ' + nights[contact].name[lang]
-  )
-  const choices =
-    q.cut || v === 3
-      ? cabin + btn('people', t('К команде', 'Zur Crew', 'Back to crew'))
-      : v === 0
-      ? places.map((p, i) => btn('place' + i, p[lang])).join('')
-      : v === 1
-      ? (contact % 2 ? [1, 0] : [0, 1]).map((i) => btn('answer' + i, c[i === 0 ? 5 : 6][lang])).join('')
-      : btn(
-          'arrange' + contact,
-          t('Сыграть вместе · бесплатно', 'Zusammen spielen · gratis', 'Play together · free'),
-          'hot'
-        ) +
-        btn(
-          'gift',
-          t('Подарить кассету', 'Kassette schenken', 'Give a mixtape') + ' · 50 ₡',
-          '',
-          tape.cash < 50 ? 'disabled' : ''
-        ) +
-        (q.pledge ? cabin : '')
-  const sayThis =
-    reply?.[lang] ??
-    (q.cut || v === 3
-      ? greeting(contact, q)[lang]
-      : v === 0
-      ? c[3][lang]
-      : v === 1
-      ? c[4][lang]
-      : t(
-          'У меня есть чистая кассета. Сыграешь на синте, если я покажу как?',
-          'Ich habe eine leere Kassette. Spielst du Synth, wenn ich dir zeige, wie?',
-          'I’ve got a blank tape. Will you play synth if I show you how?'
-        ))
-  return `<section class="panel encounter">${portrait(contact)}<article>${group()}${kicker(
-    c[1][lang] + ' / ' + c[2]
-  )}${title(who(contact))}
-    <strong class="hearts">${affinity(contact, true)}</strong>
-    <p data-voice>${sayThis}</p><div class="choices">${
-    reply
-      ? btn('talk', t('Я слушаю', 'Ich höre zu', 'I’m listening'))
-      : (session === 'field' && q.trust !== 1 ? strollLabel(contact) : '') + choices
-  }</div></article></section>`
+  return meeting.html(contact, session === 'field', reply, affinity(contact, true))
 }
+
 function mods() {
   const recharge = unpack(tape.kit)[2] === 2 ? 1 : 2
   const labels = [
@@ -1193,11 +1147,16 @@ function render(reset = false) {
   shell.classList.toggle('couch-crew', screen === 'play' && session === 'local' && count() > 1 && !game?.dojo)
   shell.classList.toggle('has-vhs', film.active)
   shell.classList.toggle('has-review', bout.active)
-  const onDate = screen === 'date' && tape.relations[contact] > 0
+  const onDate = screen === 'date'
   shell.classList.toggle('on-date', onDate)
-  $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/date' + contact + '.webp)' : ''
+  $('#sky').style.backgroundImage = onDate ? 'url(/dead-air/art/meet' + contact + '.webp)' : ''
   bar()
+  const follow = screen === 'date' && !!stage.querySelector('button:focus-visible')
   stage.innerHTML = views[screen]()
+  if (screen === 'date') {
+    meeting.mount(contact)
+    if (follow) $<HTMLButtonElement>('.encounter .choices button:enabled')?.focus({ preventScroll: true })
+  }
   if (screen === 'mods') mountKit()
   if (screen === 'result' && !bout.active) {
     still.print()
@@ -1331,6 +1290,7 @@ function go(next: Screen, words: string | ReturnType<typeof line> = '') {
 
 function showScreen(next: Screen, words: string) {
   hideStereo()
+  if (screen === 'date' && next !== 'date') meeting.dispose()
   if (screen === 'pit' && next !== 'pit') pit.dispose()
   if (!['play', 'result', 'pit'].includes(next)) pitFromField = false
   if (inCup && !['cup', 'play', 'result'].includes(next)) inCup = fromGarage = false
@@ -1353,6 +1313,7 @@ function showScreen(next: Screen, words: string) {
   render(true)
   warmScenes(next)
   if (screen === 'prologue') return
+  if (screen === 'carriage' && lounge.introduction()) return
   say(words || (screen === 'world' ? portWords : '') || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
 }
 const sceneContext = () => (inCup ? 'cup' : session)
@@ -1626,6 +1587,7 @@ function frame(now: number) {
   if (screen === 'result' && online()) show.updateWrap()
   if (screen === 'home') frequency.frame(elapsed / 1000)
   if (screen === 'prologue') opening.frame(elapsed / 1000)
+  if (screen === 'date') meeting.frame(elapsed / 1000)
   if (screen === 'pit') pit.frame(elapsed / 1000)
   if (bout.active) bout.showFrame(elapsed)
   else if (film.active) film.show(elapsed)
@@ -1965,6 +1927,7 @@ function action(el: HTMLElement) {
       if (screen === 'result' && (selected === 'run' || selected === 'fly'))
         return say($('.roof-answer')?.innerText || score.transmission?.[lang] || '')
       if (screen === 'play' && (game?.roof || game?.convoy) && $('.roof-cc')?.textContent && !paused) return
+      if (screen === 'carriage' && lounge.introduction()) return
       say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
       break
     case 'mute':
@@ -1977,7 +1940,7 @@ function action(el: HTMLElement) {
     case 'full':
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
       else void document.documentElement.requestFullscreen().catch(() => {})
-      if (screen !== 'prologue') say(el.title)
+      if (screen !== 'prologue' && !(screen === 'carriage' && $('#car-story [data-piece]'))) say(el.title)
       break
     case 'radio':
       if (stereo) hideStereo()
@@ -2257,6 +2220,31 @@ function action(el: HTMLElement) {
         if (message) go('world', message)
       }
       break
+    case 'replayDate':
+      if (screen === 'date') {
+        meeting.replay()
+        say($('.encounter [data-voice]').innerText)
+      }
+      break
+    case 'stay': {
+      if (screen !== 'date') return
+      const response = stay(contact, reply)
+      if (!response) return
+      reply = response
+      save()
+      go('date')
+      break
+    }
+    case 'ask': {
+      if (screen !== 'date' || session !== 'field' || reply || i !== contact) return
+      const response = askDate(i)
+      if (!response) return
+      answerChime(contact)
+      reply = response
+      save()
+      go('date')
+      break
+    }
     case 'talk':
       reply = undefined
       go('date')
@@ -2267,6 +2255,7 @@ function action(el: HTMLElement) {
       const v = tape.relations[contact]
       if (
         screen !== 'date' ||
+        reply ||
         tape.sleeve.scenes[contact].cut ||
         v !== ['place', 'answer', 'gift'].indexOf(act) ||
         (act === 'gift' && tape.cash < 50)
@@ -2284,7 +2273,7 @@ function action(el: HTMLElement) {
         if (act === 'gift') tape.cash -= 50
         tape.relations[contact]++
         tape.xp += 25
-        fx('coin')
+        answerChime(contact)
         save()
       }
       go('date')
@@ -2450,6 +2439,13 @@ window.addEventListener('keydown', (e) => {
   if (bout.active) bout.key(e)
   if (e.code === 'Escape') back()
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
+  if (screen === 'date' && !playingScene() && /^[1-9]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const choice = $<HTMLButtonElement>('.encounter [data-key="' + e.key + '"]')
+    if (choice && !choice.disabled) {
+      e.preventDefault()
+      choice.click()
+    }
+  }
   if (screen === 'carriage') lounge.key(e)
   if (screen === 'home') frequency.key(e)
   if (screen === 'prologue') opening.key(e)
