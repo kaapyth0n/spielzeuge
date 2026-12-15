@@ -1448,7 +1448,7 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
   // and language changes can ask for it without advancing any timers.
   function prompt(lang: Lang) {
     if (message) return script[message.id][lang]
-    if (!ending) return guide(lang, replies(field, team, setup.view ?? 0))
+    if (!ending) return guide(lang, replies(field, team, setup.view ?? 0), setup.view ?? 0)
     const offer = ending.offer
     if (!offer) return ''
     const age = ending.length - transition
@@ -1458,8 +1458,9 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
     return ''
   }
 
-  function guide(lang: Lang, ready: ReturnType<typeof replies>) {
-    const main = team[setup.view ?? 0] ?? team[0]
+  function guide(lang: Lang, ready: ReturnType<typeof replies>, seat = setup.view) {
+    const main = team[seat ?? 0] ?? team[0]
+    if (seat !== undefined && !main.hp) return ''
     if (!duel) {
       if (alarm)
         return words(
@@ -1498,13 +1499,19 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
         '　/　' +
         styleName(main.id, lang).toUpperCase()
       )
-    if (!alarm && team.some((f) => f.hp && !f.ai && f.charge >= 100) && elapsed % 260 < 118)
-      return words(
-        lang,
-        'A + B · ПОЛНЫЙ ЗАРЯД · СЕРИЯ ИЗ ТРЁХ УДАРОВ',
-        'A + B · VOLLE ENERGIE · DREIFACHSCHLAG',
-        'A + B · FULL CHARGE · TRIPLE STRIKE'
-      )
+    if (!alarm && elapsed % 260 < 118) {
+      const full = team.find((f) => f.hp && !f.ai && f.charge >= 100 && (seat === undefined || f === main))
+      if (full)
+        return (
+          (seat === undefined && count > 1 ? label(full, lang) + ' · ' : '') +
+          words(
+            lang,
+            'A + B · ПОЛНЫЙ ЗАРЯД · СЕРИЯ ИЗ ТРЁХ УДАРОВ',
+            'A + B · VOLLE ENERGIE · DREIFACHSCHLAG',
+            'A + B · FULL CHARGE · TRIPLE STRIKE'
+          )
+        )
+    }
     if (duel) {
       if (team.some((f) => !f.ai && f.punish))
         return words(lang, 'A · НАНЕСИ ОТВЕТНЫЙ УДАР', 'A · JETZT KONTERN', 'A · STRIKE BACK NOW')

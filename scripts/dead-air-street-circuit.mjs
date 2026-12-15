@@ -51,6 +51,23 @@ function match(count, wave = 0, view) {
   }
   return { game, field, team, foe, tape, tick, state, sounds }
 }
+// A teammate with a full gauge must not invite this seat to spend
+// 24 charge on an elbow when the label promises the triple strike.
+for (const view of [undefined, 0, 1, 2]) {
+  const { team, state } = match(3, 0, view)
+  const player = team[view ?? 0]
+  for (const f of team) f.charge = f === player ? 42 : 100
+  for (const [lang, hint] of [
+    ['ru', 'ПОЛНЫЙ ЗАРЯД'],
+    ['de', 'VOLLE ENERGIE'],
+    ['en', 'FULL CHARGE'],
+  ]) {
+    assert.ok(!state().prompt(lang).includes(hint))
+    player.charge = 100
+    assert.ok(state().prompt(lang).includes(hint))
+    player.charge = 42
+  }
+}
 function swing() {
   const m = match(2)
   const {
