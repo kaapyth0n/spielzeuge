@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Air } from './ring-stage-air'
+import { liveWire } from './ring-stage-grid'
 const vertexShader = `
 varying vec2 deck;
 void main(){
@@ -23,6 +24,7 @@ float line(float value,float edge,float blur){
 float cycle(float v,float period){return abs(mod(v+period*.5,period)-period*.5);}
 float windowAt(float a,float b,float value,float fade){return smoothstep(a-fade,a+fade,value)*(1.-smoothstep(b-fade,b+fade,value));}
 float pool(float x,float z,float width,float depth){return exp(-abs(x)/width-abs(z)/depth);}
+${liveWire}
 
 void main(){
   vec2 p=deck+vec2(advance,0.);
@@ -98,10 +100,6 @@ void main(){
     glow+=gold*pool(fx-28.297,fz+.973,.477,7.)+aqua*pool(fx-32.21,fz-.906,1.15,5.876)*.814;
     glow+=mix(red,aqua,.473+.429*sin(fx*1.16))*pool(cycle(fx-.431,3.81),fz+1.074,.167,4.267)*.39;
     glow+=vec3(.102,.257,.607)*pool(cycle(fx-.431,.875),fz+1.417,.07,1.37)*.52;
-    if(alarm>.5){
-      float warning=.63+.37*cos((76.-alarm)*.278*inertia);
-      glow+=vec3(.81,.021,.015)*warning*pool(cycle(fx-.338,2.184),fz+1.654,.418,1.516);
-    }
     tar+=glow*sheen;
     tar+=vec3(.062,.098,.107)*smoothstep(.34,.689,wet)*smoothstep(.11,.53,broad.g);
     tar*=mix(.46,1.,smoothstep(-3.161,-1.785,z));
@@ -112,6 +110,7 @@ void main(){
     float d=distance(fract(grid),.246+emitter.xy*.487);
     float ripple=line(d-.181*progress,.009,dz*.783)*(1.-progress);
     tar+=vec3(.157,.18,.249)*ripple*wet*step(.442,emitter.g);
+    if(alarm>.5 || current.y<50.)tar=liveWire(tar,p,sheen,grit.r);
   }
   if(focus.z>0.) {
     vec2 pool=deck-focus.xy+vec2(fx-x,fz-z);

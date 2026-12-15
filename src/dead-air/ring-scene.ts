@@ -8,7 +8,6 @@ export function openRing(duel: boolean, preview: boolean) {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
   if (!gl) return
-  const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: false })
   const scene = new T.Scene()
   const u = duel ? 90 : 54,
     sin = duel ? 0.2 : 0.32,
@@ -27,14 +26,25 @@ export function openRing(duel: boolean, preview: boolean) {
   back.position.set(-2, 0.1, -1)
   scene.add(key, blue, back, new T.HemisphereLight(0xffe6ec, 0x855bcb, 1.66))
   const stage = stadium(scene, duel, low)
-  const players = company(scene, duel, low)
-  const grade = lens(renderer, low ? 0 : 4)
-  const width = preview ? 640 : low ? 960 : 1280
-  renderer.setSize(width, (width * 9) / 16, false)
+  const stencil = !duel && !preview
+  const players = company(scene, duel, low, stencil)
+  function display() {
+    const renderer = new T.WebGLRenderer({ canvas, context: gl!, alpha: false })
+    const width = preview ? 640 : low ? 960 : 1280
+    renderer.setSize(width, (width * 9) / 16, false)
+    return { renderer, grade: lens(renderer, low ? 0 : 4, stencil) }
+  }
+  let video: ReturnType<typeof display> | undefined = display()
   let lost = false
   const recover = (e: Event) => {
     e.preventDefault()
     lost = true
+    // Drop the old context's listeners while its handles are invalid.
+    // WebKit rejects freeing those buffers after restoration. Keep the
+    // scene and the animated joints so the next draw can resume in place.
+    video?.grade.dispose()
+    video?.renderer.dispose()
+    video = undefined
   }
   const restore = () => {
     lost = false
@@ -43,7 +53,8 @@ export function openRing(duel: boolean, preview: boolean) {
   canvas.addEventListener('webglcontextrestored', restore)
   function draw(c: CanvasRenderingContext2D, state: Turn) {
     if (lost || gl!.isContextLost()) return false
-    const { elapsed, offset, wave, round, field, victor, transition } = state
+    video ??= display()
+    const { elapsed, offset, field, victor, transition } = state
     const focus = state.focus ?? 0
     const starX = victor ? (victor.x - 320) / u : 0
     const starZ = victor ? (victor.y - floor) / (u * sin) : 0
@@ -63,20 +74,14 @@ export function openRing(duel: boolean, preview: boolean) {
     const drop = boss && !boss.hp ? Math.max(0, boss.death - (boss.fall?.duration ?? 19)) : 0
     stage.turbine.set(boss?.fury ? 1 : 0, drop)
     stage.focus.set(starX, starZ, focus)
-    stage.update(
-      elapsed,
-      wave,
-      offset,
-      round,
-      state.alarm,
-      Math.max(state.audience ?? 0, Math.min(0.6, state.shake / 12))
-    )
+    stage.update(state)
     players.update(field, elapsed, victor, transition, offset)
     const flare = !state.reduced && state.stop > 0 ? Math.min(1, state.shake / 6) : 0
     key.intensity = 2.25 + flare * 0.74
     blue.intensity = 2.46 + flare * 0.7
-    back.intensity = 1.65 + (state.reduced ? 0 : 0.74 * Number(state.alarm > 0 && state.alarm % 21 < 11))
-    grade.expose(scene, camera, 0.46, flare * 0.19, preview)
+    const charge = state.alarm > 0 ? 1 - state.alarm / 76 : 0
+    back.intensity = 1.65 + (state.reduced ? 0 : 0.74 * charge)
+    video.grade.expose(scene, camera, 0.46, flare * 0.19, preview)
     c.save()
     c.imageSmoothingEnabled = true
     c.drawImage(canvas, 0, 0, 640, 360)
@@ -88,10 +93,11 @@ export function openRing(duel: boolean, preview: boolean) {
     canvas.removeEventListener('webglcontextrestored', restore)
     stage.dispose()
     players.dispose()
-    grade.dispose()
+    video?.grade.dispose()
     scene.clear()
-    renderer.dispose()
-    renderer.forceContextLoss()
+    video?.renderer.dispose()
+    video?.renderer.forceContextLoss()
+    video = undefined
   }
   return { draw, dispose, canvas }
 }

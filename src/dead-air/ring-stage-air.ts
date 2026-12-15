@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { rng } from './engine'
+import type { Turn } from './ring-view'
 
 export function clock(duel: boolean) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -9,6 +10,7 @@ export function clock(duel: boolean) {
     turbine: { value: new T.Vector2() },
     cheer: { value: 0 },
     alarm: { value: 0 },
+    current: { value: new T.Vector3(0, 100, 0) },
     advance: { value: 0 },
     act: { value: 1 },
     roof: { value: duel ? 1 : 0 },
@@ -16,12 +18,18 @@ export function clock(duel: boolean) {
   }
   return {
     uniforms,
-    update(elapsed: number, wave: number, offset: number, round: number, alarm = 0, impact = 0) {
+    update(state: Turn) {
+      const { elapsed, wave, offset, round, alarm, lane, current } = state
+      const impact = Math.max(state.audience ?? 0, Math.min(0.6, state.shake / 12))
       const delta = elapsed - uniforms.time.value * 60
       const release = delta < 0 ? 0 : uniforms.cheer.value * Math.exp(-delta / 19)
       uniforms.cheer.value = Math.max(release, impact)
       uniforms.time.value = elapsed / 60
       uniforms.alarm.value = alarm
+      // The simulation owns impact time. A skipped frame, rewind or a
+      // cancelled warning cannot fire a second pulse in the renderer.
+      uniforms.current.value.set(alarm ? lane : current?.lane ?? 0, current?.age ?? 100, current?.grounded ? 1 : 0)
+      uniforms.inertia.value = (state.reduced ?? reduced) ? 0.18 : 1
       uniforms.advance.value = duel ? 0 : offset / 54
       uniforms.act.value = duel ? round : wave + 1
     },

@@ -1,5 +1,6 @@
 import { A, B, U, D, L, R } from './engine'
 import type { Fighter, Skill } from './street-fight'
+import { inPost } from './street-pressure'
 
 // Only reactions to information the opponent has already shown. Sampling
 // before either fighter moves also makes switching controller order safe.
@@ -73,6 +74,20 @@ export function planStreet(f: Fighter, g: Fighter, field: Fighter[]) {
   const dist = Math.abs(dx),
     forward = dx > 0 ? R : L,
     back = dx > 0 ? L : R
+  if (f.post) {
+    if (f.hp === f.max && !inPost(f, g)) return 0
+    f.post = undefined
+  }
+  if (f.flank) {
+    // Commit to an outside run. A player can meet the runner en route,
+    // draw a telegraphed attack or let them come around from behind.
+    const intercepted = dist < 110 && Math.abs(dy) < 23
+    if (f.hp < f.max || f.x < 80 || dx > 54 || intercepted) f.flank = undefined
+    else {
+      const step = f.flank - f.y
+      return L | (Math.abs(step) > 3 ? (step > 0 ? D : U) : 0)
+    }
+  }
   if (f.retreat) {
     f.retreat--
     if (f.id === 3 && dist < 95) return back | (f.y < 280 ? D : U)

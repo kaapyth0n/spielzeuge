@@ -1,5 +1,6 @@
 import { type BufferGeometry, type SkinnedMesh } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { crest, enamel } from './ring-cast-shift'
 import { detail } from './ring-cast-detail'
 import { Pattern, black, ink, pearl, steel, silver, tau, type V } from './actors-mesh'
 import type { Body } from './actors-motion'
@@ -461,7 +462,13 @@ function kira(g: Pattern, r: Body) {
     )
     for (let k = 0; k < 2; k++) {
       const y = -15 - k * 6.8
-      g.panel(k ? candy : wine, [s * 7.56, y, 2], [s * 7.47, y - 7, -3], [s * 8.4, y + 1, -13], [s * 8.5, y + 7, -19])
+      g.panel(
+        k ? candy : wine,
+        [s * 7.56, y, 2],
+        [s * 7.47, y - 7, -3],
+        [s * 8.4, y + 1, -13],
+        [s * 8.5, y + 7, -19]
+      )
       g.line(
         k ? pearl : candy,
         [
@@ -487,16 +494,20 @@ function kira(g: Pattern, r: Body) {
 
 // Pattern is evaluated in the skeleton's bind coordinates. Merge once so
 // the whole rig, including articulated armour, remains a single colour pass.
-export function kit(mesh: SkinnedMesh, id: number, body: Body): BufferGeometry {
+export function kit(mesh: SkinnedMesh, id: number, body: Body, shift = 0): BufferGeometry {
   const scale = mesh.scale.clone()
   mesh.scale.setScalar(1)
   mesh.skeleton.pose()
   body.root.updateMatrixWorld(true)
   const g = new Pattern(mesh.skeleton.bones)
-  ;[vega, ruslan, kira][id](g, body)
-  detail(g, id, body)
+  if (shift) crest(g, body, id, shift)
+  else {
+    ;[vega, ruslan, kira][id](g, body)
+    detail(g, id, body)
+  }
   const geometry = g.finish()
   const combined = mergeGeometries([mesh.geometry, geometry])
+  if (shift) enamel(combined, id, shift)
   geometry.dispose()
   mesh.scale.copy(scale)
   return combined

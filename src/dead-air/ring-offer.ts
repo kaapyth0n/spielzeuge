@@ -3,19 +3,15 @@ import type { Fx, Lang } from './engine'
 import { A, B } from './engine'
 import { clamp, words } from './street-art'
 import { ease } from './ring-impact'
+import { script } from './voice-lines'
 
 export const invite = 46,
   last = 156,
   hold = 21,
   approachTime = 50,
-  gift = 48
-export const voice = (lang: Lang) =>
-  words(
-    lang,
-    '«Ника, оставь место у окна».',
-    '„Nika, halt mir einen Fensterplatz frei.“',
-    '“Nika, save me a window seat.”'
-  )
+  gift = 48,
+  playback = 214
+export const voice = (lang: Lang) => script.window[lang]
 export const line = (lang: Lang, help: boolean) =>
   help
     ? words(
@@ -47,6 +43,9 @@ export class Offer {
   }
   get pressure() {
     return Math.max(...this.held) / hold
+  }
+  get take() {
+    return this.helper ? this.start + approachTime + gift : last + 10
   }
   step(t: number, team: Fighter[], input: number[], fx: (s: Fx) => void) {
     const w = this.warden

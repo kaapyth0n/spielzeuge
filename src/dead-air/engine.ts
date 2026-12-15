@@ -38,6 +38,8 @@ export type Fx =
   | 'slipstream'
   | 'catapult'
   | 'swallow'
+  | 'induction'
+  | 'ground'
 export interface Setup {
   breakwater?: boolean
   splice?: boolean
@@ -52,6 +54,7 @@ export interface Setup {
   hero: number
   view?: number
   fx: (s: Fx) => void
+  speak?: (line: import('./voice-lines').TakeId) => void
 }
 export interface Result {
   champion?: number

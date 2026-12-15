@@ -300,6 +300,20 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 
 **Checks.** Run `npm run test:dead-air-chassis`, `npm run test:dead-air-midnight`, `npm run test:dead-air-highway`, `npm run test:dead-air-breakwater`, `node scripts/dead-air-race-team.mjs`, `node scripts/dead-air-motors-audio.mjs` and `npm run test:voices`. Use `AI_SEEDS=120`, `N=120`, `BREAKWATER_SEEDS=120` and `STRIPE_SEEDS=120` for the longer balance and clearance checks.
 
+## 29 · Three knocks at the pump station
+
+**What the players could skip.** On build 22a1fad a controller alternating A and B every twelve ticks without steering cleared 142 of 144 street fights. The same pilot could counter while moving right through a crowd. The HUD would still offer another counter on cooldown. The Warden carried the only clue in the chapter, yet Vera’s recorded voice never came out of the tape on the street.
+
+**Starting points.** The [Streets of Rage 4 developers](https://blog.playstation.com/archive/2020/04/30/streets-of-rage-4-how-three-studios-revived-the-legendary-beat-em-up-series/) discuss the cooperation behind the feel of a hit. The [Absolum interview](https://www.pcgamer.com/games/action/absolum-interview-how-the-beat-em-ups-developers-created-four-fabulous-characters/) helped frame how much an enemy has to communicate before contact. [Sakurai on hit stop](https://www.youtube.com/watch?v=OdVkEOzdCPw) prompted a check at the exact frozen frame. The [ptb_games character breakdown](https://x.com/ptb_games/status/2129252266804961474) and [performance notes](https://x.com/ptb_games/status/2128087661349085476) prompted a closer look at moving details and what survives at phone size.
+
+**One street.** A runner takes the long way around. The Warden holds a flank. The market circuit and the relay at the pump station now share a consequence. Lure a pursuer onto the red strip, step away, listen for three knocks, then watch the Warden lose his first return. He recognises Vera. If the circuit stayed live he calls out who the tape is for. Wait for the hand or take the tape from the wreckage. The reels turn to Vera’s actual recording in the selected language, with each level bar covering 40 ms. The next shot lets Nika and the player read the same date.
+
+**Reading the fight.** Body separation leaves the chosen lane intact. A planted pivot keeps the supporting foot still while the shoulders turn. Only obscured parts of a hero and the Warden get an outline. Wet paving lights up at the real lane boundaries, the crowd recoils and the flash fades on the ground. The counter cue checks predicted reach, recovery, held input, ally cover and rescue. A red return asks for a lane change. On a tall phone a portrait and large live instruction follow the local seat. The server checks street simulation versions only while that mode is selected.
+
+**Play checks.** In 720 stationary runs with synchronous or staggered inputs and periods of 6, 8, 12, 16 and 24 ticks, no crew cleared the new fight. With a delayed reactive pilot, missed inputs and no upgrades, solo players won 62 of 72. Duos and trios won all 72 each. Across one recorded solo run, injecting a fresh B at all 67 frames showing gold started 67 counters in both the WebGL and software views. These are regression probes. They do not measure a first-time player's reactions.
+
+**Repeat.** Run `npm run test:dead-air-fighters`, `npm run test:dead-air-ring`, `node scripts/dead-air-streets.mjs`, `npm run test:dead-air`, `npm run test:dead-air-cuts`, `npm run test:voices` and `node server/dead-air/test.mjs` against the local relay. Review a phone-sized recording of a block crossing, the red lane, the hand and the cut back to the pier in each language.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
@@ -308,7 +322,7 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 | Narrative and investigation | Broadcasts respond to discoveries. Two circuit orders converge before the last rhythm. The reply on the water still requires both. | Hide the destination marker for a new group and note where the trail goes cold. |
 | Dating | Six authored encounters carry decisions. The long-term response is mostly a bonus and remembered lines. | Return after a broken promise and evaluate whether the other person takes initiative. |
 | RPG | Twenty-seven loadouts share many situations where the same tactic works. | Compare no gear, recovery and burst against fixed routes, with hands on the controls. |
-| Brawl | Combos and revives have value. A few encounters repeat the same wave shape. | Measure how long a two-person group can safely stay together in one lane. |
+| Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |
 | Platforming | Three upper detours and recovery springs share the express timetable. | Watch whether a first-time player sees the far landing on a small phone. |
 | Side race | Trick timing and rails are readable, but success depends heavily on learning the prompts. | Compare perfect tricks with a run prioritising heat and passing. |

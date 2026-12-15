@@ -11,7 +11,7 @@ import type { Body } from './actors-motion'
 import type { Fighter } from './street-fight'
 import { aider, clearCue, juggle, stance, strike, tossedBy, winPose, type Cue } from './ring-cast-moves'
 
-import { footwork } from './ring-cast-footing'
+import { footwork, reverseGuard } from './ring-cast-footing'
 
 function expression(r: Body, cue: Cue, f: Fighter, t: number, win: boolean) {
   const { eyes, pupils, face } = r
@@ -88,6 +88,9 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     snapshot = empty(),
     ready = empty(),
     releaseBody = empty()
+  const from = empty()
+  let pivotAt = -99,
+    pivotYaw = 0
   const cue = clearCue()
   let last = -Infinity,
     lastGrace = 0,
@@ -251,8 +254,37 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
       : win
       ? mix(aimYaw, side * 0.77, ramp(8, 41, 82 - transition))
       : aimYaw
+    // Turn through the camera between exchanges. A short wind-up must
+    // still reach the original contact pose by its simulation tick.
+    const ordinary =
+      !duel &&
+      !grace &&
+      !victor &&
+      !dead &&
+      !f.grabbed &&
+      !f.stun &&
+      !f.z &&
+      !f.skill &&
+      !s?.volley &&
+      !s?.signature &&
+      !help &&
+      !reset
+    if (!ordinary) pivotAt = -99
+    else if (side !== lastDir && lastName !== 'elbow' && lastName !== 'throw' && lastName !== 'thrown') {
+      pivotAt = t - Math.min(dt, 5)
+      pivotYaw = root.rotation.y
+      reverseGuard(snapshot)
+      step.reverse()
+      hair = -hair
+      read(from, snapshot)
+    }
+    const sweep = Math.max(ramp(0, id >= 4 ? 10 : 8, t - pivotAt), s ? ramp(0, 0.8, cue.pre) : 0)
     root.rotation.y =
-      lastDir !== side || reset ? yaw : mix(root.rotation.y, yaw, Math.max(turn, 1 - Math.exp(-dt * 0.41)))
+      sweep < 1
+        ? mix(pivotYaw, yaw, sweep)
+        : lastDir !== side || reset
+        ? yaw
+        : mix(root.rotation.y, yaw, Math.max(turn, 1 - Math.exp(-dt * 0.41)))
     if (s?.signature && f.skill === 'elbow' && s.landed && at >= 10 && at <= 18) {
       const k = ramp(10, 18, at)
       root.rotation.y = (at < 14 ? side : -side) * (1 - 2 * k) * 1.21
@@ -316,6 +348,20 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
         else frame[j][1] = mix(frame[j][1], 91, k)
       }
     }
+    if (sweep < 1) {
+      const low = Math.sin(Math.PI * sweep)
+      towards(frame, from, 1 - sweep)
+      frame[0][1] -= 7 * low
+      frame[2][1] -= 26 * low
+      frame[3][2] -= 8 * low
+      frame[4][1] += 7 * low
+      const out = Math.sin(Math.PI * clamp(sweep / 0.48))
+      const plant = Math.sin(Math.PI * clamp((sweep - 0.52) / 0.48))
+      frame[6][1] += 7 * out
+      frame[6][3] += 10 * out
+      frame[5][1] += 7 * plant
+      frame[5][3] += 9 * plant
+    }
     read(snapshot, frame)
     previousSpin = cue.spin
     const lean = frame[1][0] * rad
@@ -327,7 +373,7 @@ export function performance(r: Body, f: Fighter, duel: boolean) {
     const torque = reset ? 0 : clamp(twistDelta, -0.82, 0.82)
     const air = (!!f.z && !(dead && flat > 0.9)) || name === 'roll' || name === 'thrown'
     const deck = !grace && !air && !dead && name !== 'trip' && name !== 'sweep' && name !== 'win' && name !== 'help'
-    step.pin(frame, mirror, dt, reset || lastDir !== side, deck, offset / u)
+    step.pin(frame, mirror, dt, reset || (lastDir !== side && sweep >= 1), deck, offset / u, sweep)
     apply(frame, mirror, air, flat)
     hands(r, frame, mirror, f, cue)
     if (cue.spin) {

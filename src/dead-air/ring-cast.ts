@@ -9,20 +9,29 @@ import { exposure } from './ring-cast-echo'
 import { kit } from './ring-cast-kit'
 import { lightRig } from './ring-cast-ink'
 
-export function company(scene: Scene, duel: boolean, low: boolean) {
+export function company(scene: Scene, duel: boolean, low: boolean, stencil = false) {
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const gift = duel ? undefined : keepsake(scene)
   const uniforms = new Map<number, BufferGeometry>()
-  function outfit(f: Fighter) {
+  function outfit(f: Fighter, field: Fighter[]) {
     const id = f.id
     const a = id < 3 ? createActor(id) : createFighter(id, low && !duel)
     const { root, body } = a
     const mesh = body.pelvis.parent as SkinnedMesh
-    if (id < 3) {
-      if (!uniforms.has(id)) uniforms.set(id, kit(mesh, id, body))
-      mesh.geometry = uniforms.get(id)!
+    let shift = 0
+    if (!duel && (id === 3 || id === 4)) {
+      // The tail of the last wave may still be on screen. Count only the
+      // current line-up on this side of the players.
+      for (let i = field.indexOf(f) - 1; i >= 0 && field[i].ai; i--) {
+        if (field[i].id === id) shift++
+      }
     }
-    const ink = lightRig(mesh, body, id, duel, low)
+    if (id < 3 || shift) {
+      const key = id + shift * 6
+      if (!uniforms.has(key)) uniforms.set(key, kit(mesh, id, body, shift))
+      mesh.geometry = uniforms.get(key)!
+    }
+    const ink = lightRig(mesh, body, id, duel, low, stencil)
     root.scale.setScalar(id === 5 ? 1.23 : 1)
     scene.add(root, ink.contact)
     const play = performance(body, f, duel)
@@ -35,7 +44,7 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
         const beat = play(field, elapsed, victor, transition, offset)
         if (!beat) return
         const { cue, damage, shield, flare } = beat
-        ink.update(f, elapsed, damage, cue.charge, flare, shield)
+        ink.update(f, elapsed, damage, cue.charge, flare, shield, field, transition)
         marks.draw(elapsed, beat, offset)
         gear?.draw(elapsed, offset)
         echoes?.draw(elapsed, cue)
@@ -60,7 +69,7 @@ export function company(scene: Scene, duel: boolean, low: boolean) {
     for (const f of field) {
       let a = actors.get(f)
       if (!a) {
-        a = outfit(f)
+        a = outfit(f, field)
         actors.set(f, a)
       }
       a.draw(field, elapsed, victor, transition, offset)

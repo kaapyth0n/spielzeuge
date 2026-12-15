@@ -428,6 +428,8 @@ const gap: Record<Fx, number> = {
   clear: 0.34,
   loss: 0.34,
   taps: 0.55,
+  induction: 0.19,
+  ground: 0.19,
   dynamo: 0.5,
   whistle: 1.65,
   china: 0.65,
@@ -488,6 +490,21 @@ function effect(out: AudioNode, kit: Kit, s: Fx) {
     case 'cable':
       for (const n of [1, 2, 3, 4, 5])
         tone(out, t, 55.8 * n, 1.92, 0.109 / n, { to: 55 * n, glide: 0.17, attack: 0.003, hold: 0.091 })
+      break
+    case 'induction':
+      // Two short contacts followed by the rising whine of the busbar.
+      // Trigger from simulation steps so pauses and hit stop stay in time.
+      for (const dt of [0, 0.048]) play(out, kit.hat, t + dt, 0.082, 0.78)
+      for (const side of [-1, 1])
+        tone(out, t, 108 + side, 0.31, 0.086, {
+          wave: 'triangle', to: 330 + 3 * side, glide: 0.19, attack: 0.072, hold: 0.09, pan: side * 0.44
+        })
+      break
+    case 'ground':
+      play(out, kit.crash, t, 0.156, 1.52)
+      play(out, kit.kick, t, 0.43, 0.92)
+      for (const [j, pitch] of [220, 329.63, 659.26].entries())
+        tone(out, t + 0.037 * j, pitch * 1.15, 0.56, 0.106, { to: pitch, glide: 0.06, pan: (j - 1) * 0.36 })
       break
     case 'taps':
       for (const dt of [0, 0.163, 0.367]) {

@@ -35,6 +35,8 @@ uniform float inertia;
 uniform float act;
 uniform float scroll;
 uniform float cheer;
+uniform float alarm;
+uniform vec3 current;
 uniform vec3 focus;
 uniform vec2 turbine;
 attribute vec4 dye;
@@ -50,16 +52,37 @@ void main(){
   vec3 v=p-joint.xyz;
   float code=floor(joint.w);
   float seed=fract(joint.w)*6.2831853;
+  float response=.0;
+  if((code>=1.&&code<=3.) || code==18. || code==19.){
+    // Duck under the siren, then rise for a successful lure. The guests
+    // at the counter keep their feet on the stool and flinch at the waist.
+    float brace=alarm>.5?smoothstep(29.,71.,76.-alarm):1.-smoothstep(1.,12.,current.y);
+    float clap=current.y-3.*sin(joint.x*1.31);
+    response=current.z*smoothstep(7.,21.,clap)*(1.-smoothstep(28.,47.,clap));
+    float strength=brace*inertia;
+    float body=code<4.?smoothstep(.021,.457,v.y):code==19.?1.:smoothstep(.027,.182,v.y);
+    if(code==1.){
+      float knee=(1.-smoothstep(.0,.218,abs(v.y-.23)))*strength;
+      p.x+=sign(v.x)*.042*knee;
+      p.z+=.176*knee;
+    }
+    p.y-=body*.139*strength;
+    p.z-=body*.139*strength;
+    p.x+=body*strength*(code<4.?.107*sin(joint.x*3.918):.047);
+    tint.rgb+=body*(brace*vec3(.073,.011,.017)+response*vec3(.018,.159,.152));
+  }
   if(code==1.||code==2.||code==3.){
     // A weight shift, a dip of the shoulders and a raised forearm. The
     // fixed shoulder lets the waving and bouncing motions overlap.
     float pulse=.5+.5*sin(t*(3.28+seed*.349)+seed*14.77);
     float wave=sin(t*1.973+seed*9.137);
     float height=max(.0,v.y);
-    float chant=max(cheer,focus.z)*inertia;
-    float reaction=chant*(.112+.089*sin(t*11.1+seed*3.1-p.x*.75));
-    float bob=(.042+.009*act)*pulse*pulse+reaction;
-    p.y+=height*bob;
+    float chant=max(max(cheer,focus.z),response)*inertia;
+    float phase=t*11.1+seed*3.1-joint.x*.75;
+    float reaction=chant*(.112+.089*sin(phase));
+    float bob=(.042+.009*act)*pulse*pulse;
+    float jump=(fract(phase/6.2831853+.25)-.5)*3.72;
+    p.y+=min(height,.66)*bob+chant*.188*max(.0,1.-jump*jump);
     p.x+=height*(wave*.033+reaction*.22*sin(seed*87.));
     p.z+=height*.047*sin(seed*22.+t*1.78);
     if(code>1.){
@@ -138,6 +161,7 @@ uniform float act;
 uniform float time;
 uniform float roof;
 uniform float alarm;
+uniform vec3 current;
 uniform vec3 focus;
 uniform vec2 turbine;
 uniform float inertia;
@@ -185,13 +209,24 @@ void main(){
     rgb*=.287+.693*smoothstep(-.09,.877,h);
   }else if(code==14.){
     if(alarm>.5){
-      float flash=.61+.382*cos((76.-alarm)*.278*inertia);
-      rgb=mix(vec3(.59,.031,.12),vec3(1.,.345,.141),flash);
+      float heat=smoothstep(0.,72.,76.-alarm);
+      rgb=mix(vec3(.59,.031,.12),vec3(1.,.345,.141),heat);
     }else rgb*=vec3(.417,.695,.991);
+  }else if(code>=15.&&code<=19.){
+    float q=clamp(1.-alarm/76.,.0,1.);
+    // Charge the three lamps in sequence, then the terminal and halo.
+    float on=alarm>.5?smoothstep(-.12,.0,q-min(3.,code-15.)*.313):.0;
+    float flow=1.-smoothstep(1.,42.,current.y);
+    vec3 hot=mix(vec3(1.,.036,.217),vec3(1.,.811,.179),q);
+    vec3 after=mix(vec3(1.,.165,.32),vec3(.163,1.,.916),current.z);
+    float scale=code==19.?.661:1.;
+    vec3 cool=code==19.?vec3(.017,.021,.04):vec3(.267,.197,.283);
+    rgb*=scale*(mix(cool,hot,on)*(1.-flow)+flow*after);
   }else if(code==13.){
     rgb*=.439+.428*smoothstep(.66,.698,sin(t*13.753+world.x*31.415));
   }
-  if(world.x>20.2 && world.x<27.2){
+  // The kerb remains live even when the Warden's rotor coasts to a stop.
+  if(code<15. && world.x>20.2 && world.x<27.2){
     float circuit=smoothstep(.04,.28,rgb.b-rgb.r);
     float off=smoothstep(0.,18.,turbine.y);
     rgb=mix(rgb,vec3(.935,.17,.13)*rgb.b,circuit*turbine.x);

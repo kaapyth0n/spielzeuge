@@ -1,6 +1,7 @@
 import type { Mode } from './engine'
 // Clients before the standing start and new corner physics sent no version.
 const driveVersion = 2
+const brawlVersion = 2
 export type RequestSide = { mode: Mode; team: boolean; breakwater?: boolean }
 export type Desk = {
   lineup: number
@@ -13,6 +14,7 @@ export type Room = {
   coast?: boolean
   breakwater?: boolean
   mixedDrive?: boolean
+  mixedBrawl?: boolean
   desk?: Desk
   promoted?: boolean
   team?: boolean
@@ -49,7 +51,13 @@ export class Wire {
       if (socket === this.socket && !this.room) socket.close()
     }, 9000)
     socket.onopen = () =>
-      this.send({ ...(code ? { kind: 'join', code } : { kind: 'create', mode }), desk: 1, coast: 1, driveVersion })
+      this.send({
+        ...(code ? { kind: 'join', code } : { kind: 'create', mode }),
+        desk: 1,
+        coast: 1,
+        driveVersion,
+        brawlVersion,
+      })
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
       const msg = JSON.parse(event.data)

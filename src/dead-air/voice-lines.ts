@@ -1,4 +1,8 @@
 export const cast = {
+  warden: {
+    voice: 'uncle_fu',
+    description: 'A man in his late fifties. Deep, worn, warm and guarded voice. Natural low register.',
+  },
   vega: {
     voice: 'ono_anna',
     description: 'A confident 27-year-old woman. Alert and lively, a little out of breath.',
@@ -907,6 +911,46 @@ export const takes = [
     ru: 'Мимо кольца. Доверни вправо ещё на подъёме. В воздухе уже поздно.',
     de: 'Am Ring vorbei. Lenk schon auf der Rampe nach rechts. In der Luft ist es zu spät.',
     en: 'We missed the ring. Steer right on the ramp. Once you’re in the air, it’s too late.',
+  },
+  {
+    id: 'pier-warn',
+    speaker: 'nika',
+    direction: 'Short urgent warning on the radio. Fast and clear.',
+    ru: 'Замани их туда, где горит красный!',
+    de: 'Lock sie auf den roten Streifen!',
+    en: 'Lure them onto the red strip!',
+  },
+  {
+    id: 'pier-knock',
+    speaker: 'warden',
+    direction: 'Natural quick delivery at the moment you recognise a familiar rhythm.',
+    ru: 'Это Вера. Три стука!',
+    de: 'Dreimal klopfen. Das ist sie!',
+    en: 'That’s Vera. Three knocks!',
+  },
+  {
+    id: 'pier-keep',
+    speaker: 'warden',
+    direction: 'Say it firmly, deliberately and quickly in one breath.',
+    ru: 'Эта кассета для Ники.',
+    de: 'Die Kassette ist für Nika.',
+    en: 'That tape is for Nika.',
+  },
+  {
+    id: 'pier-hand',
+    speaker: 'warden',
+    direction: 'Quiet, warm, relieved, almost a whisper. Very short.',
+    ru: 'Донеси, ладно?',
+    de: 'Ich zähl auf dich.',
+    en: 'I’m counting on you.',
+  },
+  {
+    id: 'pier-room',
+    speaker: 'nika',
+    direction: 'Calm, clear and brisk. Short announcement on the radio.',
+    ru: 'У вас разные версии игры. Перед боем обновите страницу на всех устройствах.',
+    de: 'Ihr habt verschiedene Spielversionen. Ladet vor dem Kampf die Seite auf allen Geräten neu.',
+    en: 'Your game versions don’t match. Reload the page on each device before the fight.',
   },
 ] as const
 export type Part = (typeof takes)[number]

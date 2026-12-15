@@ -5,6 +5,7 @@ import { trim } from './street-sprites'
 import type { Dojo } from './street-gym'
 
 export const label = (f: Fighter, lang: Lang) => (f.ai ? words(lang, 'БОТ', 'CPU', 'CPU') : 'P' + (f.index + 1))
+export type Follow = { link: boolean; signature: boolean }
 
 export function corner(
   c: Ctx,
@@ -14,7 +15,8 @@ export function corner(
   lang: Lang,
   stage: string,
   clock: number,
-  dojo?: Dojo
+  dojo?: Dojo,
+  follow?: (f: Fighter) => Follow
 ) {
   for (const f of team) {
     const east = f.index === 1
@@ -59,7 +61,15 @@ export function corner(
     print('B', 196, 38, f.dash ? '#b8a6c4' : blue, 11, true)
     print(f.charge + '', 112, 37, white, 12)
     if (full) print('A+B', 176, 37, gold, 11, true)
-    if (!duel) print(String(f.score).padStart(6, '0'), 244, 14, white, 12, true)
+    const next = follow?.(f)
+    if (f.swing && next && (next.link || next.signature)) {
+      // Keep both follow-ups on this player's strip when several fighters
+      // share a lane. The remaining window drains towards the portrait.
+      const w = 88 * Math.min(1, (f.swing.length - f.swing.tick) / 16)
+      box(c, col, east ? 640 - 153 - w : 153, base + 19, w, 2)
+      if (next.link) print('› A ‹', next.signature ? 195 : 241, 13, blue, 13, true)
+      if (next.signature) print('› B ‹', 241, 13, '#ffb4db', 13, true)
+    } else if (!duel) print(String(f.score).padStart(6, '0'), 244, 14, white, 12, true)
     else if (f.strain >= 66) print(words(lang, 'ПРОБОЙ', 'BRUCH', 'BREAK'), 236, 14, rose, 12, true)
     else {
       for (let i = 0; i < 2; i++) {

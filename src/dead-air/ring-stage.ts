@@ -8,6 +8,7 @@ import { cinema } from './ring-stage-cinema'
 import { rooftop } from './ring-stage-roof'
 import { BandMesh } from './ring-stage-kit'
 import { harbour } from './ring-stage-city'
+import { feeders } from './ring-stage-grid'
 
 export function stadium(scene: T.Scene, duel: boolean, low: boolean) {
   const air = clock(duel),
@@ -22,6 +23,7 @@ export function stadium(scene: T.Scene, duel: boolean, low: boolean) {
     cinema(near, bloom)
     market(near, bloom)
     floodgate(near, bloom)
+    feeders(near, bloom)
   }
   const furniture = near.emit(scene, air, sheet, 'Quay')
   const glow = bloom.emit(scene, air, sheet, 'Beacons', 1, true)

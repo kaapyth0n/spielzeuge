@@ -151,7 +151,10 @@ test('DEAD AIR relay synchronizes the crew and handles departures', { timeout: 4
   assert.equal(await crew[1].next(), 4001, 'legacy host closed the room')
   await unavailable(code, 'expired invite')
   await studioCheck(connect)
-  for (const currentHost of [false, true]) await driveRulesCheck(connect, currentHost)
+  for (const currentHost of [false, true]) {
+    await driveRulesCheck(connect, currentHost)
+    await brawlRulesCheck(connect, currentHost)
+  }
 })
 
 async function readRoom(players, kind, predicate = () => true) {
@@ -171,6 +174,35 @@ async function startRoom(players) {
   players[0].send({ kind: 'start' })
   const packets = await readRoom(players, 'start')
   assert.ok(Number.isInteger(packets[0].seed) && packets.every((m) => m.seed === packets[0].seed))
+}
+
+async function brawlRulesCheck(connect, currentHost) {
+  const previous = { desk: 1, coast: 1, driveVersion: 2 }
+  const current = { ...previous, brawlVersion: 2 }
+  const host = await connect({ kind: 'create', mode: 'brawl', ...(currentHost ? current : previous) })
+  const [{ code }] = await readRoom([host], 'lobby')
+  const join = (version) => connect({ kind: 'join', code, ...version })
+  const players = [host, await join(currentHost ? previous : current)]
+  const lobby = (mode, mixed) =>
+    readRoom(players, 'lobby', (m) =>
+      m.mode === mode && m.count === players.length && !!m.mixedBrawl === mixed && !m.mixedDrive
+    )
+  await lobby('brawl', true)
+  host.send({ kind: 'start' })
+  await lobby('brawl', true)
+  host.send({ kind: 'mode', mode: 'drive' })
+  await lobby('drive', false)
+  await startRoom(players)
+  host.send({ kind: 'end' })
+  await lobby('drive', false)
+  players.push(await join(current))
+  await lobby('drive', false)
+  host.send({ kind: 'mode', mode: 'brawl' })
+  await lobby('brawl', true)
+  players.splice(currentHost ? 1 : 0, 1)[0].leave()
+  await lobby('brawl', false)
+  await startRoom(players)
+  players.forEach((p) => p.leave())
 }
 
 async function driveRulesCheck(connect, currentHost) {

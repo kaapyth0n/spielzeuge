@@ -11,6 +11,7 @@ export interface Turn {
   victor?: Fighter
   alarm: number
   lane: number
+  current?: { age: number; lane: number; grounded: boolean }
   shake: number
   stop: number
   focus?: number

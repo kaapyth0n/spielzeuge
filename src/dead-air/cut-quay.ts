@@ -1,11 +1,13 @@
 import * as T from 'three'
 import { createActor, createFighter, createResident } from './actors'
 import { setLids } from './actors-expression'
+import { pose, skeleton } from './actors-pose'
 import { Batch, aqua, pink, gold, dark, edge, iron, white, ink, sides, type Vec } from './architecture-mesh'
 import { model, van } from './traffic'
 import { livery } from './port-livery'
 import { glider } from './loft-art-wing'
 import { rng } from './engine'
+import { pierLabel } from './pier-label'
 import type { Phase } from './cut-list'
 import { location, lights } from './cut-motor-light'
 import { Stage, light, metal, ease, lerp, paper, decal } from './cut-places-kit'
@@ -95,14 +97,13 @@ function player(s: Stage, id: number) {
   s.scene.add(a.root)
   return a
 }
-// The gate opens onto the object you came for. Finish at table-top scale
-// on the wet deck so the lead-in to the next chapter has a physical source.
+// The key stays on the deck. The cassette travels with the receiving hand.
 function evidence(s: Stage, duel: boolean) {
   const prop = s.pivot(s.scene, -0.19, 0.018, 0.69)
-  prop.rotation.set(-PI / 2, 0, duel ? -0.44 : 0.21, 'YXZ')
-  s.shadow(s.scene, -0.19, 0.009, 0.69, 0.38, 0.28)
-  const brass = metal(0xffbe53)
   if (duel) {
+    prop.rotation.set(-PI / 2, 0, -0.44, 'YXZ')
+    const brass = metal(0xffbe53)
+    s.shadow(s.scene, -0.19, 0.009, 0.69, 0.38, 0.28)
     s.ring(prop, -0.052, 0, 0.005, 0.028, 0.005, brass)
     s.ring(prop, -0.052, 0, 0.007, 0.021, 0.0016, metal(0xffe399))
     s.box(prop, 0.031, 0, 0.005, 0.119, 0.017, 0.009, brass, 0.002)
@@ -114,34 +115,18 @@ function evidence(s: Stage, duel: boolean) {
       const link = s.ring(prop, -0.078 - j * 0.009, 0.019 * sin(j * 0.36) - 0.002, 0.007, 0.0065, 0.0011, chain)
       link.rotation.x = j % 2 ? 1.06 : -0.14
     }
-    return
+    return prop
   }
-  s.box(prop, 0, 0, 0.013, 0.196, 0.123, 0.025, ink, 0.006)
-  const sticker = paper(768, 432, (c) => {
-    c.fillStyle = '#ffdf98'
-    c.fillRect(0, 0, 768, 432)
-    c.fillStyle = '#e24740'
-    c.fillRect(0, 0, 768, 74)
-    c.fillStyle = '#552742'
-    c.fillRect(0, 79, 768, 9)
-    c.fillStyle = '#fff4c4'
-    c.font = 'bold 58px monospace'
-    c.fillText('89.9     AURORA', 26, 58)
-    c.fillStyle = '#45172f'
-    c.font = 'bold 88px monospace'
-    c.fillText('07', 620, 78)
-    c.fillStyle = '#111028'
-    c.fillRect(16, 139, 736, 176)
-    c.fillStyle = '#922e46'
-    c.fillRect(0, 364, 768, 68)
-    c.fillStyle = '#ffcc63'
-    c.fillRect(0, 336, 768, 19)
-    for (let i = 0; i < 27; i++) c.fillRect(253 + i * 10, 240, 3, i % 5 ? 7 : 16)
-  })
+  s.box(prop, 0, 0, 0.008, 0.196, 0.123, 0.015, ink, 0.005)
+  s.box(prop, 0, 0, 0.02, 0.195, 0.122, 0.011, metal(0xff932e), 0.004)
+  s.box(prop, 0, -0.051, 0.025, 0.134, 0.021, 0.006, metal(0x6d2941), 0.003)
+  for (let i = 0; i < 19; i++) s.box(prop, (i - 9) * 0.006, -0.056, 0.029, 0.0036, 0.0051, 0.001, ink)
+  const sticker = paper(768, 432, pierLabel)
   s.face(prop, 0, 0.005, 0.026, 0.173, 0.089, decal(sticker))
   for (const d of sides) {
     s.drum(prop, d * 0.053, 0.003, 0.027, 0.02, 0.004, metal(0x343451))
-    s.drum(prop, d * 0.053, 0.003, 0.03, 0.011, 0.002, 0xfadbae)
+    s.ring(prop, d * 0.053, 0.003, 0.029, 0.017, 0.0011, metal(0x84486a))
+    s.drum(prop, d * 0.053, 0.003, 0.03, 0.011, 0.002, 0x68fff5)
     s.drum(prop, d * 0.053, 0.003, 0.031, 0.0078, 0.002, ink)
     for (let i = 0; i < 6; i++) {
       const cog = s.box(
@@ -152,21 +137,115 @@ function evidence(s: Stage, duel: boolean) {
         0.002,
         0.004,
         0.001,
-        0xffddb4
+        0xbcfff7
       )
       cog.rotation.z = (-i * PI) / 3
     }
-    for (const f of sides) s.drum(prop, d * 0.09, f * 0.053, 0.027, 0.0029, 0.002, metal(edge))
+    for (const f of sides) {
+      s.drum(prop, d * 0.09, f * 0.053, 0.027, 0.0034, 0.002, metal(edge))
+      s.box(prop, d * 0.09, f * 0.053, 0.028, 0.0046, 0.0009, 0.001, ink).rotation.z = d * f * 0.83
+    }
+  }
+  return prop
+}
+// Start after either way of retrieving the tape. Keeping the Warden seated
+// and his hands empty leaves the player's decision on the quay intact.
+function reading(s: Stage, hero: number, a: ReturnType<typeof player>, b: ReturnType<typeof player>, tape: T.Group) {
+  const kneel = skeleton(a.body, hero === 1)
+  const sit = skeleton(b.body, true)
+  const held = pose(
+    [0, 48, -3, 6, -6, 1],
+    [11, 14, -8],
+    [21, 8, 0],
+    [-8, 73, 45, -1, -1, -0.74, 30, 0.56],
+    [17, 77, 43, 0.96, -1, -0.28, 12, 0.64],
+    [-16, 0, 39, 0, -13, 0, -11],
+    [13, 0, -56, 65, 3, 0, 5]
+  )
+  const rest = pose(
+    [1, 17, 0, -39, -9, 4],
+    [3, 10, 8],
+    [12, -24, 3],
+    [-30, 8, -6, -0.13, -1, -1, 47, 0.9],
+    [43, 14, 10, 0.94, -0.96, -0.3, 18, 0.68],
+    [-21, 0, 66, -61, -19, -6, -29],
+    [29, 1, 49, -13, 36, 19, 44]
+  )
+  const palm = a.body.limbs[0]
+  a.root.position.set(-0.731, 0, 0.073)
+  b.root.position.set(0.753, 0, -0.148)
+  a.root.rotation.y = 1.27
+  b.root.rotation.y = -0.67
+  b.root.scale.setScalar(1.23)
+  // Boots and knee are planted well outside the characters' central shadows.
+  const planted = [
+    a.body.limbs[0].knee,
+    a.body.limbs[1].ankle,
+    ...b.body.limbs.map((limb) => limb.ankle),
+    b.body.limbs[1].wrist,
+  ]
+  const contacts = planted.map(() => s.shadow(s.scene, 0, 0.016, 0, 0.6, 0.49))
+  const gleam = s.lamp(0, 1, 0.66, 0xffbb77, 0.07)
+  // Phase one keeps both faces in frame, then the label fills the shot.
+  // Use the actual lens scale so square and split-screen windows fit too.
+  function frameWidth(half: number, distance: number) {
+    s.camera.translateZ(Math.max(0, half * s.camera.projectionMatrix.elements[0] - distance))
+  }
+  return (p: number, t: number) => {
+    const lift = ease(p, 0.09, 0.51)
+    const breath = sin(3.1 * t)
+    a.animate('idle', t * 60)
+    b.animate('idle', t * 60)
+    held[1][0] = 15 + 2 * lift + breath
+    held[2][0] = 2 + 29 * ease(p, 0.03, 0.28) - lift * 9
+    held[2][1] = -14 + 18 * lift
+    held[3][1] = 69 + 12 * lift + breath
+    held[4][1] = 70 + 13 * lift + breath
+    held[4][2] = 46 - 4 * lift
+    rest[1][0] = 3 - breath
+    rest[2][0] = 12 + 15 * sin(PI * ease(p, 0.07, 0.44)) - breath
+    rest[4][1] = 18 - 6 * lift
+    kneel(held, -1, false, 0)
+    sit(rest, 1, false, 0.98)
+    a.root.updateMatrixWorld(true)
+    b.root.updateMatrixWorld(true)
+    contacts.forEach(({ position }, i) => {
+      position.setFromMatrixPosition(planted[i].matrixWorld)
+      position.y = 0.016
+    })
+    tape.position.set(-palm.s * 2.7, -6.66, 0).applyMatrix4(palm.wrist.matrixWorld)
+    tape.position.y += 0.046
+    tape.position.z += 0.044
+    tape.rotation.set(-0.37 - 0.25 * lift, -0.116, 0.22 - 0.29 * lift, 'YXZ')
+    const { x, y, z } = tape.position
+    gleam.position.set(x + 0.127, y + 0.214, z + 0.138)
+    if (p < 0.436) {
+      const depth = 2.83 - 0.42 * lift
+      s.lens([0.39 - 0.59 * lift, 0.64 + 0.33 * lift, depth], [0.024 + 0.14 * x * lift, 0.767, 0.157], 34)
+      frameWidth(1.465 - 0.16 * lift, depth - 0.157)
+    } else {
+      const close = ease(p, 0.42, 0.97)
+      const dist = 0.377 - 0.076 * close
+      s.lens(
+        [x + dist * (0.187 - 0.38 * close), y + dist * 0.744, z + dist * 0.801],
+        [x - 0.007 * (1 - close), y - 0.009 - 0.011 * close, z],
+        32,
+        0.047 - 0.078 * close
+      )
+      frameWidth(0.173 - 0.033 * close, dist * 1.12)
+    }
   }
 }
+
 function rig(s: Stage, duel: boolean, phase: Phase, hero: number): CameraMove {
   const wall = new Batch()
   const a = player(s, hero),
-    b = player(s, duel ? 5 : 3)
+    b = player(s, duel || phase === 'win' ? 5 : 3)
   const won = phase === 'win',
     lost = phase === 'loss',
     open = phase === 'in'
-  if (won) evidence(s, duel)
+  const prop = won && evidence(s, duel)
+  const inspect = prop && !duel && reading(s, hero, a, b, prop)
   const lamps: Vec[] = []
   const shadow = [a, b].map(() => s.shadow(s.scene, 0, 0.026, 0, 1.75, 1.07))
   // Latticework behind the shutters and the ropes.
@@ -263,6 +342,12 @@ function rig(s: Stage, duel: boolean, phase: Phase, hero: number): CameraMove {
     insert.rotation.z = (duel ? 0.44 : 0.127) * Math.sin(t * 8) * Math.exp(-p * 2.6)
     insert.rotation.y = 0.22 - 0.48 * u
     flash.intensity = 1.4 + 5 * Math.exp(-((p - 0.27) ** 2) * 630)
+    if (inspect) {
+      inspect(p, t)
+      shadow[0].position.set(-0.67, 0.026, 0.073)
+      shadow[1].position.set(0.542, 0.026, -0.148)
+      return
+    }
     const position = open ? 1.39 - 0.57 * ease(p, 0.17, 0.94) : 1.13
     for (const [i, r] of [a, b].entries()) {
       const back = (won && i === 1) || (lost && i === 0)

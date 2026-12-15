@@ -30,6 +30,7 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
   const tint = new Color(colour[f.id]),
     pale = tint.clone().lerp(ivory, 0.51),
     edge = tint.clone().multiplyScalar(0.23)
+  const idle = tint.clone()
   const sin = duel ? 0.2 : 0.32,
     slope = sin / Math.sqrt(1 - sin * sin)
   const hand = new Vector3(),
@@ -95,15 +96,17 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
     const a = amount * (superMove ? 1 : cue.charge * (f.ai ? 1.07 : 0.75))
     if (f.ai && f.swing?.volley) {
       const n = f.swing.volley
-      const color = n === 1 ? gold : hot
       for (let j = 0; j < n; j++) {
-        const d = 0.39 + 0.115 * j
+        // Each ring winds closed on the Warden's wrist. On his second
+        // run the outer arc goes the other way and traces a second path.
+        const d = 0.32 + 0.138 * j + (1 - draw) * 0.126
         const part: Trace = (out, k, w) => {
-          const q = k * 5.31 + t * 0.076
-          out.set(hand.x + (d + w) * Math.cos(q), hand.y + (d + w) * Math.sin(q), hand.z - 0.04)
+          const q = k * mix(3.73, tau, draw) + (j ? 1 : -1) * t * 0.076
+          out.set(hand.x + (d + w) * Math.cos(q), hand.y + (d + w) * Math.sin(q), hand.z + 0.01)
         }
-        band(part, color, a, 0.03, 0, 0, 1)
-        band(part, ivory, a * 0.89, 0.009, 0.02, 0.11, 0.92)
+        band(part, edge, a * 0.74, 0.065, 0, 0, 1)
+        band(part, n === 1 ? gold : hot, a, 0.046, 0, 0, 1)
+        band(part, ivory, a * 0.89, 0.012, 0.026, 0.11, 0.92)
       }
     }
     pool(hand.x, hand.y, hand.z, 0.33, 0.32, tint, 0.47 * a)
@@ -350,6 +353,11 @@ export function feedback(scene: Scene, r: Body, f: Fighter, duel: boolean, low: 
       const lead = limbs[mirror > 0 ? 0 : 1],
         rear = limbs[mirror > 0 ? 1 : 0]
       const s = f.swing
+      if (f.id === 5) {
+        tint.copy(s?.volley === 2 ? hot : idle)
+        pale.copy(tint).lerp(ivory, 0.51)
+        edge.copy(tint).multiplyScalar(0.23)
+      }
       if (cue.point === 'boot') locate(hand, rear.ankle, 0, -6, 16)
       else if (cue.point === 'elbow') locate(hand, rear.elbow)
       else if (cue.point === 'shoulder') locate(hand, lead.shoulder, 0, 1, 7)

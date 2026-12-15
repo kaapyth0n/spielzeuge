@@ -33,6 +33,8 @@ const hasCoast = (room) => room.players.every((player) => player.coast)
 // cars in different places, even on the original course.
 const mixedDrive = (room) =>
   room.mode === 'drive' && room.players.some((s) => s.driveVersion !== room.players[0].driveVersion)
+const mixedBrawl = (room) =>
+  room.mode === 'brawl' && room.players.some((s) => s.brawlVersion !== room.players[0].brawlVersion)
 const course = (room, m) => m.mode === 'drive' && m.breakwater === true && hasCoast(room)
 const together = (mode, choice) => choice === true && ['drive', 'top', 'side', 'surge'].includes(mode)
 function resetDesk(room) {
@@ -93,6 +95,7 @@ function lobby(room, aborted = false, promoted = false) {
       ...(room.team ? { team: true } : {}),
       ...(hasCoast(room) ? { coast: true, breakwater: room.breakwater } : {}),
       ...(mixedDrive(room) ? { mixedDrive: true } : {}),
+      ...(mixedBrawl(room) ? { mixedBrawl: true } : {}),
     })
   )
 }
@@ -145,6 +148,7 @@ sockets.on('connection', (ws, req) => {
       ws.desk = m.desk === 1
       ws.coast = ws.desk && m.coast === 1
       ws.driveVersion = Number.isSafeInteger(m.driveVersion) && m.driveVersion > 0 ? m.driveVersion : 1
+      ws.brawlVersion = Number.isSafeInteger(m.brawlVersion) && m.brawlVersion > 0 ? m.brawlVersion : 1
       room.players.push(ws)
       resetDesk(room)
       return lobby(room)
@@ -190,7 +194,7 @@ sockets.on('connection', (ws, req) => {
     }
     if (!host) return
     if (m.kind === 'start' && room.frame < 0 && room.players.length > 1) {
-      if (mixedDrive(room)) return lobby(room)
+      if (mixedDrive(room) || mixedBrawl(room)) return lobby(room)
       room.frame = 0
       const seed = randomInt(2 ** 30)
       room.players.forEach((s) => {

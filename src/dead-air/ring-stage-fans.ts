@@ -18,10 +18,10 @@ import {
 // Small articulated rigs for people behind the barricade. Sleeves share the
 // torso's movement until the elbow. Above it the shader can swing each hand
 // around the shoulder without disconnecting the limbs.
-const coats = [0x302457, 0x552445, 0x65333a, 0x183a53, 0x312843, 0x463255, 0x38435a, 0x6a364c, 0x263552, 0x342c51]
+const coats = [0x452367, 0x98245e, 0xa15e32, 0x1a5d78, 0x322b4a, 0x442e61, 0x20525d, 0x8e344e, 0x294872, 0x773765]
 const neon = [0xff427d, 0x26ddef, 0xea7833, 0xba56fa, 0x54f6bd, 0x4393fa]
 const skins = [0xb27370, 0xba7970, 0x955357, 0x753e4b, 0xcd8881, 0x854d50]
-const hair = [0x1d1029, 0x271932, 0x170f22, 0x412244, 0x361733, 0x54223e, 0x223555, 0x622143]
+const hair = [0x321933, 0x271932, 0x170f22, 0x73417e, 0x612744, 0xad6939, 0x25558a, 0x92264f]
 
 function umbrella(k: BandMesh, x: number, y: number, z: number, r: number, tone: number) {
   k.bar([x, y - 0.632, z], [x, y + 0.063, z], 0.019, iron)
@@ -34,7 +34,7 @@ function umbrella(k: BandMesh, x: number, y: number, z: number, r: number, tone:
     const p = i % 2 ? tone : night
     k.quad(pt(i, 0), pt(i, 0.6), pt(i + 1, 0.6), pt(i + 1, 0), p, 1.237)
     k.quad(pt(i, 0.6), pt(i, 1), pt(i + 1, 1), pt(i + 1, 0.6), p)
-    k.bar(pt(i, 1), pt(i + 1, 1), 0.012, steel)
+    k.bar(pt(i, 1), pt(i + 1, 1), 0.014, 0xffb486)
     if (i > 9 || i < 3) k.bar(pt(i, 0), pt(i, 1), 0.008, 0xb2647b)
   }
   k.bar([x, y, z], [x, y + 0.048, z], 0.027, ink)
@@ -64,7 +64,7 @@ export function crowd(
     const style = Math.floor(rand() * 7)
     const dance = rand()
     const mood = rand()
-    const umbrellaOpen = rain && mood > 0.719 && j % 3 === 0
+    const umbrellaOpen = rain && count > 3 && j === (seed % 2 ? 2 : 3)
     const side = rand() < 0.5 ? -1 : 1
     const angle = (j / count - 0.5) * -0.621 + rand() * 0.741 - 0.371
     const cheering = mood > 0.363 && !umbrellaOpen
@@ -79,7 +79,9 @@ export function crowd(
       angle,
       () => {
         k.top(0, 0.006, 0.02, 0.326, 0.177, ink)
-        k.gain(large ? 0.598 : 0.669, () => {
+        // The exposed groups catch more of the quay lights. Keep the
+        // audience behind the fighters on the roof in shadow.
+        k.gain((large ? 0.598 : 0.669) * (rain ? 1.26 : 1), () => {
           k.move(1, dance, () => {
             for (const d of sides) {
               const sock = d * 0.086
@@ -103,7 +105,14 @@ export function crowd(
             k.face(-0.031, 0.446, 0.074, 0.011, 0.293, steel)
             k.face(0.069, 0.634, 0.071, 0.044, 0.022, stripe)
             k.box(0.003, 0.396, 0.011, 0.211 * w, 0.037, 0.158, ink, true)
-            if (!low) {
+            if (j % 3 === 0) {
+              k.face(0, 0.544, 0.081, 0.216 * w, 0.062, stripe)
+              k.bar([-0.099 * w, 0.633, 0.054], [0.099 * w, 0.381, 0.066], 0.037, ink)
+            } else {
+              k.bar([-0.079, 0.771, 0.027], [0, 0.718, 0.091], 0.043, stripe)
+              k.bar([0.079, 0.771, 0.027], [0, 0.718, 0.091], 0.043, stripe)
+            }
+            if (!low && j % 3 !== 0) {
               k.bar([-0.12, 0.717, 0.061], [-0.021, 0.651, 0.081], 0.018, stripe, 0.012)
               k.bar([0.12, 0.717, 0.061], [0.022, 0.647, 0.08], 0.018, stripe, 0.012)
               k.box(-0.09, 0.365, 0.05, 0.074, 0.084, 0.093, iron, true)
@@ -198,9 +207,11 @@ export function crowd(
             const elbow: Point = lifted ? [d * 0.231, 0.823, 0.077] : [d * 0.154, 0.534, 0.099]
             const hand: Point = lifted
               ? [d * 0.207, 0.994 + (mood - 0.65) * 0.169, 0.145]
+              : umbrellaOpen && side === d
+              ? [d * 0.109, 0.674, 0.077]
               : filming
-                ? [d * 0.147, 0.821, 0.157]
-                : [d * (side === d ? 0.098 : 0.051), 0.611, 0.164]
+              ? [d * 0.147, 0.821, 0.157]
+              : [d * (side === d ? 0.098 : 0.051), 0.611, 0.164]
             k.move(lifted ? (d < 0 ? 2 : 3) : 1, dance, () => {
               k.bar(shoulder, elbow, 0.093, jacket, 0.073, true)
               k.bar(elbow, hand, 0.079, style % 2 ? jacket : skin, 0.05, true)
@@ -234,7 +245,9 @@ export function crowd(
             })
           }
           if (umbrellaOpen)
-            k.move(1, dance, () => umbrella(k, 0.109 * side, 1.246, 0.077, 0.397, style % 2 ? 0xa02852 : 0x27467b))
+            k.move(1, dance, () =>
+              umbrella(k, 0.109 * side, 1.252, 0.077, 0.374 + 0.058 * dance, style % 2 ? 0xd4376a : 0x257ba0)
+            )
         })
       },
       scale

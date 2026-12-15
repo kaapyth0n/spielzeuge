@@ -38,6 +38,9 @@ function fixture(duel, count, wave = 0, sound = true) {
     power: 0,
     hero: 0,
     count,
+    speak: (id) => {
+      if (sound) events.push([id, game.view().elapsed])
+    },
     fx: (id) => {
       if (sound) events.push([id, game.view().elapsed])
     },
@@ -51,7 +54,7 @@ function end(run, kind, won) {
   const { game, tick } = run
   const frames = []
   let shutter = 0
-  for (let i = 0; i < 345 && !game.result; i++) {
+  for (let i = 0; i < 410 && !game.result; i++) {
     const { elapsed, ending, transition, field } = game.view()
     if (ending) {
       assert.equal(ending.kind, kind)
@@ -62,7 +65,8 @@ function end(run, kind, won) {
     tick(A | B, D, R)
   }
   if (kind === 'tape') {
-    assert.ok(frames.length >= 256 && frames.length <= 276)
+    // The 156-tick offer, the spinning reels and all 2.75 seconds of Vera.
+    assert.ok(frames.length >= 380 && frames.length <= 390)
     assert.equal(game.result?.lifted, 0, 'held attacks cannot offer help')
     assert.match(game.result.transmission.de, /Nika/)
   } else assert.ok(frames.length >= 60 && frames.length <= 106, 'short complete ending')
@@ -201,7 +205,7 @@ for (const count of [1, 2, 3]) {
   const scene = game.view().ending
   assert.notEqual(scene.target, boss)
   assert.equal(scene.offer.warden, boss)
-  for (let i = 0; i < 380 && !game.result; i++) tick(i >= 65 ? B : 0)
+  for (let i = 0; i < 410 && !game.result; i++) tick(i >= 65 ? B : 0)
   assert.equal(game.result.lifted, 1)
   assert.ok(boss.graceBeat >= 120)
   assert.ok(Math.abs(Math.abs(boss.x - p.x) - 70) < 0.01)
@@ -215,31 +219,38 @@ for (const player of [0, 1, 2, -1, -2, -3, -4]) {
   game.pulse(300)
   tick()
   const times = []
-  for (let i = 0; i < 400 && !game.result; i++) {
+  for (let i = 0; i < 480 && !game.result; i++) {
     const { ending, transition } = game.view()
     const age = ending.length - transition
     const cmd =
       player === -1
         ? B
         : player === -2
-        ? age >= 80 && age < 90
-          ? B
-          : 0
-        : player === -3
-        ? age >= 140
-          ? B
-          : 0
-        : player === -4
-        ? age >= 82
-          ? A | B
-          : 0
-        : age >= 131
-        ? B
-        : 0
+          ? age >= 80 && age < 90
+            ? B
+            : 0
+          : player === -3
+            ? age >= 140
+              ? B
+              : 0
+            : player === -4
+              ? age >= 82
+                ? A | B
+                : 0
+              : age >= 131
+                ? B
+                : 0
     tick(...team.map((_, j) => (player < 0 || j === player ? cmd : 0)))
     if (boss.graceBeat > 0) times.push(boss.graceBeat)
   }
   assert.equal(game.result.lifted, Math.max(0, player + 1))
+  const lines = events.filter(([id]) => id === 'pier-hand' || id === 'window')
+  assert.deepEqual(
+    lines.map(([id]) => id),
+    player >= 0 ? ['pier-hand', 'window'] : ['window']
+  )
+  if (player >= 0) assert.ok(lines[1][1] - lines[0][1] >= 120, 'Warden finishes speaking before playback')
+  assert.ok(game.view().elapsed - lines.at(-1)[1] >= 165, 'Vera finishes speaking before the cut')
   assert.equal(events.filter((e) => e[0] === 'taps').length, 1)
   assert.equal(events.filter((e) => e[0] === 'reactor').length, 1)
   if (player >= 0) {

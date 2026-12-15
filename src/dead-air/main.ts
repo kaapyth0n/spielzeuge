@@ -14,6 +14,7 @@ import { FirstLight } from './first-light'
 import { PitLane, roadSwitch } from './pit-lane'
 import { seawall, beamCue, lightOn, connected, crossings } from './breakwater-copy'
 import { quickTip } from './ring-coach'
+import { watchRing } from './ring-log'
 import { styleName, styleHint } from './ring-style'
 import { pawLoadout } from './ginger-link'
 import { kitAction, kitPanel } from './kit-ui'
@@ -25,6 +26,7 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import { airBooth } from './air-booth'
 import { script } from './voice-lines'
+import { prepareDialogue } from './voice-track'
 import { Midnight, courses } from './race-cup'
 import {
   finishTrick,
@@ -746,7 +748,9 @@ function lobby() {
     ${show.requests(wire.room!, { mode: selected, team: team(), breakwater: drivingCoast() })}
     </article>
     ${card(
-      wire.room?.mixedDrive
+      wire.room?.mixedBrawl
+        ? hint(script['pier-room'][lang])
+        : wire.room?.mixedDrive
         ? hint(script['vega-room'][lang])
         : slot === 0
         ? pla('start', t('Начать', 'Start', 'Start'), count < 2 ? 'disabled' : '')
@@ -755,6 +759,35 @@ function lobby() {
     )}
   </section>`
 }
+const pierPhone = matchMedia('(max-aspect-ratio: 3/4) and (min-height: 660px) and (max-width: 760px)')
+function pierMonitor() {
+  if (selected !== 'brawl' || !game) return ''
+  const i = wire.room?.slot ?? 0
+  const f = watchRing(game)?.field[i]
+  if (!f) return ''
+  return `<div class="pier-monitor" data-cast="${f.id}">
+    ${portrait(f.id)}
+    <div><strong>P${i + 1}　${who(f.id)}</strong><span></span></div>
+    <b></b>
+  </div>`
+}
+
+function updateMonitor(game: Game) {
+  if (!pierPhone.matches) return
+  const panel = $('.pier-monitor')
+  const ring = watchRing(game)
+  const f = ring?.field[wire.room?.slot ?? 0]
+  if (!ring || !panel || !f) return
+  const stats = panel.querySelector('span')!
+  const value = '♥ ' + f.hp + '　ϟ ' + f.charge + '%'
+  if (stats.textContent !== value) stats.textContent = value
+  const line = panel.querySelector('b')!
+  const copy = ring.prompt(lang) || styleName(f.id, lang)
+  if (line.textContent !== copy) line.textContent = copy
+  const alert = !!ring.alarm || ring.field.some((a) => a.swing?.volley === 2)
+  panel.classList.toggle('pier-alert', alert)
+}
+
 function playing() {
   const names = [
     t('Влево', 'Links', 'Left'),
@@ -778,6 +811,7 @@ function playing() {
         : ''
     }>${label}</button>`
   return `<div class="cabinet">
+    ${pierMonitor()}
     <canvas id="game" ${
       ['drive', 'brawl', 'duel', 'surge', 'jump'].includes(selected)
         ? 'class="chase" width="1280" height="720"'
@@ -1274,7 +1308,9 @@ function startGame(seed: number) {
     team: team(),
     seed,
     fx,
+    speak: (id: keyof typeof script) => say(script[id][lang], 0, { channel: id === 'pier-hand' ? 'clear' : 'phone' }),
   }
+  if (selected === 'brawl') prepareDialogue(sound, lang, 'pier-warn', 'pier-knock', 'pier-keep', 'pier-hand', 'window')
   if (['drive', 'side', 'top'].includes(selected)) loadRoster()
   sceneHero = config.hero
   game = make(selected, config)
@@ -1349,7 +1385,9 @@ function finish(result: Result) {
   }
   save()
   fx(result.won ? 'clear' : 'loss')
-  const reveal = () => go('result', result.transmission?.[lang])
+  // The tape just played over the actual hand-off. Read the result, without
+  // repeating Vera in the system voice over the next story cue.
+  const reveal = () => go('result', selected === 'brawl' && result.won ? undefined : result.transmission?.[lang])
   if (online() || count() > 1) return reveal()
   feed.quiet()
   passage(eventScene(selected, result.won ? 'win' : 'loss', sceneContext(), sceneHero, track()[0]), reveal)
@@ -1439,6 +1477,7 @@ function paint() {
   }
   if (ctx.canvas.width === 1280) ctx.scale(2, 2)
   game.draw(ctx, lang)
+  if (selected === 'brawl') updateMonitor(game)
   if (selected === 'side' || selected === 'top')
     feed.listen(game, countdown, inGame() ? sound.output : undefined, wire.room?.slot)
   still.capture(game, selected, ctx.canvas)
@@ -1554,7 +1593,9 @@ function connect(joinCode?: string) {
       show.lobby(r)
       go(
         'room',
-        r.mixedDrive
+        r.mixedBrawl
+          ? script['pier-room'][lang]
+          : r.mixedDrive
           ? script['vega-room'][lang]
           : (r.promoted && r.slot === 0 ? t('Ты ведёшь. ', 'Du bist Host. ', 'You’re hosting. ') : '') +
               track()[0][lang] +

@@ -39,6 +39,7 @@ const names = () => ({
   vera: t('Вера', 'Vera', 'Vera'),
   ruslan: contacts[1][0][lang],
   lada: t('Лада', 'Lada', 'Lada'),
+  warden: t('Смотритель', 'Wächter', 'Warden'),
   kira: contacts[2][0][lang],
   vega: contacts[0][0][lang],
 })

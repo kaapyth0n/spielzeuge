@@ -2,6 +2,10 @@ import { hairLighting } from './hair-lustre'
 import {
   BackSide,
   Color,
+  EqualStencilFunc,
+  GreaterDepth,
+  InvertStencilOp,
+  ReplaceStencilOp,
   DoubleSide,
   LessDepth,
   Mesh,
@@ -34,12 +38,16 @@ const drape = `
 // The ring uses the same skinned colour attributes as the city, with a much
 // stronger reflected key and coloured kickers so that opposing silhouettes
 // separate cleanly against the dark stands. All colour operations are linear.
-export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolean, low: boolean) {
+export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolean, low: boolean, stencil = false) {
   const original = mesh.material as ShaderMaterial
   const shade = new Color(trim[id])
   const reaction = new Vector4(),
     energy = new Vector4()
+  const bit = !stencil ? 0 : id < 3 ? 1 << id : id === 5 ? 8 : 0
   const main = new ShaderMaterial({
+    stencilWrite: stencil,
+    stencilRef: 0x10 | bit,
+    stencilZPass: ReplaceStencilOp,
     uniforms: {
       inkTransfer: original.uniforms.inkTransfer,
       tone: { value: shade },
@@ -224,6 +232,61 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
     line.frustumCulled = false
     root.add(line)
   }
+
+  // Opaque fighters mark 0x10 plus their own bit. Draw the hidden part of
+  // each hero and the Warden only on another fighter's pixels. Inverting
+  // the bit once excludes all the actor's other layers (skin, coat, hair)
+  // there. A second, slightly larger pass is left with just the contour.
+  const hidden = { value: 0 }
+  function trace(edge: boolean) {
+    const material = new ShaderMaterial({
+      uniforms: { tone: { value: shade }, edge: { value: edge ? 1 : 0 }, hidden },
+      transparent: true,
+      depthWrite: false,
+      depthFunc: GreaterDepth,
+      stencilWrite: true,
+      stencilFunc: EqualStencilFunc,
+      stencilRef: 0x10,
+      stencilFuncMask: bit | 0x10,
+      stencilWriteMask: bit,
+      stencilZPass: InvertStencilOp,
+      side: DoubleSide,
+      forceSinglePass: true,
+      toneMapped: false,
+      vertexShader: `
+        #include <common>
+        #include <skinning_pars_vertex>
+        uniform float edge;
+        void main(){
+          #include <skinbase_vertex>
+          #include <beginnormal_vertex>
+          #include <skinnormal_vertex>
+          #include <begin_vertex>
+          ${drape}
+          vec4 v=modelViewMatrix*vec4(transformed,1.);
+          v.xy+=normalize(normalMatrix*objectNormal).xy*edge*.023;
+          gl_Position=projectionMatrix*v;
+        }`,
+      fragmentShader: `
+        uniform vec3 tone;
+        uniform float edge,hidden;
+        void main(){
+          float scan=.5+.5*cos(gl_FragCoord.y*.87+gl_FragCoord.x*.34);
+          vec3 ink=mix(tone*(.08+scan*.61),tone*1.29,edge);
+          gl_FragColor=vec4(ink,hidden*mix(.24+scan*.24,.92,edge));
+          #include <colorspace_fragment>
+        }`,
+    })
+    const layer = new SkinnedMesh(mesh.geometry, material)
+    layer.bind(mesh.skeleton, mesh.bindMatrix)
+    layer.scale.copy(mesh.scale)
+    layer.frustumCulled = false
+    layer.renderOrder = edge ? 4 : 3
+    layer.visible = false
+    root.add(layer)
+    return layer
+  }
+  const traces = bit ? [trace(false), trace(true)] : []
   const soles = [new Vector3(), new Vector3()]
   const contact = new Mesh(
     new PlaneGeometry(3.55, 2.1).rotateX(-Math.PI / 2),
@@ -266,8 +329,32 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
   contact.position.y = 0.029
   return {
     contact,
-    update(f: Fighter, elapsed: number, damage: number, charge: number, flare: number, shield: number) {
+    update(
+      f: Fighter,
+      elapsed: number,
+      damage: number,
+      charge: number,
+      flare: number,
+      shield: number,
+      field: Fighter[],
+      transition: number
+    ) {
       const dead = f.hp <= 0
+      if (traces.length) {
+        let weight = 0
+        // The depth test does the exact clipping. Suppress the effect for
+        // passing fingertips, the handover and the post-match photo.
+        if (!dead && !f.graceBeat && !transition) {
+          for (const g of field) {
+            if (g === f || !g.hp || g.y < f.y) continue
+            const x = Math.abs(g.x - f.x)
+            const y = Math.abs(g.y - g.z - (f.y - f.z))
+            weight = Math.max(weight, (1 - ramp(24, 57, x)) * (1 - ramp(41, 87, y)))
+          }
+        }
+        hidden.value = weight
+        for (const layer of traces) layer.visible = weight > 0.05
+      }
       reaction.set(elapsed, damage, shield, f.safe ? Math.sin(elapsed * 0.59) ** 2 : 0)
       energy.set(
         charge,
@@ -289,6 +376,10 @@ export function lightRig(mesh: SkinnedMesh, body: Body, id: number, duel: boolea
       }
     },
     dispose() {
+      for (const layer of traces) {
+        layer.removeFromParent()
+        layer.material.dispose()
+      }
       main.dispose()
       wash?.dispose()
       contour?.dispose()

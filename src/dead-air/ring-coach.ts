@@ -87,7 +87,7 @@ const hints = {
 export function advice(cue: Cue, duel: boolean, slot: number) {
   if (cue.kind === 'save') return hints.save
   if (cue.kind === 'final') return hints.finish
-  if (cue.kind === 'pulse') return hints.pulse
+  if (cue.kind === 'pulse' && cue.source < 0) return hints.pulse
   if (cue.owned) return cue.kind === 'link' ? hints.link : hints.landed
   if (cue.target !== slot) return hints.friend
   if (!duel) return cue.kind === 'fury' ? hints.fury : hints.normal
@@ -97,7 +97,7 @@ export function advice(cue: Cue, duel: boolean, slot: number) {
 export function quickTip(cue: Cue | undefined, duel: boolean, lang: Lang) {
   if (!cue) return hints.finish[lang]
   const kind = cue.kind
-  if (kind === 'pulse') return hints.pulse[lang]
+  if (kind === 'pulse') return (cue.owned ? hints.landed : cue.source >= 0 ? hints.friend : hints.pulse)[lang]
   if (!duel) return kind === 'fury' ? hints.fury[lang] : hints.normal[lang]
   if (kind === 'normal' || kind === 'link') return hints.duel[lang]
   return kind in hints ? hints[kind as keyof typeof hints][lang] : hints.duel[lang]

@@ -1,14 +1,39 @@
 import { empty, read, towards, clamp, mix, rad, ramp, type Frame } from './actors-pose'
 import type { Body } from './actors-motion'
 
-// Guard footwork is a shuffle, not a sprint. The front and rear feet stay
-// apart. We author the airborne part in the direction of travel, then solve
-// contact separately, in world space after all animation blends and banking.
+// A turn reverses which side leads. Express the previous pose in the
+// new local basis before any blend so the actual joints don't exchange
+// places. Keep the world-space toe anchors with their physical feet.
+export function reverseGuard(a: Frame) {
+  ;[a[3], a[4]] = [a[4], a[3]]
+  ;[a[5], a[6]] = [a[6], a[5]]
+  for (const j of [0, 4, 5]) a[0][j] *= -1
+  for (const row of [a[1], a[2]]) {
+    row[1] *= -1
+    row[2] *= -1
+  }
+  for (const row of [a[3], a[4]]) {
+    row[0] *= -1
+    row[3] *= -1
+    row[6] *= -1
+  }
+  for (const row of [a[5], a[6]]) {
+    row[0] *= -1
+    row[4] *= -1
+    row[5] *= -1
+    row[6] *= -1
+  }
+}
+
+// We author the airborne part of a shuffle in the direction of travel, then
+// solve contact separately, in world space after all animation blends.
 export function footwork(r: Body, id: number) {
   const mesh = r.pelvis.parent!
   const feet = Array.from({ length: 2 }, () => ({ x: 0, z: 0, set: false, settle: 0 }))
   const prior = empty()
-  let starting = 0,
+  let crossed = false,
+    landing = false,
+    starting = 0,
     stopping = 7
   let lastX = 0,
     lastZ = 0,
@@ -97,7 +122,7 @@ export function footwork(r: Body, id: number) {
   // The target stored by the rig is the flat sole, including a heel pivot.
   // Anchor the ball of the foot so changes of yaw and pitching up the heel
   // cannot drag it sideways. A lost stance is recovered one boot at a time.
-  function pin(frame: Frame, mirror: number, dt: number, reset: boolean, allow: boolean, scroll: number) {
+  function pin(frame: Frame, mirror: number, dt: number, reset: boolean, allow: boolean, scroll: number, turn = 1) {
     const { position, rotation, scale } = r.root
     const px = position.x + scroll,
       pz = position.z
@@ -105,15 +130,17 @@ export function footwork(r: Body, id: number) {
       s = Math.sin(rotation.y)
     const sx = scale.x * mesh.scale.x,
       sz = scale.z * mesh.scale.z
+    const pivot = (turn < 1 || landing) && allow && !wasWalking && !reset
+    landing = pivot && turn < 1
     for (let i = 0; i < 2; i++) {
       const leg = frame[i === 0 ? 5 : 6],
         foot = feet[i]
       const grounded = allow && leg[1] <= 0.22 && leg[3] >= -1 && Math.abs(leg[5]) <= 6
-      if (reset || !grounded) {
+      if (reset || (!grounded && !pivot)) {
         foot.set = false
         foot.settle = 0
       }
-      if (!grounded) continue
+      if (!grounded && !pivot) continue
       const yaw = leg[4] * rad,
         tx = toe * Math.sin(yaw),
         tz = toe * Math.cos(yaw)
@@ -127,12 +154,13 @@ export function footwork(r: Body, id: number) {
         foot.set = true
       }
       const error = (foot.x - x) ** 2 + (foot.z - z) ** 2
-      if (error > 0.45 ** 2 * scale.x ** 2) {
+      if (error > 0.45 ** 2 * scale.x ** 2 && !pivot) {
         foot.set = false
         foot.settle = 0
         continue
       }
       if (
+        !pivot &&
         !feet[1 - i].settle &&
         !wasWalking &&
         error > (0.198 * scale.x) ** 2 &&
@@ -141,7 +169,16 @@ export function footwork(r: Body, id: number) {
       )
         foot.settle = 0.01
       let k = 0
-      if (foot.settle) {
+      if (pivot) {
+        // Transfer the weight once, even at frame rates that skip the
+        // instant the fighter faces the camera.
+        foot.settle = 0
+        if (i === 0) k = ramp(0.52, 0.96, turn)
+        else if (!crossed) {
+          k = ramp(0, 0.44, turn)
+          crossed = k === 1
+        }
+      } else if (foot.settle) {
         foot.settle = clamp(foot.settle + dt / (heavy ? 8 : 6))
         k = ramp(0, 1, foot.settle)
         const lift = Math.sin(foot.settle * Math.PI)
@@ -153,11 +190,21 @@ export function footwork(r: Body, id: number) {
           foot.z = z
         }
       }
+      if (pivot && k >= 1) {
+        foot.x = x
+        foot.z = z
+      }
       const dx = mix(foot.x, x, k) - px,
         dz = mix(foot.z, z, k) - pz
       leg[0] = (mirror * (dx * c - dz * s)) / sx - tx
       leg[2] = (dz * c + dx * s) / sz - tz
     }
   }
-  return { walk, pin }
+  function reverse() {
+    crossed = false
+    reverseGuard(prior)
+    feet.reverse()
+    phase = (phase + 0.5) % 1
+  }
+  return { walk, pin, reverse }
 }

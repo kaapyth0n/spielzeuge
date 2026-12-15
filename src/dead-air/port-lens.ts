@@ -76,11 +76,13 @@ void main() {
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`
-export function lens(renderer: T.WebGLRenderer, samples = 4) {
+export function lens(renderer: T.WebGLRenderer, samples = 4, stencilBuffer = false) {
   const scene = new T.Scene(),
     flat = new T.Camera()
   const keep = new T.WebGLRenderTarget(1, 1, {
     colorSpace: T.SRGBColorSpace,
+    stencilBuffer,
+    resolveStencilBuffer: false,
     samples: Math.min(samples, renderer.capabilities.maxSamples),
   })
   const targets = Array.from({ length: 4 }, () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false }))

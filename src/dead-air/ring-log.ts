@@ -1,5 +1,6 @@
-import type { Game, Setup } from './engine'
+import type { Game, Lang, Setup } from './engine'
 import type { Fighter } from './street-fight'
+import type { Discharge, PierCall } from './ring-circuit'
 
 type Moment = {
   field: Fighter[]
@@ -9,6 +10,10 @@ type Moment = {
   wave: number
   stop: number
   ending?: string
+  current?: Discharge
+  breaker: boolean
+  message?: PierCall
+  prompt(lang: Lang): string
 }
 const readers = new WeakMap<Game, () => Moment>()
 export function ringside(game: Game, read: () => Moment) {
@@ -69,9 +74,7 @@ export class Bout {
   readonly notes: Cue[] = []
   readonly awards = { damage: 0, recovered: 0, loss: 0 }
   private hp = new WeakMap<Fighter, number>()
-  private alarm = false
   private turn = -1
-  private stop = false
   private open = false
   constructor(duel: boolean, options: Setup) {
     const { count, hero, level, power, seed, view } = options
@@ -125,18 +128,21 @@ export class Bout {
         }
         continue
       }
-      const pulse = this.alarm && !this.stop && frame.alarm === 0 && Math.abs(f.y - frame.lane) <= 16
+      // The same step can contain both an old contact and a new
+      // discharge. Use the event from the lane, not the previous alarm.
+      const pulse = frame.current?.age === 0 && frame.current.victims.includes(f.index)
       const by = f.fall?.by ?? f.grabbed?.by.index
       const source =
         frame.field.find((a) => a.index === by) ??
         frame.field.find((a) => a.swing?.hit.has(f) && a.swing.tick >= a.swing.wind && a.swing.tick < a.swing.wind + 7)
-      const owned = source?.index === this.slot
+      const owner = pulse ? (f.ai ? frame.current!.owner : -1) : (source?.index ?? -1)
+      const owned = owner === this.slot
       if (f.index === this.slot) this.awards.loss += change
       if (owned) this.awards.damage += change
-      const kind = cause(f, pulse, source)
+      const kind = cause(f, pulse, pulse ? undefined : source)
       this.notes.push({
         at,
-        source: source?.index ?? -1,
+        source: owner,
         target: f.index,
         hp: f.hp,
         change,
@@ -145,8 +151,6 @@ export class Bout {
         owned,
       })
     }
-    this.alarm = frame.alarm === 1
-    this.stop = frame.stop > 0
   }
   get duration() {
     return this.inputs.length

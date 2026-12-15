@@ -1,4 +1,5 @@
-import { invite, last, gift, approachTime, voice } from './ring-offer'
+import { district, tapeHead } from './ring-echo'
+import { invite, last, approachTime } from './ring-offer'
 import type { Lang } from './engine'
 import { label } from './ring-panel'
 import type { Fighter } from './street-fight'
@@ -355,13 +356,13 @@ export function finalCall(
   const time = words(lang, 'ВРЕМЯ ВЫШЛО', 'ZEIT ABGELAUFEN', 'TIME UP')
   const ko = words(lang, 'НОКАУТ', 'K. O.', 'K.O.')
   if (end.kind === 'advance') {
-    headline(c, words(lang, 'ВПЕРЁД', 'WEITER', 'GO') + ' ➜', stage, 56, blue, p * (1 - ease(70, 101, age)), reduced)
+    district(c, lang, end.plant === true, p * (1 - ease(86, 104, age)))
   } else if (end.kind === 'tape') {
     const offer = end.offer,
       f = offer?.warden ?? end.target
     const helper = offer?.helper
-    const take = helper && offer ? offer.start + approachTime + gift : last + 10
-    const arc = ease(take, take + 35, age)
+    const take = offer?.take ?? last + 10
+    const arc = ease(take, take + 26, age)
     if (age < take) {
       const inView = offer && !helper && age >= invite && age <= last
       const strength = offer?.pressure || 0
@@ -395,24 +396,17 @@ export function finalCall(
       const px = helper ? ((f?.x ?? 320) + helper.x) * 0.5 : f?.x ?? 320
       const x = lerp(px * shot.zoom + shot.dx, 93, arc)
       const y = lerp(((f?.y ?? 230) - 30) * shot.zoom + shot.dy, 51, arc) - 32 * Math.sin(arc * pi)
-      if (!helper) {
+      if (!helper && !reduced && arc < 1) {
         c.save()
-        c.translate(reduced ? 93 : x, reduced ? 51 : y)
+        c.globalAlpha = 1 - ease(0.54, 1, arc)
+        c.translate(x, y)
         c.scale(1 + 1.2 * arc, 1 + 1.2 * arc)
-        if (!reduced) c.rotate((arc - 1) * pi * 2)
+        c.rotate((arc - 1) * pi * 2)
         halo(c, 0, 0, 24, gold)
         cassette(c, 0, 0)
         c.restore()
       }
-      headline(
-        c,
-        words(lang, 'КАССЕТА ВАША', 'KASSETTE GEBORGEN', 'TAPE RECOVERED'),
-        voice(lang),
-        48,
-        gold,
-        ease(0, 11, age - take),
-        reduced
-      )
+      tapeHead(c, lang, age - take, reduced)
     }
   } else if (end.kind === 'round' && winner) {
     const name = words(lang, 'ПОБЕДА ' + winnerName, winnerName + ' GEWINNT', winnerName + ' WINS')
