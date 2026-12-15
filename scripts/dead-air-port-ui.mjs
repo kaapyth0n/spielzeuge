@@ -217,6 +217,16 @@ async function check(base, lang, width, height, flat, missing = false) {
     }
     if (flat) {
       await setup({ x: -81, z: 75, out: 1, van: [{ x: -80, z: 74 }] })
+      // This profile switched to Ruslan above. A legacy outing with a
+      // duplicate of yourself must dissolve without awarding anything.
+      assert.equal((await get()).out, -1)
+      assert.equal((await get()).memories, 0)
+      await command('map')
+      await click('mods')
+      await click('hero0')
+      await click('back')
+      await pass('', 1)
+      await setup({ x: -81, z: 75, out: 1, van: [{ x: -80, z: 74 }] })
       await command('interact')
       await panel()
       await grab('walk')

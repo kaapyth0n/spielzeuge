@@ -1,0 +1,266 @@
+/* The city is the backdrop. Keep a single strip below the actors. */
+#port.pr-take #pr-dialog:has(.wk-take) {
+  padding: 44px max(8px, env(safe-area-inset-right)) max(2.1vh, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  background: linear-gradient(0deg, #08071991, transparent 55%);
+}
+#port.pr-take .pr-sheet:has(.wk-take) {
+  max-height: 57dvh;
+  width: min(1160px, 97vw);
+  background: linear-gradient(103deg, #120c26fc, #160e2bfa 61%, #23112df7);
+  border: 1px solid #e29fff55;
+  border-top-color: #ff7ac9;
+  padding: clamp(10px, 1.7vh, 22px) clamp(10px, 1.4vw, 25px);
+  overflow: auto;
+  box-shadow:
+    0 18px 64px #08021880,
+    inset 0 1px #ff4bb12e;
+}
+#port .pr-sheet:has(.wk-take) .pr-close {
+  top: 3px;
+  right: 3px;
+  width: 35px;
+  height: 35px;
+  min-height: 0;
+  margin: 0;
+  z-index: 1;
+}
+.wk-take {
+  display: grid;
+  grid-template-columns: 1.44fr 1fr 1.1fr;
+  gap: clamp(10px, 1.7vw, 26px);
+  align-items: center;
+  text-align: left;
+  margin-right: 29px;
+}
+.wk-take section {
+  min-width: 0;
+}
+.wk-take header,
+.wk-staff {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wk-take .portrait {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border: 1px solid #ff81c2;
+  flex: none;
+}
+.wk-take header b {
+  color: #ff97cb;
+  font-size: clamp(16px, 1.6vw, 21px);
+}
+.wk-take small {
+  font-size: clamp(10px, 1.05vw, 13px);
+  color: #8af4f2;
+  letter-spacing: 0.05em;
+  line-height: 1.14;
+}
+.wk-take [data-voice] {
+  margin-top: 7px;
+  color: #fff9f5;
+  font-weight: 500;
+  font-size: clamp(15px, 1.35vw, 18px);
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+.wk-staff {
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.wk-staff div {
+  display: flex;
+  gap: 4px;
+}
+.wk-staff i {
+  font: 700 19px/28px system-ui;
+  width: clamp(22px, 2.1vw, 32px);
+  text-align: center;
+  background: #534c774a;
+  color: #b8acd1;
+  border-bottom: 2px solid #85709d;
+}
+.wk-staff .ink {
+  color: #65ffff;
+  border-color: #5fe6f5;
+}
+.wk-staff .playing {
+  color: #210729;
+  background: #ffc466;
+  border-color: #fff4d5;
+  box-shadow: 0 0 13px #ef987066;
+}
+.wk-controls,
+.wk-answers {
+  display: grid;
+  gap: 6px;
+}
+.wk-controls {
+  grid-template-columns: repeat(2, 1fr);
+}
+#port .wk-take button {
+  display: flex;
+  min-height: 46px;
+  width: 100%;
+  justify-content: center;
+  gap: 5px;
+  align-items: center;
+  margin: 0;
+  padding: 7px;
+  line-height: 1.14;
+  font-size: clamp(13px, 1.2vw, 16px);
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: center;
+  touch-action: manipulation;
+}
+#port .wk-take .wk-note {
+  background: #0b303f;
+  color: #83ffff;
+  border-color: #5ae9f794;
+  flex-direction: column;
+}
+.wk-note span {
+  font: 600 17px/1 system-ui;
+}
+#port .wk-take .wk-choice {
+  justify-content: space-between;
+  text-align: left;
+  padding-inline: 10px;
+  background: #361a3b;
+  border: 1px solid #ff90c47d;
+  color: #fff;
+}
+#port .wk-take button:is(:hover, :focus-visible) {
+  color: white;
+  border-color: #fff;
+  background: #47325b;
+}
+#port .wk-take button:active {
+  background: #a74379;
+}
+.wk-take em {
+  font: 600 clamp(10px, 1vw, 12px) system-ui;
+  white-space: nowrap;
+  color: #e2c0d7;
+}
+.wk-done .wk-receipt {
+  text-align: center;
+  color: #ffce86;
+}
+@media (min-width: 701px) and (max-width: 1000px), (max-height: 490px) {
+  .wk-take {
+    grid-template-columns: 1.29fr 1fr 1.18fr;
+    gap: 11px;
+  }
+  .wk-take [data-voice] {
+    font-size: 14px;
+    line-height: 1.2;
+    margin-top: 4px;
+  }
+  .wk-take .portrait {
+    width: 28px;
+    height: 28px;
+  }
+  .wk-take .wk-staff {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .wk-take .wk-staff div {
+    gap: 2px;
+  }
+  .wk-staff i {
+    width: 21px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+  #port .wk-take button {
+    min-height: 40px;
+    font-size: 12px;
+    padding: 5px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait), (max-width: 569px) {
+  .wk-take {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 0;
+  }
+  .wk-take header {
+    padding-right: 31px;
+  }
+  .wk-take [data-voice] {
+    font-size: 15px;
+    margin-top: 5px;
+    line-height: 1.23;
+  }
+  .wk-take .wk-staff {
+    margin: 0 0 6px;
+    justify-content: center;
+    gap: 14px;
+  }
+  .wk-staff i {
+    width: 34px;
+    line-height: 22px;
+  }
+  .wk-answers {
+    grid-template-columns: repeat(2, 1fr);
+    align-items: stretch;
+  }
+  #port .wk-take .wk-note {
+    flex-direction: row;
+    min-height: 43px;
+  }
+  #port .wk-take button.wk-choice {
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 7px;
+    text-align: center;
+  }
+  #port .wk-take button {
+    font-size: 13px;
+  }
+  .wk-take .wk-receipt {
+    align-self: center;
+  }
+}
+@media (max-width: 362px), (max-height: 630px) and (orientation: portrait) {
+  .wk-take {
+    gap: 6px;
+  }
+  .wk-take .portrait {
+    width: 26px;
+    height: 26px;
+  }
+  .wk-take [data-voice] {
+    font-size: 14px;
+  }
+  #port .wk-take button {
+    font-size: 12px;
+  }
+}
+@media (min-width: 570px) and (max-width: 700px) and (orientation: landscape) {
+  .wk-take header .portrait,
+  .wk-staff small {
+    display: none;
+  }
+  .wk-take {
+    grid-template-columns: 1.45fr 1fr 1.24fr;
+    gap: 7px;
+  }
+  .wk-take [data-voice] {
+    font-size: 13px;
+  }
+  .wk-take .wk-staff {
+    justify-content: center;
+  }
+  #port .wk-take button.wk-choice {
+    flex-direction: column;
+    gap: 0;
+    text-align: center;
+    justify-content: center;
+  }
+}

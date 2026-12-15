@@ -28,6 +28,7 @@
     "test:dead-air-first-light": "node scripts/dead-air-first-light.mjs",
     "test:dead-air-thumb": "node scripts/dead-air-thumb-camera.mjs && node scripts/dead-air-thumb.mjs",
     "test:dead-air-port": "node scripts/dead-air-port.mjs && node scripts/dead-air-port-ui.mjs",
+    "test:dead-air-walks": "node scripts/dead-air-walk-stage.mjs && node scripts/dead-air-walks.mjs",
     "test:dead-air-line": "node scripts/dead-air-radio-paths.mjs && node scripts/dead-air-porcelain.mjs && node scripts/dead-air-line-sound.mjs && node scripts/dead-air-window.mjs",
     "test:dead-air-investigation": "node scripts/dead-air-probe.mjs && node scripts/dead-air-probe-journey.mjs && node scripts/dead-air-investigation.mjs",
     "test:dead-air-yard": "node scripts/dead-air-crossings.mjs && node scripts/dead-air-quay.mjs && node scripts/dead-air-yard.mjs",

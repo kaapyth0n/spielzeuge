@@ -12,7 +12,7 @@ Use **Next**, **Replay line** or **Pause** during speech. Enter or Space selects
 
 The scene runs in Three.js. In the absence of WebGL2 or on a slow device it uses frames rendered by the same camera. Regenerate the landscape and portrait views with `node scripts/dead-air-first-light-plates.mjs`. The script only needs a local browser. Reduced motion limits camera movement.
 
-The seven voices of Ruslan, Nika, Vera, Lada, Vega, Kira and the Warden were generated locally with [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) and [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). Each language has 117 recorded lines (351 clips in total). The first 20 cover the introduction, first call, Works, bus, studio entrance and the initial conversation at the window. Another 38 accompany journeys and story events. Five more belong to the meeting with Lada, her walking commands and Nika’s reply at the bus. Four are Nika’s lines at the cassette bench. Vega has 14 lines for race replays and one for friends on different game versions. Another 30 include five new prologue lines, ten lines for the investigation and the last bus, and fifteen for the Archive. Nika and the Warden have five lines for the street fight and online lobby. Other dialogue and missing recordings use the device's speech synthesis when available. Voice volume is independent of music and effects. The main mute button controls all three. No microphone, account or model is required to play.
+The nine voices of Ruslan, Nika, Vera, Lada, Vega, Kira, Sol, Grom and the Warden were generated locally with [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) and [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). Each language has 171 recorded lines (513 clips in total). The first 20 cover the introduction, first call, Works, bus, studio entrance and the initial conversation at the window. Another 38 accompany journeys and story events. Five more belong to the meeting with Lada, her walking commands and Nika’s reply at the bus. Four are Nika’s lines at the cassette bench. Vega has 14 lines for race replays and one for friends on different game versions. Another 30 include five new prologue lines, ten lines for the investigation and the last bus, and fifteen for the Archive. Nika and the Warden have five lines for the street fight and online lobby. The walks add 54 lines. Each companion has a destination, two responses on the road, a question, a memory, two replies and two recordings for later. Other dialogue and missing recordings use the device's speech synthesis when available. Voice volume is independent of music and effects. The main mute button controls all three. No microphone, account or model is required to play.
 
 The recordings and captions share `src/dead-air/voice-lines.ts`. Follow the [Spielzeuge voice workflow](../voices.md). Run `npm run voices -- dead-air --only ticket` for a retake of the first line. The game keeps its original casting sessions, directions and individual mixes in `scripts/dead-air-voices.py`. New lines use the shared renderer and player. Run `npm run test:dead-air-first-light` with Chrome and repeat with `ENGINE=webkit` to check sound output, controls, replays and route selection. Run `npm run test:dead-air-thumb` for the phone camera and simultaneous controls. Set `BASE_URL` to test a built or deployed copy.
 
@@ -127,6 +127,27 @@ From the port press **M** and choose **07 Ginger** or start the five clues in th
 Stand still for a moment. A scent trail turns around buildings and leads to a moving clockwork mouse. Use WASD, arrows or the left stick to follow. Hold **Shift** or push the touch stick past the rim to dash. Slow down before getting close. When the marker turns green, pounce with **Space**, the on-screen button or A on a controller. Recover the three recordings in any order in 89 seconds. After a win, replay the piano phrases from the collar menu or try **Night watch** with 30 seconds.
 
 Your first claim grants 225 XP and 120 credits. Keep one charm active at a time. Metro cuts sprint cost by 22%, Radio adds two metres to pulse reach and Engine adds 2 m/s to the bike. Another win lets you swap. A win is saved before the selection, so you can also claim after reloading.
+
+## Six walks around the port
+
+Open **Map → Crew**, choose someone other than your current hero and select **Walk**. A companion will keep pace, make room at corners and sometimes show you the way. **B** or **Wait** asks the other person to stay. Use it again to call them back. A broken promise still needs to be resolved in Car 07.
+
+Near the heart, stop together and press **E**, the action button or **A** on a controller. You can answer immediately. You can also use the two blue buttons or the left and right arrow keys to leave a four-beat phrase. A fifth gesture starts a new phrase. You can stop partway and the other person will fill in the remaining beats. Each walk has a different pair of gestures and a personal response to a full phrase. There is no timing test.
+
+| Partner | Place | What you can leave |
+| --- | --- | --- |
+| Vega | Salt flats | Two sets of prints or a course for everyone |
+| Ruslan | Last stop | A punched ticket or a doorbell |
+| Kira | Behind the club | Dance steps or a morning poster |
+| Sol | Water's edge | Two answering lights or a lit lantern |
+| Grom | The swing | A place to sit or the swing on a trolley |
+| Nika | Canal railing | A heartbeat or the station jingle on side B |
+
+Your answer grants 100 XP, one point towards a bond of three and either 150 credits or a cell. It never decides romance. Come back on foot while free of other jobs, or use **Return** on that guest's Crew card to get directions. **Echo** plays back the phrase at the landmark. Play alongside it without overwriting it. **Recording** plays a follow-up message specific to the choice. Older saves that have only the choice get the same trace and message.
+
+If you left at least one beat, open that companion's **Car 07 → Mixer**. Press **Synth ↝ Echo**. Each gesture places a note on the early or late half of one beat. Undo works until you leave the desk. Press **Record** to keep the new mix. You can still edit the bass, beat and field recordings. The guided music request has its own pattern.
+
+Run `npm run test:dead-air-walks` and repeat with `ENGINE=webkit` to check the rigs, both choices, mixer, saved journeys, mute, playback, language changes and missing recordings. The browser checks accept `BASE_URL`. The movement and save tests run with `npm test`.
 
 ## Car 07 and the two sides of a tape
 

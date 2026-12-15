@@ -1,4 +1,7 @@
 import { script } from './voice-lines'
+import { Companion } from './port-companion'
+import { walkLine, writeBeat } from './walk-phrase'
+import { byTrace } from './port-walk-spots'
 import { parkAngle, roomForBike, steerBike } from './port-chassis'
 import { guard, patrol, patrols, Patrol } from './port-patrol'
 import { emptyAirwaves, readAirwaves, repair } from './port-airwaves'
@@ -51,6 +54,7 @@ export const fresh = () => ({
   out: -1,
   memories: 0,
   answers: 0,
+  motifs: 0,
   heard: 0,
   inbox: 0,
   lastCall: -1,
@@ -125,6 +129,20 @@ export function readPort(): Port {
   const p = fresh()
   try {
     const obj = { ...p, ...JSON.parse(localStorage.getItem(PORT_SAVE) || 'null') }
+    obj.memories = Number.isInteger(obj.memories) ? obj.memories & 63 : 0
+    obj.answers = Number.isInteger(obj.answers) ? obj.answers & obj.memories : 0
+    obj.motifs = Number.isInteger(obj.motifs) && obj.motifs >= 0 ? obj.motifs & 0x3fffffff : 0
+    if (
+      obj.out >= 0 &&
+      (bit(obj.memories, obj.out) || obj.below || obj.train >= 0 || obj.job >= 0 || obj.escort >= 0)
+    ) {
+      obj.out = -1
+      if (obj.escort < 0) {
+        obj.van = []
+        obj.waiting = false
+      }
+    }
+    if (obj.out < 0 && obj.target >= 28 && (!bit(obj.memories, obj.target - 28) || obj.below)) obj.target = 0
     obj.inbox = (obj.inbox | obj.heard) & 0x7fffffff
     if (!Number.isInteger(obj.lastCall) || obj.lastCall < 0 || obj.lastCall > 30 || !(obj.inbox & (1 << obj.lastCall)))
       obj.lastCall = -1
@@ -248,6 +266,7 @@ export type DriverInput = {
   guard?: boolean
 }
 export class Tide {
+  readonly partner = new Companion()
   trafficFree?: {
     (x: number, z: number, yaw?: number): boolean
     contact?(x: number, z: number, yaw: number): Point | undefined
@@ -311,11 +330,13 @@ export class Tide {
     this.p = p
     this.crew = crew
     this.inform = inform
+    this.checkWalk()
     this.kit.sync(this)
     this.loft.restore(this)
     if (bit(p.victory, 3)) this.battle.restoreDredger()
     for (const g of this.guards) Object.assign(g, patrol(g.id, p.clock))
     if ((p.escort >= 0 || p.out >= 0) && !p.van.length) p.van.push(pt(p.x, p.z))
+    if (p.out >= 0) this.partner.join(this)
     // Initialise street positions before either camera or map samples the save.
     neighbours(this)
   }
@@ -456,7 +477,8 @@ export class Tide {
     if (p.job >= 0) return jobs[p.job][p.moves]
     if (p.below && p.target < 19)
       return stations.reduce((a, b) => (dist(sites[a], sites[p.target]) < dist(sites[b], sites[p.target]) ? a : b))
-    if (!p.below && p.target >= 23) return stations.reduce((a, b) => (dist(sites[a], p) < dist(sites[b], p) ? a : b))
+    if (!p.below && p.target >= 23 && p.target < 28)
+      return stations.reduce((a, b) => (dist(sites[a], p) < dist(sites[b], p) ? a : b))
     return p.target
   }
   get swell() {
@@ -614,7 +636,7 @@ export class Tide {
     )
   }
   visible(id: number) {
-    if (id >= 28) return this.p.out === id - 28
+    if (id >= 28) return !this.p.below && this.p.out === id - 28
     if (this.p.below) return id >= 19
     if (id >= 23) return false
     return !sites[id].secret || bit(this.p.known, id) || dist(this.p, sites[id]) < 8
@@ -630,7 +652,34 @@ export class Tide {
         index = i
       }
     })
+    if (index < 0 && this.p.out >= 0 && !this.p.below && byTrace(this.p, this.p.out)) return 28 + this.p.out
     return index
+  }
+  // Keepsakes never become map pins or steal the main use button.
+  walkTrace() {
+    const p = this.p
+    if (
+      !p.memories ||
+      p.below ||
+      p.room ||
+      p.ride ||
+      p.out >= 0 ||
+      p.escort >= 0 ||
+      p.job >= 0 ||
+      p.train >= 0 ||
+      this.battle.active ||
+      this.battle.outcome ||
+      this.leap.elevated ||
+      this.loft.active ||
+      p.radio.on ||
+      this.nearest() >= 0
+    )
+      return -1
+    for (let id = 0; id < 6; id++) {
+      const place = sites[id + 28]
+      if (bit(p.memories, id) && ((dist(place, p) < 3.45 && clearView(place, p, false)) || byTrace(p, id))) return id
+    }
+    return -1
   }
   goal() {
     const p = this.p
@@ -650,6 +699,10 @@ export class Tide {
     if (this.p.room || this.battle.active || this.battle.outcome || !this.leap.canRide) return
     if (this.p.escort >= 0 || this.p.out >= 0) {
       this.waiting = !this.waiting
+      if (this.p.out >= 0) {
+        this.inform({ message: walkLine(this.p.out, this.waiting ? 'wait' : 'follow'), fx: 'select' })
+        return
+      }
       if (this.p.escort === 0) {
         this.inform({ message: script[this.waiting ? 'lada-halt' : 'lada-go'], fx: 'select' })
         return
@@ -818,23 +871,94 @@ export class Tide {
       )
     )
   }
+  private eligibleCompanion(id: number) {
+    return (
+      Number.isInteger(id) &&
+      id >= 0 &&
+      id < 6 &&
+      this.crew.hero !== id &&
+      this.crew.sleeve?.scenes[id]?.trust !== 1 &&
+      !bit(this.p.memories, id)
+    )
+  }
+  checkWalk() {
+    const p = this.p
+    if (p.out >= 0 && !this.eligibleCompanion(p.out)) {
+      p.out = -1
+      if (p.escort < 0) {
+        p.van = []
+        this.waiting = false
+      }
+      if (p.target >= 28) p.target = this.goal()
+    }
+  }
+  private freeForWalk() {
+    const p = this.p
+    return (
+      !p.room &&
+      p.out < 0 &&
+      !p.below &&
+      p.escort < 0 &&
+      p.job < 0 &&
+      p.train < 0 &&
+      !this.loft.active &&
+      !this.leap.elevated &&
+      !this.battle.active &&
+      !this.battle.outcome
+    )
+  }
+  canStroll(id: number) {
+    return this.eligibleCompanion(id) && this.freeForWalk()
+  }
+  canFollowTrace(id: number) {
+    return Number.isInteger(id) && id >= 0 && id < 6 && bit(this.p.memories, id) && this.freeForWalk()
+  }
+  followTrace(id: number) {
+    if (!this.canFollowTrace(id)) return
+    this.p.target = id + 28
+    this.visiting = -1
+    this.p.course = 0
+    this.p.radio.on = false
+    this.p.ride = false
+    return sites[id + 28].name
+  }
   stroll(id: number) {
     const p = this.p
-    if (p.room || p.out >= 0 || p.below || p.escort >= 0 || p.job >= 0 || this.crew.hero === id || bit(p.memories, id))
-      return
+    if (!this.canStroll(id)) return false
     this.patrol.dismiss()
     p.out = id
+    p.radio.on = false
     p.ride = false
     p.van = [pt(p.x, p.z)]
     this.waiting = false
+    this.partner.join(this)
     this.grace = 3
-    this.inform(report('Пойдём пешком. Не спеши.', 'Zu Fuß. Lass dir Zeit.', 'Let’s walk. Take your time.', 'select'))
+    this.inform({ message: walkLine(id, 'go'), fx: 'select' })
+    return true
+  }
+  canAnswer(id: number) {
+    const p = this.p
+    return (
+      p.out === id &&
+      this.eligibleCompanion(id) &&
+      p.escort < 0 &&
+      p.job < 0 &&
+      p.train < 0 &&
+      !!this.tail &&
+      this.nearest() === 28 + id &&
+      this.range < 8
+    )
+  }
+  duet(id: number, high: 0 | 1) {
+    if (!this.canAnswer(id)) return -1
+    return writeBeat(this.p, id, high)
   }
   remember(answer: number) {
     const p = this.p,
       id = p.out
-    if (id < 0 || this.nearest() !== 28 + id || this.range >= 8) return
+    if ((answer !== 0 && answer !== 1) || !this.canAnswer(id)) return false
     p.memories |= 1 << id
+    p.answers &= ~(1 << id)
     if (answer === 1) {
       p.answers |= 1 << id
       p.reserve++
@@ -842,6 +966,7 @@ export class Tide {
     this.crew.relations[id] = Math.min(3, this.crew.relations[id] + 1)
     this.gain(100, answer === 0 ? 150 : 0)
     this.abandon()
+    return true
   }
   abandon() {
     this.patrol.dismiss()
@@ -1154,6 +1279,7 @@ export class Tide {
     this.bursting = false
     if (this.battle.outcome) return
     this.walk += this.speed * dt
+    if (p.out >= 0 || p.target >= 28) this.partner.traffic(dt, yielded && this.speed < 0.4)
     if (p.escort >= 0 || p.out >= 0) this.follow(dt)
     if (p.job >= 0) {
       p.seconds -= dt
@@ -1197,17 +1323,12 @@ export class Tide {
       p.van = route(tail, p, this.bridge, p.below)
       p.van.unshift(tail)
     }
+    const light = !this.waiting && lightHere(p) && this.range > 2.2 ? 1.65 : 0
+    if (light) remember(p, 0)
+    if (p.out >= 0) return this.partner.step(this, dt, light)
     if (this.waiting) return
-    let step =
-      (p.out >= 0
-        ? 5.1
-        : this.kit.tow
-        ? 7.7
-        : 4.15 + Number(this.crew.relations[1] === 3) * 0.65 + (p.ending === 0 ? 0.95 : 0)) * dt
-    if (lightHere(p) && this.range > 2.2) {
-      step += 1.65 * dt
-      remember(p, 0)
-    }
+    const speed = this.kit.tow ? 7.7 : 4.15 + Number(this.crew.relations[1] === 3) * 0.65 + (p.ending === 0 ? 0.95 : 0)
+    let step = (speed + light) * dt
     while (step > 0 && p.van.length > 2 && this.range > 2.2) {
       tail = this.tail
       const target = p.van[1],

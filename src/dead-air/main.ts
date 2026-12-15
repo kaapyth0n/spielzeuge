@@ -60,6 +60,7 @@ import {
   locateRecord,
   partner,
   walkWith,
+  followTrace,
   strollLabel,
   portMarkup,
   mountPort,
@@ -2131,10 +2132,11 @@ function action(el: HTMLElement) {
       reply = undefined
       go('date')
       break
+    case 'trail':
     case 'walk':
       if (session === 'field') {
-        walkWith(i)
-        go('world', label)
+        const message = act === 'trail' ? followTrace(i) : walkWith(i)
+        if (message) go('world', message)
       }
       break
     case 'talk':

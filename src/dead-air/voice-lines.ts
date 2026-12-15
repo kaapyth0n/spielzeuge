@@ -1,4 +1,13 @@
 export const cast = {
+  sol: {
+    voice: 'serena',
+    description:
+      'A composed 32-year-old female marine navigator. Clear, mellow low alto. Measured, precise, quietly curious.',
+  },
+  grom: {
+    voice: 'aiden',
+    description: 'A burly 47-year-old welder. Very deep, gravelly bass, informal, unhurried and gentle.',
+  },
   warden: {
     voice: 'uncle_fu',
     description: 'A man in his late fifties. Deep, worn, warm and guarded voice. Natural low register.',
@@ -951,6 +960,479 @@ export const takes = [
     ru: 'У вас разные версии игры. Перед боем обновите страницу на всех устройствах.',
     de: 'Ihr habt verschiedene Spielversionen. Ladet vor dem Kampf die Seite auf allen Geräten neu.',
     en: 'Your game versions don’t match. Reload the page on each device before the fight.',
+  },
+  {
+    id: 'walk-vega-go',
+    speaker: 'vega',
+    direction: 'Inviting a friend for a short walk, quick and informal.',
+    ru: 'Оставим машину. Покажу, где начинается соль.',
+    de: 'Das Auto bleibt hier. Ich zeig dir, wo das Salz anfängt.',
+    en: 'Leave the car. I’ll show you where the salt starts.',
+  },
+
+  {
+    id: 'walk-vega-here',
+    speaker: 'vega',
+    direction: 'Speaking softly on a quiet night walk. Conversational, thoughtful, warm.',
+    ru: 'Папа учил меня водить на солончаке. А вечером писал на соли мамино имя. Что оставим мы?',
+    de: 'Auf dem Salzsee hat Papa mir das Fahren beigebracht. Abends schrieb er Mamas Namen ins Salz. Und wir?',
+    en: 'Dad taught me to drive on the salt flats. At dusk he’d write Mum’s name in the salt. What shall we leave?',
+  },
+
+  {
+    id: 'walk-vega-echo',
+    speaker: 'vega',
+    direction: 'Warm, unexpectedly moved by a memory.',
+    ru: 'А рядом шли мои следы. Три шага на каждый папин.',
+    de: 'Und daneben meine Spuren. Drei Schritte für jeden von Papa.',
+    en: 'My tracks ran alongside his. Three steps to every one of Dad’s.',
+  },
+
+  {
+    id: 'walk-vega-a',
+    speaker: 'vega',
+    direction: 'Intimate and amused, spontaneous, smiling.',
+    ru: 'Пусть это увидит первая волна. До неё ещё есть время.',
+    de: 'Die erste Welle soll sie sehen. Bis dahin haben wir Zeit.',
+    en: 'Let the first wave see them. We’ve got time until then.',
+  },
+
+  {
+    id: 'walk-vega-b',
+    speaker: 'vega',
+    direction: 'Warm, playful, with a sudden idea.',
+    ru: 'Финиш будет у кромки воды. Победитель идёт за кофе.',
+    de: 'Das Ziel liegt am Wasser. Wer gewinnt, holt Kaffee.',
+    en: 'Finish line at the water’s edge. Winner gets the coffee.',
+  },
+
+  {
+    id: 'walk-vega-wait',
+    speaker: 'vega',
+    direction: 'A short reply to a friend.',
+    ru: 'Я здесь. Ни с места.',
+    de: 'Ich bleib hier. Versprochen.',
+    en: 'I’ll stay right here.',
+  },
+
+  {
+    id: 'walk-vega-follow',
+    speaker: 'vega',
+    direction: 'Quick and clear at a natural pace.',
+    ru: 'Догоню!',
+    de: 'Ich hol dich ein!',
+    en: 'I’ll catch up!',
+  },
+
+  {
+    id: 'walk-ruslan-go',
+    speaker: 'ruslan',
+    direction: 'Inviting a friend for a short walk, quick and informal.',
+    ru: 'Пешком до конечной? Хочу кое-что проверить.',
+    de: 'Zu Fuß zur Endstation? Ich will was ausprobieren.',
+    en: 'Walk to the last stop? I want to try something.',
+  },
+
+  {
+    id: 'walk-ruslan-here',
+    speaker: 'ruslan',
+    direction: 'Speaking softly on a quiet night walk. Conversational, thoughtful, warm.',
+    ru: 'Два старых компостера. Слышишь? У каждого свой голос.',
+    de: 'Zwei alte Entwerter. Hör mal. Jeder hat seine eigene Stimme.',
+    en: 'Two old ticket punches. Listen. Each has a voice of its own.',
+  },
+
+  {
+    id: 'walk-ruslan-echo',
+    speaker: 'ruslan',
+    direction: 'Warm, unexpectedly moved by a memory.',
+    ru: 'Точно как в буфете. Две ложки об один стакан.',
+    de: 'Wie im Nachtcafé. Zwei Löffel an einem Glas.',
+    en: 'Just like the night café. Two spoons against one glass.',
+  },
+
+  {
+    id: 'walk-ruslan-a',
+    speaker: 'ruslan',
+    direction: 'Intimate and amused, spontaneous, smiling.',
+    ru: 'Медленнее. С таким ритмом мы к утру уже будем в море.',
+    de: 'Langsamer. In dem Tempo sind wir morgens auf See.',
+    en: 'Slower. At this tempo we’ll be out at sea by morning.',
+  },
+
+  {
+    id: 'walk-ruslan-b',
+    speaker: 'ruslan',
+    direction: 'Warm, playful, with a sudden idea.',
+    ru: 'Я прикручу его к двери. Кто придёт, сразу почувствует себя дома.',
+    de: 'Ich schraube ihn an die Tür. Dann fühlt man sich gleich zu Hause.',
+    en: 'I’ll bolt it to the door. Anyone coming in will feel right at home.',
+  },
+
+  {
+    id: 'walk-ruslan-wait',
+    speaker: 'ruslan',
+    direction: 'A short reply to a friend.',
+    ru: 'Я здесь подожду.',
+    de: 'Ich warte hier.',
+    en: 'I’ll wait here.',
+  },
+
+  {
+    id: 'walk-ruslan-follow',
+    speaker: 'ruslan',
+    direction: 'Quick and clear at a natural pace.',
+    ru: 'Иду за тобой.',
+    de: 'Ich folge dir.',
+    en: 'Right behind you.',
+  },
+
+  {
+    id: 'walk-kira-go',
+    speaker: 'kira',
+    direction: 'Inviting a friend for a short walk, quick and informal.',
+    ru: 'Пойдём к клубу. На этот раз письмо для меня.',
+    de: 'Komm mit zum Club. Diesmal ist der Brief für mich.',
+    en: 'Come down to the club. This time the letter’s for me.',
+  },
+
+  {
+    id: 'walk-kira-here',
+    speaker: 'kira',
+    direction: 'Speaking softly on a quiet night walk. Conversational, thoughtful, warm.',
+    ru: 'Письмо из клуба. Лист пустой, пахнет мандаринами. Что ответим?',
+    de: 'Post aus dem Club. Ein leeres Blatt, das nach Mandarinen riecht. Was schreiben wir zurück?',
+    en: 'A letter from the club. Blank paper that smells of tangerines. What shall we write back?',
+  },
+
+  {
+    id: 'walk-kira-echo',
+    speaker: 'kira',
+    direction: 'Warm, unexpectedly moved by a memory.',
+    ru: 'Вот теперь почерк похож на мой.',
+    de: 'Jetzt sieht’s nach meiner Handschrift aus.',
+    en: 'Now that looks like my handwriting.',
+  },
+
+  {
+    id: 'walk-kira-a',
+    speaker: 'kira',
+    direction: 'Intimate and amused, spontaneous, smiling.',
+    ru: 'Два шага вправо, один на мою ногу. Смотри, уже первая строчка.',
+    de: 'Zwei Schritte rechts, einer auf meinen Fuß. Schon die erste Zeile.',
+    en: 'Two steps right, one on my foot. There’s the first line.',
+  },
+
+  {
+    id: 'walk-kira-b',
+    speaker: 'kira',
+    direction: 'Warm, playful, with a sudden idea.',
+    ru: 'Вход по мандариновой корке. Наконец у меня будет выходной.',
+    de: 'Eintritt für eine Mandarinenschale. Endlich ein freier Tag.',
+    en: 'Entry costs one tangerine peel. Finally, a day off.',
+  },
+
+  {
+    id: 'walk-kira-wait',
+    speaker: 'kira',
+    direction: 'A short reply to a friend.',
+    ru: 'Ладно. Только не пропадай.',
+    de: 'Gut. Aber verschwinde nicht wieder.',
+    en: 'Okay. Don’t disappear on me.',
+  },
+
+  {
+    id: 'walk-kira-follow',
+    speaker: 'kira',
+    direction: 'Quick and clear at a natural pace.',
+    ru: 'Уже бегу.',
+    de: 'Bin unterwegs.',
+    en: 'On my way.',
+  },
+
+  {
+    id: 'walk-sol-go',
+    speaker: 'sol',
+    direction: 'Inviting a friend for a short walk, quick and informal.',
+    ru: 'С берега видно одну лишнюю звезду. Покажу.',
+    de: 'Vom Ufer aus sieht man einen Stern mehr. Komm mit.',
+    en: 'There’s an extra star by the water. Come see.',
+  },
+
+  {
+    id: 'walk-sol-here',
+    speaker: 'sol',
+    direction: 'Speaking softly on a quiet night walk. Conversational, thoughtful, warm.',
+    ru: 'Видишь огонёк? Он идёт против ветра. С того берега нам подают знак.',
+    de: 'Siehst du das Licht? Es zieht gegen den Wind. Jemand am anderen Ufer gibt uns ein Zeichen.',
+    en: 'See the light? It’s moving against the wind. Someone across the water is signalling us.',
+  },
+
+  {
+    id: 'walk-sol-echo',
+    speaker: 'sol',
+    direction: 'Warm, unexpectedly moved by a memory.',
+    ru: 'Смотри, повторяют за нами!',
+    de: 'Schau, sie machen uns nach!',
+    en: 'Look, they’re copying us!',
+  },
+
+  {
+    id: 'walk-sol-a',
+    speaker: 'sol',
+    direction: 'Intimate and amused, spontaneous, smiling.',
+    ru: 'Две вспышки. У них спокойно. У меня теперь тоже.',
+    de: 'Zweimal Blinken. Die See ist ruhig. Ich jetzt auch.',
+    en: 'Two flashes. Calm over there. And now I feel calm too.',
+  },
+
+  {
+    id: 'walk-sol-b',
+    speaker: 'sol',
+    direction: 'Warm, playful, with a sudden idea.',
+    ru: 'Завтра придём его сменить. Чур, ты несёшь термос.',
+    de: 'Morgen wechseln wir das Licht. Du trägst die Thermoskanne.',
+    en: 'We’ll come change it tomorrow. You’re carrying the flask.',
+  },
+
+  {
+    id: 'walk-sol-wait',
+    speaker: 'sol',
+    direction: 'A short reply to a friend.',
+    ru: 'Буду смотреть на звёзды.',
+    de: 'Ich schau mir die Sterne an.',
+    en: 'I’ll watch the stars.',
+  },
+
+  {
+    id: 'walk-sol-follow',
+    speaker: 'sol',
+    direction: 'Quick and clear at a natural pace.',
+    ru: 'Курс прежний.',
+    de: 'Weiter auf Kurs.',
+    en: 'Same course.',
+  },
+
+  {
+    id: 'walk-grom-go',
+    speaker: 'grom',
+    direction: 'Inviting a friend for a short walk, quick and informal.',
+    ru: 'Поможешь? Тут на берег кое-что вынесло.',
+    de: 'Hilfst du mir? Da ist was angespült worden.',
+    en: 'Give me a hand? Something washed ashore.',
+  },
+
+  {
+    id: 'walk-grom-here',
+    speaker: 'grom',
+    direction: 'Speaking softly on a quiet night walk. Conversational, thoughtful, warm.',
+    ru: 'Вот они, качели из нашего двора. Я их сам сварил. Потоп утащил, а краска цела.',
+    de: 'Die Schaukel aus unserem Hof. Die hab ich selbst geschweißt. Die Flut hat sie mitgenommen. Der Lack hält noch.',
+    en: 'The swing from our yard. I welded it myself. Swept away by the flood and the paint’s still good.',
+  },
+
+  {
+    id: 'walk-grom-echo',
+    speaker: 'grom',
+    direction: 'Warm, unexpectedly moved by a memory.',
+    ru: 'Смотри. Рука больше не дрожит.',
+    de: 'Schau mal. Meine Hand zittert nicht mehr.',
+    en: 'Look. My hand’s stopped shaking.',
+  },
+
+  {
+    id: 'walk-grom-a',
+    speaker: 'grom',
+    direction: 'Intimate and amused, spontaneous, smiling.',
+    ru: 'Только крепче держись. У меня тяжёлая рука.',
+    de: 'Halt dich gut fest. Ich kenne meine Kraft.',
+    en: 'Just hold on tight. I don’t know my own strength.',
+  },
+
+  {
+    id: 'walk-grom-b',
+    speaker: 'grom',
+    direction: 'Warm, playful, with a sudden idea.',
+    ru: 'Есть тележка. Будешь рулить? Я всегда цепляю углы.',
+    de: 'Da steht ein Wagen. Lenkst du? Ich bleibe an jeder Ecke hängen.',
+    en: 'There’s a trolley. You steer. I keep clipping corners.',
+  },
+
+  {
+    id: 'walk-grom-wait',
+    speaker: 'grom',
+    direction: 'A short reply to a friend.',
+    ru: 'Отдохну пока.',
+    de: 'Ich mach kurz Pause.',
+    en: 'I’ll take a breather.',
+  },
+
+  {
+    id: 'walk-grom-follow',
+    speaker: 'grom',
+    direction: 'Quick and clear at a natural pace.',
+    ru: 'Идём дальше.',
+    de: 'Weiter geht’s.',
+    en: 'Let’s keep moving.',
+  },
+
+  {
+    id: 'walk-nika-go',
+    speaker: 'nika',
+    direction: 'Inviting a friend for a short walk, quick and informal.',
+    ru: 'Знаешь, что под студией есть вторая? Пойдём.',
+    de: 'Unter unserem Studio gibt’s noch eins. Komm mit.',
+    en: 'There’s another studio under ours. Come see.',
+  },
+
+  {
+    id: 'walk-nika-here',
+    speaker: 'nika',
+    direction: 'Speaking softly on a quiet night walk. Conversational, thoughtful, warm.',
+    ru: 'Вывеска в воде. Шесть точка шесть восемь. Как думаешь, там тоже кто-то в эфире?',
+    de: 'Unser Schild im Wasser. Sechs Komma sechs acht. Ob da unten auch jemand auf Sendung ist?',
+    en: 'Our sign in the water. Six point six eight. Think anyone’s on the air down there?',
+  },
+
+  {
+    id: 'walk-nika-echo',
+    speaker: 'nika',
+    direction: 'Warm, unexpectedly moved by a memory.',
+    ru: 'В детстве мы с Верой так переговаривались через стенку.',
+    de: 'So haben Vera und ich als Kinder durch die Wand geredet.',
+    en: 'As kids, Vera and I used to talk like this through the wall.',
+  },
+
+  {
+    id: 'walk-nika-a',
+    speaker: 'nika',
+    direction: 'Intimate and amused, spontaneous, smiling.',
+    ru: 'Тогда побудь рядом. У тебя сердце стучит точно в такт.',
+    de: 'Bleib bei mir. Dein Herz schlägt genau im Takt.',
+    en: 'Stay close then. Your heart’s keeping perfect time.',
+  },
+
+  {
+    id: 'walk-nika-b',
+    speaker: 'nika',
+    direction: 'Warm, playful, with a sudden idea.',
+    ru: 'Слышишь? Наши голоса вернулись хором. Запишу на сторону Б.',
+    de: 'Hörst du? Unsere Stimmen kommen als Chor zurück. Auf die B-Seite damit.',
+    en: 'Hear that? Our voices came back as a choir. That goes on side B.',
+  },
+
+  {
+    id: 'walk-nika-wait',
+    speaker: 'nika',
+    direction: 'A short reply to a friend.',
+    ru: 'Я здесь. На связи.',
+    de: 'Ich bleib hier. Funk ist an.',
+    en: 'I’ll be here. Radio’s on.',
+  },
+
+  {
+    id: 'walk-nika-follow',
+    speaker: 'nika',
+    direction: 'Quick and clear at a natural pace.',
+    ru: 'Слышу тебя. Иду.',
+    de: 'Verstanden. Ich komme.',
+    en: 'Copy that. Coming.',
+  },
+  {
+    id: 'walk-vega-mail',
+    speaker: 'vega',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Мама вела машину обратно. Я только сейчас вспомнила.',
+    de: 'Mama ist zurückgefahren. Das fällt mir erst jetzt wieder ein.',
+    en: 'Mum drove us home. I’d forgotten that until now.',
+  },
+  {
+    id: 'walk-vega-post',
+    speaker: 'vega',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'На нашей трассе новый рекорд. На велосипеде.',
+    de: 'Neuer Rekord auf unserer Strecke. Auf einem Fahrrad.',
+    en: 'New record on our track. On a bicycle.',
+  },
+  {
+    id: 'walk-ruslan-mail',
+    speaker: 'ruslan',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'В билете дырок больше, чем мест в автобусе. Считал дважды.',
+    de: 'Mehr Löcher im Fahrschein als Plätze im Bus. Ich hab zweimal gezählt.',
+    en: 'More holes in the ticket than seats on the bus. I counted twice.',
+  },
+  {
+    id: 'walk-ruslan-post',
+    speaker: 'ruslan',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Наш звонок слышно на кухне. К твоему приходу чай уже готов.',
+    de: 'Unsere Klingel hört man bis in die Küche. Der Tee steht schon bereit.',
+    en: 'They can hear our bell in the kitchen. Your tea’s ready before you sit down.',
+  },
+  {
+    id: 'walk-kira-mail',
+    speaker: 'kira',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Я всё-таки подписала письмо. Видишь две кляксы? Это мы.',
+    de: 'Ich hab den Brief doch unterschrieben. Siehst du die zwei Kleckse? Das sind wir.',
+    en: 'I signed the letter after all. See the two ink spots? That’s us.',
+  },
+  {
+    id: 'walk-kira-post',
+    speaker: 'kira',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'В клуб принесли целый ящик мандаринов. Придётся открывать вторую дверь.',
+    de: 'Eine ganze Kiste Mandarinen für den Club. Wir müssen die zweite Tür aufmachen.',
+    en: 'A whole crate of tangerines for the club. We’ll have to open the other door.',
+  },
+  {
+    id: 'walk-sol-mail',
+    speaker: 'sol',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Это был рыбак. Вышел в море впервые после потопа.',
+    de: 'Das war ein Fischer. Zum ersten Mal seit der Flut wieder auf See.',
+    en: 'It was a fisherman. First time back at sea since the flood.',
+  },
+  {
+    id: 'walk-sol-post',
+    speaker: 'sol',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Теперь лодки берут курс на наш фонарь. Я внесла его в карту.',
+    de: 'Die Boote halten jetzt auf unser Licht zu. Ich hab es in die Karte eingetragen.',
+    en: 'The boats steer by our light now. I’ve put it on the chart.',
+  },
+  {
+    id: 'walk-grom-mail',
+    speaker: 'grom',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Левую цепь не смазывал. Под этот скрип хорошо держать ритм.',
+    de: 'Die linke Kette hab ich nicht geölt. Die ist mein Metronom.',
+    en: 'I left the oil off the left chain. That’s my metronome.',
+  },
+  {
+    id: 'walk-grom-post',
+    speaker: 'grom',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'Двор у нас теперь на колёсах. Где встанем, там и дом.',
+    de: 'Unser Hof hat jetzt Räder. Wo wir anhalten, sind wir zu Hause.',
+    en: 'Our yard’s on wheels now. Home is wherever we stop.',
+  },
+  {
+    id: 'walk-nika-mail',
+    speaker: 'nika',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'В наушниках слышно два сердца. Одно всё время спешит. Моё.',
+    de: 'Im Kopfhörer höre ich zwei Herzen. Eins ist immer zu schnell. Meins.',
+    en: 'Two heartbeats in my headphones. One’s always rushing. Mine.',
+  },
+  {
+    id: 'walk-nika-post',
+    speaker: 'nika',
+    direction: 'Leaving a private message on tape after a walk. Conversational, clear, close to the microphone.',
+    ru: 'На улице напевают наши позывные. Задом наперёд.',
+    de: 'Auf der Straße summen sie unsere Kennung. Rückwärts.',
+    en: 'People are humming our call sign in the street. Backwards.',
   },
 ] as const
 export type Part = (typeof takes)[number]

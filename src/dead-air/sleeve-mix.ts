@@ -2,6 +2,7 @@ import { type Pressing, initialPattern, playable, answerAfter, fitsPhrase, speed
 import { type Song, Disc, masterTape } from './sleeve-audio'
 import { listens } from './sleeve-locations'
 import { tape } from './profile'
+import { walkLine } from './walk-phrase'
 import { fitsRequest, requests, requestedNotes } from './sleeve-bonds'
 import { $, t, lang, btn, icon, fx, say, sound } from './ui'
 
@@ -53,7 +54,11 @@ export class TapeDesk {
   private request = false
   private score = false
   private demo = false
-  open(id: number, request = false) {
+  private walk = 0
+  private recall = false
+  open(id: number, request = false, walk = 0) {
+    this.walk = request || remembered.scenes[id].trust === 1 ? 0 : walk
+    this.recall = false
     this.score = false
     this.request = request
     this.stop()
@@ -181,7 +186,22 @@ export class TapeDesk {
            return `<div class="mx-row ${
              enabled ? (this.request && row === 2 ? 'mx-target' : '') : 'locked'
            }" style="--channel:${['#f6578c', '#9e96ff', '#44ece0', '#ffbe55', '#ffe895'][row]}">
-         <strong>${row === 3 ? 'A · ' : row === 4 ? 'B · ' : ''}${name}</strong>
+         ${
+           row === 2 && this.walk
+             ? btn(
+                 'walkriff',
+                 name + '<br>↝ ' + t('Эхо', 'Echo', 'Echo'),
+                 'mx-walk',
+                 'aria-label="' +
+                   t(
+                     'Перенести ритм прогулки на синт',
+                     'Rhythmus vom Spaziergang auf den Synth legen',
+                     'Use the walk rhythm on the synth'
+                   ) +
+                   '"'
+               )
+             : '<strong>' + (row === 3 ? 'A · ' : row === 4 ? 'B · ' : '') + name + '</strong>'
+         }
          ${
            !enabled
              ? btn(
@@ -207,7 +227,7 @@ export class TapeDesk {
          })
          .join('')}
      </div>
-     <div class="mx-status" role="status" data-voice>${this.guidance()}</div>
+     <div class="mx-status" role="status" data-voice>${this.recall ? walkLine(id, 'echo')[lang] : this.guidance()}</div>
      <div class="mx-bottom">
       ${btn(
         'press',
@@ -266,7 +286,15 @@ export class TapeDesk {
   }
   action(act: string, i: number) {
     const { id, pattern } = this.song
+    this.recall = false
     switch (act) {
+      case 'walkriff':
+        if (!this.walk) return false
+        if (pattern[2] !== this.walk) this.store()
+        pattern[2] = this.walk
+        this.recall = true
+        say(walkLine(id, 'echo')[lang], 0, { channel: 'phone' })
+        break
       case 'shownotes':
         if (!this.request) return false
         this.score = !this.score

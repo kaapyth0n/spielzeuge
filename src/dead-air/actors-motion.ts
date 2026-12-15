@@ -539,7 +539,7 @@ export function performanceRig(r: Body, id: number, wide: boolean, neighbour?: n
       previousHeight = pelvis.position.y
       if (walking) rest?.apply(pose === 'idle' && !landing, now, dt, reset, breath, load * run, drive)
       else rest?.clear()
-      if (walking && input.respond && !landing) draft = input.respond(r, feet, quiet, travel)
+      if ((walking || action) && input.respond && !landing) draft = input.respond(r, feet, quiet, travel)
       inv.copy(pelvis.quaternion).invert()
       for (let i = 0; i < 2; i++) reach(limbs[i], feet[i], pelvis, scratch, inv)
       if (pivotYaw) {

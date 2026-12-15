@@ -196,6 +196,7 @@ export function motors(scene: T.Scene) {
       }
       active.trafficFree = free
       flow.reset(p, p.ride, p.yaw)
+      if (p.out >= 0 && game.tail) flow.reset(game.tail, false)
     }
     lastX = p.x
     lastZ = p.z
@@ -287,6 +288,7 @@ export function motors(scene: T.Scene) {
   }
   return {
     cars: flow.cars,
+    texture,
     update,
     dispose() {
       if (scene.userData.stoppedTraffic === stopped) delete scene.userData.stoppedTraffic

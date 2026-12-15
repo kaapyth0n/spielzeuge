@@ -35,6 +35,8 @@ type Path = -1 | 0 | 1
 const unit = (v: number) => Math.max(0, Math.min(1, v))
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const names = () => ({
+  sol: contacts[3][0][lang],
+  grom: contacts[4][0][lang],
   nika: contacts[5][0][lang],
   vera: t('Вера', 'Vera', 'Vera'),
   ruslan: contacts[1][0][lang],

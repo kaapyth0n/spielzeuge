@@ -186,7 +186,7 @@ class Passage {
           ? t('Лада', 'Lada', 'Lada')
           : row.speaker === 'warden'
           ? t('Смотритель', 'Wächter', 'Warden')
-          : contacts[{ ruslan: 1, vega: 0, kira: 2, nika: 5 }[row.speaker]][0][lang]
+          : contacts[{ ruslan: 1, vega: 0, kira: 2, sol: 3, grom: 4, nika: 5 }[row.speaker]][0][lang]
       const sub = $('.cut-dialogue')
       sub.dataset.speaker = row.speaker
       sub.innerHTML = `<b>${name}</b><span>${row[lang]}</span>`

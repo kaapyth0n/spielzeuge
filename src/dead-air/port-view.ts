@@ -1,3 +1,5 @@
+import { walkStage } from './port-walk-stage'
+import { walkTraces } from './port-walk-traces'
 import { homecoming } from './port-homelight'
 import { pressure } from './undertow-view'
 import { leadResponse, needle } from './port-aftershock'
@@ -43,7 +45,7 @@ import { loftView, terraces } from './loft-view'
 import { createActor, pilotMeter, type ActorMotion, type Gesture } from './actors'
 import { horizon } from './horizon'
 import { canal, motor, van } from './traffic'
-import { blocks, clamp, open, dist, props, sites, turn, tunnel, lineOfSight, type Point } from './port'
+import { blocks, clamp, open, dist, props, sites, turn, lineOfSight, type Point } from './port'
 import { bit, night, type Tide } from './tide'
 import type { Pose } from './street-sprites'
 
@@ -92,45 +94,6 @@ function stand(
   actor.root.rotation.y = yaw
   actor.animate(pose, tick, { dt, look, speed, support, respond })
 }
-// A new escort has just one breadcrumb, directly under the player.
-// Spread the visible figures until their own footsteps separate. Never
-// change the actual van, its distance to cover or the saved route.
-function formation(game: Tide, bearing: number) {
-  const { p } = game
-  const group = game.crowd
-  if (!group.length) return group
-  const occupied: Point[] = [p]
-  const positions: Point[] = []
-  for (const [index, trail] of group.entries()) {
-    const close = occupied.find((a) => dist(a, trail) < 0.94)
-    let slot = trail
-    if (close) {
-      const offset = dist(close, trail)
-      const side = Math.PI / 2 - bearing + (index % 2 ? Math.PI : 0)
-      const out = offset > 0.001 ? Math.atan2(trail.x - close.x, trail.z - close.z) : side
-      const angle = turn(side, out, clamp(offset / 0.94, 0, 1))
-      for (const delta of [0, 0.82, -0.82, 1.58, -1.58, 2.4, -2.4, Math.PI]) {
-        const direction = angle + delta
-        const point = { x: close.x + Math.sin(direction) * 0.97, z: close.z + Math.cos(direction) * 0.97 }
-        if (occupied.some((a) => dist(a, point) < 0.9)) continue
-        if (p.below ? !tunnel(point.x, point.z, 0.33) : !open(point.x, point.z, game.bridge, 0.33)) continue
-        if (
-          !p.below &&
-          ((game.trafficFree && !game.trafficFree(point.x, point.z)) ||
-            sites.some(
-              (s) => s.actor !== undefined && s.actor !== p.out && s.actor !== game.crew.hero && dist(s, point) < 0.81
-            ))
-        )
-          continue
-        slot = point
-        break
-      }
-    }
-    positions.push(slot)
-    occupied.push(slot)
-  }
-  return positions
-}
 export function createView(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
   if (!gl) return
@@ -143,6 +106,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const film = lens(renderer)
   let still: ReturnType<typeof negative> | undefined
   const stage = performances(camera, reduced)
+  const walks = walkStage(camera, reduced)
   const rooms = interiors(camera, stage, reduced)
   const sky = horizon(scene, renderer, camera)
   const leading = rangeLights(scene, reduced)
@@ -156,6 +120,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const street = streetScene(scene, camera, reduced)
   const witness = witnessLights(scene)
   const traffic = motors(scene)
+  const traces = walkTraces(scene, reduced, traffic.texture)
   const sentinel = dredger(scene)
   const skirmish = encounter(scene)
   const pontoons = ferries(scene)
@@ -221,8 +186,6 @@ export function createView(canvas: HTMLCanvasElement) {
   const arrowPath = guideLights()
   const weather = squall(scene)
   const vec = new T.Vector3()
-  let firstBearing = 0,
-    formationOrigin: Point | undefined
   let last = 0,
     slows = 0,
     low = false
@@ -243,6 +206,8 @@ export function createView(canvas: HTMLCanvasElement) {
     camera.aspect = width / height
     pilotMeter(needle(game, reduced))
     const hero = heroes[crew.hero]
+    const stroll = p.room || p.below ? undefined : take?.walk
+    if (!stroll) walks.reset()
     for (const h of heroes) h.root.visible = h === hero
     if (take?.street === undefined || p.room || p.below) street.reset()
     if (p.room) {
@@ -256,7 +221,7 @@ export function createView(canvas: HTMLCanvasElement) {
     const set = p.below ? lower : scene
     const residents = p.below ? [] : neighbours(game)
     const visitor = take?.street !== undefined && residents.some((n) => n.id === take.street)
-    if (visitor) stage.resume()
+    if (visitor || stroll) stage.resume()
     const neighbour =
       !p.ride && !p.below && !game.loft.active && !game.leap.air && !game.battle.active && !game.battle.outcome && !take
         ? residents.find((n) => dist(p, n) < 6.86 && lineOfSight(p, n))
@@ -271,6 +236,7 @@ export function createView(canvas: HTMLCanvasElement) {
       kitchen(p)
       people.update(game, residents)
       witness.update(game)
+      traces.update(game, low, stroll)
       traffic.update(game)
       equipment.update(game)
       records.update(game)
@@ -289,8 +255,13 @@ export function createView(canvas: HTMLCanvasElement) {
     // Lada speaks for the Works while the workers are still at the gate.
     const lada = p.escort < 0 && !(p.saved & 1) && p.out < 0 && p.job < 0
     const hostHere = (i: number) =>
-      !p.below && (i !== 0 || !lada) && sites[i].actor !== crew.hero && sites[i].actor !== p.out
-    const speaking = visitor || rider || returning || (take && markers[take.site]?.npc && hostHere(take.site))
+      !p.below &&
+      (i !== 0 || !lada) &&
+      sites[i].actor !== crew.hero &&
+      sites[i].actor !== p.out &&
+      sites[i].actor !== stroll?.id
+    const speaking =
+      !!stroll || visitor || rider || returning || (take && markers[take.site]?.npc && hostHere(take.site))
     if (!speaking) {
       stage.resume()
       follow(game, pitch, dt, neighbour)
@@ -311,7 +282,7 @@ export function createView(canvas: HTMLCanvasElement) {
           }
         : undefined
     )
-    const focusPlane = street.update(
+    let focusPlane = street.update(
       game,
       residents,
       hero,
@@ -403,29 +374,24 @@ export function createView(canvas: HTMLCanvasElement) {
       spring.scale.setScalar(0.43 + (0.34 - game.leap.flare) * 3.1)
       spring.material.opacity = game.leap.flare * 2.83
     }
-    pulse.visible = !visitor && game.scan > 0
+    pulse.visible = !stroll && !visitor && game.scan > 0
     pulse.position.set(p.x, Math.max(0.13, game.leap.y + 0.13), p.z)
     pulse.scale.setScalar((game.radius * (0.751 - game.scan)) / 0.75)
     pulse.material.opacity = game.scan
     port.moving.visible = game.bridge
     port.closed.visible = !game.bridge
-    if (formationOrigin !== game.tail) {
-      firstBearing = p.bearing
-      formationOrigin = game.tail
-    }
-    const group = p.out >= 0 ? formation(game, firstBearing) : []
+    const group = p.out >= 0 ? game.crowd : []
     partners.forEach((v, i) => {
+      if (stroll !== undefined) {
+        v.root.visible = i === stroll.id
+        return
+      }
       v.root.visible = p.out === i && !!group[0]
-      if (v.root.visible)
-        stand(
-          v,
-          group[0],
-          Math.atan2(p.x - group[0].x, p.z - group[0].z),
-          game.waiting || game.range < 2.22 ? 'idle' : 'run',
-          t * 60,
-          dt,
-          p
-        )
+      if (!v.root.visible) return
+      const { pace, heading } = game.partner
+      const pose = game.waiting || pace < 0.15 ? 'idle' : pace > 3 ? 'run' : 'walk'
+      const glance = pose === 'idle' || (t + i * 0.7) % 4.8 < 1.2
+      stand(v, group[0], heading, pose, t * 60, dt, glance ? p : undefined, game.waiting ? 0 : pace)
     })
     // Keep movement on the street clock. A dialogue take has separate
     // blocking and must not relocate the actors when it gives control back.
@@ -489,6 +455,7 @@ export function createView(canvas: HTMLCanvasElement) {
         } else streetHost(vera, pier, dist(p, berth), 0.35, -1)
       } else pier.reset()
     }
+    if (stroll && take) focusPlane = walks.frame(hero, partners[stroll.id], take, stroll, t)
     const device = take?.object ? fieldObjects.find((q) => q.id === take.object) : undefined
     if (device && take) {
       // Shift the lens rather than pointing it at the ground. Keep the
@@ -514,8 +481,9 @@ export function createView(canvas: HTMLCanvasElement) {
     weather(game, dark, low, reduced || p.below, game.loft.active ? undefined : landing, take?.elapsed)
     if (!p.below) {
       // Reflected UVs are flipped in the wet road. Mirror a shifted
-      // inspection lens across its centre line as well.
-      const offset = device && camera.view?.enabled ? camera.view.offsetY : 0
+      // lens across its centre line, including normalized film gates.
+      const offset =
+        (device || stroll) && camera.view?.enabled ? (camera.view.offsetY * height) / camera.view.fullHeight : 0
       if (offset) camera.setViewOffset(width, height, 0, -offset, width, height)
       sky.reflect(game, dark, low)
       if (offset) camera.setViewOffset(width, height, 0, offset, width, height)
@@ -573,6 +541,7 @@ export function createView(canvas: HTMLCanvasElement) {
       still?.dispose()
       rooms.dispose()
       sub?.dispose()
+      traces.dispose()
       traffic.dispose()
       ferry?.dispose()
       sentinel.dispose()

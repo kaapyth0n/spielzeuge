@@ -212,7 +212,14 @@ export function circulation() {
       pz = player.z
     }
     for (const c of cars) {
-      if (c.hidden && (c.x - people[0].x) ** 2 + (c.z - people[0].z) ** 2 > 65 * 65) c.hidden = false
+      // A walker can be waiting several blocks behind the player when
+      // a checkpoint reloads. Let the car clear them before rejoining.
+      if (
+        c.hidden &&
+        (c.x - player.x) ** 2 + (c.z - player.z) ** 2 > 65 * 65 &&
+        people.every((person) => clearance(c, person.x, person.z, false) >= 0.12)
+      )
+        c.hidden = false
       const front = cars[c.next]
       let space = ((front.progress - c.progress + c.road.length) % c.road.length) - 7.25
       // Anticipate curvature and the end of the green phase. Brake to the

@@ -391,6 +391,90 @@ def sessions(rows, cast, lang, name):
         )
 
 
+    # Individual pickups include the messages left after each choice.
+    visits = "go here echo a b wait follow mail post"
+    parts = {
+        "ru": {
+            "vega": "echo follow", "ruslan": "echo follow", "nika": "follow",
+            "grom": visits, "sol": visits,
+        },
+        "de": {
+            "vega": "go echo a b follow", "ruslan": visits, "sol": visits,
+            "nika": "go echo a wait",
+        },
+        "en": {
+            "vega": "go echo a wait follow", "ruslan": "go a wait follow",
+            "sol": "follow", "grom": "follow", "nika": "here echo",
+        },
+    }[lang]
+    walk_pickups = {
+        f"walk-{role}-{word}"
+        for role in ("vega", "ruslan", "kira", "sol", "grom", "nika")
+        for word in (parts.get(role, "") + " mail post").split()
+    }
+    second_pass = {
+        "de": {f"walk-ruslan-{word}" for word in visits.split()},
+        "ru": {"walk-vega-echo", "walk-grom-go", "walk-grom-here", "walk-grom-b",
+               "walk-vega-mail", "walk-vega-post", "walk-grom-mail", "walk-grom-post"},
+        "en": {"walk-ruslan-a"},
+    }[lang]
+    for key in sorted(walk_pickups):
+        part = rows[key]
+        role = part["speaker"]
+        design = role == "sol" or lang == "ru"
+        voice = {"nika": "tune"}.get(role, role)
+        description = DESIGN.get(voice, cast[role]["description"])
+        if role == "sol":
+            description = "A 32-year-old woman, a lighthouse keeper with a calm feminine, silky clear voice. Naturally melodic."
+        elif role == "grom":
+            description = "A middle-aged man with a deep husky bass voice. Speaking with gentle authority and warmth."
+        elif not design:
+            description = "Normal speed. Conversational."
+        if key in second_pass:
+            design = lang != "en"
+            if role == "ruslan":
+                description = "A mature man in his late thirties, an easy and conversational male baritone. Natural fluent speech."
+            elif role == "vega":
+                description = "A mature woman aged 30. Athletic, deep and slightly husky voice. Clear confident and warm."
+            else:
+                description = "Deep masculine voice of a Russian man aged 47. Low, gravelly, kind, confident man speaking clearly."
+        yield (
+            [key],
+            {
+                "texts": [part[lang]],
+                "voices": None if design else [cast[role]["voice"]],
+                "prompts": [f"Native {name} speaker. {description} Fluent, natural pace, clear words."],
+                "seed": 42 if key == "walk-vega-mail" and lang == "ru" else 501 if key in second_pass else 92,
+                "temperature": 0.56,
+                "top_k": 32,
+                "max_tokens": 165,
+            },
+            {key: {"pause": 250}},
+        )
+
+    # At the six lookouts. Sol has her own design in all three languages.
+    # Keep the other voices from the bus and crossing sessions.
+    for role in ("vega", "ruslan", "kira", "sol", "grom", "nika"):
+        voice = {"nika": "tune"}.get(role, role)
+        design = role == "sol" or (lang == "ru" and voice in DESIGN)
+        description = DESIGN.get(voice, cast[role]["description"]) if design else cast[role]["description"]
+        for seed, keys in ((71, "go echo"), (241, "here"), (42, "a b"), (155, "wait follow")):
+            ids = [f"walk-{role}-{key}" for key in keys.split()]
+            yield (
+                ids,
+                {
+                    "texts": [rows[k][lang] for k in ids],
+                    "voices": None if design else [cast[role]["voice"]] * len(ids),
+                    "prompts": [f"Native {name} speaker. {description} {rows[k]['direction']}" for k in ids],
+                    "seed": seed,
+                    "temperature": 0.61,
+                    "top_k": 34,
+                    "max_tokens": 185,
+                },
+                {k: {"pause": 270} for k in ids if k not in walk_pickups},
+            )
+
+
 if __name__ == "__main__":
     from voices import main
 

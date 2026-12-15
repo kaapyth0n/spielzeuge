@@ -82,7 +82,8 @@ import { floorGuide, roomObjective } from './port-room-map'
 import { readout, dial, handBook, recPanel } from './port-receiver'
 import { listen, radioToggle, tune, radioObjective, selectSignal } from './port-probe'
 import type { Take } from './port-stage'
-import { inviteWalk } from './port-walks'
+import { inviteWalk, rendezvous, WalkScene } from './port-walks'
+import { walkLine, walkRiff } from './walk-phrase'
 import { contacts, line } from './story'
 import { portScene, rollCall, roomShots } from './cut-list'
 import { dissolve, passage, playingScene } from './cut-player'
@@ -162,6 +163,7 @@ type Page =
   | 'pages'
   | 'ridehome'
   | 'talk'
+  | 'walktrace'
   | 'broadcast'
   | ''
 const windowRide = new LastRide()
@@ -182,6 +184,7 @@ let enabled = false,
 let view: View, canvas: HTMLCanvasElement
 let camera: ReturnType<typeof darkroom> | undefined
 let take: Take | undefined
+let walk: WalkScene | undefined
 let riderLine = ''
 let scene: Page = '',
   near = -1,
@@ -252,6 +255,7 @@ function air() {
   }
   const obstructed = !!(
     scene ||
+    p.out >= 0 ||
     !ready ||
     p.room ||
     game.battle.active ||
@@ -381,6 +385,8 @@ export function checkpoint() {
   savedAt = p.clock
 }
 export function quitPort() {
+  walk?.dispose()
+  walk = undefined
   things.reel.unmount()
   endCabSound()
   cancelLine()
@@ -409,7 +415,13 @@ export function quitPort() {
   thumbs = undefined
   streetAudio(undefined)
 }
-export const meetStatus = () => ({ walk: p.memories, answers: p.answers, vera: p.berth, available: available(game) })
+export const meetStatus = () => ({
+  walk: p.memories,
+  answers: p.answers,
+  riffs: contacts.map((_, id) => walkRiff(p, id)),
+  vera: p.berth,
+  available: available(game),
+})
 export function locateRecord(i: number) {
   if (!planSound(game, i)) return false
   game.visiting = -1
@@ -421,7 +433,8 @@ export function locateRecord(i: number) {
 }
 export const partner = () => game.p.out
 export const strollLabel = (id: number) => inviteWalk(game, id)
-export const walkWith = (id: number) => game.stroll(id)
+export const walkWith = (id: number) => (game.stroll(id) ? walkLine(id, 'go')[lang] : '')
+export const followTrace = (id: number) => game.followTrace(id)?.[lang]
 export function rememberRoute(mode: Mode, mask: number) {
   const prior = p.dispatch
   p.dispatch |= callBits(mode, mask)
@@ -491,13 +504,17 @@ const guide = () => t('Журнал', 'Logbuch', 'Log')
 const pulse = () => t('Импульс', 'Puls', 'Pulse')
 const sprint = () => t('Рывок', 'Sprint', 'Sprint')
 const mount = () =>
-  p.escort < 0 && p.out < 0
-    ? p.ride
-      ? walkLabel()
-      : bikeLabel()
-    : game.waiting
-    ? t('За мной', 'Folgen', 'Follow')
-    : t('Стойте', 'Anhalten', 'Halt group')
+  p.out >= 0
+    ? game.waiting
+      ? t('Пойдём', 'Weiter', 'Come along')
+      : t('Подожди', 'Warte', 'Wait')
+    : p.escort < 0
+      ? p.ride
+        ? walkLabel()
+        : bikeLabel()
+      : game.waiting
+        ? t('За мной', 'Folgen', 'Follow')
+        : t('Стойте', 'Anhalten', 'Halt group')
 const go = () => t('Исследуй порт', 'Hafen erkunden', 'Explore the port')
 export function portMarkup() {
   return `<section id="port" aria-label="${go()}">
@@ -556,8 +573,28 @@ function message() {
 // warm the current stop and language. VoiceTrack coalesces duplicate loads.
 function prepareStop(id: number) {
   if (p.below || !sound.speech) return
-  if (p.room === 7)
-    prepareDialogue(sound, lang, 'windowroom', 'window', 'reel-label', 'reel-match', 'cue-tape', 'reel-tune', 'reel-flip')
+  if (id >= 28 && id < 34) {
+    const i = id - 28
+    prepareDialogue(
+      sound,
+      lang,
+      walkLine(i, 'here').id,
+      walkLine(i, 'echo').id,
+      walkLine(i, 'a').id,
+      walkLine(i, 'b').id
+    )
+  } else if (p.room === 7)
+    prepareDialogue(
+      sound,
+      lang,
+      'windowroom',
+      'window',
+      'reel-label',
+      'reel-match',
+      'cue-tape',
+      'reel-tune',
+      'reel-flip'
+    )
   else if (id === 0 && !(p.saved & 1)) prepareDialogue(sound, lang, 'lada-gate', 'lada-lead')
   else if (id === 3) {
     prepareDialogue(sound, lang, 'bus')
@@ -566,6 +603,11 @@ function prepareStop(id: number) {
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
+  game.checkWalk()
+  if (p.out >= 0) {
+    transmission = undefined
+    prepareDialogue(sound, lang, walkLine(p.out, 'wait').id, walkLine(p.out, 'follow').id)
+  }
   answerAt = 0
   p.visitedPort = true
   primePassage(sound.output)
@@ -733,6 +775,9 @@ function playRider(phrase?: string) {
   }
 }
 function modal(next: Page, speak = true, after = 0) {
+  if (walk && !next) dissolve()
+  walk?.dispose()
+  walk = undefined
   things.reel.unmount()
   gossip.reset()
   if (scene === 'ridehome' && next !== scene) windowRide.close()
@@ -815,6 +860,8 @@ function modal(next: Page, speak = true, after = 0) {
           ? guideBook(game)
           : scene === 'talk'
           ? atSite(game, site)
+          : scene === 'walktrace'
+          ? rendezvous(game, site - 28, true)
           : scene === 'broadcast'
           ? finalMix(game)
           : briefing(game)
@@ -851,6 +898,11 @@ function modal(next: Page, speak = true, after = 0) {
   if ($('#pr-dialog [data-script]')) {
     $('#port').classList.add('pr-take')
     take = things.script(site, scene === 'inspect')
+    const walkCard = el.querySelector<HTMLElement>('[data-walk]')
+    if (take && walkCard) {
+      walk = new WalkScene(game, take, walkCard, scene === 'walktrace')
+      el.querySelector('.pr-sheet')?.setAttribute('aria-label', sites[site].name[lang])
+    }
     if (take && scene === 'neighbour') {
       speaker.shot(take)
       el.querySelector('.pr-sheet')?.setAttribute('aria-label', speaker.name)
@@ -917,6 +969,16 @@ function interact() {
     return
   }
   if (i < 0 && undertow(game).ring >= 0 && undertow(game).ring < 0.65) return
+  const trace = game.walkTrace()
+  if (trace >= 0) {
+    site = trace + 28
+    dissolve()
+    prepareDialogue(sound, lang, walkLine(trace, bit(p.answers, trace) ? 'post' : 'mail').id)
+    modal('walktrace', false)
+    if (p.target === site) p.target = game.goal()
+    checkpoint()
+    return
+  }
   if (i < 0 && speaker.open()) {
     modal('neighbour')
     return
@@ -926,6 +988,7 @@ function interact() {
     return
   }
   site = i
+  if (i >= 28 && game.canAnswer(i - 28)) dissolve()
   modal('talk')
 }
 export function portBack() {
@@ -939,6 +1002,11 @@ export function portBack() {
 }
 export function portAction(raw: string, label: string) {
   if (!enabled) return false
+  if (walk && (raw === 'phrase0' || raw === 'phrase1' || raw === 'walktape')) {
+    walk.act(raw)
+    checkpoint()
+    return true
+  }
   if (scene === 'inspect' && things.reel.active) {
     if (raw === 'reelleft' || raw === 'reelright') {
       things.reel.jog(raw === 'reelleft' ? -1 : 1)
@@ -1551,13 +1619,13 @@ function perform(raw: string, label: string, onAir = false) {
       return
     case 'rally':
       game.waiting = false
-      regroup = site
+      regroup = p.out >= 0 ? -1 : site
       modal('', false)
-      say(label)
+      if (p.out >= 0) game.inform({ message: walkLine(p.out, 'follow'), fx: 'select' })
+      else say(label)
       return
     case 'memory':
-      game.remember(i)
-      modal('talk')
+      if (scene === 'talk' && site === 28 + p.out && game.remember(i)) modal('talk')
       return
     // Dismiss the old dialogue before the new line starts. Closing it
     // afterwards also cancels the freshly requested recording. Fall through
@@ -1674,6 +1742,12 @@ function key(e: KeyboardEvent) {
     things.reel.jog(code === 'ArrowLeft' ? -1 : 1)
     return
   }
+  if (walk && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+    e.preventDefault()
+    if (!e.repeat)
+      document.querySelector<HTMLButtonElement>('[data-action=phrase' + Number(code === 'ArrowRight') + ']')?.click()
+    return
+  }
   if (e.target instanceof HTMLInputElement && code.startsWith('Arrow')) return
   if (scene === 'payphone' && /^(Digit|Numpad)[1-3]$/.test(code)) {
     e.preventDefault()
@@ -1716,6 +1790,7 @@ window.addEventListener('keyup', key)
 matchMedia('(orientation: portrait)').addEventListener?.('change', () => {
   if (enabled) resetInput()
 })
+window.addEventListener('resize', () => walk?.fit())
 window.addEventListener('blur', () => {
   if (enabled) {
     if (things.reel.active) {
@@ -1832,8 +1907,9 @@ export function runPort(elapsed: number) {
       portraitLink.p.clock += elapsed / 1000
       repaint()
     }
-    if (take && view) {
+    if (take && (view || walk)) {
       take.dt = clamp(elapsed / 1000, 0.001, 0.12)
+      walk?.step(take.dt)
       if (scene === 'neighbour') speaker.step(take)
       if (scene === 'rider') {
         const first = 0.72,
@@ -1947,7 +2023,8 @@ function repaint() {
     glassCanvas.getContext('2d')!.clearRect(0, 0, w, h)
     return
   }
-  glass(glassCanvas.getContext('2d')!, game, view, w, h)
+  glass(glassCanvas.getContext('2d')!, game, view, w, h, take)
+  if (walk) return
   if (
     p.clock - display > 0.075 ||
     display === 0 ||
@@ -2028,7 +2105,13 @@ function refresh() {
       : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
   if (p.job >= 0) tip = '◇ ' + (p.moves + 1) + ' / 3　' + p.seconds.toFixed(1) + ' s'
   else if (p.out >= 0)
-    tip = '♥ ' + contacts[p.out][0][lang] + ' · ' + Math.ceil(game.range) + ' m' + (game.waiting ? '　Ⅱ' : '')
+    tip =
+      (tape.sleeve.scenes[p.out].heart === 2 ? '♥ ' : '◇ ') +
+      contacts[p.out][0][lang] +
+      ' · ' +
+      Math.ceil(game.range) +
+      ' m' +
+      (game.waiting ? '　Ⅱ' : '')
   else if (p.escort >= 0)
     tip =
       (game.waiting ? t('Группа ждёт', 'Gruppe wartet', 'Group waiting') : t('Группа', 'Gruppe', 'Group')) +
@@ -2097,7 +2180,8 @@ function refresh() {
     $('[data-port=interact]'),
     !sample && !prop && near < 0 && !pet && nearGrate(game) >= 0
   )
-  const mainUse = sample || prop || near >= 0 || pet || grate
+  const trace = game.walkTrace()
+  const mainUse = sample || prop || near >= 0 || pet || grate || trace >= 0
   $('.pr-use').hidden = !mainUse && !guest
   $('[data-port=chat]').hidden = !(mainUse && guest)
   if (mainUse && guest) set('[data-port=chat] span', people[guest.id].name[lang])
@@ -2106,6 +2190,7 @@ function refresh() {
   else if (near >= 0) set('.pr-use span', signature(p, near) || sites[near].name[lang])
   else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
   else if (grate) set('.pr-use span', grate)
+  else if (trace >= 0) set('.pr-use span', t('Эхо', 'Echo', 'Echo') + ' · ' + sites[trace + 28].name[lang])
   else if (guest) set('.pr-use span', people[guest.id].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01
@@ -2138,16 +2223,18 @@ function refresh() {
   const msg = threat
     ? hint[lang]
     : expires > p.clock && notice
-    ? notice.message[lang]
-    : game.inWater && game.swell > 0.58
-    ? t('К платформе!', 'Zum Bahnsteig!', 'Reach a platform!')
-    : hint
-    ? hint[lang]
-    : !game.waiting && p.escort >= 0 && game.range > 9
-    ? t('Сбавь ход, дай группе догнать', 'Lass die Gruppe aufholen', 'Slow down so the group can catch up')
-    : !game.waiting && game.range > 13
-    ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
-    : ''
+      ? notice.message[lang]
+      : game.inWater && game.swell > 0.58
+        ? t('К платформе!', 'Zum Bahnsteig!', 'Reach a platform!')
+        : hint
+          ? hint[lang]
+          : !game.waiting && p.escort >= 0 && game.range > 9
+            ? t('Сбавь ход, дай группе догнать', 'Lass die Gruppe aufholen', 'Slow down so the group can catch up')
+            : !game.waiting && p.out >= 0 && game.range > 7
+              ? t('Подожди немного', 'Warte kurz', 'Wait a moment')
+              : !game.waiting && game.range > 13
+                ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
+                : ''
   const lada = passengers(game).members[0]
   const tap = p.clock - lada.signal
   const knocks =

@@ -65,6 +65,8 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     stagger = 0,
     bank = 0,
     meet = 0,
+    pair = 0,
+    overlap = 0,
     escort = 0,
     close = 0,
     stopped = 0,
@@ -126,10 +128,10 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
           (blow.kind === 'slam'
             ? 0.18
             : blow.kind === 'hurt'
-            ? 0.09
-            : blow.kind === 'parry' || blow.kind === 'hit'
-            ? 0.042
-            : 0)
+              ? 0.09
+              : blow.kind === 'parry' || blow.kind === 'hit'
+                ? 0.042
+                : 0)
         : 0
     stagger = damp(stagger, shake, 44)
     const sprint = game.sprint && !reduced
@@ -144,6 +146,14 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     // Keep the leader visible over the first row of passengers. Ease back
     // to the player's own sightline as soon as they orbit or change pitch.
     const leading = p.escort >= 0 && !p.ride && !action && !finish && !game.cameraFree && !game.loft.active
+    // The two walkers trade sides while rounding corners. Frame their
+    // midpoint in screen space, never by changing the player's bearing.
+    // Release the shared frame on a manual look or when leaving one behind.
+    const partner = p.out >= 0 && !action && !finish && !game.cameraFree && !game.loft.active ? game.tail : undefined
+    const sideBySide = partner ? (partner.x - x) * c + (partner.z - z) * s : 0
+    const together = partner ? (1 - ease(game.range, 2.25, 3.9)) * (1 - ease(Math.abs(pitch), 0.025, 0.18)) : 0
+    pair = damp(pair, together, 6.8)
+    overlap = damp(overlap, reduced ? 0 : together * (1 - ease(Math.abs(sideBySide), 0.1, 1.04)), 5.2)
     // Keep the avatar just inside the left third when walking. In portrait
     // and when riding the bike, move back towards the centre line.
     // On a direct walk-up the back of the player can cover the entire
@@ -151,7 +161,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     // look or a turn away immediately eases control back to the walker.
     let social = 0,
       nearby = 0
-    if (neighbour && !game.cameraFree && !reduced && !action) {
+    if (neighbour && !game.cameraFree && !reduced && !action && !together) {
       const dx = neighbour.x - x,
         dz = neighbour.z - z
       const forward = dx * s - dz * c,
@@ -233,7 +243,8 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const base = mix(portrait ? 0.105 : 0.46, portrait ? 1.18 : 1.37, opening) * (1 - ride) * (1 - 0.8 * brawl)
     const address = mix(base, shoulder * (portrait ? 1.44 : 1.75), meet)
     const offset = mix(address, flank * width, study) + bank + reveal * (portrait ? 0.42 : 1.35)
-    lane = damp(lane, offset, 8)
+    const shared = mix(clamp(sideBySide * 0.43, -0.74, 0.74), portrait ? 1.33 : 1.6, overlap)
+    lane = damp(lane, mix(offset, shared, pair), 8)
     // Change the length of the boom *before* testing it against the scene.
     // Contract its horizontal projection when looking down over the street.
     const overhead = ease(rise, 0.62, 1.32)
@@ -242,6 +253,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const wanted =
       ((portrait ? 4.56 : 4.08) -
         Math.max(meet * 0.81, study * 1.08) +
+        pair * (portrait ? 0.48 : 0.16) +
         ride * 0.72 +
         inertia * 0.73 +
         brawl * (portrait ? 3.5 : 2.55) +
@@ -253,12 +265,12 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
       (1 - overhead * (p.below ? 0.36 : 0.2))
     const signal = !p.below && p.fitted ? installSite(p, 0) : undefined
     let free = wanted
-    let covered = leading && !p.below && awning(x, z)
+    let covered = (leading || pair > 0.2) && !p.below && awning(x, z)
     for (let depth = 0.28; depth <= wanted + 0.12; depth += 0.12) {
       const frac = Math.min(1, depth / wanted)
       const u = x - s * depth + c * lane * frac,
         v = z + c * depth + s * lane * frac
-      if (leading && !p.below && awning(u, v)) covered = true
+      if ((leading || pair > 0.2) && !p.below && awning(u, v)) covered = true
       // Extended canopies start above the regular follow camera. A raised
       // combat camera has to respect their footprint as well as the wall.
       if (
@@ -274,7 +286,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     // space behind the character opens up again.
     zoom = Math.min(free, damp(zoom, free, free < zoom ? 21 : 4.8))
     const liftTarget = leading && !covered ? ease(game.range, 0.28, 1.37) * (1 - ease(Math.abs(pitch), 0.02, 0.16)) : 0
-    escort = damp(escort, liftTarget, 4.6)
+    escort = damp(escort, Math.max(liftTarget, covered ? 0 : overlap * 0.77 + pair * 0.12), 4.6)
     const lift = clamp(1 - zoom / 3.5, 0, 1)
     const side = (lane * zoom) / wanted
     const fov =
@@ -356,7 +368,7 @@ export function cameraRig(camera: PerspectiveCamera, reduced: boolean) {
     const aim =
       mix(1.22, portrait ? 0.17 : 0.54, opening) -
       0.65 * reveal -
-      Math.max(1.02 * meet, (portrait ? 0.916 : 1.02) * study)
+      Math.max(1.02 * meet, overlap, (portrait ? 0.916 : 1.02) * study)
     camera.lookAt(x + s * interest + c * side * aim, cy - Math.tan(tilt) * ahead, z - c * interest + s * side * aim)
     camera.rotateZ(roll + stagger * Math.cos(p.clock * 83) * 0.113 + pressure * 0.014)
     altitude(game, pitch, dt, reset)

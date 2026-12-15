@@ -11,6 +11,8 @@ import { layout, localOverlay } from './port-room-map'
 import { aerials } from './port-receiver'
 import { directions, destination } from './port-path'
 import { parking } from './port-parking'
+import { paintWalkClose, paintWalkTraces } from './port-walk-paint'
+import type { Take } from './port-stage'
 import { blocks, roadsX, roadsZ, axes, spans, clearView, dist, sites, tone, pt, type Point } from './port'
 import { patrolMap } from './port-patrol-hud'
 import { armed } from './port-patrol'
@@ -20,6 +22,7 @@ import type { createView } from './port-view'
 
 export type View = ReturnType<typeof createView>
 type C = CanvasRenderingContext2D
+const contactSites = Array.from({ length: 6 }, (_, id) => sites.findIndex((q) => q.actor === id))
 function arrow(c: C, color: string, x: number, z: number, r: number, yaw: number) {
   c.save()
   c.translate(x, z)
@@ -144,6 +147,7 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     streets(c, g, style)
     aerials(c, g, city)
     if (!p.below && !p.room) {
+      if (style === 'flat') paintWalkTraces(c, g, a)
       const { age, found, ring, at, index, press } = undertow(g)
       for (const [i, q] of grates.entries()) {
         const active = at === i ? ring : index === i ? press : age - [1.15, 2.45, 3.45][i]
@@ -202,7 +206,20 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     })
     kitMap(c, g, style)
     if (style === 'flat') passengerMap(c, g)
-    if (style !== 'flat' || p.out >= 0) for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
+    if (p.out >= 0 && g.tail) {
+      const contact = contactSites[p.out]
+      const r = city ? 2.8 : hud ? 1.8 : 1.25
+      dot(g.tail, r, tone(contact))
+      c.save()
+      c.translate(g.tail.x, g.tail.z)
+      c.rotate(a)
+      c.fillStyle = '#100926'
+      c.font = 'bold ' + r * 1.35 + 'px sans-serif'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(sites[contact].glyph, 0, 0.1)
+      c.restore()
+    } else if (style !== 'flat') for (const q of g.crowd) dot(q, hud ? 1 : 1.24, '#45ffff')
   }
   localMap(c, g, style)
   heights(c, g, style)
@@ -231,9 +248,10 @@ export function chart(c: C, g: Tide, style: 'hud' | 'city' | 'flat') {
     c.fillText('N', w / 2 - Math.sin(a) * w * 0.43, h / 2 - Math.cos(a) * h * 0.43 + 7)
   }
 }
-export function glass(c: C, game: Tide, view: View, w: number, h: number) {
+export function glass(c: C, game: Tide, view: View, w: number, h: number, take?: Take) {
   const p = game.p
   if (!view) {
+    if (take?.walk) return paintWalkClose(c, take.walk, take.bottom)
     chart(c, game, 'flat')
     finishGlass(c, game, w, h)
     return
@@ -300,11 +318,13 @@ export function glass(c: C, game: Tide, view: View, w: number, h: number) {
     const angle = Math.atan2(game.tail.x - p.x, p.z - game.tail.z) - p.bearing
     const x = w / 2 + Math.sin(angle) * Math.min(w * 0.36, h * 0.33),
       y = h * 0.51 - Math.cos(angle) * h * 0.27
-    arrow(c, '#67ffeb', x, y, 11, angle)
-    c.fillStyle = '#69ffe5'
+    const contact = contactSites[p.out]
+    const tint = p.out >= 0 ? tone(contact) : '#67ffeb'
+    arrow(c, tint, x, y, 11, angle)
+    c.fillStyle = tint
     c.font = 'bold 14px monospace'
     c.textAlign = 'center'
-    c.fillText('✚ ' + Math.round(game.range) + ' m', x, y + 27)
+    c.fillText((p.out >= 0 ? sites[contact].glyph : '✚') + ' ' + Math.round(game.range) + ' m', x, y + 27)
   }
 }
 export function mapTitle(g: Tide) {

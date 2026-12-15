@@ -314,13 +314,23 @@ Browser checks isolate dialogue at the final Web Audio bus with music and effect
 
 **Repeat.** Run `npm run test:dead-air-fighters`, `npm run test:dead-air-ring`, `node scripts/dead-air-streets.mjs`, `npm run test:dead-air`, `npm run test:dead-air-cuts`, `npm run test:voices` and `node server/dead-air/test.mjs` against the local relay. Review a phone-sized recording of a block crossing, the red lane, the hand and the cut back to the pier in each language.
 
+## 30 · What the port remembers
+
+**What was missing?** In six street walks, a guest followed the same trail as an evacuation. In an 80.69 s sample of movement the actor spent 79.91 s in the idle pose. A still then covered the street. Picking a reply paid out immediately and the site could never be examined again.
+
+**Research and review.** [John Abercrombie’s GDC postmortem](https://www.gdcvault.com/play/1020831/Bringing-BioShock-Infinite-s-Elizabeth) raised the question of when a companion should lead or follow. [The animation team at GDC](https://www.gdcvault.com/play/1020545/) and [Pavel’s WebGL study](https://www.teapawt.net/ptb_games/status/2132486018511065135) informed the test of whether a physical gesture, a spoken line and a light change work in one shot. The independent reviews caught three continuity problems. Making every old heart a public pin routed it to the metro. Delaying the removal of the guest could trap the player in a completed walk after a reload. The bus terminus and swing markers were too close to passing vehicles for staging.
+
+**Changes.** Keep the original addresses, move both actors to the safe edge of the street and let the camera keep them in frame. The answer is final immediately. Only the shot keeps the partner through the reaction. Separate, voluntary return trips have no actor and no further payout. A four-beat phrase changes the world, can be played against a reply and becomes an editable synth track in Car 07. Six taped conversations each have two possible follow-up messages.
+
+**Recheck.** On the tested routes the pair reached all six places in 1,080 simulated walks at 20, 30 and 60 Hz with traffic, pauses, sprinting and reloads. In the sampled 390 × 844 portrait camera run the companion went outside the frame 5 times in 4,565 samples, down from 86. Tight corners remain a risk. The route back to Ruslan and Sol could stall behind traffic when an axis fell inside the controller dead zone. Reused the walking detour for these markers and checked all six returns with an emulated controller. Both choices are playable with sound off. All 16 four-gesture combinations make distinct synth rows and leave the two field tracks alone. Simulated devices cannot establish how a particular phone feels or sounds.
+
 ## Remaining gaps by discipline
 
 | Area | Remaining limit | Next test |
 | --- | --- | --- |
 | World | Four interiors and the metro still leave most doors closed. Four of the street workers can change routes. | Observe whether a newcomer finds a familiar neighbour again without opening the map. |
 | Narrative and investigation | Broadcasts respond to discoveries. Two circuit orders converge before the last rhythm. The reply on the water still requires both. | Hide the destination marker for a new group and note where the trail goes cold. |
-| Dating | Six authored encounters carry decisions. The long-term response is mostly a bonus and remembered lines. | Return after a broken promise and evaluate whether the other person takes initiative. |
+| Dating | Six landmarks retain twelve possible outcomes with individual follow-up messages. Guests still rely on the player to start a second conversation. | Return after a broken promise and evaluate whether the other person takes initiative. |
 | RPG | Twenty-seven loadouts share many situations where the same tactic works. | Compare no gear, recovery and burst against fixed routes, with hands on the controls. |
 | Brawl | A coordinated second or third player still makes a clear very likely. | Observe whether new players connect the knocks at the market to the Warden’s failed return, then compare groups with and without that advantage. |
 | Duel | Timing works against AI. The ten drills do not establish balance for experts. | Record a pair of human players repeatedly switching sides and characters. |

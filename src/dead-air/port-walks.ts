@@ -1,150 +1,297 @@
 import { contacts, line } from './story'
-import { btn, lang, t } from './ui'
+import { btn, lang, say, t, portrait } from './ui'
 import { bit, type Tide } from './tide'
 import { sites } from './port'
+import { script } from './voice-lines'
+import { walkLine, walkNotes, walkCount } from './walk-phrase'
+import type { Take } from './port-stage'
+import { WalkSound } from './port-walk-sound'
+import './port-walks.css'
 
 export const strolls = [
   [
-    line(
-      'Луна лежит на капоте. Папа продавал заезды по солончаку, а после закрытия писал на соли мамино имя. Что мы оставим здесь?',
-      'Der Mond liegt auf der Haube. Papa verkaufte Fahrten über den Salzsee. Nach Feierabend schrieb er Mamas Namen ins Salz. Was lassen wir hier?',
-      'The moon rests on the bonnet. Dad sold rides on the salt flats. After closing he wrote Mum’s name in the salt. What should we leave here?'
-    ),
+    script['walk-vega-here'],
     line('Две дорожки следов', 'Zwei Spuren', 'Two sets of footprints'),
-    line(
-      'Пусть это увидит первая волна. До неё ещё есть время.',
-      'Die erste Welle soll sie sehen. Bis dahin haben wir Zeit.',
-      'Let the first wave see them. We’ve got time until then.'
-    ),
+    script['walk-vega-a'],
     line('Нарисуем трассу для всех', 'Eine Rennstrecke für alle', 'Draw a track for everyone'),
-    line(
-      'Финиш будет у кромки воды. Победитель идёт за кофе.',
-      'Das Ziel liegt am Wasser. Wer gewinnt, holt Kaffee.',
-      'Finish line at the water’s edge. Winner gets the coffee.'
-    ),
+    script['walk-vega-b'],
   ],
   [
-    line(
-      'У меня в кармане два компостера. Столько лет молчали. Слышишь? У каждого свой голос.',
-      'Ich habe zwei Entwerter in der Tasche. Nach all den Jahren. Hörst du? Jeder klingt anders.',
-      'Two ticket punches in my pocket. Silent all these years. Listen. Each one has its own voice.'
-    ),
+    script['walk-ruslan-here'],
     line('Сыграем в четыре руки', 'Vierhändig spielen', 'Play a duet'),
-    line(
-      'Медленнее. С таким ритмом мы к утру уже будем в море.',
-      'Langsamer. In dem Tempo sind wir morgens auf See.',
-      'Slower. At this tempo we’ll be out at sea by morning.'
-    ),
+    script['walk-ruslan-a'],
     line('Подарим один депо', 'Einen dem Depot geben', 'Give one to the depot'),
-    line(
-      'Я прикручу его к двери. Кто придёт, сразу почувствует себя дома.',
-      'Ich schraube ihn an die Tür. Dann fühlt man sich gleich zu Hause.',
-      'I’ll bolt it to the door. Anyone coming in will feel right at home.'
-    ),
+    script['walk-ruslan-b'],
   ],
   [
-    line(
-      'В письме адрес клуба. Внутри чистый лист, от него пахнет мандаринами. Есть ручка?',
-      'Die Adresse vom Club. Darin ein leeres Blatt, das nach Mandarinen riecht. Hast du einen Stift?',
-      'The address is this club. Inside, a blank sheet that smells of tangerines. Got a pen?'
-    ),
+    script['walk-kira-here'],
     line('Запишем наш первый танец', 'Unseren ersten Tanz aufschreiben', 'Write down our first dance'),
-    line(
-      'Два шага вправо, один на мою ногу. Смотри, уже первая строчка.',
-      'Zwei Schritte rechts, einer auf meinen Fuß. Schon die erste Zeile.',
-      'Two steps right, one on my foot. There’s the first line.'
-    ),
+    script['walk-kira-a'],
     line('Напишем утреннюю афишу', 'Ein Plakat für morgen', 'Make a morning poster'),
-    line(
-      'Вход по мандариновой корке. Наконец у меня будет выходной.',
-      'Eintritt für eine Mandarinenschale. Endlich ein freier Tag.',
-      'Entry costs one tangerine peel. Finally, a day off.'
-    ),
+    script['walk-kira-b'],
   ],
   [
-    line(
-      'Вон та точка движется против ветра. Может, это человек на другой стороне тоже подаёт нам знак?',
-      'Der Punkt da bewegt sich gegen den Wind. Vielleicht gibt uns jemand vom anderen Ufer ein Zeichen?',
-      'That dot is moving against the wind. Could someone on the other side be signalling us?'
-    ),
+    script['walk-sol-here'],
     line('Спроси, как у них море', 'Frag nach dem Meer', 'Ask about their sea'),
-    line(
-      'Две вспышки. У них спокойно. У меня теперь тоже.',
-      'Zweimal Blinken. Die See ist ruhig. Ich jetzt auch.',
-      'Two flashes. Calm over there. And now I feel calm too.'
-    ),
+    script['walk-sol-a'],
     line('Оставим гореть наш фонарь', 'Unser Licht brennen lassen', 'Leave our lamp on'),
-    line(
-      'Завтра придём его сменить. Чур, ты несёшь термос.',
-      'Morgen wechseln wir das Licht. Du trägst die Thermoskanne.',
-      'We’ll come change it tomorrow. You’re carrying the flask.'
-    ),
+    script['walk-sol-b'],
   ],
   [
-    line(
-      'Первые швы я делал на качелях у дома. После потопа нашёл их здесь. Даже краска цела.',
-      'Meine ersten Nähte waren an der Schaukel vor unserem Haus. Nach der Flut fand ich sie hier. Sogar der Lack hielt.',
-      'My first welds were on the swing outside our house. Found it here after the flood. Even the paint held.'
-    ),
+    script['walk-grom-here'],
     line('Покачаешь меня?', 'Schubst du mich an?', 'Give me a push?'),
-    line(
-      'Только крепче держись. У меня тяжёлая рука.',
-      'Halt dich gut fest. Ich kenne meine Kraft.',
-      'Just hold on tight. I don’t know my own strength.'
-    ),
+    script['walk-grom-a'],
     line('Вернём их во двор', 'Zurück in den Hof damit', 'Bring it back to the yard'),
+    script['walk-grom-b'],
+  ],
+  [
+    script['walk-nika-here'],
+    line('Послушаем тишину', 'Der Stille zuhören', 'Listen to the silence'),
+    script['walk-nika-a'],
+    line('Позывные в обратную сторону', 'Die Kennung rückwärts', 'Play the jingle backwards'),
+    script['walk-nika-b'],
+  ],
+]
+
+const actions = [
+  [line('След', 'Fußspur', 'Footprint'), line('Вираж', 'Kurve', 'Curve')],
+  [line('Щелчок', 'Knipsen', 'Punch'), line('Звон', 'Klingeln', 'Chime')],
+  [line('Шаг вправо', 'Rechts', 'Sidestep'), line('Поворот', 'Drehung', 'Spin')],
+  [line('Мигнуть', 'Kurz', 'Blink'), line('Зажечь', 'Lang', 'Shine')],
+  [line('Толкнуть', 'Schieben', 'Push'), line('Придержать', 'Halten', 'Steady')],
+  [line('Вперёд', 'Vorwärts', 'Forward'), line('Назад', 'Rückwärts', 'Reverse')],
+]
+const marks = [
+  ['◉', '∿'],
+  ['▪', '◌'],
+  ['⇢', '↻'],
+  ['✧', '━'],
+  ['⌣', 'Ⅱ'],
+  ['▷', '◁'],
+]
+const traces = [
+  [
     line(
-      'Есть тележка. Будешь рулить? Я всегда цепляю углы.',
-      'Da steht ein Wagen. Lenkst du? Ich bleibe an jeder Ecke hängen.',
-      'There’s a trolley. You steer. I keep clipping corners.'
+      'На соли проступили две цепочки следов. Море ещё не добралось до них.',
+      'Zwei Spuren im Salz. Das Meer hat sie noch nicht erreicht.',
+      'Two trails of footprints in the salt. The tide hasn’t reached them yet.'
+    ),
+    line(
+      'За стартовой чертой отпечатались чужие шины. Здесь уже гоняют.',
+      'Hinter der Startlinie sind frische Reifenspuren. Hier fährt schon jemand.',
+      'Fresh tyre tracks beyond the starting line. Someone’s been racing here.'
     ),
   ],
   [
     line(
-      'Вода отражает вывеску студии. Читается как 6.68. Там сейчас тоже кто-нибудь говорит?',
-      'Das Studioschild im Wasser liest sich wie 6.68. Spricht da gerade auch jemand?',
-      'Our sign in the water reads 6.68. Think anyone’s talking down there?'
+      'На билете два ряда дырочек. Если посмотреть на свет, они ложатся в ноты.',
+      'Zwei Lochreihen im Fahrschein. Gegen das Licht sehen sie aus wie Noten.',
+      'Two rows of holes in the ticket. Against the light they look like notes.'
     ),
-    line('Послушаем тишину', 'Der Stille zuhören', 'Listen to the silence'),
     line(
-      'Тогда побудь рядом. У тебя сердце стучит точно в такт.',
-      'Bleib bei mir. Dein Herz schlägt genau im Takt.',
-      'Stay close then. Your heart’s keeping perfect time.'
+      'Звонок у входа. На ручке, как и в автобусе, блестит латунь.',
+      'Eine Klingel am Eingang. Der Messinggriff glänzt wie früher im Bus.',
+      'A doorbell. The brass handle shines like it used to on the bus.'
     ),
-    line('Позывные в обратную сторону', 'Die Kennung rückwärts', 'Play the jingle backwards'),
+  ],
+  [
     line(
-      'Слышишь? Наши голоса вернулись хором. Запишу на сторону Б.',
-      'Hörst du? Unsere Stimmen kommen als Chor zurück. Auf die B-Seite damit.',
-      'Hear that? Our voices came back as a choir. That goes on side B.'
+      'Две дорожки шагов на письме. В конце одна туфля наступает на другую.',
+      'Zwei Spuren auf dem Brief. Am Ende tritt ein Schuh auf den anderen.',
+      'Two trails of steps on the letter. The last one lands on the other shoe.'
+    ),
+    line(
+      'Под афишей пахнет мандаринами. Кто-то уже купил билет.',
+      'Unter dem Plakat duftet es nach Mandarinen. Die erste Karte ist verkauft.',
+      'The poster smells of tangerines. Someone’s already paid to get in.'
+    ),
+  ],
+  [
+    line(
+      'Два блика против течения. На том берегу всё ещё дежурят.',
+      'Zwei Lichtpunkte gegen die Strömung. Drüben hält noch jemand Wache.',
+      'Two sparks against the current. Someone’s still on watch across the water.'
+    ),
+    line(
+      'В фонаре свежий фитиль. До рассвета хватит.',
+      'Ein neuer Docht in der Laterne. Er reicht bis zum Morgen.',
+      'A fresh wick in the lantern. It’ll last until dawn.'
+    ),
+  ],
+  [
+    line(
+      'Сиденье тёплое. Цепи поскрипывают в такт.',
+      'Der Sitz ist warm. Die Ketten knarren im Takt.',
+      'The seat’s warm. The chains creak in time.'
+    ),
+    line(
+      'На камне две колеи. Прямо до двора, с одной царапиной на углу.',
+      'Zwei Spuren bis in den Hof. Nur ein Kratzer an der Ecke.',
+      'Two wheel tracks all the way to the yard. Just one scrape at the corner.'
+    ),
+  ],
+  [
+    line(
+      'Вода дрожит в такт пульсу. Если замереть, слышен второй удар.',
+      'Das Wasser pulsiert. Wer stillhält, hört einen zweiten Schlag.',
+      'The water pulses. Hold still and there’s a second heartbeat.'
+    ),
+    line(
+      'На перилах кассета. Сторона Б. Стрелка нарисована в обратную сторону.',
+      'Eine Kassette am Geländer. Seite B. Der Pfeil zeigt rückwärts.',
+      'A tape on the railing. Side B. The arrow points backwards.'
     ),
   ],
 ]
+
 export function inviteWalk(game: Tide, id: number) {
-  const p = game.p
-  if (p.out >= 0 || p.below || p.escort >= 0 || p.job >= 0 || game.crew.hero === id || bit(p.memories, id)) return ''
-  return btn('walk' + id, '♥　' + t('Прогулка', 'Spaziergang', 'Walk') + ' · ' + sites[28 + id].name[lang])
+  if (game.canFollowTrace(id))
+    return btn('trail' + id, '↝　' + t('Вернуться', 'Zurück', 'Return') + ' · ' + sites[28 + id].name[lang])
+  if (!game.canStroll(id)) return ''
+  const icon = game.crew.sleeve?.scenes[id]?.heart === 2 ? '♥' : '◇'
+  return btn('walk' + id, icon + '　' + t('Прогулка', 'Spaziergang', 'Walk') + ' · ' + sites[28 + id].name[lang])
 }
-export function rendezvous(g: Tide, id: number) {
+
+const leave = () => btn('closeport', t('К городу', 'Zur Stadt', 'Back to town'), 'wk-leave')
+const dots = (id: number, notes: number, count: number) =>
+  Array.from(
+    { length: 4 },
+    (_, i) =>
+      `<i aria-hidden="true" class="${i < count ? 'ink' : ''}">${i < count ? marks[id][(notes >> i) & 1] : '·'}</i>`
+  ).join('')
+
+export function rendezvous(g: Tide, id: number, revisit = false) {
   const p = g.p
-  const name = contacts[id][0][lang]
   const lines = strolls[id]
-  const ready = g.range < 8
   const done = bit(p.memories, id)
-  const words = done
-    ? lines[bit(p.answers, id) ? 4 : 2][lang]
-    : ready
-    ? lines[0][lang]
-    : t('Ты слишком далеко. Подожди меня!', 'Du bist zu weit weg. Warte!', 'Too far ahead. Wait for me!')
-  const choices = done
-    ? ''
-    : ready
-    ? btn('memory0', lines[1][lang] + '　+150 ₡') + btn('memory1', lines[3][lang] + '　+1 ϟ')
-    : btn('rally', t('Подождать', 'Warten', 'Wait'))
-  return `<article class="port-talk"><div class="pr-photo" style="background-image:url(/dead-air/art/date${id}.webp)"></div><small>♥　${
-    sites[28 + id].name[lang]
-  }</small><h2>${name}</h2><div data-voice>${words}</div>${choices}${btn(
-    'closeport',
-    t('К городу', 'Zur Stadt', 'Back to town'),
-    'hot'
-  )}</article>`
+  const branch = Number(bit(p.answers, id))
+  const name = contacts[id][0][lang]
+  const place = sites[28 + id].name[lang]
+  if (!done && !g.canAnswer(id))
+    return `<article class="port-talk"><h2>${name} · ${Math.ceil(g.range)} m</h2><div data-voice>${walkLine(id, g.waiting ? 'wait' : 'follow')[lang]}</div>${btn('rally', t('Позвать', 'Herbeirufen', 'Call over'), 'hot')}${leave()}</article>`
+  const words = revisit ? traces[id][branch][lang] : lines[done ? (branch ? 4 : 2) : 0][lang]
+  const keys = actions[id]
+    .map((s, i) => btn('phrase' + i, `<span aria-hidden="true">${marks[id][i]}</span> ${s[lang]}`, 'wk-note'))
+    .join('')
+  const answer = (i: number) =>
+    btn('memory' + i, `<span>${lines[1 + i * 2][lang]}</span> <em>${i ? '+1 ϟ' : '+150 ₡'}</em>`, 'wk-choice')
+  const controls = done
+    ? (revisit
+        ? btn('walktape', '▷　' + t('Запись', 'Aufnahme', 'Recording') + ' · ' + name, 'wk-tape')
+        : `<small class="wk-receipt">+100 XP　/　${branch ? '+1 ϟ' : '+150 ₡'}</small>`) + leave()
+    : answer(0) + answer(1)
+  const notes = walkNotes(p, id)
+  const desk = done && !revisit ? '' : `<div class="wk-controls">${keys}</div>`
+  return `<article class="wk-take ${done ? 'wk-done' : ''}" data-script="${id + 28}" data-walk="${id}">
+    <section>
+      <header>${revisit ? '' : portrait(id)}<b>${revisit ? t('След', 'Spur', 'Trace') : name}</b><small>${place}</small></header>
+      <div data-voice aria-live="polite">${words}</div>
+    </section>
+    <section class="wk-desk">
+      <div class="wk-staff"><small>${done ? (walkCount(p, id) ? t('Эхо → Вагон 07', 'Echo → Wagen 07', 'Echo → Car 07') : t('Эхо', 'Echo', 'Echo')) : t('Вместе', 'Zu zweit', 'Together')}</small><div>${dots(id, notes, done ? 4 : walkCount(p, id))}</div></div>
+      ${desk}
+    </section>
+    <section class="wk-answers">${controls}</section>
+  </article>`
+}
+
+// Clocked by the paused scene, including the flat renderer. The partner stays
+// for the last line only in the shot. No modal or actor is in the save.
+export class WalkScene {
+  private readonly cue: NonNullable<Take['walk']>
+  private readonly sound = new WalkSound()
+  private next = -1
+  private delay = 0
+  private reply = -1
+  private spoke = false
+  private counter = 0
+  private readonly staff: HTMLElement
+  private readonly g: Tide
+  private readonly take: Take
+  private readonly article: HTMLElement
+  constructor(g: Tide, take: Take, article: HTMLElement, revisit: boolean) {
+    this.g = g
+    this.take = take
+    this.article = article
+    const id = take.site - 28,
+      p = g.p
+    const answer = bit(p.memories, id) ? (bit(p.answers, id) ? 1 : 0) : -1
+    this.cue = take.walk = { id, answer, revisit, notes: walkNotes(p, id), beat: -1, age: 0 }
+    this.staff = article.querySelector('.wk-staff div')!
+    if (revisit) {
+      this.next = 0
+      this.delay = 0.36
+    }
+    this.fit()
+  }
+  fit() {
+    const sheet = this.article.closest('.pr-sheet')!
+    this.take.bottom = 1 - sheet.getBoundingClientRect().top / Math.max(1, innerHeight)
+  }
+  private hit(at: number, high: boolean) {
+    const w = this.cue
+    w.beat = at
+    w.age = 0
+    this.sound.play(w.id, high)
+    this.reply = Number(high)
+    for (let i = 0; i < 4; i++) this.staff.children[i].classList.toggle('playing', i === at)
+  }
+  private line(words: string, tape = false) {
+    this.article.querySelector('[data-voice]')!.textContent = words
+    this.take.text = words
+    this.take.elapsed = 0
+    this.take.duration = Math.max(1.7, 0.45 + words.length / (lang === 'de' ? 14 : 15))
+    this.fit()
+    say(words, 0, { channel: tape ? 'phone' : 'clear' })
+  }
+  act(raw: string) {
+    const w = this.cue
+    if (raw === 'walktape' && w.revisit) {
+      this.next = 0
+      this.delay = 0.15
+      this.line(walkLine(w.id, w.answer === 1 ? 'post' : 'mail')[lang], true)
+      return
+    }
+    if (raw !== 'phrase0' && raw !== 'phrase1') return
+    const high = raw === 'phrase1'
+    if (w.revisit) {
+      // Play a counterpoint without overwriting the original four beats.
+      const at = this.counter++ % 4
+      this.next = -1
+      w.notes = walkNotes(this.g.p, w.id)
+      this.hit(at, high)
+      this.reply = (w.notes >> at) & 1
+      return
+    }
+    if (w.answer !== -1) return
+    const at = this.g.duet(w.id, high ? 1 : 0)
+    if (at < 0) return
+    w.notes = walkNotes(this.g.p, w.id)
+    this.staff.innerHTML = dots(w.id, w.notes, at + 1)
+    this.hit(at, high)
+    if (at === 3 && !this.spoke) {
+      this.spoke = true
+      this.line(walkLine(w.id, 'echo')[lang])
+    }
+  }
+  step(dt: number) {
+    const w = this.cue
+    w.age += dt
+    if (this.reply >= 0 && w.age >= 0.22) {
+      this.sound.play(w.id, !!this.reply, true)
+      this.reply = -1
+    }
+    if (this.next >= 0 && (this.delay -= dt) <= 0) {
+      this.hit(this.next, bit(w.notes, this.next))
+      if (++this.next > 3) this.next = -1
+      this.delay = 0.63
+    }
+    if (w.beat >= 0 && w.age > 1.05) {
+      this.staff.children[w.beat].classList.remove('playing')
+      w.beat = -1
+    }
+  }
+  dispose() {
+    this.sound.stop()
+  }
 }

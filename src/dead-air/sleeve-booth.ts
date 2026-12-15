@@ -30,6 +30,7 @@ const heart = (i: number) => (s.scenes[i].heart === 2 ? '♥' : '◆')
 interface Status {
   walk: number
   answers: number
+  riffs: number[]
   vera: number
   available: boolean
 }
@@ -403,7 +404,7 @@ export class NightBooth {
     this.request = request
     this.before = this.page
     this.page = 'mix'
-    this.desk.open(this.id, request)
+    this.desk.open(this.id, request, this.data.riffs[this.id])
   }
   private bond(n: number) {
     const was = tape.relations[this.id]

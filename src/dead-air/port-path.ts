@@ -83,7 +83,9 @@ export function directions(g: Tide) {
     last = key
     path = route(g.p, goal, g.bridge, g.p.below, crossings)
   }
-  return path
+  return !g.p.ride && !g.p.below && g.destination >= 28 && goal === sites[g.destination]
+    ? g.partner.guide(g, path)
+    : path
 }
 
 // Follow the route around the water. The compass looks ahead and rounds
