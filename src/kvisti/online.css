@@ -1,0 +1,235 @@
+.kv-room {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 100%;
+  color: var(--ink, #29264f);
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.kv-room p {
+  font: inherit;
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.kv-room button,
+.kv-room input {
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  line-height: 1.2;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  padding: 8px;
+  border-radius: 15px;
+  color: inherit;
+  background: var(--sky, #e8f8ff);
+  box-shadow: inset 0 -3px #3856a814;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+.kv-room button:active {
+  transform: scale(0.97);
+}
+.kv-room button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+.kv-room button:focus-visible,
+.kv-room input:focus-visible {
+  outline: 3px solid #f88d27;
+  outline-offset: 1px;
+}
+.kv-room button.kr-primary,
+.kv-room button[aria-pressed='true'] {
+  background: var(--purple, #7054e8);
+  color: white;
+  box-shadow: inset 0 -3px #302c6740;
+}
+.kv-room button.kr-quiet {
+  color: #983474;
+  background: #fff1f8;
+  font-size: 14px;
+}
+.kv-room button[data-net='share'] {
+  flex: 2;
+  font-size: 17px;
+  letter-spacing: 1px;
+  user-select: text;
+}
+.kr-code {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+  font-size: 14px;
+}
+.kr-code input {
+  font-size: 21px;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  cursor: text;
+}
+.kr-notice {
+  color: #713887;
+  font-weight: 800;
+}
+.kr-notice:empty {
+  display: none;
+}
+.kr-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.kr-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.kr-tabs button {
+  font-size: 14px;
+  padding: 6px 3px;
+}
+.kr-unread::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--pink, #ff5489);
+  border-radius: 50%;
+  vertical-align: top;
+}
+.kr-list,
+.kr-phrases,
+.kr-stickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.kr-list > * {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  font-size: 14px;
+}
+.kr-list > div {
+  background: #fff3dc;
+  border-radius: 15px;
+}
+.kv-room img.kr-avatar {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.kv-room .kr-row img.kr-avatar {
+  margin: auto;
+  width: 80px;
+  height: 80px;
+}
+.kr-list span {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.kr-list + p {
+  font-weight: 800;
+}
+.kr-phrases button {
+  font-size: 14px;
+}
+.kr-stickers {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+.kr-stickers button {
+  font-size: 22px;
+  padding: 0;
+  background: #fff6ea;
+}
+.kr-log {
+  max-height: 185px;
+  overflow: auto;
+}
+.kr-log > div {
+  background: #f7f5ff;
+  display: flex;
+  gap: 8px;
+  padding: 7px;
+  border-radius: 14px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.kr-log b {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.kr-log img {
+  max-width: 100%;
+  max-height: 88px;
+  border-radius: 10px;
+  display: block;
+}
+.kr-log button {
+  padding: 0;
+  background: none;
+}
+.kr-log span {
+  font-size: 26px;
+}
+.kr-preview {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  max-height: 48dvh;
+  border-radius: 15px;
+}
+.kv-room button[data-net='hold'] {
+  font-size: 18px;
+  min-height: 80px;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.kv-room button[data-net='hold'][aria-pressed='true'] {
+  background: #d63164;
+}
+.kr-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  width: min(240px, 100%);
+  margin: auto;
+}
+.kr-board button {
+  font-size: 36px;
+  aspect-ratio: 1;
+  font-weight: 900;
+  background: #efedff;
+  padding: 0;
+}
+.kr-board button:disabled {
+  opacity: 1;
+  color: var(--purple, #7054e8);
+}
+@container (max-width:330px) {
+  .kr-stickers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kr-tabs button {
+    font-size: 13px;
+  }
+  .kv-room button[data-net='share'] {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+}

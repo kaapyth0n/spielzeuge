@@ -1,4 +1,4 @@
-const CACHE = 'spielzeuge-v31'
+const CACHE = 'spielzeuge-v32'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -6,6 +6,8 @@ self.addEventListener('install', (event) => {
       cache.addAll([
         './',
         './index.html',
+        './kvisti/',
+        './kvisti/index.html',
         './dead-air/',
         './devochka/',
         './devochka/index.html',
@@ -55,7 +57,7 @@ self.addEventListener('fetch', (event) => {
   // Cache.put rejects 206 responses and a cached full body loses seeking.
   if (event.request.headers.has('range')) return
   const url = new URL(event.request.url)
-  if (url.origin !== location.origin || url.pathname === '/dead-air/health') return
+  if (url.origin !== location.origin || url.pathname === '/dead-air/health' || url.pathname === '/kvisti/health') return
   const isDocument =
     event.request.mode === 'navigate' ||
     url.pathname.endsWith('/') ||

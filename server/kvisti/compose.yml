@@ -1,0 +1,13 @@
+services:
+  kvisti:
+    build: .
+    container_name: spielzeuge-kvisti
+    restart: unless-stopped
+    mem_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true
+    name: deploy_default

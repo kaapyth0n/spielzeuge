@@ -2,6 +2,8 @@
 
 A small catalog of calm toys for children. Web first, later on iPad.
 
+**Квисти Мир** is Veronika’s free 3D town. Hatch a wolf, ride across the square, fish at the bridge and invite up to five friends into the same world. [Gameplay and checks](docs/kvisti.md) · [Room server](server/kvisti/README.md).
+
 **DEAD AIR 89.9 · 16+** is a separate arcade game for older players. A solo pirate radio campaign ties eight action modes to dates, quests and upgrades. All eight modes support local play for one to three and online rooms for two to three. [Game, controls and server](docs/dead-air/README.md).
 
 **Девочка** is Matryona’s illustrated shopping game. Pay Bunny in exact change and serve eight story meals, from a picnic on a striped blanket with the ginger cat to a courtyard party. Collect stickers, unlock dinner guests and repaint kitchen furnishings. The orchard, musical jars, pancake kitchen and paper boat puzzles pay for groceries. [Game details and checks](docs/devochka.md).
@@ -39,6 +41,7 @@ Verify all three languages, audible narration, effects, mute, saved preferences 
 | Path | Toy |
 | --- | --- |
 | `/` | Catalog |
+| `/kvisti/` | Квисти Мир — pets, a seasonal town and private play with friends |
 | `/devochka/` | Девочка — Matryona’s grocery shop, bunny till and lunch table |
 | `/puzzles/` | Пазлы со зверятами — real animal photographs, large pieces, spoken names |
 | `/kuckuck/` | Kuckuck — door, knock, visitor, spoken name |

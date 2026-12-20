@@ -3,6 +3,7 @@ import '@fontsource/pt-serif/latin-400.css'
 import '@fontsource/pt-serif/latin-ext-400.css'
 import '@fontsource/pt-serif/latin-700.css'
 import './catalog.css'
+import { title as kvistiTitle, blurb as kvistiBlurb } from './kvisti/copy.ts'
 import { title as lunchTitle, blurb as lunchBlurb } from './devochka-copy.ts'
 import { copy as PUZZLES_COPY } from './puzzles-data'
 import { PRINTS_COPY } from './prints-copy'
@@ -28,6 +29,8 @@ function setText(selector: string, value: string): void {
 
 function applyCatalog(lang: Lang): void {
   const copy = CATALOG_COPY[lang]
+  setText('[data-i18n="kvisti-name"]', kvistiTitle[lang])
+  setText('[data-i18n="kvisti-blurb"]', kvistiBlurb[lang])
   setText('[data-i18n="radio-blurb"]', {
     ru: 'Исследуй 3D-порт и затопленное метро в одиночку. Гонки и бои для 1–3 игроков.',
     de: 'Erkunde allein den 3D-Hafen und die geflutete Metro. Rennen und Kämpfe für 1–3 Personen.',

@@ -1,0 +1,127 @@
+.kv-map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 400/408;
+  border-radius: 20px;
+  overflow: hidden;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.kv-map > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.kv-map button.kv-pin {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0;
+  position: absolute;
+  min-height: 0;
+  height: auto;
+  width: 16.5cqw;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  color: #34274d;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  cursor: pointer;
+  overflow: visible;
+  font: inherit;
+  font-weight: 900;
+  font-size: clamp(11px, 3.55cqw, 16px);
+  line-height: 1.16;
+  translate: -50% -7.5cqw;
+}
+.kv-map .kv-pin svg {
+  width: 15cqw;
+  height: 15cqw;
+  flex: none;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 0 #343c7a2c);
+}
+.kv-map .kv-pin span {
+  white-space: nowrap;
+  border-radius: 8px;
+  padding: 0.23em 0.43em;
+  background: white;
+  box-shadow: 0 2px 0 #7899c65e;
+  pointer-events: auto;
+}
+.kv-map .kv-pin.kv-wish span {
+  color: white;
+  background: #773eb6;
+  box-shadow:
+    0 0 0 2px white,
+    0 4px 0 #522a88;
+}
+.kv-map .kv-wish::before {
+  content: '';
+  position: absolute;
+  width: 18cqw;
+  height: 18cqw;
+  top: -1.5cqw;
+  border-radius: 50%;
+  z-index: -1;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 6px #ffaa38;
+  background: #ffdf62;
+}
+.kv-map button.kv-pin:hover svg {
+  scale: 1.1;
+}
+.kv-map button.kv-pin:focus-visible {
+  outline: 3px solid #622dad;
+  outline-offset: 1px;
+}
+.kv-map > i {
+  position: absolute;
+  translate: -50% -50%;
+  width: 3.7cqw;
+  aspect-ratio: 1;
+  background: #2764ed;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #2262f641;
+  pointer-events: none;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  #overlay[data-panel='map'] section {
+    position: relative;
+    width: min(100%, clamp(296px, 123dvh - 83px, 466px));
+  }
+  #overlay[data-panel='map'] .season {
+    position: absolute;
+    left: 50%;
+    top: 26px;
+    translate: -50% -50%;
+  }
+  #overlay[data-panel='map'] #body {
+    padding-bottom: 10px;
+  }
+  .kv-map {
+    aspect-ratio: 1.24;
+  }
+  .kv-map button.kv-pin {
+    translate: -50% -5.9cqw;
+  }
+  .kv-map .kv-pin svg {
+    width: 11.8cqw;
+    height: 11.8cqw;
+  }
+  .kv-map .kv-wish::before {
+    width: 13.6cqw;
+    height: 13.6cqw;
+    top: -0.9cqw;
+  }
+}
+@container (max-width:255px) {
+  .kv-map button.kv-pin {
+    font-size: 10px;
+  }
+}

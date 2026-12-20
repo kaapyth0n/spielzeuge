@@ -1,0 +1,100 @@
+.kv-lake {
+  width: 100%;
+  max-width: min(100%, max(248px, 75dvh));
+  align-self: center;
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.kv-lake svg {
+  width: 100%;
+  display: block;
+}
+.kv-lake strong {
+  position: absolute;
+  left: 60.4%;
+  top: 48.5%;
+  translate: -50% -50%;
+  font-size: 22cqw;
+  line-height: 1;
+}
+.kv-prize,
+.kv-lake strong {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: kv-catch 0.4s ease-out both;
+}
+.kv-river {
+  animation: kv-river 2s ease-in-out infinite alternate;
+}
+.kv-bob {
+  animation: kv-bob 0.6s ease-in-out infinite alternate;
+}
+.kv-fish {
+  animation: kv-fish 3.8s ease-in-out infinite alternate;
+}
+.kv-wave {
+  transform-origin: 278px 193px;
+  animation: kv-wave 1.45s ease-out infinite;
+}
+.kv-dive {
+  animation: kv-dive 0.38s ease-in-out both;
+}
+.kv-splash {
+  animation: kv-splash 0.53s ease-in-out infinite;
+}
+@keyframes kv-river {
+  to {
+    translate: 12px 3px;
+  }
+}
+@keyframes kv-bob {
+  to {
+    translate: 0 3px;
+  }
+}
+@keyframes kv-fish {
+  from {
+    translate: 83px 27px;
+  }
+  to {
+    translate: -60px 11px;
+  }
+}
+@keyframes kv-wave {
+  from {
+    scale: 0.6;
+    opacity: 0.95;
+  }
+  to {
+    scale: 1.75;
+    opacity: 0;
+  }
+}
+@keyframes kv-dive {
+  from {
+    translate: 0 -29px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes kv-splash {
+  from {
+    translate: 0 21px;
+  }
+  to {
+    translate: 0 -17px;
+    opacity: 0;
+  }
+}
+@keyframes kv-catch {
+  from {
+    scale: 0.24;
+    transform: translateY(50px);
+  }
+  70% {
+    scale: 1.13;
+  }
+}
