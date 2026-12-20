@@ -191,17 +191,17 @@ function phone(g: Tide): RadioTalk {
       script['cue-phone'],
       choice(
         'bus',
-        'Подключить автобус · защита группы',
-        'Bus anschließen · Gruppenschutz',
-        'Connect the bus · protect escorts'
+        'Автобус отвлечёт патруль от людей · раз в 19 с',
+        'Bus lenkt Patrouillen von der Gruppe ab · alle 19 s',
+        'Bus draws patrols away from your group · every 19 s'
       ),
-      choice('cell', 'Забрать батарею · +1 в сеть', 'Zelle entnehmen · +1 fürs Netz', 'Take the cell · +1 for the grid')
+      choice('cell', 'Батарея для моста или клиники · +1 ϟ', 'Zelle für Brücke oder Klinik · +1 ϟ', 'Battery for the bridge or clinic · +1 ϟ')
     )
     cue.title = contacts[2][0]
     cue.aside = line(
-      'Дата на катушке — ночь потопа. Под трубкой застрял чек из «Соли».',
-      'Die Spule trägt das Datum der Flutnacht. Unter dem Hörer steckt ein Bon aus dem Salz.',
-      'The reel dates back to the flood. There’s a Salt Diner receipt under the handset.'
+      'На ленте дата потопа. В телефоне одна батарея. Оставишь её здесь — Руслан сможет вызвать патруль по ложному адресу, пока ты ведёшь людей из укрытия.',
+      'Das Band ist aus der Flutnacht. Bleibt die einzige Zelle im Telefon, kann Ruslan die Patrouille während der Rettung auf eine falsche Spur locken.',
+      'The tape dates from the flood. Leave the only battery in this phone and Ruslan can send patrols to a false address while you lead people out of a shelter.'
     )
     return cue
   }
@@ -491,11 +491,7 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
     if (stage(r) === 0) r.clues |= clue.nika
     r.on = true
     return stage(r) === 0
-      ? answer(
-          'На улице уйди на семь делений вниз от 89,9. Поворачивайся до пика. Замри, сними луч, отойди поперёк улицы и повтори. На карте лучи пересекутся.',
-          'Draußen sieben Schritte unter 89,9. Dreh dich zum stärksten Signal. Peile im Stand, geh quer über die Straße und peile noch mal. Die Linien kreuzen sich auf der Karte.',
-          'Outside, go seven clicks below 89.9. Turn to the peak. Stand still, take a bearing, cross the street and repeat. The lines meet on your map.'
-        )
+      ? page(g, id, script['fm-how'], close)
       : page(g, id, radioObjective(r), close)
   }
   if ((id === 'kira' || id === 'ticket' || id === 'jukebox') && !r.relay) {
@@ -554,9 +550,9 @@ function conversation(g: Tide, id: string, key: string): RadioTalk {
   r.clues |= clue.jukebox
   return key === 'dial'
     ? answer(
-        'Кино — четырнадцать щелчков вверх от 89,9. На пятнадцатом играет уличное эхо. Слышишь лишний удар?',
-        'Kino liegt vierzehn Schritte über 89,9. Beim fünfzehnten hörst du das Straßenecho. Merkst du den zusätzlichen Schlag?',
-        'Cinema is fourteen clicks above 89.9. The fifteenth picks up the street echo. Hear the extra tap?'
+        'Частота кинотеатра — 91,3. На 91,4 ловится уличное эхо. Слышишь лишний удар?',
+        'Das Kino sendet auf 91,3. Auf 91,4 hörst du das Straßenecho. Merkst du den zusätzlichen Schlag?',
+        'Cinema is on 91.3. On 91.4 you’ll pick up the street echo. Hear the extra tap?'
       )
     : answer(
         'После последнего имени женщина просит поставить кипяток. Сквозь её голос слышно, как вода плещется о железный борт.',
@@ -594,21 +590,14 @@ function atPhone(g: Tide, key: string): RadioTalk {
             )
           : line('Батарея в сети.', 'Die Zelle speist das Netz.', 'The battery feeds the grid.')
       )
-    return page(
-      g,
-      'callbox',
-      r.bus === 1
-        ? line(
-            'Автобус уведёт патруль от твоей группы раз в 19 секунд. На чеке из «Соли» остался мокрый отпечаток пальца.',
-            'Der Bus lenkt die Patrouille alle 19 Sekunden von deiner Gruppe ab. Auf dem Bon aus dem Salz ist ein nasser Fingerabdruck.',
-            'The bus will distract patrols every 19 seconds during an escort. A wet fingerprint marks the receipt from Salt.'
-          )
-        : line(
-            'В сети появилась свободная батарея. В крышке зажат второй экземпляр чека из «Соли».',
-            'Eine Zelle mehr im Netz. Unter dem Deckel klemmt ein zweiter Bon aus dem Salz.',
-            'One spare cell for the grid. A second copy of the receipt from Salt is caught in the lid.'
-          )
+    const reply = page(g, 'callbox', script[r.bus === 1 ? 'fm-bus' : 'fm-cell'])
+    reply.title = contacts[2][0]
+    reply.aside = line(
+      'Дальше — закусочная «Соль». Поднеси к свету чек у столика. Номер поможет найти шкаф диспетчера.',
+      'Geh zum Imbiss Salz. Halte den Bon am Tisch ins Licht. Die Nummer führt zum Schaltkasten.',
+      'Next stop, Salt Diner. Hold the receipt by the table up to the light. The number will lead you to the dispatch cabinet.'
     )
+    return reply
   }
   if (key === 'ring') {
     r.taps = ''

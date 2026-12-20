@@ -130,8 +130,12 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     await check('ticket')
     assert.match(await page.locator('.fl-caption').textContent(), /Место у окна|Am Fenster|Window seat/)
     assert.match(
-      await page.locator('.fl-live').textContent(),
+      await page.locator('.fl-caption').textContent(),
       { ru: /Порт Аврора/, de: /Hafen Aurora/, en: /Port Aurora/ }[lang]
+    )
+    assert.match(
+      await page.locator('.fl-live p').textContent(),
+      { ru: /маршрут семь/, de: /Linie sieben/, en: /route seven/ }[lang]
     )
     await press('flPause')
     assert.equal(await page.locator('.fl-paused').count(), 1)
@@ -195,6 +199,12 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     else await step(91)
     await check('morning')
     assert.match(await page.locator('.fl-caption').textContent(), [/Вега|Vega/, /Руслан|Ruslan/, /Кира|Kira/][hero])
+    if (!live) {
+      // Muted and offline players still need time to read the flashback.
+      await press('flReplay')
+      await step(55)
+      assert.equal(await page.locator('.fl').getAttribute('data-beat'), 'morning')
+    }
     await press('flNext')
     await step(1)
     await check('tune')
@@ -237,7 +247,7 @@ async function story(lang, width, height, mode = 'flat', hero = 0) {
     await check('why')
     assert.match(
       await page.locator('.fl-live').textContent(),
-      [/бак|Tank|tank/, /билет|Fahrkarte|ticket/, /зонт|Schirm|umbrella/][hero]
+      [/все не сядут в автобус|alle im Bus|everyone’s on the bus/, /билет|Fahrkarte|ticket/, /зонт|Schirm|umbrella/][hero]
     )
     assert.equal(await page.locator('.fl-live .portrait').count(), 1)
     await press('flNext')

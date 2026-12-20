@@ -19,13 +19,13 @@ export function lightPad(r: Race, pad: HTMLElement, slot = 0) {
     } else if (p.jump) {
       lights = airOptions(r, p)
       const q = r.branches!.find((q) => q.s > p.s && q.s - p.s < 51)
-      if (!p.stunt && q && canMount(r, p, q)) {
+      if (q && !p.flip && canMount(r, p, q)) {
         lights |= R
         gold = true
       }
     } else {
       const g = r.gates.find((g) => g.type !== 'pad' && g.s > p.s)
-      if (g && g.s - p.s < 110) lights = g.type === 'drone' ? (g.s - p.s < 30 ? D : 0) : approach(r, p, g).now ? B : 0
+      if (g && g.s - p.s < 110) lights = g.type === 'drone' ? (g.s - p.s < 30 ? D : 0) : approach(r, p, g).press ? B : 0
     }
   }
   const tag = String(gold ? -lights : lights)
@@ -127,6 +127,7 @@ function callSign(i: number) {
 export class DockRadio {
   private line?: TakeId
   private until = 0
+  private clock = 0
   private coached = false
   private missed = false
   private pending: TakeId[] = []
@@ -137,12 +138,19 @@ export class DockRadio {
     this.repeat()
   }
   repeat() {
-    if (this.line) say(script[this.line][lang], 0, { channel: 'phone' })
+    if (this.line)
+      say(script[this.line][lang], 0, {
+        channel: 'phone',
+        onStart: (seconds) => {
+          this.until = Math.max(this.until, this.clock + Math.ceil(seconds * 60) + 10)
+        },
+      })
   }
   tick(r: Race, countdown: number) {
     const d = r.dock!
     const p = r.cars[0]
     const t = r.t - countdown
+    this.clock = t
     if (countdown === 106 && d.saved !== 7) this.read('dock-start', t, 358)
     if (countdown || p.arrived !== undefined) return
     if (d.pulse === t) {
@@ -154,7 +162,16 @@ export class DockRadio {
       this.line = undefined
       const next = this.pending.shift()
       if (next) this.read(next, t, 128)
-      else if (t > 276 && !this.coached && d.saved !== 7 && !d.lights) {
+      else if (
+        t > 276 &&
+        !this.coached &&
+        !p.branch!.entered &&
+        r.finish - p.s > 760 &&
+        r.branches?.some((q) => q.s > p.s + 120)
+      ) {
+        this.coached = true
+        this.read('dock-rail', t, 350)
+      } else if (t > 276 && !this.coached && d.saved !== 7 && !d.lights) {
         this.coached = true
         this.read(this.missed ? 'dock-safe' : p.jump || p.duck ? 'dock-tuck' : 'dock-launch', t, 320)
       } else if (t > 435 && !this.coached && this.missed) {

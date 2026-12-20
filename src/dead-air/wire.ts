@@ -1,6 +1,7 @@
 import type { Mode } from './engine'
-// Clients before the standing start and new corner physics sent no version.
-const driveVersion = 2
+// Missing = 1. Version 2 added standing starts. Version 3 keeps
+// countersteer at the rail and changes close bumper contacts at the line.
+const driveVersion = 3
 const brawlVersion = 2
 export type RequestSide = { mode: Mode; team: boolean; breakwater?: boolean }
 export type Desk = {

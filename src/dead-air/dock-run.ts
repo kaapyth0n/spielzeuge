@@ -110,7 +110,13 @@ export function approach(r: Race, p: Driver, gate: Gate) {
   const sweet = Math.max(start, dist[mount ? 9 : 8] - 5 + 0.001)
   const last = Math.min(end, dist[mount ? 41 : 42] - tail - 5)
   const dive = next?.type === 'drone' ? dist[49] - (next.s - gate.s) : 0
-  return { gap, start, end, tandem, mount, next, now: gap >= start && gap <= end, sweet, last, dive }
+  // Right means "flip" before the hook is within 51 m. At high speed a
+  // safe barrier jump can start earlier. Reserve gold for takeoffs where
+  // even a rider pressing jump and right together can catch the rail.
+  const railStart = Math.min(last, 45)
+  const now = gap >= start && gap <= end
+  const press = mount ? gap >= sweet && gap <= railStart : now
+  return { gap, start, end, tandem, mount, next, now, sweet, last, dive, railStart, press }
 }
 // The hook is 5 m beyond the barrier. Its chord allows 9..40 ticks
 // of remaining airtime, measured after the next drop.

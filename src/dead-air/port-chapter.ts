@@ -18,7 +18,7 @@ import {
 } from './port-script'
 import { titleOf, effect } from './port-airwaves-lines'
 import { clue } from './port-probe-scan'
-import { sites } from './port'
+import { counts, sites } from './port'
 import './port-chapter.css'
 
 const chapter = () => t('Глава', 'Kapitel', 'Chapter')
@@ -117,6 +117,12 @@ export function summary(p: Port) {
       'Vera hat 89,2 auf die Kassette geschrieben. Am Westlager steht ein Telefon mit rotem Hörer.',
       'Vera wrote 89.2 on the tape. Look for a phone with a red handset by the west warehouse.'
     )
+  if (p.saved && !(p.saved & 1))
+    return t(
+      'Первая группа в безопасности. У Ники в студии есть запись звонка с затопленной остановки. Она узнала голос сестры.',
+      'Die erste Gruppe ist sicher. Nika hat im Studio den Anruf von der versunkenen Haltestelle aufgenommen. Es ist die Stimme ihrer Schwester.',
+      'The first group is safe. Nika recorded the call from the flooded stop at the studio. She recognised her sister’s voice.'
+    )
   if (p.saved)
     return t(
       'Первая группа в безопасности. Когда Лада стучит в трубу, со стороны залива кто-то отвечает. У Ники есть запись.',
@@ -124,9 +130,9 @@ export function summary(p: Port) {
       'The first group is safe. When Lada taps the pipe someone in the bay answers. Nika has a recording.'
     )
   return t(
-    'Три года назад Вера пропала у семёрки. Сегодня её голос пробился в эфир вместе с зовом Лады. Вода опять поднимается.',
-    'Vor drei Jahren verschwand Vera an der Sieben. Heute war ihre Stimme neben Ladas Hilferuf zu hören. Das Wasser steigt wieder.',
-    'Vera vanished at the bus stop three years ago. Today her voice broke through alongside Lada’s call for help. The water is rising again.'
+    'В ночь потопа Ника ждала сестру у автобуса №7. Вера пропала. Три года спустя с затопленной остановки пришёл звонок. Ника узнала её голос.',
+    'In der Flutnacht wartete Nika am Bus der Linie 7 auf ihre Schwester. Vera verschwand. Drei Jahre später kam ein Anruf von der versunkenen Haltestelle. Nika erkannte ihre Stimme.',
+    'On the night of the flood, Nika waited for her sister by bus 7. Vera vanished. Three years later, a call came from the flooded stop. Nika recognised her voice.'
   )
 }
 
@@ -145,7 +151,9 @@ export function taskHint(p: Port) {
     ][p.target]
   if (p.target === 7 && onAir(p) && p.ending < 0) return t('Выйди в эфир', 'Geh auf Sendung', 'Go on air')
   if (p.target === 7 && !(p.radio.clues & clue.tape) && !p.radio.bus)
-    return t('Кассета под лампой', 'Kassette unter der Lampe', 'Tape under the lamp')
+    return p.room === 7
+      ? t('Кассета под лампой', 'Kassette unter der Lampe', 'Tape under the lamp')
+      : t('Войди за кассетой', 'Geh rein zum Band', 'Go inside for the tape')
   if (p.target === 9 && p.radio.bus && !p.radio.relay) return t('Чек у столика', 'Bon am Tisch', 'Receipt by the table')
   return ''
 }
@@ -157,8 +165,8 @@ const personal = (id: TakeId) => {
     face >= 0
       ? contacts[face][0][lang]
       : line.speaker === 'vera'
-      ? t('Вера', 'Vera', 'Vera')
-      : t('Лада', 'Lada', 'Lada')
+        ? t('Вера', 'Vera', 'Vera')
+        : t('Лада', 'Lada', 'Lada')
   return `<div class="ws-line">${
     face >= 0 ? portrait(face) : '<i aria-hidden="true">◉</i>'
   }<div><small>${who}　/　89.9</small><p data-voice>${line[lang]}</p></div>${btn(
@@ -174,6 +182,47 @@ const knownAs = [
   () => t('Кира · курьер', 'Kira · Kurierin', 'Kira · courier'),
   () => t('Ника · ведущая 89,9', 'Nika · Moderatorin', 'Nika · radio host'),
 ]
+// Two independent stories share the same street. Rebuild both from
+// committed facts, including saves made before the prologue existed.
+function strands(p: Port) {
+  const r = p.radio
+  if (p.saved === 7 && r.vera) return ''
+  const groups = [1, 2, 4].filter((bit) => p.saved & bit).length
+  const people =
+    groups === 3
+      ? t('Все в безопасности.', 'Alle sind in Sicherheit.', 'Everyone is safe.')
+      : groups >= 2
+        ? t('Осталась одна группа.', 'Eine Gruppe fehlt noch.', 'One group is still out there.')
+        : t(
+            'Веди людей к зелёному кресту. Две группы смогут запустить генератор студии.',
+            'Führe die Leute zum grünen Kreuz. Zwei Gruppen können den Studiogenerator starten.',
+            'Lead people to the green cross. Two groups can run the studio generator.'
+          )
+  const search = r.vera
+    ? t('Вера ответила с баржи.', 'Vera hat vom Schiff geantwortet.', 'Vera answered from the barge.')
+    : r.bus && r.relay
+      ? t('Проверь стук у буя.', 'Prüfe das Klopfen an der Boje.', 'Trace the knocks at the buoy.')
+      : r.bus
+        ? t(
+            'Проследи вторую линию через «Соль».',
+            'Die zweite Leitung führt zum Salz.',
+            'Follow the second line through Salt Diner.'
+          )
+        : r.relay || r.clues & clue.tape
+          ? t('Найди телефон на 89,2 FM.', 'Finde das Telefon auf 89,2 FM.', 'Find the phone on 89.2 FM.')
+          : t(
+              'У Ники в студии кассета. Её можно послушать сразу.',
+              'Du kannst das Band bei Nika im Studio sofort anhören.',
+              'You can listen to Nika’s tape at the studio right away.'
+            )
+  const names = [t('Цех', 'Werk', 'Works'), t('Кино', 'Kino', 'Cinema'), t('Док', 'Dock', 'Dock')]
+  const list = names.map((name, i) => (p.saved & (1 << i) ? '✓ ' : '') + name + ' ' + counts[i]).join(' · ')
+  return `<div class="ws-strands">
+    <section><strong>${t('Эвакуация', 'Rettung', 'Evacuation')} · ${rescued(p)}/42</strong><small>${list}</small>${people}</section>
+    <section><strong>${t('Поиск Веры', 'Veras Spur', 'Finding Vera')}</strong>${search}</section>
+  </div>`
+}
+
 export function pages(g: Tide, cast: number) {
   const p = g.p
   const story = cast < 0
@@ -214,14 +263,14 @@ export function pages(g: Tide, cast: number) {
     ? p.berth
       ? 'art/reunion'
       : p.radio.vera
-      ? 'film/return-win'
-      : p.radio.bus
-      ? 'film/metro-in'
-      : p.radio.clues & clue.tape
-      ? 'film/studio-in'
-      : p.saved
-      ? 'film/return-win'
-      : 'first-light/6'
+        ? 'film/return-win'
+        : p.radio.bus
+          ? 'film/metro-in'
+          : p.radio.clues & clue.tape
+            ? 'film/studio-in'
+            : p.saved
+              ? 'film/return-win'
+              : 'first-light/6'
     : ['film/drive-in', 'film/return-win', 'film/side-in', 'film/studio-in'][cast]
   const tabs = [-1, hero, ...[0, 1, 2].filter((i) => i !== hero), 3]
     .map((i) =>
@@ -240,8 +289,8 @@ export function pages(g: Tide, cast: number) {
   const lock = p.room
     ? t('Сначала выйди на улицу', 'Geh zuerst hinaus', 'Step outside first')
     : p.below
-    ? t('Вернись на поверхность', 'Geh an die Oberfläche', 'Return to the surface')
-    : t('Сначала заверши текущий маршрут', 'Beende zuerst die aktuelle Tour', 'Finish the current route first')
+      ? t('Вернись на поверхность', 'Geh an die Oberfläche', 'Return to the surface')
+      : t('Сначала заверши текущий маршрут', 'Beende zuerst die aktuelle Tour', 'Finish the current route first')
   const buttons = lead
     .map((entry, i) =>
       btn(
@@ -267,10 +316,10 @@ export function pages(g: Tide, cast: number) {
    story
      ? '2089　·　' + t('Спасено', 'Gerettet', 'Safe') + ' ' + rescued(p) + '/42'
      : cast === hero
-     ? t('Вы', 'Du', 'You') + ' • 2089'
-     : t('Команда', 'Crew', 'Crew') + ' • 2089'
+       ? t('Вы', 'Du', 'You') + ' • 2089'
+       : t('Команда', 'Crew', 'Crew') + ' • 2089'
  }</small><h2>${head}</h2></div>
- <div class="ws-body"><p>${note}</p>${personal(voice)}${goal}${show}
+ <div class="ws-body"><p>${note}</p>${story ? strands(p) : ''}${personal(voice)}${goal}${show}
  ${btn(
    story ? 'pguide' : 'pages',
    story ? icon('radio') + ' ' + t('Радиодневник', 'Funktagebuch', 'Radio log') : '← ' + station(),

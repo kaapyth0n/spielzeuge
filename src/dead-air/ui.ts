@@ -52,10 +52,12 @@ try {
   voice = new ToySpeech()
 } catch {}
 let waiting: number | undefined
+let cancelRetry: (() => void) | undefined
 // A fading source can release its own voice without cutting off a new call.
 export let speechRevision = 0
 export function cancelLine() {
   speechRevision++
+  cancelRetry?.()
   stopRecording()
   sound.narration(false)
   delivery.cancel()
@@ -87,24 +89,46 @@ export function say(text: string, after = 0, reading?: Reading) {
   const mark = speechRevision,
     language = lang
   const current = () => mark === speechRevision && language === lang && !muted && !document.hidden && !!sound.speech
+  const id = recordedLine(text, language)
   const fallback = () => {
     if (!current()) return
+    // WebKit can require a second gesture after returning from another
+    // app. Recover the current line if neither audio path could start.
+    const ctx = sound.dialogueOutput?.context
+    if (id && ctx?.addEventListener && (ctx.state === 'suspended' || String(ctx.state) === 'interrupted')) {
+      const retry = () => {
+        if (ctx.state !== 'running') return
+        cancelRetry?.()
+        if (current() && !delivery.speaking()) say(text, 0, reading)
+      }
+      ctx.addEventListener('statechange', retry)
+      cancelRetry = () => {
+        ctx.removeEventListener('statechange', retry)
+        cancelRetry = undefined
+      }
+    }
     try {
       if (!voice || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
         reading?.onEnd?.()
         return
       }
       const cue = delivery.begin(text)
-      voice.speak(text, language, sound.speech, (active) => sound.narration(active), (kind, at) => {
-        cue(kind, at)
-        if ((kind === 'end' || kind === 'error') && current()) reading?.onEnd?.()
-      })
+      voice.speak(
+        text,
+        language,
+        sound.speech,
+        (active) => sound.narration(active),
+        (kind, at) => {
+          cue(kind, at)
+          if (kind !== 'error' && current()) cancelRetry?.()
+          if ((kind === 'end' || kind === 'error') && current()) reading?.onEnd?.()
+        }
+      )
     } catch {
       delivery.cancel()
       if (current()) reading?.onEnd?.()
     }
   }
-  const id = recordedLine(text, language)
   if (id && sound.dialogueOutput) {
     try {
       voice?.silence()

@@ -188,6 +188,31 @@
   font: 630 16px/1.45 'Manrope Variable', sans-serif;
   color: white;
 }
+.ws-strands {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  color: #f3edff;
+  font: 550 14px/1.35 'Manrope Variable', sans-serif;
+}
+.ws-strands section {
+  border-top: 2px solid #ffd189;
+  background: #281c38;
+  padding: 9px 11px;
+}
+.ws-strands strong,
+.ws-strands small {
+  display: block;
+  margin-bottom: 4px;
+  font: 700 13px/1.35 var(--mono);
+  color: #ffd189;
+}
+.ws-strands section + section {
+  border-color: #7ff7eb;
+}
+.ws-strands section + section strong {
+  color: #7ff7eb;
+}
 .ws-line {
   display: grid;
   align-items: center;

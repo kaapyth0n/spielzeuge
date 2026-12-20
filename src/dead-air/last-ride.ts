@@ -8,6 +8,7 @@ import { seatLabel } from './port-chapter'
 import { titleOf } from './port-airwaves-lines'
 import type { Port } from './tide'
 import { prepareDialogue } from './voice-track'
+import { speaking } from './scene-line'
 import './last-ride.css'
 
 export class LastRide {
@@ -17,7 +18,12 @@ export class LastRide {
   private delay = 0
   private clock = 0
   private last = -10
+  private language = lang
+  private lineStart = 0
   done = false
+  private get replied() {
+    return this.knocks === 2 && this.delay <= 0
+  }
   start(p: Port) {
     this.close()
     const active = this.generation
@@ -31,7 +37,7 @@ export class LastRide {
           else view?.dispose()
         })
         .catch(() => {})
-    this.knocks = this.clock = this.delay = 0
+    this.knocks = this.clock = this.delay = this.lineStart = 0
     this.last = -10
     this.done = false
     prepareDialogue(sound, lang, 'seat-two', 'seat-near', 'seat-far')
@@ -67,8 +73,13 @@ export class LastRide {
     return p.berth ? t('Рядом', 'Neben dir', 'Beside you') : t('Баржа · FM', 'Schiff · FM', 'Barge · FM')
   }
   mount() {
+    if (this.language !== lang) {
+      this.language = lang
+      this.lineStart = this.clock
+    }
     const card = $('.ride-end')
     card.classList.toggle('answered', this.done)
+    card.classList.toggle('replied', this.replied)
     card.querySelector<HTMLElement>('.ride-window')!.onclick = () =>
       card.querySelector<HTMLButtonElement>('.ride-tap')!.click()
     card.querySelector<HTMLButtonElement>('.ride-tap')!.disabled = this.knocks === 2
@@ -94,7 +105,7 @@ export class LastRide {
     this.clock += dt
     if (this.view) {
       const surface = $('.ride-window')
-      const progress = this.done ? Math.min(1, (this.clock - this.last) / 3.3) : 0
+      const progress = this.replied ? Math.min(1, (this.clock - this.last) / 3.3) : 0
       try {
         this.view.draw(progress, this.clock, surface.clientWidth || 1, surface.clientHeight || 1)
         if (!surface.firstChild) surface.appendChild(this.view.canvas)
@@ -104,10 +115,15 @@ export class LastRide {
         surface.replaceChildren()
       }
     }
-    if (!this.done && this.knocks === 2 && (this.delay -= dt) <= 0) {
-      this.done = true
+    // Keep Vera's third knock in rhythm even if the player tapped during
+    // Nika's line. Only the spoken reply needs to wait for the other voice.
+    if (this.knocks === 2 && this.delay > 0 && (this.delay -= dt) <= 0) {
       this.last = this.clock
       this.strike(true)
+      this.mount()
+    }
+    if (!this.done && this.replied && !speaking('seat-two', this.clock - this.lineStart)) {
+      this.done = true
       const words = script[p.berth ? 'seat-near' : 'seat-far'][lang]
       $('.ride-words b').textContent = t('Вера', 'Vera', 'Vera') + '　/　' + this.where(p)
       $('.ride-words p').textContent = words

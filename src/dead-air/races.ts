@@ -1,4 +1,5 @@
 import { DockRun } from './dock-run'
+import { dockFault } from './dock-coach'
 import { breakwaterCourse, breakwaterGates, rideSurf, brine } from './race-breakwater'
 import type { Arc } from './race-vault'
 import { cornerExit } from './race-corner'
@@ -17,6 +18,7 @@ import { A, B, D, L, R, U, rng, type Game, type Mode, type Setup } from './engin
 import { drawHud, panel } from './race-art'
 import { drawDrive } from './race-drive'
 import { drawCanal } from './race-canal'
+import { readCanal } from './canal-guide'
 import { drawDocks } from './race-dock'
 import {
   branches,
@@ -276,8 +278,9 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
   else branches(race)
   const rivals = new RivalField(race, seed)
 
-  function incident(p: Driver, glance = 0) {
+  function incident(p: Driver, glance = 0, obstacle?: 'block' | 'drone' | 'trick') {
     if (p.hit > 0 || race.relay?.incident(race, p, fx)) return
+    if (obstacle) dockFault(p, obstacle)
     p.hit = 42 - Math.round(glance * 21)
     p.kick = p.kickGrace = 0
     if (p.kickUntil > race.t) p.kickUntil = race.t
@@ -338,7 +341,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       if (p.flip) p.flip--
       trick(race, p, input & (race.relay?.crew[p.id]?.reply ? L | R : U | L | R))
       if (!p.jump && p.stunt) {
-        if (p.flip) incident(p)
+        if (p.flip) incident(p, 0, 'trick')
         else land(p, bonus, race.t)
         p.stunt = false
       }
@@ -402,6 +405,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
     const warming = boost ? race.relay?.heat(p) ?? 1.12 : brake ? -1.57 : -0.98
     p.heat = clamp(p.heat + warming - (p.water ? 1.42 : 0), 0, 100)
     if (p.heat >= 100) {
+      if (side) dockFault(p, 'heat')
       p.boost = false
       p.lock = 100
       if (p.kickUntil > race.t) p.kickUntil = race.t
@@ -454,7 +458,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         else p.chain = 0
       } else if (side) {
         if (g.type === 'drone' ? !p.duck : jumpHeight(p) < 0.38) {
-          incident(p)
+          incident(p, 0, g.type)
           if (g.type === 'drone') p.jump = 0
         } else if (g.type === 'drone') bonus(p, 'close', 10)
       } else if (miss < 0.264) {
@@ -555,6 +559,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         countPasses(race)
       } else {
         branchFinish(race, bonus, advance)
+        if (mode === 'top' && !race.relay) for (let i = 0; i < count; i++) readCanal(cars[i])
         race.dock?.step(race)
       }
       rank()
@@ -590,7 +595,7 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
         const camera = race.relay?.camera(race, p) ?? p
         if (side) drawDocks(c, race, camera, h, w)
         else if (drive) drawDrive(c, race, camera, w)
-        else drawCanal(c, race, camera, w)
+        else drawCanal(c, race, camera, w, lang)
         c.restore()
         const speed = drive ? 216 : side ? 178 : 135
         if (race.relay) relayRaster(c, race, p, lang, w, h, speed)

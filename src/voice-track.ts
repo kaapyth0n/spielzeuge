@@ -7,11 +7,14 @@ export type VoiceLine = {
   de: string
   en: string
   direction?: string
+  /** Pronunciation for the local renderer only. Never display this in captions. */
+  spoken?: Partial<Record<Lang, string>>
 }
 
 type Clip = { ready: Promise<AudioBuffer | undefined>; cancel?: () => void }
 type Playback = {
   fallback: () => void
+  loadTimeoutMs?: number
   current?: () => boolean
   volume?: number
   connect?: (source: AudioBufferSourceNode, gain: GainNode) => void
@@ -23,7 +26,7 @@ type Playback = {
 export class VoiceTrack {
   private readonly game: string
   private readonly clips = new Map<string, Clip>()
-  private pending?: () => void
+  private pending?: { id: string; cancel: () => void }
   private active?: { id: string; source: AudioBufferSourceNode; ends: number }
   private bus?: GainNode
 
@@ -34,7 +37,12 @@ export class VoiceTrack {
   private load(context: BaseAudioContext, lang: Lang, id: string): Clip {
     const url = `/${this.game}/voices/${lang}/${id}.mp3`
     const saved = this.clips.get(url)
-    if (saved) return saved
+    if (saved) {
+      // A repeated warm-up should keep the next line close to the front of the queue.
+      this.clips.delete(url)
+      this.clips.set(url, saved)
+      return saved
+    }
     if (this.clips.size >= 24) {
       const oldest = this.clips.keys().next().value!
       this.clips.get(oldest)?.cancel?.()
@@ -88,8 +96,12 @@ export class VoiceTrack {
     return a?.id === id ? Math.max(0, a.ends - a.source.context.currentTime) : 0
   }
 
+  pendingLine(id?: string) {
+    return !!this.pending && (id === undefined || this.pending.id === id)
+  }
+
   stop() {
-    this.pending?.()
+    this.pending?.cancel()
     this.pending = undefined
     const last = this.active
     this.active = undefined
@@ -111,21 +123,21 @@ export class VoiceTrack {
     const ctx = output.context
     const clip = this.load(ctx, lang, id)
     // Playback has a shorter deadline than a background preload.
-    const cutoff = setTimeout(() => clip.cancel?.(), 1400)
+    const cutoff = setTimeout(() => clip.cancel?.(), options.loadTimeoutMs ?? 1400)
     let cancelWake: (() => void) | undefined
     const cancel = () => {
       cancelWake?.()
       clearTimeout(cutoff)
       clip.cancel?.()
     }
-    this.pending = cancel
+    this.pending = { id, cancel }
     const buffer = await clip.ready
     clearTimeout(cutoff)
-    if (this.pending !== cancel) return
+    if (this.pending?.cancel !== cancel) return
     // The owner calls resume during the gesture. WebKit can deliver a cached
     // buffer a few milliseconds before the new context becomes audible.
     // Never resume a paused or muted mixer here. Listen briefly for its owner.
-    if (buffer && ctx.state === 'suspended' && ctx.addEventListener) {
+    if (buffer && (ctx.state === 'suspended' || String(ctx.state) === 'interrupted') && ctx.addEventListener) {
       await new Promise<void>((resolve) => {
         const timeout = setTimeout(done, 360)
         function done() {
@@ -136,7 +148,7 @@ export class VoiceTrack {
         cancelWake = done
         ctx.addEventListener('statechange', done)
       })
-      if (this.pending !== cancel) return
+      if (this.pending?.cancel !== cancel) return
     }
     this.pending = undefined
     if (options.current && !options.current()) return

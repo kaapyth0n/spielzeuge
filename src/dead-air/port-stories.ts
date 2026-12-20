@@ -1,10 +1,9 @@
-import { script } from './voice-lines'
+import { script, type Part } from './voice-lines'
 import { dist, sites } from './port'
 import { signalBase } from './port-script'
-import { line, type Text } from './story'
 import { bit, hour, night, rescued, type Tide } from './tide'
 
-type Call = { id: number; person: number; line: Text }
+type Call = { id: number; person: number; line: Part }
 
 const vega = 0,
   ruslan = 1,
@@ -13,198 +12,44 @@ const vega = 0,
   grom = 4,
   nika = 5
 
-function call(id: number, person: number, ru: string, de: string, en: string): Call {
-  return { id, person, line: line(ru, de, en) }
-}
-
 // IDs are stable across saves. The diary and live channel share one localized catalogue.
 export const calls: Call[] = [
-  call(
-    0,
-    ruslan,
-    'В последнем вагоне всегда скрипела дверь. Вот как я по этому скрипу скучаю.',
-    'Im letzten Wagen quietschte immer eine Tür. Wie mir das fehlt.',
-    'One door in the last carriage always squeaked. I miss that squeak.'
-  ),
-  call(
-    1,
-    kira,
-    'В вагоне забыли один ботинок. Хозяин уже дал объявление. Ищет второй.',
-    'Im Zug lag ein einzelner Schuh. Sein Besitzer hat eine Anzeige aufgegeben. Er sucht den anderen.',
-    'One shoe left on the train. Its owner put up a notice. He’s looking for the other one.'
-  ),
-  call(
-    2,
-    grom,
-    'Вода ушла. На стене чёрточки с датами. Кто-то тут мерил, как растут дети.',
-    'Das Wasser ist weg. An der Wand sind Striche mit Datum. Hier hat jemand die Kinder gemessen.',
-    'Water’s gone. Little pencil marks on the wall, dates beside them. Somebody’s kids grew up here.'
-  ),
-  call(
-    3,
-    nika,
-    'Узнала её почерк на бирке. После моего имени вместо запятой маленький месяц.',
-    'Ich erkenne ihre Schrift am Anhänger. Hinter meinem Namen ein kleiner Mond statt eines Kommas.',
-    'I know her handwriting on that tag. A little crescent moon after my name, where the comma goes.'
-  ),
+  { id: 0, person: ruslan, line: script['fm-call-0'] },
+  { id: 1, person: kira, line: script['fm-call-1'] },
+  { id: 2, person: grom, line: script['fm-call-2'] },
+  { id: 3, person: nika, line: script['fm-call-3'] },
   { id: 4, person: ruslan, line: script['dock-call'] },
-  call(
-    5,
-    kira,
-    'Бас под ногами чувствуешь? На верхних танцполах за такое берут деньги.',
-    'Spürst du den Bass unter den Füßen? In den Clubs da oben zahlt man dafür.',
-    'Feel that bass under your feet? The clubs upstairs charge good money for that.'
-  ),
-  call(
-    6,
-    sol,
-    'На схеме метро опять горит точка «Вы здесь». Я уже забыла, как это приятно.',
-    'Auf dem Linienplan leuchtet wieder „Sie sind hier“. Hatte vergessen, wie gut sich das anfühlt.',
-    'The little “You are here” light on the subway map just came on. Forgot how good that feels.'
-  ),
-  call(
-    7,
-    nika,
-    'С маяка звонят. Мать узнала голос сына. Просит передать, что ужин стынет.',
-    'Ein Anruf vom Leuchtturm. Eine Mutter hat ihren Sohn erkannt. Ich soll sagen, sein Essen wird kalt.',
-    'Call from the lighthouse. A mum recognised her son’s voice. Says to tell him his dinner’s getting cold.'
-  ),
-  call(
-    8,
-    ruslan,
-    'Нарисовал на листе ещё одну звезду. Оставлю место для тех, кто опоздал.',
-    'Hab noch einen Stern aufs Blatt gemalt. Ein Platz für die, die zu spät kommen.',
-    'Drew one more star on the sheet. Saving a seat for the latecomers.'
-  ),
-  call(
-    9,
-    grom,
-    'Три года боялся назвать своё имя. Теперь кричат со всех крыш, чтобы я спел.',
-    'Drei Jahre hatte ich Angst, meinen Namen zu sagen. Jetzt rufen sie von den Dächern, ich soll singen.',
-    'Spent three years afraid to say my name. Now they’re up on the roofs asking me to sing.'
-  ),
-  call(
-    10,
-    ruslan,
-    'Ждём тебя. Нашли домино. Чтобы костяшки не стучали, играем на моей куртке.',
-    'Wir warten auf dich. Haben ein Dominospiel gefunden. Spielen auf meiner Jacke, dann klappert’s nicht.',
-    'We’re waiting. Found a set of dominoes. Playing on my jacket to keep the noise down.'
-  ),
-  call(
-    11,
-    vega,
-    'Один патрульный дрон после перезагрузки назвался тостером. Пусть так и живёт.',
-    'Eine Streife hat sich nach dem Neustart als Toaster gemeldet. Lass ihr die Freude.',
-    'One patrol drone came back online as a toaster. Let it have this.'
-  ),
+  { id: 5, person: kira, line: script['fm-call-5'] },
+  { id: 6, person: sol, line: script['fm-call-6'] },
+  { id: 7, person: nika, line: script['fm-call-7'] },
+  { id: 8, person: ruslan, line: script['fm-call-8'] },
+  { id: 9, person: grom, line: script['fm-call-9'] },
+  { id: 10, person: ruslan, line: script['fm-call-10'] },
+  { id: 11, person: vega, line: script['fm-call-11'] },
   { id: 12, person: kira, line: script['meet-kira-incoming'] },
   { id: 13, person: ruslan, line: script['meet-ruslan-incoming'] },
   { id: 14, person: grom, line: script['meet-grom-incoming'] },
-  call(
-    15,
-    sol,
-    'В доке каждое утро застилают пустую койку. Для первого, кто придёт с улицы.',
-    'Im Dock machen sie jeden Morgen ein leeres Bett. Für den ersten Menschen, der von draußen kommt.',
-    'Every morning they make up an empty bunk at the dock. For the first person in from the street.'
-  ),
+  { id: 15, person: sol, line: script['fm-call-15'] },
   { id: 16, person: sol, line: script['meet-sol-incoming'] },
-  call(
-    17,
-    sol,
-    'Я оставила в окнах клиники две лампы. Узнаёшь наше созвездие?',
-    'Zwei Lampen hab ich in den Klinikfenstern angelassen. Erkennst du unser Sternbild?',
-    'I left two lamps on in the clinic windows. Recognise our constellation?'
-  ),
-  call(
-    18,
-    grom,
-    'Мост поднят. Чайник на том берегу, кружка на этом. Зато сахар есть.',
-    'Brücke oben. Der Kessel drüben, die Tasse hier. Immerhin hab ich Zucker.',
-    'Bridge is up. Kettle on that side, mug on this one. At least I’ve got sugar.'
-  ),
+  { id: 17, person: sol, line: script['fm-call-17'] },
+  { id: 18, person: grom, line: script['fm-call-18'] },
   { id: 19, person: nika, line: script['meet-nika-incoming'] },
-  call(
-    20,
-    sol,
-    'У старого маяка компас крутится как пластинка. А в наушниках чей-то вдох.',
-    'Am alten Leuchtturm dreht sich der Kompass wie eine Schallplatte. Im Kopfhörer holt jemand Luft.',
-    'Compass spins like a record by the old lighthouse. Someone just took a breath in my headphones.'
-  ),
-  call(
-    21,
-    nika,
-    'На станции «Море» я записала минуту тишины. Теперь на плёнке целый хор.',
-    'Am Bahnhof Meer hab ich eine Minute Stille aufgenommen. Jetzt ist ein ganzer Chor auf dem Band.',
-    'I recorded a minute of silence at Sea Station. Now there’s a whole choir on the tape.'
-  ),
-  call(
-    22,
-    kira,
-    'Доставку приняла. Распишись на салфетке. Обещаешь мне ещё один танец?',
-    'Lieferung da. Unterschreib auf der Serviette. Versprichst du mir noch einen Tanz?',
-    'Delivery received. Sign the napkin for me. Promise me one more dance?'
-  ),
-  call(
-    23,
-    vega,
-    'Мотор молчит, солнце садится. Давай ещё минутку так постоим. Руку дашь?',
-    'Der Motor ist aus, die Sonne geht unter. Bleiben wir noch kurz so. Gibst du mir deine Hand?',
-    'Engine off, sun going down. Let’s stay like this a little longer. Can I hold your hand?'
-  ),
+  { id: 20, person: sol, line: script['fm-call-20'] },
+  { id: 21, person: nika, line: script['fm-call-21'] },
+  { id: 22, person: kira, line: script['fm-call-22'] },
+  { id: 23, person: vega, line: script['fm-call-23'] },
   { id: 24, person: vega, line: script['meet-vega-incoming'] },
-  call(
-    25,
-    grom,
-    'Здесь после дождя ржавчина пахнет вишней. Лизать не советую.',
-    'Nach dem Regen riecht der Rost hier nach Kirschen. Ablecken kann ich nicht empfehlen.',
-    'After rain the rust here smells like cherries. Wouldn’t recommend licking it.'
-  ),
-  call(
-    26,
-    nika,
-    'В ночной эфир заказали три минуты тишины. Ставлю дождь по крыше автобуса.',
-    'Jemand wünscht sich drei Minuten Stille im Nachtprogramm. Ich spiele Regen auf dem Busdach.',
-    'A request for three minutes of silence on the night show. Here’s rain on a bus roof.'
-  ),
-  call(
-    27,
-    nika,
-    'В эфире Ника. Прогноз на вечер — мокро. Спасибо Руслану за звонок из лужи.',
-    'Hier ist Nika. Heute Abend wird’s nass. Danke an Ruslan für den Anruf aus der Pfütze.',
-    'Nika here. Tonight’s forecast is wet. Thanks to Ruslan for calling in from a puddle.'
-  ),
+  { id: 25, person: grom, line: script['fm-call-25'] },
+  { id: 26, person: nika, line: script['fm-call-26'] },
+  { id: 27, person: nika, line: script['fm-call-27'] },
   { id: 28, person: nika, line: script['cue-count'] },
-  call(
-    29,
-    sol,
-    'Слышала перекличку. На севере есть клиника. Дашь ей ток, смогу принять людей прямо там.',
-    'Ich hab den Appell gehört. Gib der Klinik im Norden Strom. Ich kann die Leute dort aufnehmen.',
-    'I heard roll call. Get power to the clinic up north. I can take people in right there.'
-  ),
+  { id: 29, person: sol, line: script['fm-call-29'] },
   { id: 30, person: nika, line: script.knock },
 ]
 const friendly: Record<number, Call> = {
-  17: call(
-    17,
-    sol,
-    'В клинике две лампы горят всю ночь. Соседи свистят снизу, если гаснет одна.',
-    'In der Klinik brennen nachts zwei Lampen. Die Nachbarn pfeifen, wenn eine ausgeht.',
-    'I leave two lights on at the clinic. The neighbours whistle when one goes out.'
-  ),
-  22: call(
-    22,
-    kira,
-    'Доставка на месте. Я подписала салфетку. В рамку, что ли, теперь?',
-    'Lieferung da. Ich hab die Serviette unterschrieben. Sollen wir sie rahmen?',
-    'Package received. I signed the napkin. Should we get it framed?'
-  ),
-  23: call(
-    23,
-    vega,
-    'Выключила мотор и впервые слышу чаек. Как они там орут без меня!',
-    'Motor aus. Zum ersten Mal hör ich die Möwen. Die sind ja lauter als ich!',
-    'Engine off. First time I can hear the gulls. They’re louder than I am!'
-  ),
+  17: { id: 17, person: sol, line: script['fm-friendly-17'] },
+  22: { id: 22, person: kira, line: script['fm-friendly-22'] },
+  23: { id: 23, person: vega, line: script['fm-friendly-23'] },
 }
 export function callFrom(g: Tide, id: number) {
   const cue = calls[id]

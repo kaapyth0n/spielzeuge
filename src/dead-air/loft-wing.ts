@@ -1,6 +1,7 @@
 import { blocks, clamp, dist, mix, open, turn, type Point } from './port'
 import { launch, locals, radius, rings, roofEquipment, roofs, windAt, type Roof } from './loft-plan'
 import { line } from './story'
+import { script } from './voice-lines'
 import type { Tide, DriverInput } from './tide'
 
 // The wing uses the same horizontal axes, turning convention and world clock
@@ -98,6 +99,7 @@ export class Loft {
       this.last = -1
       g.scan = g.impact = g.lean = g.overdrive = 0
     }
+    const repeat = this.active && this.last === id
     this.active = true
     this.roof = -1
     if (p.course >= 22) p.course = 0
@@ -110,8 +112,10 @@ export class Loft {
     l.started = p.clock
     l.vy = 8
     g.cameraFree = 0
-    g.inform({
-      message: line('Поток! Вперёд к кольцу.', 'Aufwind! Vorwärts zum Ring.', 'Updraft! Fly ahead through the ring.'),
+    // Drifting back into one column is common with a neutral stick. Keep
+    // the lift and on-screen guidance without restarting the same voice.
+    if (!repeat) g.inform({
+      message: script['fm-wind'],
       fx: 'boost',
     })
   }

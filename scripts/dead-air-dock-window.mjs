@@ -104,12 +104,15 @@ function launch(v, gap, state, kind) {
   const prize = safe && (rail ? p.branch.entered === 1 : p.clean === (pair ? 2 : 1))
   if ((cue.now && !safe) || (sweet && !prize) || (sweet && !cue.now))
     assert.fail(JSON.stringify({ kind, v, gap, state, cue, safe, prize }))
-  return { safe, prize, lit: cue.now, sweet }
+  // The gold prompt has to guarantee a clean entry, even with right held
+  // on the jump itself. A flip can finish before the hook but is not a cue.
+  if (rail && cue.press) assert.ok(prize && !p.branch.trick && !p.stunt)
+  return { safe, prize, lit: cue.now, sweet, prompt: cue.press }
 }
 
 const sweep = []
 for (const kind of ['single', 'pair', 'rail']) {
-  const totals = { kind, tested: 0, safe: 0, lit: 0, prize: 0, sweet: 0 }
+  const totals = { kind, tested: 0, safe: 0, lit: 0, prize: 0, sweet: 0, prompt: 0 }
   for (const state of [
     {},
     { boost: true },
@@ -126,7 +129,7 @@ for (const kind of ['single', 'pair', 'rail']) {
         const result = launch(n / 10, step / 4, state, kind)
         for (const k of Object.keys(result)) totals[k] += +result[k]
         totals.tested++
-        if (result.lit) width++
+        if (result.prompt) width++
       }
       assert.ok(width >= 4, JSON.stringify({ kind, v: n / 10, state, width }))
     }
@@ -159,7 +162,7 @@ function drive(seed, period, lag, guide) {
       if (gate?.type === 'drone' && gap < 32) queued |= D
       else if (!p.jump && gate?.type === 'block') {
         const cue = guide && approach(r, p, gate)
-        if (guide ? cue.now && gap <= cue.last + 4 : gap <= 30) queued |= B
+        if (guide ? cue.press && gap <= cue.last + 4 : gap <= 30) queued |= B
       } else if (p.jump && !p.stunt && (!guide || airOptions(r, p) & U)) queued |= U
       apply = n + lag
       next += period + Math.floor(roll() * 7) - 3

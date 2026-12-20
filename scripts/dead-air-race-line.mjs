@@ -84,6 +84,19 @@ for (const side of [-1, 1]) {
   assert.ok(brush.p.s - hold.p.s > 10)
   for (let i = 0; i < 60; i++) hold.tick(i < 20 ? inward : 0)
   assert.ok(hold.p.v > 0.95 && Math.abs(hold.p.x) < 0.5)
+
+  // The outside rail in a wet bend used to erase every tick of
+  // inward steering until the road straightened. No brake assist.
+  for (const boost of [0, A]) {
+    const wet = lane(side * shoulder, -side * 0.001)
+    wet.p.s = 2000
+    for (let i = 0; i < 18; i++) wet.tick(outward | boost)
+    assert.ok(wet.p.rail && wet.p.pressure >= 10)
+    for (let i = 0; i < 10; i++) wet.tick(inward | boost)
+    assert.ok(side * wet.p.vx < -0.01 && side * wet.p.x < shoulder)
+    for (let i = 0; i < 20; i++) wet.tick(inward | boost)
+    assert.ok(!wet.p.rail && side * wet.p.x < 0.7)
+  }
   console.log({ side, inner, middle, outer, metres, heldSpeed, recovered: hold.p.v })
 }
 

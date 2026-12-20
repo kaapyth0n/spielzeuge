@@ -138,7 +138,7 @@ def mix_settings(row, lang):
     }
 
 
-def sessions(rows, cast, lang, name):
+def legacy_sessions(rows, cast, lang, name):
     """Return original batch order, sampling options and mastering per selected line."""
     direct = {
         "ru": "Естественный разговор на русском языке без акцента. Спокойно и негромко, как в кино.",
@@ -615,6 +615,53 @@ def sessions(rows, cast, lang, name):
             },
             {key: {"pause": 195 if key.startswith("roof-") else 260}},
         )
+
+# Keep the same CustomVoice actor across the flashback and today's radio.
+# A pickup is independent of take order and other actors in the old batches.
+PICKUPS = set("ticket sister morning tune voice tide works why-vega studio-door reel-label reel-tune flood lost vega".split())
+
+
+def sessions(rows, cast, lang, name):
+    # Auditioned readings for exaggerated pitch, stress or long pauses.
+    quiet = (
+        "Native Russian woman, 28. A calm, intimate, warm adult radio presenter. "
+        "Speak quietly in a low register, conversational pace, with gentle surprise."
+    )
+    natural = "Native Russian speaker. Естественный разговор на русском языке. Спокойно и негромко. Чёткое произношение, обычный темп."
+    retakes = {
+        "ru": {
+            "voice": (815, quiet),
+            "reel-tune": (815, quiet),
+            **dict.fromkeys(
+                "fm-power fm-bus fm-cell fm-call-0 fm-call-3 fm-call-11 fm-call-21 "
+                "fm-friendly-23 dock-rail station-families".split(),
+                (92, natural),
+            ),
+        },
+        "de": dict.fromkeys(
+            ["fm-call-10", "reel-label"],
+            (92, "Native German speaker. Natürliches Hochdeutsch, entspannt, normales Sprechtempo."),
+        ),
+        "en": {
+            "why-vega": (155, "Native English speaker. A quiet adult woman, composed and determined, speaking matter of factly."),
+            "fm-call-21": (92, "Native English speaker. A calm radio host, warm and clear, natural pace."),
+            "station-cup": (155, "Native English speaker. Adult female voice. Warm conversational pace, remembering a morning with your sister."),
+        },
+    }[lang]
+    for key, (seed, prompt) in retakes.items():
+        actor = cast[rows[key]["speaker"]]
+        yield [key], {
+            "texts": [rows[key][lang]],
+            "voices": [actor["voice"]],
+            "prompts": [prompt],
+            "seed": seed,
+            "temperature": 0.53, "top_k": 30, "max_tokens": 220,
+        }, {key: {}}
+    for ids, options, export in legacy_sessions(rows, cast, lang, name):
+        keep = {key: settings for key, settings in export.items() if key not in PICKUPS and key not in retakes}
+        if keep:
+            yield ids, options, keep
+
 
 if __name__ == "__main__":
     from voices import main

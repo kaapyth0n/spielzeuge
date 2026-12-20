@@ -37,6 +37,12 @@ export const takes = [
 
 Keep the same speaker and character description across languages. Use a separate ID for each line, including identical words spoken by different characters. IDs and speaker keys use lowercase ASCII letters, digits, hyphens and underscores. Pick a distinct voice and direction for each character. The pinned CustomVoice model offers `vivian`, `serena`, `ryan`, `aiden`, `uncle_fu`, `ono_anna`, `sohee`, `eric` and `dylan`. Audition all three languages. Use the optional `direction` for a particular moment, such as a hushed greeting or a relieved reply.
 
+### Pronunciation and timing
+
+Use the optional `spoken` field for a recording-only version of an individual translation. Spell out radio frequencies and abbreviations. Keep the normal spelling in the caption and in calls to the mixer. For example, a subtitle can say `Настрой приёмник на 89,2.` while the script also contains `spoken: { ru: 'НастрОй приёмник на восемьдесят девять и два.' }`. The renderer supplies this version before the game profile runs. Other languages keep their original text.
+
+For Russian, write ё explicitly. A capital stressed vowel is a hint that can change the reading. It has no guaranteed phonetic interpretation. Listen for overemphasis, missing consonants, unnatural pauses and words added after the end. Adjust the recording text, give the actor a short direction or audition a different seed in the local profile. Save the settings that produced the selected take and check the new clip alongside its neighbours. Do not copy production spelling into subtitles or the system speech fallback.
+
 ## Render and listen
 
 Install the repository's npm dependencies. Rendering uses Apple Silicon, `uv` with Python 3.12 and `ffmpeg` with libmp3lame. `scripts/voices.py` pins the MLX dependencies and model revisions. The first run downloads about 3 GB per model to the ignored `tmp/voices/` folder. Keep model weights and raw takes out of Git and out of the web build. The spoken text stays on the machine.

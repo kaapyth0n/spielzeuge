@@ -92,7 +92,7 @@
   background: #ffc385;
   box-shadow: 0 0 23px #ffbd51;
 }
-.answered .ride-response i:last-child {
+.replied .ride-response i:last-child {
   background: #7effef;
   box-shadow: 0 0 27px #70fff3;
 }

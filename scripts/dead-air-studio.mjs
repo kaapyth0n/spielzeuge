@@ -40,9 +40,14 @@ async function check(lang, w, h, scenario) {
     AudioNode.prototype.connect = function (node, ...args) {
       if (node === this.context.destination && !this.context.captured) {
         const meter = this.context.createAnalyser()
+        const quiet = this.context.createGain()
+        quiet.gain.value = 0
         connect.call(this, meter)
+        connect.call(meter, quiet)
+        connect.call(quiet, node)
         this.context.captured = meter
         contexts.push(this.context)
+        return node
       }
       if (this.mediaElement && !streams.includes(this.mediaElement)) streams.push(this.mediaElement)
       return connect.call(this, node, ...args)
@@ -198,8 +203,13 @@ async function check(lang, w, h, scenario) {
       Object.defineProperty(document, 'hidden', { value: true, configurable: true })
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await page.waitForFunction(() => !active().length && contexts.at(-1).state === 'closed')
-    console.log(lang, 'actual mix, looping, mute, language, reload, hidden ok')
+    await page.waitForFunction(() => !active().length && contexts.at(-1).state === 'suspended')
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForFunction(() => contexts.length === 1 && active().length === 1 && db() > -62)
+    console.log(lang, 'actual mix, looping, mute, language, reload, hidden and restored ok')
   } catch (err) {
     console.log(
       await page.evaluate(() => ({

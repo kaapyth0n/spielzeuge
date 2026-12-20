@@ -1,4 +1,6 @@
 import { DockRadio, dockCard, dockResult, dockHelp, lightPad } from './dock-radio'
+import { dockTip } from './dock-coach'
+import { canalRoute, topTip } from './canal-guide'
 import { playPicture } from './cab-picture'
 import {
   bindScenes,
@@ -85,6 +87,7 @@ import {
   canPinBus,
   pinBus,
   quitPort,
+  releasePortMouse,
   resetInput,
   runPort,
   type Exit,
@@ -134,6 +137,7 @@ import {
   lang,
   say,
   activate,
+  hush,
   stop,
   fx,
   changeLanguage,
@@ -784,10 +788,28 @@ function updateMonitor(game: Game) {
 }
 
 function playing() {
+  const canal = selected === 'top' && !team()
+  const freeway = selected === 'drive' && !team() && !drivingCoast()
   const guide = game?.dojo
     ? ''
+    : canal
+    ? t(
+        'Газ автоматический · ← → руль · A нитро · B тормоз',
+        'Automatisch Gas · ← → lenken · A Nitro · B bremsen',
+        'Auto throttle · ← → steer · A nitro · B brake'
+      )
     : selected === 'side' && !team()
-    ? t('B на полосе · ↓ под дроном · A нитро', 'B am Streifen · ↓ unter Drohnen · A Nitro', 'B on strip · ↓ under drones · A nitro')
+    ? t(
+        'B прыжок · для рельса держи → в воздухе · ↓ под дроном · A нитро',
+        'B springen · für die Schiene in der Luft → halten · ↓ ducken · A Nitro',
+        'B jump · hold → in the air for rails · ↓ duck · A nitro'
+      )
+    : freeway
+    ? t(
+        'Газ автоматический · ← → руль · ↓ сброс газа · A нитро · B занос',
+        'Automatisch Gas · ← → lenken · ↓ vom Gas · A Nitro · B Drift',
+        'Auto throttle · ← → steer · ↓ slow down · A nitro · B drift'
+      ) + (freeDrive() ? ' · R&nbsp;◀◀' : '')
     : subtitle()
   const names = [
     t('Влево', 'Links', 'Left'),
@@ -805,9 +827,19 @@ function playing() {
       : t('Подать знак', 'Signal geben', 'Send a signal'),
   ]
   if (selected === 'side') {
+    names[1] = t('Вправо · держи в прыжке для входа на рельс', 'Rechts · im Sprung halten für die Schiene', 'Right · hold in the air to catch a rail')
     names[3] = t('Вниз · пригнуться или быстрее приземлиться', 'Abwärts · Ducken oder schneller landen', 'Down · Duck or land faster')
     names[4] = t('A · Нитро', 'A · Nitro', 'A · Nitro')
     names[5] = t('B · Прыжок', 'B · Sprung', 'B · Jump')
+  }
+  if (selected === 'drive') {
+    names[3] = t('Вниз · сброс газа', 'Abwärts · vom Gas', 'Down · slow down')
+    names[4] = t('A · Нитро', 'A · Nitro', 'A · Nitro')
+    names[5] = t('B · Занос', 'B · Drift', 'B · Drift')
+  }
+  if (selected === 'top') {
+    names[4] = t('A · Нитро', 'A · Nitro', 'A · Nitro')
+    names[5] = t('B · Тормоз', 'B · Bremse', 'B · Brake')
   }
   const button = (bit: number, label: string) =>
     `<button data-bit="${bit}" aria-label="${bit === 48 ? 'A + B' : names[Math.log2(bit)]}" ${
@@ -815,7 +847,8 @@ function playing() {
         ? 'data-call="' + (bit === 16 ? t('Рывок', 'Sprint', 'Dash') : t('Щит', 'Schild', 'Shield')) + '"'
         : ''
     }>${label}</button>`
-  return `<div class="cabinet${selected === 'side' ? ' dock-race' : ''}${game?.convoy ? ' convoy' : ''}">
+  const layout = selected === 'side' ? ' dock-race' : freeway ? ' road-race' : ''
+  return `<div class="cabinet${layout}${game?.convoy ? ' convoy' : ''}">
     ${pierMonitor()}
     ${dockRadio ? '<div class="dock-air" role="status"></div>' : ''}
     ${game?.convoy ? '<canvas class="convoy-signals" width="444" height="92" aria-hidden="true"></canvas>' : ''}
@@ -826,8 +859,8 @@ function playing() {
         : 'width="640" height="360"'
     } aria-label="${track()[0][lang]}"></canvas>
     ${callingCrew() ? '<div class="crew-signals" aria-live="polite"></div>' : ''}
-    <div class="pad">
-      <div class="dpad">${button(1, '◀')}${button(4, '▲')}${button(8, '▼')}${button(2, '▶')}</div>
+    <div class="pad${canal ? ' canal-pad' : ''}">
+      <div class="dpad">${button(1, '◀')}${canal || freeway ? '' : button(4, '▲')}${canal ? '' : button(8, '▼')}${button(2, '▶')}</div>
       ${
         selected === 'surge'
           ? '<div class="surge-call">' + button(64, '⌖') + '</div>'
@@ -853,6 +886,21 @@ function playing() {
         : ''
     }
   </div>`
+}
+function raceTips(race: Race) {
+  if (race.mode !== 'side' && race.mode !== 'top') return ''
+  const tip = race.mode === 'side' ? dockTip : topTip
+  const remote = online()
+  const drivers = remote ? [race.cars[wire.room!.slot]] : race.cars.filter((p) => p.human)
+  return drivers
+    .map((driver) => {
+      const advice = tip(race, driver, lang, remote ? 0 : driver.id)
+      const name = count() > 1 ? 'P' + (driver.id + 1) + ' · ' : ''
+      return advice
+        ? `<span class="race-tip"><b>${name}${t('Следующий заезд', 'Nächstes Rennen', 'Next race')}</b> ${advice}</span>`
+        : ''
+    })
+    .join('')
 }
 function report() {
   const race = lastRace
@@ -882,6 +930,7 @@ function report() {
     <strong>${count() > 1 ? 'P' + (driver.id + 1) + ' · ' : ''}${grade}　${result}　${
     driver.arrived === undefined ? stamp(race.deadline ?? race.t) : photoStamp(race, driver.arrived)
   }</strong>
+    ${raceTips(race)}
     ${
       count() > 1
         ? `<span>${
@@ -915,7 +964,9 @@ function report() {
     ${
       driver.branch && race.mode !== 'drive'
         ? `<span>${
-            race.mode === 'side' ? t('Рельсы', 'Schienen', 'Rails') : t('Цепочки буёв', 'Bojenketten', 'Buoy chains')
+            race.mode === 'side'
+              ? t('Рельсы со всеми стрелками', 'Schienen mit allen Pfeilen', 'Rails with every arrow')
+              : t('Цепочки буёв', 'Bojenketten', 'Buoy chains')
           } ${driver.branch.clears}/${race.branches?.length ?? 0}　${t('Обгоны', 'Überholmanöver', 'Passes')} ${
             driver.branch.passes
           }　${
@@ -1136,6 +1187,12 @@ function bar() {
 // A guest can be using an older build of either game. Start the clips
 // while they type the code, before the relay reports the mismatch.
 function prepareMatch() {
+  if (selected === 'top' && (screen === 'arcade' || screen === 'play') && !inCup && !online() && count() === 1)
+    prepareDialogue(sound, lang, 'canal-start')
+  if (selected === 'side' && (screen === 'arcade' || screen === 'play') && !online() && count() === 1)
+    prepareDialogue(sound, lang, 'dock-start', 'dock-first', 'dock-launch', 'dock-rail', 'dock-tuck', 'dock-safe', 'dock-second', 'dock-third')
+  if (selected === 'side' && screen === 'result' && score.transmission)
+    prepareDialogue(sound, lang, 'dock-way', 'dock-deck', 'dock-bell')
   if (screen === 'online' || screen === 'room') prepareDialogue(sound, lang, 'pier-room', 'vega-room')
   if (selected === 'jump' && (screen === 'play' || screen === 'result'))
     prepareDialogue(
@@ -1400,7 +1457,7 @@ function startGame(seed: number) {
   calls.clear()
   countdown = 120
   time = 0
-  go('play', track()[0][lang])
+  go('play', selected === 'top' && !inCup && !online() && count() === 1 ? script['canal-start'] : track()[0][lang])
 }
 function finish(result: Result) {
   if (grouped() && count() > 1 && !game?.dojo)
@@ -1579,6 +1636,12 @@ function paint() {
     lightPad(race, $('.dock-race .pad'), wire.room?.slot)
     dockRadio?.paint(race)
   } else shown.draw(ctx, lang)
+  if (selected === 'top' && !team()) {
+    const race = (shown as Game & { race: Race }).race
+    const pad = $('.canal-pad')
+    const cue = String(canalRoute(race, race.cars[wire.room?.slot ?? 0])?.steer ?? 0)
+    if (pad && pad.dataset.steer !== cue) pad.dataset.steer = cue
+  }
   if (shown.convoy && innerWidth <= 600 && innerWidth <= innerHeight) {
     shown.convoy.monitor($<HTMLCanvasElement>('.convoy-signals'))
   }
@@ -1604,6 +1667,13 @@ function paint() {
     ctx.font = '18px "Russo One",sans-serif'
     ctx.fillStyle = '#55ffe6'
     ctx.fillText(track()[0][lang].toUpperCase(), dockWidth / 2, 233)
+    if (selected === 'top' && !team() && !inCup) {
+      ctx.fillStyle = '#fff6dc'
+      ctx.font = '21px "Russo One",sans-serif'
+      ctx.fillText(script['canal-start'][lang], 320, 95, 550)
+      ctx.font = '17px "Russo One",sans-serif'
+      ctx.fillText(t('← → рули к голубым стрелкам', '← → zu den blauen Pfeilen lenken', '← → steer for blue arrows'), 320, 269, 360)
+    }
   }
   ctx.restore()
   return shown
@@ -1614,6 +1684,7 @@ function frame(now: number) {
   const elapsed = Math.min(120, now - lastFrame)
   lastFrame = now
   if (playingScene()) {
+    if (screen === 'world' && document.pointerLockElement) releasePortMouse()
     menuPad.step('cut', false, false, back, pause, scenePad)
     if (playingScene()) sceneStep(elapsed / 1000)
     requestAnimationFrame(frame)
@@ -2514,6 +2585,12 @@ window.addEventListener('keydown', (e) => {
   if (screen === 'prologue') opening.key(e)
 })
 bindControls(() => !stereo && (inGame() || bout.live), publish)
+// A return from another app can require a new user gesture on iPad.
+// Include canvas taps and keyboard input without starting a muted session.
+for (const event of ['touchend', 'click', 'keydown']) {
+  window.addEventListener(event, () => sound.recover(true), { capture: true, passive: true })
+}
+window.addEventListener('focus', () => sound.recover())
 window.addEventListener('blur', () => {
   clearKeys()
   publish()
@@ -2531,15 +2608,16 @@ document.addEventListener('visibilitychange', () => {
     if (inGame() && !online() && !playingScene()) pause()
     clearKeys()
     publish()
-    stop()
+    hush()
+    sound.suspend()
   } else {
     bar()
-    if (screen !== 'home') activate()
+    sound.recover()
     resumeScene()
-    if (screen === 'prologue') opening.resume()
+    if (screen === 'prologue' && !stereo) opening.resume()
   }
 })
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
   suspendScene()
   single.stop()
   hideStereo()
@@ -2551,11 +2629,15 @@ window.addEventListener('pagehide', () => {
   bout.close()
   checkpoint()
   clearKeys()
-  stop()
+  if (event.persisted) {
+    hush()
+    sound.suspend()
+  } else stop()
   wire.close()
 })
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) {
+    sound.recover()
     if (session === 'net') go('online')
     else render()
   }

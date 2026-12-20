@@ -64,15 +64,15 @@ export function dockGuide(c: Ctx, race: Race, p: Driver, road: number, speed: nu
         right = x(from)
       poly(c, color, left - 4, y + size / 2, right - 4, y + size / 2, right + 4, y - size / 2, left + 4, y - size / 2)
     }
-    const from = drone ? 0 : info.start,
-      to = drone ? 22 : info.end
-    const active = drone ? info.gap < to : info.now
+    const from = drone ? 0 : info.mount ? info.sweet : info.start,
+      to = drone ? 22 : info.mount ? info.railStart : info.end
+    const active = drone ? info.gap < to : info.press
     const accent = drone ? '#ff9a70' : info.mount ? gold : cyan
     if (to > from && x(from) > wheel - 4) {
       band(from, to, night, height + 5)
       band(from, to, accent + '99', height)
       const spot = drone ? 0 : info.sweet,
-        end = drone ? to : info.last
+        end = drone ? to : Math.min(to, info.last)
       band(spot, end, accent, height)
       band(spot, end, '#ffffef', 1.8)
       if (!drone && info.dive > from) band(from, Math.min(info.dive, to), coral, 3)
@@ -95,9 +95,9 @@ export function dockGuide(c: Ctx, race: Race, p: Driver, road: number, speed: nu
     const fit = airOptions(race, p)
     const size = large ? 21 : 16
     const mid = road + (large ? 12 : 9)
-    if (!p.stunt && p.jump > 13 && !fastFall) {
-      const hook = race.branches!.find((q) => q.s > p.s && q.s - p.s < 51)
-      const rail = hook && canMount(race, p, hook)
+    const hook = race.branches!.find((q) => q.s > p.s && q.s - p.s < 51)
+    const rail = hook && !p.flip && canMount(race, p, hook)
+    if (rail || (!p.stunt && p.jump > 13 && !fastFall)) {
       for (const [i, key] of [L, U, R].entries()) {
         button(
           wheel + (i - 1) * (size + 8),

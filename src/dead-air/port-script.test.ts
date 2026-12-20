@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { fresh, Tide } from './tide'
-import { clue } from './port-probe-scan'
-import { eventFor } from './port-stories'
+import { clue, listen, probe, traced } from './port-probe-scan'
+import { fieldObjects } from './port-probe-state'
+import { calls, eventFor } from './port-stories'
 import {
   actIndex,
   airRoute,
@@ -19,6 +20,59 @@ import {
 const night = () => new Tide(fresh(), { hero: 1, gear: [], relations: Array(6).fill(0), cash: 0, xp: 0 }, () => {})
 
 describe('Route 07', () => {
+  it('keeps evacuation and the tape independent on the first night', () => {
+    const g = night()
+    expect(calls.every((call) => 'speaker' in call.line)).toBe(true)
+    for (const saved of [0, 1, 2, 4]) {
+      g.p.saved = saved
+      expect(onAir(g.p)).toBe(false)
+      expect(investigation(g.p)?.site).toBe(7)
+    }
+    for (const saved of [3, 5, 6, 7]) {
+      g.p.saved = saved
+      expect(onAir(g.p)).toBe(true)
+    }
+  })
+
+  it('shows metres from the first bearing, flags a parallel walk and accepts a cross-fix', () => {
+    const g = night()
+    const { p } = g
+    const target = fieldObjects[0]
+    Object.assign(p.radio, { on: true, freq: 892, muted: true })
+    function aim(x: number, z: number) {
+      Object.assign(p, { x: target.x + x, z: target.z + z, bearing: Math.atan2(-x, z) })
+      p.radio.lock = 1
+      return probe(g)
+    }
+    expect(aim(45, 0).ready).toBe(true)
+    expect(listen(g)).toBe(true)
+    expect(aim(45, 0).move).toBe(12)
+    expect(aim(45, 7).move).toBe(5)
+    expect(aim(45, 7).ready).toBe(false)
+    expect(listen(g)).toBe(false)
+    expect(aim(25, 0).move).toBe(0)
+    expect(listen(g)).toBe(false)
+    expect(p.radio.marks).toHaveLength(1)
+    expect(aim(45, 12).ready).toBe(true)
+    expect(listen(g)).toBe(true)
+    expect(traced(p.radio)).toBe(true)
+    expect(probe(g).move).toBeUndefined()
+  })
+
+  it('accepts a reading by the phone even just inside the local radius', () => {
+    const g = night()
+    const { p } = g
+    const target = fieldObjects[0]
+    Object.assign(p.radio, { on: true, freq: 892, lock: 1, muted: true })
+    Object.assign(p, { x: target.x + 9, z: target.z, bearing: -Math.PI / 2 })
+    expect(listen(g)).toBe(true)
+    expect(traced(p.radio)).toBe(false)
+    p.x -= 2
+    p.radio.lock = 1
+    expect(listen(g)).toBe(true)
+    expect(traced(p.radio)).toBe(true)
+  })
+
   it('keeps the broadcast desk in focus until air time, even with a known tape or phone', () => {
     const g = night()
     const p = Object.assign(g.p, { target: 7, room: 7, saved: 3 })
@@ -72,7 +126,7 @@ describe('Route 07', () => {
     expect(departureLead(g, 7)).toBeUndefined()
     expect(studioStep(g)).toBeUndefined()
   })
-  it('starts on the two calls and keeps the signal off the map until the tape is heard', () => {
+  it('offers all shelters and keeps the signal off the map until the tape is heard', () => {
     const g = night(),
       p = g.p
     expect(actIndex(p)).toBe(0)
@@ -80,7 +134,7 @@ describe('Route 07', () => {
       leads(g)
         .map((l) => l.site)
         .sort()
-    ).toEqual([0, 7])
+    ).toEqual([0, 1, 2, 7])
     expect(lastLine(p)).toBe('cue-glass')
     p.radio.clues |= clue.tape
     expect(actIndex(p)).toBe(1)

@@ -131,7 +131,13 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
         ? 'brake'
         : undefined)
   const coast = seaCall(p, race, lang)
-  const special = sprintCue(race, p, lang) || coast
+  // Brief brushes need no warning. Show the direction to steer while
+  // the driver is still holding the wheel against the guardrail.
+  const rail =
+    p.rail && (p.pressure ?? 0) >= 10 && !p.lock && !p.hit
+      ? '↓ + ' + (p.x > 0 ? '←' : '→') + '  ' + say('К ЦЕНТРУ', 'ZUR MITTE', 'TO CENTRE')[lang]
+      : ''
+  const special = rail || sprintCue(race, p, lang) || coast
   const turn =
     !special && !p.lock && !p.hit && n !== 'letgo' && active !== 'ring' && active !== 'jump' ? turnCue(p, lang) : ''
   const note =
@@ -144,7 +150,11 @@ function call(c: Ctx, lang: Lang, p: Driver, race: Race, w: number) {
       : '')
   if (!note && !p.chain) return
   const shade =
-    p.hit || p.lock || (p.water ?? 0) > 0.65 ? pink : (p.drift && p.drift < releaseAt) || n === 'ring' ? gold : ice
+    p.hit || p.lock || (p.water ?? 0) > 0.65
+      ? pink
+      : rail || (p.drift && p.drift < releaseAt) || n === 'ring'
+      ? gold
+      : ice
   const label =
     note +
     (special || turn

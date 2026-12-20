@@ -3,7 +3,9 @@ import { $, activate, btn, fx, hush, icon, lang, portrait, say, sound, t } from 
 import { contacts } from './story'
 import { counts, names as districts } from './port'
 import { script, type TakeId } from './voice-lines'
-import { prepareDialogue } from './voice-track'
+import { pendingLine, prepareDialogue } from './voice-track'
+import { delivery } from './delivery'
+import { speaking } from './scene-line'
 import { FirstLightAudio, taps } from './first-light-audio'
 import type { FirstLightFrame, firstLightView } from './first-light-view'
 import './first-light.css'
@@ -69,6 +71,7 @@ export class FirstLight {
   private audio = new FirstLightAudio()
   private age = 0
   private spoken = 0
+  private voiceTail = 0
   private time = 0
   private length = 0
   private flood = 0
@@ -446,7 +449,7 @@ export class FirstLight {
     const id = this.id
     const phase = ++this.phase
     this.strikes = 0
-    this.age = this.spoken = 0
+    this.age = this.spoken = this.voiceTail = 0
     this.length = 0
     this.mix()
     this.audio.cue(this.beat)
@@ -560,6 +563,7 @@ export class FirstLight {
       return
     }
     const id = this.id
+    const text = id ? script[id][lang] : ''
     const last = this.beat === 'glass' ? this.knocks.at(-1) : undefined
     const shot: FirstLightFrame = {
       time: this.time,
@@ -569,8 +573,8 @@ export class FirstLight {
       path: this.path,
       reduced: reduced.matches,
       speaker: id ? script[id].speaker : undefined,
-      spoken: Math.max(0, this.age - this.spoken),
-      text: id ? script[id][lang] : '',
+      spoken: id && !pendingLine(id) ? delivery.take(text, this.age - this.spoken, this.length).speech : 0,
+      text,
       duration: this.length,
       touch: last && { x: last.x, y: last.y, age: this.time - last.time },
       reply: last && this.knocks.length === 2 ? this.time - last.time - (taps[2] - taps[1]) : undefined,
@@ -588,7 +592,6 @@ export class FirstLight {
     const now = performance.now()
     const step = Math.min(0.5, Math.max(dt, this.clock ? (now - this.clock) / 1000 : 0))
     this.clock = now
-    const prev = this.age
     this.time += step
     this.age += step
     this.elapsed += step
@@ -606,7 +609,9 @@ export class FirstLight {
       }
       if (this.dial === 899) this.locked += step
     }
-    const end = this.spoken + this.length + 0.38
+    const nominal = this.spoken + this.length
+    if (this.id && speaking(this.id, this.age, nominal)) this.voiceTail = this.age + 0.38
+    const end = Math.max(nominal + 0.38, this.voiceTail)
     // Let the player set the pace of the first two knocks. Vera always
     // waits the same fraction of a second as the reply three years later.
     const waiting =
@@ -618,8 +623,8 @@ export class FirstLight {
     }
     if (this.beat === 'echo') {
       const at = end - 0.19
-      if (prev < at && this.age >= at) this.audio.cue('knocks')
       if (this.strikes < taps.length && this.age >= at + taps[this.strikes]) {
+        if (!this.strikes) this.audio.cue('knocks')
         this.strikes++
         $('.fl-live p').innerHTML = `<span class="fl-beats">${pattern(this.strikes)}${t(
           '[Стук по трубе]',
@@ -638,7 +643,9 @@ export class FirstLight {
     const progress = (events.indexOf(this.beat) + (this.id ? unit(this.age / end) : 0)) / events.length
     $('.fl-meter').style.transform = 'scaleX(' + progress + ')'
     if (this.beat === 'tune') {
-      if (this.locked > 0.52) {
+      // Finding the station acknowledges the dial, not a request to
+      // interrupt Nika. A muted player can still tune through immediately.
+      if (this.locked > 0.52 && this.age >= this.voiceTail) {
         fx('snap')
         this.next()
       }

@@ -231,6 +231,30 @@ describe('ToySpeech', () => {
 })
 
 describe('VoiceTrack', () => {
+  it('separates background warmup and a pending line, with a cancellable cold-start deadline', async () => {
+    const { destination, fetch, start } = browser()
+    const track = new VoiceTrack('forest')
+    const fallback = vi.fn()
+    fetch.mockImplementation(() => new Promise(() => {}))
+    track.prepare(destination.context, 'ru', 'one')
+    expect(track.pendingLine()).toBe(false)
+    const loading = track.play('one', 'ru', destination, { fallback, loadTimeoutMs: 2800 })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(track.pendingLine('one')).toBe(true)
+    expect(track.pendingLine('two')).toBe(false)
+    expect(fallback).not.toHaveBeenCalled()
+    track.stop()
+    await loading
+    expect(track.pendingLine()).toBe(false)
+    const next = track.play('two', 'ru', destination, { fallback, loadTimeoutMs: 2800 })
+    await vi.advanceTimersByTimeAsync(2800)
+    await next
+    expect(track.pendingLine()).toBe(false)
+    expect(fallback).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('shares in-flight preloads and keeps the effects tail reachable until stopped', async () => {
     const { ctx, destination, disconnect, fetch } = browser()
     const track = new VoiceTrack('forest')

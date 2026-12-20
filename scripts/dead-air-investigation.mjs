@@ -210,6 +210,9 @@ async function run(lang, width, height, flat) {
     await shot('knock')
     await pick('knock')
     await pick('knock')
+    const choice = await page.locator('[data-choice="bus"]').innerText()
+    assert.match(choice, /19/)
+    await shot('battery')
     await pick('bus')
     assert.equal((await read()).radio.bus, 1)
     await start({ x: 31, z: -20.3, bearing: 0 })
@@ -259,6 +262,22 @@ async function run(lang, width, height, flat) {
     await pick(boat ? 'private' : 'cover')
     assert.equal((await read()).radio.vera, boat ? 2 : 1)
     assert.equal((await read()).keepsakes, token)
+    // A resumed save after the first reading still guides the next one.
+    // The second bearing turns the meter into a walking compass without
+    // displacing an unrelated shelter pin.
+    const mark = (z) => ({ freq: 892, x: 10, z, bearing: Math.atan2(-67, z - 20.96), range: 0 })
+    const radio = { on: true, freq: 892, clues: 4, marks: [mark(48)] }
+    const walk = { x: 10, z: 48, target: 2, course: 0, radio, bearing: mark(48).bearing }
+    await start(walk)
+    const meter = page.locator('#pr-distance')
+    assert.match(await meter.innerText(), /12\s*[мm]/)
+    await shot('metres')
+    await start({ ...walk, z: 42 })
+    assert.match(await meter.innerText(), /6\s*[мm]/)
+    await start({ ...walk, radio: { ...radio, marks: [mark(48), mark(28)] } })
+    assert.match(await meter.innerText(), /[↑↗→↘↓↙←↖] \d+/)
+    assert.equal((await read()).target, 2)
+    await shot('direction')
     console.log(
       engine,
       lang,

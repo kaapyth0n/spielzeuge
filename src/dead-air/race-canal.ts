@@ -3,8 +3,10 @@ import { disk, grad, halo, line, mod, panel, poly, type Ctx } from './race-art'
 import { gateX, type Driver, type Race } from './races'
 import { quays, towpath, underwater } from './race-top-harbour'
 import { wake, craft, streams } from './race-top-craft'
+import { L, type Lang } from './engine'
+import { canalCue, canalRoute } from './canal-guide'
 
-export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
+export function drawCanal(c: Ctx, race: Race, p: Driver, w: number, lang: Lang) {
   const half = Math.min(140, w * 0.39)
   const scale = half / 115
   const speed = 2.38
@@ -85,6 +87,22 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     }
   }
   streams(c, race, p, half, xAt, yAt)
+  const route = canalRoute(race, p)
+  const bow = w / 2 + half * p.x
+  const ink = route?.gold ? '#ffdb6d' : '#7bfff5'
+  if (route) {
+    // Plot the actual lane in canal coordinates. A straight line on the
+    // screen could lead across the bank or over a red pontoon in a bend.
+    const gap = route.target.s - p.s
+    for (let ds = 17 + mod(-p.s, 6); ds < gap - 10; ds += 6) {
+      const progress = Math.min(1, ds / Math.max(1, gap - 18))
+      const lane = p.x + (route.target.x - p.x) * progress * (2 - progress)
+      const x = xAt(p.s + ds) + half * lane
+      const y = yAt(p.s + ds)
+      disk(c, x, y, 3.2, '#130d31a8')
+      disk(c, x, y, 1.8, ink)
+    }
+  }
   for (const o of race.cars) wake(c, o, race.t, xAt, yAt, half)
   for (const g of race.gates) {
     const y = yAt(g.s)
@@ -140,6 +158,33 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number) {
     c.restore()
   }
 
+  if (route?.steer) {
+    const sign = route.steer === L ? -1 : 1
+    const x = bow + sign * (30 * scale + 2 * Math.sin(race.t * 0.13))
+    for (const dx of [0, 9]) {
+      const start = x + sign * dx
+      const points = [start, top - 7, start + sign * 6, top, start, top + 7]
+      line(c, '#0b0932', 6, ...points)
+      line(c, ink, 3, ...points)
+    }
+  }
+  if (w === 640 && !race.relay && !race.league) {
+    const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches
+    const hint = canalCue(race, p, lang, touch ? 'A' : 'Z', touch ? 'B' : 'X')
+    if (hint) {
+      c.save()
+      c.textBaseline = 'middle'
+      c.textAlign = 'center'
+      c.font = '16px "Russo One", sans-serif'
+      const width = Math.min(300, c.measureText(hint).width + 26)
+      panel(c, (w - width) / 2, 306, width, 27, '#0b0729eb')
+      const tint = p.hit || p.lock || p.heat > 73 || Math.abs(p.x) > 0.815 ? '#ffb096' : ink
+      panel(c, (w - width) / 2, 306, 3, 27, tint)
+      c.fillStyle = tint
+      c.fillText(hint, w / 2, 320, width - 18)
+      c.restore()
+    }
+  }
   if (race.relay) {
     const at = (s: number, x: number) => ({ x: xAt(s) + half * x, y: yAt(s), k: Math.min(1.1, scale) })
     tapeFlight(c, race, (o) => ({ ...at(o.s, o.x), y: yAt(o.s) + 14 * scale }), at)

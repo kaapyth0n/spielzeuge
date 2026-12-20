@@ -12,6 +12,7 @@ export type Reading = {
 
 const track = new VoiceTrack('dead-air')
 export const timeLeft = (id: TakeId) => track.timeLeft(id)
+export const pendingLine = (id?: TakeId) => track.pendingLine(id)
 export const stopRecording = () => track.stop()
 export const recordedLine = (text: string, lang: Lang) => takes.find((part) => part[lang] === text)?.id
 
@@ -31,6 +32,7 @@ export function playRecording(
 ) {
   const out = sound.dialogueOutput
   return track.play(id, lang, out, {
+    loadTimeoutMs: 2800,
     current: () => current() && out === sound.dialogueOutput,
     fallback,
     volume: 1.72,

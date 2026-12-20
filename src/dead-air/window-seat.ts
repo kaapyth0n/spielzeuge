@@ -72,12 +72,7 @@ function question(r: RadioSave): Text {
       'Hast du den Lautsprecher hinterm Salz knarzen hören? Schaltest du ihn aus, bleibt noch eine Stimme.',
       'Hear the speaker crackling behind Salt? Turn it off and there’s still a voice.'
     )
-  if (r.clues & heard)
-    return line(
-      'Мне опять звонили. И опять повесили трубку на третьем ударе. Давай послушаем плёнку с другой стороны.',
-      'Schon wieder ein Anruf. Beim dritten Klopfen war Schluss. Drehen wir das Band um.',
-      'Another call. Hung up on the third knock again. Let’s turn the tape over.'
-    )
+  if (r.clues & heard) return script['fm-turn']
   return script.windowroom
 }
 

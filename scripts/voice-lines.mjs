@@ -29,6 +29,17 @@ function validate(game, { takes, cast }) {
     ids.add(line.id)
     if (!nonempty(line.speaker) || !Object.hasOwn(cast, line.speaker)) fail('unknown speaker for ' + line.id)
     if (line.direction !== undefined && !nonempty(line.direction)) fail('invalid direction for ' + line.id)
+    if (line.spoken !== undefined) {
+      const hints = line.spoken
+      if (
+        !hints ||
+        typeof hints !== 'object' ||
+        Array.isArray(hints) ||
+        !Object.keys(hints).length ||
+        Object.entries(hints).some(([lang, text]) => !locales.includes(lang) || !nonempty(text))
+      )
+        fail('invalid pronunciation text for ' + line.id)
+    }
     for (const lang of locales) if (!nonempty(line[lang])) fail('missing ' + lang + ' text for ' + line.id)
   }
   return { takes, cast }

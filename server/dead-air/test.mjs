@@ -161,6 +161,7 @@ for (const currentHost of [false, true]) {
   const host = currentHost ? 'a current' : 'an earlier'
   for (const [mode, check] of [
     ['drive', driveRulesCheck],
+    ['drive v2/v3', (connect, current) => driveRulesCheck(connect, current, { desk: 1, coast: 1, driveVersion: 2 })],
     ['brawl', brawlRulesCheck],
     ['jump', jumpRulesCheck],
     ['convoy', convoyRulesCheck],
@@ -279,11 +280,8 @@ async function brawlRulesCheck(connect, currentHost) {
   players.forEach((p) => p.leave())
 }
 
-async function driveRulesCheck(connect, currentHost) {
-  const current = { desk: 1, coast: 1, driveVersion: 2 }
-  // An older host supports the desk and handover. An older guest in
-  // the other run predates even the desk. Neither sent a rules version.
-  const previous = currentHost ? {} : { desk: 1, coast: 1 }
+async function driveRulesCheck(connect, currentHost, previous = currentHost ? {} : { desk: 1, coast: 1 }) {
+  const current = { desk: 1, coast: 1, driveVersion: 3 }
   const host = await connect({ kind: 'create', mode: 'drive', ...(currentHost ? current : previous) })
   const players = [host]
   const [first] = await readRoom(players, 'lobby', (m) => m.mixedDrive === undefined)
@@ -308,7 +306,7 @@ async function driveRulesCheck(connect, currentHost) {
   players.push(await join(current))
   await lobby('side', false)
   host.send({ kind: 'mode', mode: 'drive', team: true, breakwater: true })
-  const route = (m) => m.team && !!m.breakwater === !currentHost
+  const route = (m) => m.team && !!m.breakwater === !!previous.coast
   await lobby('drive', true, route)
   host.send({ kind: 'start' })
   await lobby('drive', true, route)

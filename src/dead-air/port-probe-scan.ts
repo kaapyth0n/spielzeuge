@@ -100,15 +100,11 @@ const tuning = [
 ]
 const leads = [
   line(
-    'Кассета в студии. От 89,9 на 7 делений вниз.',
-    'Band im Studio. 7 Schritte unter 89,9.',
-    'Studio tape. Go 7 clicks down from 89.9.'
+    'Кассета в студии · настрой FM на 89,2.',
+    'Band im Studio · stell FM auf 89,2.',
+    'Studio tape · tune FM to 89.2.'
   ),
-  line(
-    'Чек в «Соли». От 89,9 на 14 делений вверх.',
-    'Bon im Salz. 14 Schritte über 89,9.',
-    'Salt receipt. Go 14 clicks up from 89.9.'
-  ),
+  line('Чек в «Соли» · настрой FM на 91,3.', 'Bon im Salz · stell FM auf 91,3.', 'Salt receipt · tune FM to 91.3.'),
 ]
 export function radioLead(r: RadioSave): Text {
   const n = stage(r)
@@ -186,15 +182,15 @@ export function radioObjective(r: RadioSave): Text {
   }
   if (r.marks.length > 1 && paired(r) && r.marks.some((a) => r.marks.some((b) => dist(a, b) >= 12)))
     return line(
-      'Лучи не пересеклись. Обойди квартал и повтори.',
-      'Kein Schnittpunkt. Geh um den Block und peile neu.',
-      'No crossing. Go around the block and try again.'
+      'Почти параллельно. Иди поперёк сигнала.',
+      'Fast parallel. Geh quer zum Signal.',
+      'Nearly parallel. Walk across the signal.'
     )
   if (r.marks.length && paired(r))
     return line(
-      'Сместись вбок на 12 м. Пересеки лучи.',
-      'Geh 12 m zur Seite. Kreuze die Peilstrahlen.',
-      'Move 12 m sideways. Cross the bearings.'
+      'Отойди на 12 м вбок. Снова нажми «Пеленг».',
+      'Geh 12 m zur Seite. Peile noch einmal.',
+      'Move 12 m sideways. Take another bearing.'
     )
   return radioLead(r)
 }
@@ -209,7 +205,7 @@ export function reception(g: Tide) {
     horn = fieldObjects[3]
   const active = r.loadUntil > p.clock
   const bands = frequencies(r)
-  const freq = bands.length === 2 && r.freq > 899 ? bands[1] : bands[0] ?? 899
+  const freq = bands.length === 2 && r.freq > 899 ? bands[1] : (bands[0] ?? 899)
   const delta = Math.abs(r.freq - freq)
   const echoDelta = Math.abs(r.freq - (n === 1 ? 914 : 899))
   const live = r.on && !p.room && !p.below && n < 3
@@ -258,7 +254,19 @@ export function reception(g: Tide) {
   }
 }
 
-function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean): Text {
+// Check the same geometry as the notebook. A second reading straight
+// along the signal cannot locate it, even after a twelve metre walk.
+// Use the longest baseline: short intermediate readings never reset progress.
+function baseline(g: Tide, s: ReturnType<typeof reception>) {
+  const { p } = g
+  const r = p.radio
+  if (s.distance < 8 || !r.marks.length || !paired(r) || traced(r)) return
+  const gap = Math.max(...r.marks.map((m) => dist(m, p)))
+  if (gap < 12) return Math.ceil(12 - gap)
+  if (!triangulate([...r.marks, ray(g, false, s)])) return 0
+}
+
+function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean, move?: number): Text {
   const p = g.p,
     r = p.radio
   if (!s.live) return radioObjective(r)
@@ -282,7 +290,24 @@ function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean): Text {
   // Keep the missing water band visible even while standing at the buoy.
   if (r.marks.some((m) => m.freq === r.freq)) {
     if (!paired(r)) return radioLead(r)
-    if (s.distance > 7 && r.marks.every((m) => dist(m, p) < 12)) return radioObjective(r)
+    const left = move ?? baseline(g, s)
+    if (left === 0)
+      return line(
+        'Иди поперёк сигнала ещё немного.',
+        'Noch etwas quer zum Signal gehen.',
+        'Keep moving across the signal.'
+      )
+    if (left) {
+      // The panel has a separate non-live meter. A manual F press needs
+      // the distance in the spoken alert too.
+      if (move === undefined)
+        return line(
+          'Пройди вбок ещё ' + left + ' м.',
+          'Noch ' + left + ' m zur Seite.',
+          'Move another ' + left + ' m sideways.'
+        )
+      return line('До замера · ещё вбок', 'Bis zur Peilung · seitlich', 'Next bearing · move sideways')
+    }
   }
   if (s.masked && s.aligned)
     return line(
@@ -311,7 +336,8 @@ export function probe(g: Tide) {
   const r = g.p.radio,
     n = stage(r),
     s = reception(g)
-  const ready = s.usable && r.lock >= 0.99
+  const move = s.live && !g.p.ride && r.freq === s.freq ? baseline(g, s) : undefined
+  const ready = move === undefined && s.usable && r.lock >= 0.99
   return {
     on: r.on,
     freq: r.freq,
@@ -328,7 +354,8 @@ export function probe(g: Tide) {
     echoBeat: beat(g.p.clock - 0.38) * Math.sqrt(s.echo),
     marks: r.marks,
     fix: triangulate(r.marks),
-    hint: hint(g, s, ready),
+    hint: hint(g, s, ready, move),
+    move,
     objective: radioObjective(r),
     remaining: Math.max(0, Math.ceil(r.loadUntil - g.p.clock)),
     canBoost: s.live && !g.p.ride && r.freq === s.freq && (s.active || cells(g.p) > 0),
@@ -422,8 +449,13 @@ export function listen(g: Tide, boost = false) {
         'No spare cell. Take two bearings on foot.'
       )
     )
+  if (!boost && baseline(g, s) !== undefined) return tell(hint(g, s, false))
   const m = ray(g, boost, s)
-  if (r.marks.some((a) => a.freq === m.freq && a.range >= m.range && dist(m, a) < 4)) return tell(radioObjective(r))
+  // A local reading at the handset is decisive, even when the previous
+  // mark was just beyond its eight-metre radius.
+  const local = s.distance < 8 && !identified(r.marks, stage(r))
+  if (!local && r.marks.some((a) => a.freq === m.freq && a.range >= m.range && dist(m, a) < 4))
+    return tell(radioObjective(r))
   if (boost && !s.active) {
     r.loadUntil = p.clock + 14
     if (r.relay !== 2) g.patrol.broadcast(g, 31, 4.5)

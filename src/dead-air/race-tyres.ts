@@ -115,7 +115,7 @@ export function driveTyres(
     p.heading *= 0.87
     p.x = guarded
   }
-  railContact(p, dx)
+  railContact(p, dx, steering)
 
   // Contacts can skip a frame as the suspension settles. Give a glancing
   // brush 150 ms of grace. Scrub only while pushing into the barrier,
@@ -133,7 +133,7 @@ export function driveTyres(
   const crossing = ((p.x - initial) * axis) / Math.max(0.45, p.v)
   return p.v / (1 - 0.8 * arc) / Math.sqrt(1 + 0.5 * crossing * crossing)
 }
-function railContact(p: Driver, dx: number) {
+function railContact(p: Driver, dx: number, steering = 0) {
   const limit = edgeOfRoad(p, Math.sign(p.x))
   const edge = Math.abs(p.x) - limit
   if (edge > 0) {
@@ -144,9 +144,13 @@ function railContact(p: Driver, dx: number) {
     const force = Math.max(0, dx * outward)
     const impact = force > 0.007 && !p.rail
     p.v *= impact ? 1 - Math.min(0.105, force * 2.7) : 0.9994
-    p.vx = -outward * Math.min(0.009, Math.abs(p.vx) * (impact ? 0.23 : 0.04))
-    p.rack = (p.rack ?? 0) * 0.53
-    p.heading = (p.heading ?? 0) * 0.82
+    // On the outside of a bend the slide can still push the body into
+    // the rail while the tyres pull away. Preserve that inward grip so
+    // it can build across ticks and overcome the slide.
+    const away = steering * outward < 0
+    if (!away || p.vx * outward > 0) p.vx = -outward * Math.min(0.009, Math.abs(p.vx) * (impact ? 0.23 : 0.04))
+    if (!away || (p.rack ?? 0) * outward > 0) p.rack = (p.rack ?? 0) * 0.53
+    if (!away || (p.heading ?? 0) * outward > 0) p.heading = (p.heading ?? 0) * 0.82
     p.rail = 9
     if (!p.jumpLine) p.scrape = 8
     p.drift = 0

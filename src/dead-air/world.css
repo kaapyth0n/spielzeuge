@@ -310,6 +310,58 @@
   border: 1px solid #fffc;
   color: #fff;
 }
+.pr-mouse {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pr-mouse .pr-control {
+  height: 42px;
+  white-space: nowrap;
+  border-color: #fff3;
+  background: #110d27bc;
+  font: 600 13px/1 var(--mono);
+}
+.pr-mouse svg {
+  width: 18px;
+  height: 18px;
+  color: var(--cyan);
+}
+.pr-mouse [aria-pressed='true'] {
+  color: var(--cyan);
+  border-color: #69f7ec99;
+}
+.pr-mouse small {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(285px, 46vw);
+  padding: 8px;
+  background: #100b24ed;
+  font: 600 13px/1.35 var(--mono);
+  color: var(--honey);
+  text-align: center;
+}
+@media (max-width: 680px), (max-height: 550px) {
+  .pr-mouse {
+    top: 4px;
+  }
+  .pr-mouse .pr-control {
+    min-height: 32px;
+    height: 34px;
+    padding: 4px;
+  }
+  .pr-mouse span {
+    display: none;
+  }
+}
+@media (max-width: 404px), (pointer: coarse) {
+  .pr-mouse {
+    display: none;
+  }
+}
 .pr-control[data-port='pulse'] {
   border-color: #69f7ecb0;
   color: var(--cyan);

@@ -35,9 +35,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Красный причал', 'Roter Kai', 'Red docks'),
     line('Мотогонка сбоку', 'Motorrad · Seitenansicht', 'Side view · bikes'),
     line(
-      'Войди в тройку. B на светлой полосе, ↓ под дроном. A нитро, следи за нагревом. Сальто по желанию, пока горят ← ↑ →. Жёлтая → ведёт на рельс. Повторяй стрелки.',
-      'In die Top 3. B am hellen Streifen, ↓ unter Drohnen. A Nitro, Hitze beachten. Saltos sind freiwillig, solange ← ↑ → leuchten. Gelbes → führt auf die Schiene. Dort den Pfeilen folgen.',
-      'Finish top three. B on the bright strip, ↓ under drones. A for nitro, watch the heat. Flips are optional while ← ↑ → glow. Gold → leads onto a rail. Match the arrows there.'
+      'Войди в тройку. B на светлой полосе, ↓ под дроном, A нитро. Для рельса прыгни с жёлтой полосы, в воздухе держи →. На каждой метке держи ↑ или ↓ по стрелке. Все стрелки дают разгон.',
+      'In die Top 3. B am hellen Streifen, ↓ unter Drohnen, A Nitro. Für die Schiene am gelben Streifen springen, in der Luft → halten. Halte an jedem Pfeil ↑ oder ↓. Alle Pfeile geben Schub.',
+      'Finish top three. B on bright strips, ↓ under drones, A for nitro. To ride a rail, jump on the yellow strip and hold → in the air. Hold ↑ or ↓ at each arrow. Match them all for a boost.'
     ),
   ],
   fly: [
@@ -62,9 +62,9 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     line('Мёртвая вода', 'Totes Wasser', 'Dead water'),
     line('Гонка сверху', 'Rennen · Draufsicht', 'Top-down race'),
     line(
-      'Войди в тройку. ← → рули, A нитро, не перегрей. Бери голубой заряд или цепь золотых буёв. После заряда зажми B в повороте и отпусти для рывка.',
-      'In die Top 3. ← → steuern, A Nitro, nicht überhitzen. Blaue Pfeile oder goldene Bojen sammeln. Danach in der Kurve B halten und für Schub loslassen.',
-      'Finish top three. ← → steer, A nitro, avoid overheating. Catch blue arrows or chain gold buoys. After charging, hold B in a turn and release for a surge.'
+      'Войди в тройку. Катер сам даёт газ. Рули ← → в обход красных барьеров. Голубые стрелки заряжают нитро (A). На повороте притормози (B). Три золотых буя подряд дают рывок.',
+      'Fahr unter die ersten drei. Das Boot gibt selbst Gas. Umfahre mit ← → die roten Sperren. Blaue Pfeile laden Nitro (A) nach. Bremse in Kurven mit B. Drei goldene Bojen in Folge geben Schub.',
+      'Finish in the top three. The boat accelerates on its own. Steer ← → around red barriers. Blue arrows refill nitro (A). Brake with B in turns. Three gold buoys in a row give a burst.'
     ),
   ],
   jump: [

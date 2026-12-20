@@ -182,7 +182,7 @@ export function leads(g: Tide): Lead[] {
       ),
     })
   for (const i of [0, 1, 2])
-    if (!(p.saved & (1 << i)) && (actIndex(p) > 0 || !i || p.target === i)) {
+    if (!(p.saved & (1 << i))) {
       const name = shelterNames[i],
         suffix = ' · ' + counts[i]
       out.push({ site: i, label: line(name.ru + suffix, name.de + suffix, name.en + suffix), next: shelterActions[i] })

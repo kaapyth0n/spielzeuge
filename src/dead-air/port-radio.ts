@@ -451,9 +451,9 @@ export function guideBook(g: Tide) {
          'Touch anywhere at the lower left to place the stick. Pull past the ring to sprint. Swipe on the right to look around. Spread two fingers there to zoom in. Double-tap to bring the camera back behind you. Tap the radar for the map.'
        )
      : t(
-         'WASD или стрелки — ход. Тяни за вид или жми Q/R, чтобы повернуть камеру. E — действие. Shift — бег. M — карта.',
-         'WASD oder Pfeile zum Laufen. Ziehen oder Q/R dreht die Kamera. E für Aktionen. Shift rennt. M öffnet die Karte.',
-         'WASD or arrows to move. Drag or press Q/R to orbit. E to interact. Shift to sprint. M for map.'
+         'Иди на WASD или стрелках. Двигай мышью, чтобы оглядеться. Для переключения между обзором и курсором нажми G или коротко нажми Shift, стоя на месте. Esc возвращает курсор. Если браузер не даёт захватить мышь, двигай её с зажатой левой кнопкой или жми Q/R. E — действие. Держи Shift для бега. M — карта.',
+         'Gehe mit WASD oder den Pfeiltasten. Bewege die Maus zum Umsehen. G oder ein kurzer Druck auf Shift im Stand wechselt zwischen Mausblick und Zeiger. Esc gibt den Zeiger frei. Falls der Browser das sperrt, ziehe mit der Maus oder drücke Q/R. E für Aktionen. Halte Shift zum Sprinten. M öffnet die Karte.',
+         'Walk with WASD or the arrows. Move the mouse to look around. Press G or tap Shift while standing still to switch between mouse look and the cursor. Esc frees the cursor. If your browser blocks mouse look, drag or press Q/R. E to interact. Hold Shift to sprint. M for map.'
        )
  )}
  ${desc(

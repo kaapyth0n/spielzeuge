@@ -38,20 +38,20 @@ export function detail(g: Tide, id: string, action = ''): Cue {
     return tell(
       choices.length
         ? line(
-            'Подключённые вручную реле запоминают студию. Перенеси заряд между районами. Свободно батарей — ' +
+            'Выключи питание в одном месте, чтобы отдать батарею другому. Свободных батарей — ' +
               cells(p) +
               '.',
-            'Einmal vor Ort geschaltete Relais kennen das Studio. Verteile den Strom neu. Freie Zellen — ' +
+            'Schalte einen Ort aus und gib die Zelle einem anderen. Freie Zellen — ' +
               cells(p) +
               '.',
-            'Relays remember the studio after you switch them in person. Reroute power between districts. Free cells — ' +
+            'Switch off one site to free a battery for another. Spare batteries — ' +
               cells(p) +
               '.'
           )
         : line(
-            'Булавки соединены обмоточным проводом. На обороте инструкция. «Включи любое реле на месте. После этого сможешь управлять им отсюда».',
-            'Die Stecknadeln sind mit Kupferdraht verbunden. Auf der Rückseite steht „Schalte ein Relais einmal vor Ort. Danach kannst du es von hier steuern.“',
-            'Copper wire links a row of pins. A note on the back reads “Switch a relay in person once. From then on you can run it from here.”'
+            'Сначала подай ток на месте, например у моста или клиники. После этого сможешь включать и выключать их из студии.',
+            'Schalte zuerst den Strom an der Brücke oder der Klinik ein. Danach kannst du ihn vom Studio aus ein- und ausschalten.',
+            'Switch on the power in person first, for example at the bridge or clinic. Then you can switch it on and off from the studio.'
           )
     )
   }

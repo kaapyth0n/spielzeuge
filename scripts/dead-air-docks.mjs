@@ -29,6 +29,7 @@ async function check(base, lang, width, height, mode = 'ride') {
   const label = [engine, lang, width, height, mode].join('-')
   const missing = mode === 'silent',
     fallback = mode === 'fallback',
+    coach = mode === 'coach',
     touch = width < 1000
   const page = await browser.newPage({
     viewport: { width, height },
@@ -66,6 +67,18 @@ async function check(base, lang, width, height, mode = 'ride') {
     if (fallback) await page.route('**/dead-air/voices/*/dock-*.mp3', (r) => r.abort())
     await page.addInitScript(
       ({ mode, ride }) => {
+        if (mode === 'coach') {
+          const native = HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+            return name === 'webgl2' ? null : native.call(this, name, ...args)
+          }
+          const write = CanvasRenderingContext2D.prototype.fillText
+          window.railCues = []
+          CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+            if (this.canvas.id === 'game' && String(text).includes('B (X)')) window.railCues.push(text)
+            write.call(this, text, ...args)
+          }
+        }
         let q = [],
           now = 0,
           last = 0
@@ -122,7 +135,7 @@ async function check(base, lang, width, height, mode = 'ride') {
             relations: [0, 2, 0, 0, 0, 0],
             ending: -1,
             best: { run: 129 },
-            dockLights: mode === 'ride' ? 0 : 7,
+            dockLights: mode === 'ride' || mode === 'coach' ? 0 : 7,
           })
         )
       },
@@ -130,7 +143,7 @@ async function check(base, lang, width, height, mode = 'ride') {
     )
     await page.goto(new URL('/dead-air/?lang=' + lang, base).href)
     await page.evaluate(() => document.fonts.ready)
-    if (mode === 'ride' || missing) {
+    if (mode === 'ride' || missing || coach) {
       await press('arcade')
       await press('mode2')
       const riders = new Set()
@@ -156,6 +169,38 @@ async function check(base, lang, width, height, mode = 'ride') {
       await run(96)
       const lane = page.locator('.dock-air')
       assert((await lane.innerText()).includes(name('start')[lang]))
+      if (coach) {
+        // Make no inputs. The first rail passes by, the radio explains
+        // how to catch the next one and the debrief uses actual impacts.
+        if (shots) {
+          let snapped = false
+          for (let i = 0; i < 34; ++i) {
+            await run(12)
+            if (!snapped && (await page.evaluate(() => window.railCues.length > 0))) {
+              await snap('approach')
+              snapped = true
+            }
+          }
+        } else await run(408)
+        assert((await lane.innerText()).includes(name('rail')[lang]), await lane.innerText())
+        await hear('rail')
+        await snap('rail')
+        for (let i = 0; i < 50 && !(await page.locator('.race-tip').count()); ++i) await run(90)
+        const cues = await page.evaluate(() => window.railCues)
+        assert(cues.some((word) => word.includes('РЕЛЬС')))
+        assert(cues.some((word) => word.includes('ПРЫГАЙ')))
+        const tip = page.locator('.race-tip')
+        await tip.waitFor()
+        for (const word of [/Удары о (барьеры|дроны)/, /getroffen/, /hits/]) {
+          assert.match(await tip.innerText(), word)
+          assert(await tip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+          if (shots) await page.waitForTimeout(400)
+          await snap('tip-' + (await page.evaluate(() => document.documentElement.lang)))
+          await press('lang')
+        }
+        console.log(label, 'rail guidance, recorded coaching and personalised result in RU, DE and EN passed')
+        return
+      }
       for (const [end, id] of [
         [10, 'air'],
         [25, 'first'],
@@ -266,6 +311,7 @@ try {
   if (!process.env.BASE_URL) await server.listen()
   const base = process.env.BASE_URL || server.resolvedUrls.local[0]
   for (const row of [
+    ['ru', 390, 844, 'coach'],
     ['ru', 390, 844],
     ['de', 568, 320],
     ['en', 1280, 720],

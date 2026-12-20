@@ -1,4 +1,5 @@
 import { t, lang } from './ui'
+import { clue } from './port-probe-scan'
 import { script } from './voice-lines'
 import type { Tide } from './tide'
 import { roll, type Recording } from './port-airwaves'
@@ -35,88 +36,25 @@ export const effect = (mode: number) =>
 
 export function studioVoice(g: Tide) {
   const p = g.p
-  if (p.ending === 2)
-    return p.berth
-      ? t(
-          'Вера зашла с клеем для фарфора. Прямо тут, у микрофона, приклеили ручку. Теперь я узнаю её кружку на ощупь.',
-          'Vera kam mit Porzellankleber. Direkt am Mikro haben wir den Henkel angeklebt. Jetzt erkenne ich ihre Tasse mit geschlossenen Augen.',
-          'Vera brought porcelain glue. We put the handle back on right by the mic. I can tell which mug is hers with my eyes shut.'
-        )
-      : t(
-          'Над заливом больше не гудит патруль. Сегодня в будке у моря записали, как из песка вылезает краб.',
-          'Keine Patrouille brummt mehr über der Bucht. Heute haben sie am Strand eine Krabbe aufgenommen, die sich aus dem Sand gräbt.',
-          'No more patrols humming over the bay. Today the booth on the beach picked up a crab digging out of the sand.'
-        )
+  if (p.ending === 2) return p.berth ? script['station-cup'][lang] : script['station-shore'][lang]
   if (p.ending >= 0) {
-    if (p.saved !== 7)
-      return p.ending === 1
-        ? t(
-            'Списки остались у меня под замком. Сквозь шум всё ещё пробивается одна группа. Давай за ними.',
-            'Die Listen sind sicher verschlossen. Eine Gruppe höre ich noch durchs Rauschen. Holen wir sie.',
-            'The lists are under lock and key. I can still hear one group through the static. Let’s get them out.'
-          )
-        : t(
-            'Толпа у автобуса. Столько людей пришло встречать своих, что нам хватит рук и для последней группы.',
-            'Am Bus ist ein Gedränge. So viele Angehörige sind gekommen, wir haben genug Hände für die letzte Gruppe.',
-            'There’s a crowd round the bus. So many families came to meet people, we’ve got enough hands to help the last group.'
-          )
-    if (((p.found >> 14) & 7) !== 7)
-      return t(
-        'Все сорок два дома. А на счётчике сорок третий голос. В храме дождя знают, где искать три эха.',
-        'Alle 42 sind zu Hause. Der Zähler zeigt eine 43. Stimme. Im Regenschrein findest du Hinweise auf drei Echos.',
-        'All forty-two are safe. The meter shows a forty-third voice. The Rain Shrine has clues to three echoes.'
-      )
-    return t(
-      'Старую ленту оставим как есть. На второй соединим эхо со всех трёх дорожек. Слышишь шёпот?',
-      'Das erste Band bleibt, wie es ist. Auf dem zweiten mischen wir alle drei Echos. Hörst du das Flüstern?',
-      'Leave the first tape as it is. We’ll mix the three echoes on a fresh reel. Can you hear someone whispering?'
-    )
+    if (p.saved !== 7) return p.ending === 1 ? script['station-list'][lang] : script['station-families'][lang]
+    if (((p.found >> 14) & 7) !== 7) return script['station-count'][lang]
+    return script['station-mix'][lang]
   }
-  if (roll(p.saved) >= 25)
-    return p.radio.vera
-      ? t(
-          'Вера научила меня слушать паузы. Попробуем оставить одну для тех, кто ждёт на другом берегу?',
-          'Vera hat mir beigebracht, den Pausen zuzuhören. Lassen wir eine für die Menschen am anderen Ufer frei?',
-          'Vera taught me to listen to silences. Shall we leave one for the people waiting across the bay?'
-        )
-      : t(
-          'Трубку у передатчика снимают раз в минуту. Там ждут знакомого голоса. Кому дадим микрофон?',
-          'Jede Minute hebt jemand am Sender ab. Sie warten auf eine vertraute Stimme. Wem geben wir das Mikro?',
-          'Someone picks up the phone at the transmitter every minute. They’re waiting for a familiar voice. Who gets the mic?'
-        )
-  if (!p.berth && !p.radio.vera && !p.radio.bus && !p.radio.relay) return script['studio-door'][lang]
-  const ask = t(
-    'Выведи хотя бы 25 человек, и я включу передатчик.',
-    'Bring mindestens 25 Menschen raus, dann gehe ich auf Sendung.',
-    'Bring out at least 25 people and I’ll power up the transmitter.'
-  )
-  const now = p.berth
-    ? t(
-        'Моя сестра на берегу. Я знаю, каково ждать своих.',
-        'Meine Schwester ist an Land. Ich weiß, wie es ist zu warten.',
-        'My sister made it ashore. I know what waiting feels like.'
-      )
+  if (roll(p.saved) >= 25) return p.radio.vera ? script['station-pause'][lang] : script['station-microphone'][lang]
+  if (!p.berth && !p.radio.vera && !p.radio.bus && !p.radio.relay)
+    return script[p.radio.clues & clue.tape ? 'fm-rescue' : 'studio-door'][lang]
+  return p.berth
+    ? script['station-berth'][lang]
     : p.radio.vera
-    ? t(
-        'Вера жива. Я всё ещё по привычке набираю её номер.',
-        'Vera lebt. Aus Gewohnheit wähle ich immer noch ihre Nummer.',
-        'Vera’s alive. I still dial her number out of habit.'
-      )
-    : t(
-        'Повторять чужие слова умеет и автомат. Я хочу дать людям слово.',
-        'Sätze nachsprechen kann auch ein Automat. Ich will die Leute selbst hören.',
-        'A machine can repeat a message. I want to hear people speak for themselves.'
-      )
-  return now + ' ' + ask
+      ? script['station-sister'][lang]
+      : script['station-borrowed'][lang]
 }
 
 export const repairLine = (i: number) =>
   [
-    t(
-      'Пульт в студии управляет всеми наземными реле.',
-      'Das Studio steuert alle oberirdischen Relais.',
-      'All surface relays can be switched at the studio.'
-    ),
+    script['fm-power'][lang],
     t(
       'Импульс находит тайники за 42 м.',
       'Der Puls findet Verstecke in 42 m Entfernung.',
@@ -130,11 +68,7 @@ export const repairLine = (i: number) =>
   ][i]
 export const pledged = (i: number) =>
   [
-    t(
-      'Дай мне линию. Я соединю студию с реле на поверхности.',
-      'Gib mir die Leitung. Ich schließe die Relais an der Oberfläche ans Studio an.',
-      'Give me the line. I’ll link the studio to every surface relay.'
-    ),
+    script['fm-switch'][lang],
     t(
       'У меня цела линза проектора. Хочешь, рассею твой импульс на сорок два метра?',
       'Die Projektorlinse ist heil. Soll ich deinen Puls auf 42 Meter auffächern?',

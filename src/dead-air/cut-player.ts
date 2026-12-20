@@ -3,6 +3,7 @@ import { frequency, type SceneCue } from './cut-list'
 import { FilmSound } from './cut-foley'
 import { script } from './voice-lines'
 import { prepareDialogue } from './voice-track'
+import { speaking } from './scene-line'
 import { clearKeys, releaseMenu } from './controls'
 import { speakerNames } from './speaker-names'
 import { $, activate, changeLanguage, hush, icon, lang, mute, say, sound, t } from './ui'
@@ -64,6 +65,8 @@ class Passage {
   private age = 0
   private elapsed = 0
   private span = 0
+  private lineStart = 0
+  private duration = 0
   private progress = 0
   private paused = false
   private ready = false
@@ -220,9 +223,13 @@ class Passage {
     this.spoken = true
     const voice = this.cue.voice
     if (!voice || muted()) return
+    this.lineStart = this.elapsed
+    this.duration = 0
     say(script[voice][lang], 0, {
       channel: voice === 'meet-night' || voice === 'live-air' || voice === 'return-pier' ? 'phone' : 'clear',
       onStart: (length) => {
+        this.lineStart = this.elapsed
+        this.duration = length
         this.span = Math.max(this.span, this.elapsed + length + 0.42)
       },
     })
@@ -241,6 +248,8 @@ class Passage {
     if (!this.ready) return
     this.elapsed += dt
     if (!this.spoken && this.elapsed > 0.32) this.speak()
+    if (this.spoken && this.cue.voice && speaking(this.cue.voice, this.elapsed - this.lineStart, this.duration))
+      this.span = Math.max(this.span, this.elapsed + 0.42)
     // Stretch the remaining dolly instead of jumping back when the clip is
     // longer than expected, e.g. after changing languages mid-sentence.
     this.progress += Math.min(1, dt / Math.max(0.001, this.span - this.elapsed + dt)) * (1 - this.progress)

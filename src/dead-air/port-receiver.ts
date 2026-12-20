@@ -1,8 +1,9 @@
 import { $, btn, icon, lang, t } from './ui'
 import { probe, radioObjects, minFreq, maxFreq } from './port-probe'
-import { dist } from './port'
+import { dist, lineOfSight, route, type Point } from './port'
+import { crossings } from './port-flow'
 import type { Tide } from './tide'
-import { openLine, readings, type RadioSave } from './port-probe-state'
+import { fieldObjects, openLine, readings, type RadioSave } from './port-probe-state'
 import { clue, traced } from './port-probe-scan'
 
 type C = CanvasRenderingContext2D
@@ -45,8 +46,8 @@ function notebooks(r: RadioSave, active: number) {
     const info = solved
       ? t('Линия подключена', 'Angeschlossen', 'Connected')
       : located
-      ? t('Сигнал найден', 'Signal geortet', 'Signal located')
-      : t('Пеленги', 'Peilungen', 'Bearings') + ' ' + marks.length
+        ? t('Сигнал найден', 'Signal geortet', 'Signal located')
+        : t('Пеленги', 'Peilungen', 'Bearings') + ' ' + marks.length
     button.title = names[n] + ' · ' + info
     button.setAttribute('aria-label', button.title)
   }
@@ -90,7 +91,7 @@ export function recPanel() {
       <button type="button" data-port="measure"><kbd>F</kbd> ${passive}</button>
       <button type="button" data-port="ping"><kbd>V</kbd> ${active} <span>ϟ</span></button>
     </div>
-    <div id="pr-station" aria-live="polite"></div>
+    <div id="pr-station"><span id="pr-advice" aria-live="polite"></span><b id="pr-distance"></b></div>
   </div>`
 }
 export function readout(r: RadioSave) {
@@ -134,6 +135,27 @@ function scope(g: Tide, s: ReturnType<typeof probe>) {
   c.lineTo(x, 12)
   c.fill()
 }
+// The regular goal and its arrow are hidden under FM. Guide the listener
+// around buildings without changing any pinned story or escort destination.
+let walk: { start: Point; stage: number; bridge: boolean; path: Point[] } | undefined
+function receiverGuide(g: Tide, s: ReturnType<typeof probe>) {
+  const m = t(' м', ' m', ' m')
+  if (s.move) return s.move + m
+  const p = g.p
+  if (p.ride || !s.on || s.stage > 2 || !traced(p.radio)) return ''
+  const source = fieldObjects[s.stage]
+  const goal = { x: source.x, z: source.z + Math.cos(source.yaw) * 1.6 }
+  if (dist(p, source) < 2.64 && lineOfSight(p, source)) return ''
+  if (!walk || walk.stage !== s.stage || walk.bridge !== g.bridge || dist(p, walk.start) > 1.3) {
+    const path = route(p, goal, g.bridge, false, crossings)
+    walk = { start: { x: p.x, z: p.z }, stage: s.stage, bridge: g.bridge, path }
+  }
+  const q = walk.path.find((v) => dist(p, v) > 4) ?? goal
+  const turn = Math.atan2(q.x - p.x, p.z - q.z) - p.bearing
+  const arrow = '↑↗→↘↓↙←↖'[(Math.round((turn * 4) / Math.PI) + 8) % 8]
+  return arrow + ' ' + Math.ceil(dist(p, source)) + m
+}
+
 export function dial(g: Tide) {
   const p = g.p
   const wheel = $<HTMLInputElement>('#pr-frequency')
@@ -152,9 +174,12 @@ export function dial(g: Tide) {
   wheel.setAttribute('aria-valuetext', title)
   $('#pr-number').textContent = title
   if ($('#pr-band').textContent !== s.title[lang]) $('#pr-band').textContent = s.title[lang]
-  const box = $('#pr-station')
+  const box = $('#pr-advice')
   const hint = s.hint[lang]
   if (box.textContent !== hint) box.textContent = hint
+  const meter = $('#pr-distance')
+  const guide = receiverGuide(g, s)
+  if (meter.textContent !== guide) meter.textContent = guide
   const active = $('[data-port=ping]')
   active.classList.toggle('armed', s.canBoost)
   active.querySelector('span')!.textContent = s.remaining > 0 ? s.remaining + ' s' : 'ϟ'

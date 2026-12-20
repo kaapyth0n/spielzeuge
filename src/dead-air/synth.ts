@@ -613,6 +613,7 @@ function fade(node: GainNode | undefined, target: number, time = 0.025) {
   p.setTargetAtTime(target, t, time)
 }
 const musicLevels: Record<Fader, number> = { effects: 100, score: 72, speech: 100 }
+const mixGain = 0.39
 /** Map 72% to .52 gain. Browser voice output has its own system gain. */
 function level(v: number) {
   return (v / 100) ** 2
@@ -632,6 +633,9 @@ function protect(ctx: AudioContext) {
 /** No automatic unlock. The caller owns gesture, visibility and mute policy. */
 export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'> {
   private ctx?: AudioContext
+  private sum?: GainNode
+  private held = false
+  private clockCheck?: number
   private master?: GainNode
   private underRadio?: GainNode
   private dialogue?: GainNode
@@ -651,6 +655,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
   private station?: Turntable
   private memory: Partial<Record<RecordId, number>> = {}
   private unavailable = new Set<RecordId>()
+  private blocked?: RecordId
   private last: Partial<Record<Fx, number>> = {}
   private duckUntil = 0
   private pending?: Scene
@@ -695,12 +700,28 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
 
   start() {
     try {
-      if (!this.ctx) {
+      if (this.ctx?.state === 'closed') this.stop()
+      if (this.ctx) this.recover(true)
+      else {
         const Audio =
           globalThis.AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
         if (!Audio) return
         const ctx = (this.ctx = new Audio())
-        const sum = bus(protect(ctx), 0.39)
+        // Keep resume() and media.play() in the original gesture, before
+        // fetching any sample banks.
+        if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+        let interrupted = false
+        ctx.onstatechange = () => {
+          if (ctx !== this.ctx || this.held || document.hidden) return
+          if (ctx.state === 'running') {
+            interrupted = false
+            this.station?.resume()
+          } else if (String(ctx.state) === 'interrupted' && !interrupted) {
+            interrupted = true
+            this.recover()
+          }
+        }
+        const sum = (this.sum = bus(protect(ctx), mixGain))
         this.underRadio = bus(sum, 1)
         this.master = bus(this.underRadio, level(this.levels.effects))
         this.dialogue = bus(sum, this.speech)
@@ -717,27 +738,88 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
         this.score = bus(this.meter ?? sum, level(this.levels.score))
         this.voice = bus(this.score, 1)
         this.bed = bus(this.voice, 1)
-        this.station = new Turntable(ctx, this.bed, this.memory, (failure) => {
+        this.station = new Turntable(ctx, this.bed, this.memory, (status, song) => {
           if (ctx !== this.ctx) return
-          const song = this.desired()
-          if (failure && song) {
-            this.unavailable.add(song)
+          if (status !== 'playing') {
+            if (status === 'blocked') this.blocked = song
+            else this.unavailable.add(song)
             this.reconcile()
           }
           this.onChange?.()
         })
+        this.reconcile()
+        this.checkClock(ctx)
         this.finale.prime(ctx)
         void this.street.prime(ctx)
       }
-      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
-      this.reconcile()
     } catch {
       this.stop()
     }
   }
 
+  /** A hidden tab keeps its unlocked context and record position. */
+  suspend() {
+    const ctx = this.ctx
+    if (!ctx || this.held) return
+    this.held = true
+    clearTimeout(this.clockCheck)
+    this.clockCheck = undefined
+    if (this.sum) this.sum.gain.value = 0
+    this.station?.suspend()
+    void ctx
+      .suspend()
+      .then(() => {
+        // A fast app switch can deliver visibilitychange before the
+        // asynchronous suspend has completed.
+        if (ctx === this.ctx && !this.held && ctx.state === 'suspended') this.recover()
+      })
+      .catch(() => {})
+  }
+
+  /** Retry only a session already requested by the player. */
+  recover(gesture = false) {
+    const ctx = this.ctx
+    if (!ctx || document.hidden) return
+    if (ctx.state === 'closed') {
+      if (gesture) this.start()
+      return
+    }
+    const wake = this.held
+    this.held = false
+    if (wake && this.sum) this.sum.gain.value = mixGain
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    this.station?.resume()
+    if (wake || (gesture && this.blocked)) {
+      this.blocked = undefined
+      this.reconcile()
+    }
+    if (!gesture || wake || ctx.state !== 'running') this.checkClock(ctx)
+  }
+
+  // On return from another app WebKit can say "running" while its
+  // render clock is frozen. Try a single suspend/resume cycle.
+  private checkClock(ctx: AudioContext) {
+    clearTimeout(this.clockCheck)
+    const t = ctx.currentTime
+    this.clockCheck = window.setTimeout(() => {
+      this.clockCheck = undefined
+      if (this.ctx !== ctx || this.held || document.hidden || ctx.state !== 'running' || ctx.currentTime !== t) return
+      void ctx
+        .suspend()
+        .then(() => {
+          if (ctx === this.ctx && !this.held && !document.hidden) return ctx.resume()
+        })
+        .catch(() => {})
+    }, 500)
+  }
+
   stop() {
     const ctx = this.ctx
+    if (ctx) ctx.onstatechange = null
+    clearTimeout(this.clockCheck)
+    this.clockCheck = undefined
+    this.held = false
+    this.sum = this.blocked = undefined
     clearTimeout(this.switchTimer)
     if (this.pending) this.scene = this.pending
     this.pending = undefined
@@ -774,10 +856,10 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     return this.pick === 'auto' ? autoScore[this.scene] : this.pick
   }
   private reconcile() {
-    if (!this.station || !this.bed || !this.kit) return
+    if (this.held || !this.station || !this.bed || !this.kit) return
     try {
       const desired = this.desired()
-      if (desired && this.levels.score && !this.unavailable.has(desired)) {
+      if (desired && this.levels.score && this.blocked !== desired && !this.unavailable.has(desired)) {
         this.deck?.fade()
         this.deck = undefined
         this.live = 'off'
@@ -815,6 +897,7 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
   select(p: MusicPick) {
     this.pick = p
     this.save()
+    this.blocked = undefined
     this.unavailable.clear()
     this.reconcile()
     this.onChange?.()

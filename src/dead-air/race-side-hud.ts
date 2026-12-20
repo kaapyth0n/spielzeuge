@@ -1,4 +1,4 @@
-import { canMount } from './dock-run'
+import { railCue } from './dock-coach'
 import { U, type Lang } from './engine'
 import type { Driver, Race } from './races'
 import { line, panel, poly, type Ctx, type Ink } from './race-art'
@@ -17,7 +17,6 @@ const notices = {
   dive: words('КУВЫРОК', 'VORWÄRTS', 'FRONT FLIP'),
   miss: words('РАЗРЫВ', 'ABRISS', 'BROKEN CHAIN'),
 }
-const hook = words('→ РЕЛЬС', '→ SCHIENE', '→ RAIL')
 const pass = words('A · ОБГОН', 'A · VORBEI', 'A · PASS')
 const carve = words('ОТПУСТИ B', 'B LOSLASSEN', 'RELEASE B')
 const lineUp = words('БОКОВОЙ ХОД', 'NEBENARM', 'SIDE CHANNEL')
@@ -65,10 +64,24 @@ export function branchHud(
     }
     panel(c, mx, my + 21, span, 2, '#443152')
     panel(c, mx, my + 21, span * Math.max(0, 1 - gap / 54), 2, gold)
-  } else {
-    const next = race.branches!.find((q) => q.s > p.s && q.s - p.s < (side ? 95 : 108))
-    if (next && !side) cue = lineUp[lang]
-    if (next && side && !p.stunt && canMount(race, p, next)) cue = hook[lang]
+  } else if (!side) {
+    const next = race.branches!.find((q) => q.s > p.s && q.s - p.s < 108)
+    if (next) cue = lineUp[lang]
+  }
+  // The slot between position and speed stays visible in all three splits.
+  // Change the instruction at takeoff and at each arrow on the rail.
+  if (side && !race.relay) {
+    const hint = railCue(race, p, lang, h < 190 ? p.id : 0)
+    if (hint) {
+      const font = h < 190 ? 13 : 15
+      const width = hint.text.length * font * 0.61 + 22
+      const left = (w - width) / 2 - 9
+      const ink = hint.tone === 'hit' ? teal : hint.tone === 'miss' ? '#ff8195' : gold
+      const jump = hint.tone === 'jump'
+      panel(c, left, 5, width, font + 9, jump ? gold : bar)
+      panel(c, left, font + 13, width, 2, ink)
+      text(hint.text, left + 10, 10 + font / 2, font, jump ? '#100b21' : ink)
+    }
   }
   // Leave the playfield clear in three-player and portrait splits.
   if (cue && !race.relay && h > 190 && w >= 315) {

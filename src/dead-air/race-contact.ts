@@ -195,7 +195,10 @@ export function paintTrade(r: Race, fx: (id: Fx) => void, settle = false) {
         const va = planned && !live(a) ? a.v + a.s - planned[a.id] : a.v
         const vb = planned && !live(b) ? b.v + b.s - planned[b.id] : b.v
         const closing = (va - vb) * forward
-        const rearHit = cross > (closing > 0.28 ? 0.095 : 0.17) && closing > 0.14 && length < closing + 0.16
+        // A slower, already classified car must keep rolling out of
+        // the way even on a narrow bumper clip. A sideways correction
+        // can leave the noses intersecting at the transponder instant.
+        const rearHit = (mixed || cross > (closing > 0.28 ? 0.095 : 0.17)) && closing > 0.14 && length < closing + 0.16
         let side = cross < length && !rearHit && (n < 14 || cross < 0.01 || length > 0.2)
         if (mixed && side) {
           const room = (wa ? edgeOfRoad(a, -sign) + sign * a.x : edgeOfRoad(b, sign) - sign * b.x) * half

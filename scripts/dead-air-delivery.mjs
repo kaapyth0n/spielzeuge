@@ -58,8 +58,12 @@ for (const [lang, prefix, line, mark] of [
   assert.equal(a.lang.slice(0, 2), lang)
   const emit = (kind, n) => a.dispatchEvent(Object.assign(new Event(kind), { charIndex: n }))
   time = 0.24
+  assert.equal(tick.speaking(), false)
   assert.equal(read(0.24).voice, 0)
   emit('start', 0)
+  assert.equal(tick.speaking(), true)
+  assert.equal(tick.speaking(text), true)
+  assert.equal(tick.speaking(line), false)
   emit('boundary', 0)
   assert.equal(read(0.24).voice, 0)
   time = 0.69
@@ -78,6 +82,7 @@ for (const [lang, prefix, line, mark] of [
     prev = speech
   }
   emit('end', text.length)
+  assert.equal(tick.speaking(), false)
   assert.deepEqual(read(time), { voice: 0, speech: 4 })
   say()
   const count = events
@@ -95,7 +100,16 @@ for (const [lang, prefix, line, mark] of [
   const mute = tick.begin(text, 0)
   tick.cancel()
   mute('start', 0, 1.3)
+  assert.equal(tick.speaking(), false)
   assert.deepEqual(read(1.3), { voice: 1, speech: 1.3 })
+  let fraction = 0
+  tick.recorded(line, () => fraction)
+  assert.equal(tick.speaking(line), true)
+  assert.equal(tick.speaking(text), false)
+  fraction = 0.99
+  assert.equal(tick.speaking(), true)
+  fraction = 1
+  assert.equal(tick.speaking(), false)
 }
 actor.destroy()
 console.log(

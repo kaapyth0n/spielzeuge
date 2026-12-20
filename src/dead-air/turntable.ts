@@ -7,14 +7,17 @@ export const records = {
   platform: { title: 'Platform Underwater', in: 1.9, out: 206.2 },
 }
 export type RecordId = keyof typeof records
-type Side = {
-  key: RecordId
+type Stream = {
   media: HTMLAudioElement
   source: MediaElementAudioSourceNode
+}
+type Side = Stream & {
+  key: RecordId
   trim: GainNode
   entered: boolean
   start: number
 }
+type Status = 'playing' | 'blocked' | 'failed'
 function ramp(node: GainNode, to: number, seconds: number) {
   const level = node.gain,
     t = node.context.currentTime
@@ -35,18 +38,22 @@ export class Turntable {
   private out: AudioNode
   private active?: Side
   private tail?: Side
+  private spare?: Stream
+  private single = false
+  private held = false
+  private attempt = 0
   private timer?: number
   private alarm?: number
   private lastTime = 0
   private moved = 0
   private memory: Partial<Record<RecordId, number>>
-  private report: (failed: boolean) => void
+  private report: (status: Status, key: RecordId) => void
   private readonly changed = () => this.update()
   constructor(
     ctx: AudioContext,
     out: AudioNode,
     memory: Partial<Record<RecordId, number>>,
-    report: (failed: boolean) => void
+    report: (status: Status, key: RecordId) => void
   ) {
     this.ctx = ctx
     this.out = out
@@ -67,13 +74,17 @@ export class Turntable {
   }
   private discard(side: Side | undefined) {
     if (!side) return
-    const { media } = side
-    media.ontimeupdate = media.onended = media.onplaying = media.onerror = media.onloadedmetadata = null
+    const { media, source } = side
+    media.ontimeupdate = media.onended = media.onplaying = media.onseeked = null
+    media.onerror = media.onloadedmetadata = null
     media.pause()
-    side.source.disconnect()
+    source.disconnect()
     side.trim.disconnect()
     media.removeAttribute('src')
     media.load()
+    // Safari can grant playback per element. A media element must also
+    // keep the same MediaElementAudioSourceNode across changes of src.
+    this.spare = { media, source }
   }
   private retire(seconds: number) {
     const old = this.tail
@@ -103,6 +114,20 @@ export class Turntable {
     }
     this.retire(fade ? 0.32 : 0)
   }
+  suspend() {
+    this.held = true
+    this.attempt++
+    this.active?.media.pause()
+    this.retire(0)
+  }
+  resume() {
+    this.held = false
+    const a = this.active
+    if (a && a.media.paused && !a.media.ended) {
+      this.moved = this.ctx.currentTime
+      void this.play(a)
+    }
+  }
   seek(time: number) {
     const a = this.active
     if (!a || !Number.isFinite(time)) return
@@ -112,21 +137,49 @@ export class Turntable {
     this.moved = this.ctx.currentTime
     this.lastTime = a.start
   }
-  private error(side?: Side) {
-    if (side && side !== this.active) return
+  private async play(a: Side) {
+    const attempt = ++this.attempt
+    try {
+      await a.media.play()
+    } catch (e) {
+      if (a !== this.active || this.held || attempt !== this.attempt) return
+      if (!(e instanceof DOMException) || (e.name !== 'NotAllowedError' && e.name !== 'AbortError'))
+        return this.error(a.key)
+      // The incoming element needs a gesture. Retry once on the element
+      // already playing the outgoing record, even on an automatic loop.
+      if (this.tail && !this.single) {
+        this.single = true
+        this.discard(a)
+        this.active = undefined
+        this.memory[a.key] = a.start
+        this.cue(a.key)
+      } else this.error(a.key, 'blocked')
+    }
+  }
+  private error(key: RecordId, reason: 'failed' | 'blocked' = 'failed') {
     this.close(true)
-    this.report(true)
+    this.report(reason, key)
   }
   private update() {
     const a = this.active
-    if (!a) return
+    if (!a || this.held) return
     const elapsed = a.media.currentTime
     if (this.ctx.state !== 'running') return
+    // "playing" may precede completion of the initial seek. In that case
+    // "seeked" or the advancing playhead opens the still-silent trim.
+    if (!a.entered && !a.media.paused && !a.media.seeking && a.media.readyState >= 2) {
+      if (this.tail && this.tail.key !== a.key) this.memory[this.tail.key] = this.tail.media.currentTime
+      a.entered = true
+      const seconds = this.tail ? 1.18 : 0.31
+      this.retire(seconds)
+      ramp(a.trim, 1, seconds)
+      this.report('playing', a.key)
+    }
     if (elapsed !== this.lastTime) {
       this.moved = this.ctx.currentTime
       this.lastTime = elapsed
     } else if (this.ctx.currentTime - this.moved > 5.5) {
-      this.error(a)
+      this.error(a.key, a.media.paused ? 'blocked' : 'failed')
       return
     }
     if (a.entered && (a.media.ended || elapsed >= this.duration - 1.6)) this.cue(a.key, true)
@@ -141,12 +194,14 @@ export class Turntable {
       this.tail = this.active
     } else if (this.active) this.discard(this.active)
     this.active = undefined
+    if (this.single) this.retire(0)
     const song = records[key],
       saved = this.memory[key]
     const start = loop || (saved != null && saved > song.out - 2) ? song.in : saved ?? (auto ? song.in : 0)
     try {
-      const media = new Audio()
-      const source = this.ctx.createMediaElementSource(media)
+      const media = this.spare?.media ?? new Audio()
+      const source = this.spare?.source ?? this.ctx.createMediaElementSource(media)
+      this.spare = undefined
       const trim = this.ctx.createGain()
       trim.gain.value = 0
       source.connect(trim).connect(this.out)
@@ -164,23 +219,16 @@ export class Turntable {
           }
         }
       }
-      media.onplaying = () => {
-        if (a !== this.active || a.entered || media.seeking) return
-        if (this.tail?.key !== key && this.tail) this.memory[this.tail.key] = this.tail.media.currentTime
-        a.entered = true
-        const seconds = this.tail ? 1.18 : 0.31
-        this.retire(seconds)
-        ramp(trim, 1, seconds)
-        this.report(false)
+      media.onplaying = media.onseeked = media.onended = media.ontimeupdate = this.changed
+      media.onerror = () => {
+        if (a === this.active) this.error(key)
       }
-      media.onended = media.ontimeupdate = this.changed
-      media.onerror = () => this.error(a)
       clearInterval(this.alarm)
       this.alarm = window.setInterval(this.changed, 350)
       media.src = `/dead-air/music/${key}.mp3`
-      void media.play().catch(() => this.error(a))
+      void this.play(a)
     } catch {
-      this.error()
+      this.error(key)
     }
   }
 }

@@ -152,6 +152,12 @@
 #pr-rec [data-port='ping'] span {
   font: 500 1.05em var(--face);
 }
+#pr-distance:not(:empty) {
+  margin-left: .5em;
+  color: #5af5ed;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 #pr-station {
   margin-top: 8px;
   min-height: 2.6em;

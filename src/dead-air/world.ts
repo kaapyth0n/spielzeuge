@@ -39,7 +39,8 @@ import {
   signalBase,
 } from './port-script'
 import { script } from './voice-lines'
-import { prepareDialogue, timeLeft } from './voice-track'
+import { prepareDialogue, pendingLine, timeLeft } from './voice-track'
+import { speaking } from './scene-line'
 import {
   clearMouse,
   replayMouse,
@@ -58,6 +59,7 @@ import {
   unlink,
 } from './ginger-link'
 import { portTouch } from './port-touch'
+import { mouseButton } from './port-mouse'
 import { pickRoof } from './loft-chart'
 import { gameButtons } from './controls'
 import { airMap, loftLink, loftStatus, postCard, postLog, skyPlan } from './loft-ui'
@@ -277,7 +279,7 @@ function air() {
       now >= answerAt + 6.5
     )
       answerAt = 0
-    else if (now >= answerAt && ready && !timeLeft('cue-lada') && expires <= now) {
+    else if (now >= answerAt && ready && !speaking('cue-lada', now - answerAt + 6) && expires <= now) {
       gossip.reset()
       box.hidden = false
       if (box.dataset.cue !== 'nika-answer' + lang) {
@@ -325,6 +327,9 @@ function air() {
       transmission.id < 7 !== p.below)
   )
     transmission = undefined
+  // A slow first download may still be pending when the first call is
+  // due. Keep both the captions and the call on the same side of the ID.
+  if (!transmission && !p.inbox && speaking('check', now)) return
   if (!transmission && now >= nextCue && (now > 1.3 || p.inbox)) {
     const cue = eventFor(game)
     nextCue = now + (cue ? 19 : 0.6)
@@ -348,7 +353,8 @@ function air() {
   gossip.reset()
   const dwell = Math.min(12, 3.8 + cue.line[lang].length / 17)
   if (!box.hidden && box.dataset.cue === cue.id + lang) shown += delta
-  if (shown >= dwell) {
+  const playing = pendingLine(cue.line.id) || timeLeft(cue.line.id) > 0
+  if (shown >= dwell && (!playing || shown >= 16)) {
     ack(cue.id)
     transmission = undefined
     box.hidden = true
@@ -463,6 +469,7 @@ export function quitPort() {
   enabled = false
   take = undefined
   resetInput()
+  thumbs?.mouse.dispose()
   thumbs = undefined
   streetAudio(undefined)
 }
@@ -600,6 +607,9 @@ export function resetInput(preserveVelocity = !!camera, keepKeys = false) {
   thumbs?.reset()
   if (!preserveVelocity && (!game.loft.active || game.loft.roof >= 0)) game.vx = game.vz = 0
 }
+export function releasePortMouse() {
+  thumbs?.mouse.release()
+}
 function button(act: string, key: string, label: string, attrs = '') {
   return `<button type="button" class="pr-control" data-port="${act}" ${attrs}><kbd>${key}</kbd><span>${label}</span>${
     act === 'interact' ? '<i class="pr-meter" aria-hidden="true" hidden></i>' : ''
@@ -628,6 +638,7 @@ export function portMarkup() {
  <canvas id="pr-glass"></canvas><div id="pr-hit"></div>
  <div id="pr-loading">89.9 / ${t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')}</div>
  <div class="pr-hud">
+ ${mouseButton()}
  <div class="pr-head">
  <strong id="pr-district"></strong><small id="pr-clock"></small>
  <div id="pr-info"><span title="${savedLabel()}">
@@ -710,6 +721,8 @@ function prepareStop(id: number) {
       sound,
       lang,
       'windowroom',
+      'fm-turn',
+      'fm-how',
       'window',
       'reel-label',
       'reel-match',
@@ -721,7 +734,7 @@ function prepareStop(id: number) {
   else if (id === 3) {
     prepareDialogue(sound, lang, 'bus')
     if (p.escort === 0 && !p.saved && !p.radio.vera) prepareDialogue(sound, lang, 'cue-lada', 'nika-answer')
-  } else if (id === 7) prepareDialogue(sound, lang, 'studio-door', 'windowroom')
+  } else if (id === 7) prepareDialogue(sound, lang, 'studio-door', 'windowroom', 'fm-rescue')
 }
 export function mountPort(onExit: typeof leave) {
   enabled = true
@@ -732,6 +745,7 @@ export function mountPort(onExit: typeof leave) {
   }
   answerAt = 0
   p.visitedPort = true
+  if (!p.inbox && !p.room && !p.below) prepareDialogue(sound, lang, 'check', 'knock')
   primePassage(sound.output)
   prepareStop(game.nearest())
   riderLine = ''
@@ -746,10 +760,11 @@ export function mountPort(onExit: typeof leave) {
   resetInput(!!camera, !!camera)
   const root = $('#port')
   attachMoves(root)
+  thumbs?.mouse.dispose()
   thumbs = portTouch(
     root,
     game,
-    () => enabled && ready && !scene && !game.battle.outcome,
+    () => enabled && ready && !scene && !game.battle.outcome && !playingScene(),
     () => !remote
   )
   const frequency = $<HTMLInputElement>('#pr-frequency')
@@ -1923,6 +1938,8 @@ const bindings: Record<string, string> = {
 function key(e: KeyboardEvent) {
   if (!enabled) return
   const code = e.code
+  const alone = !pressed.size || (pressed.size === 1 && pressed.has(code))
+  if (thumbs?.mouse.key(e, alone && !p.ride && !game.loft.active && game.speed < 0.12)) return
   if (e.type === 'keyup') {
     pressed.delete(code)
     actuate(code, false, false)
@@ -2330,7 +2347,9 @@ function refresh() {
           'Unten links laufen · rechts umsehen',
           'Lower left to move · right to look'
         )
-      : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
+      : thumbs?.mouse.available()
+        ? t('WASD · G меняет режим мыши', 'WASD · G wechselt den Mausmodus', 'WASD · G toggles mouse look')
+        : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
   if (p.out >= 0)
     tip =
       (tape.sleeve.scenes[p.out].heart === 2 ? '♥ ' : '◇ ') +

@@ -1,6 +1,7 @@
 import { tapeEnd, tapePasses, playBayTape, playTapePair } from './bay-tape'
 import { activate, btn, duck, hush, lang, say, sound, speechRevision, t } from './ui'
 import { script } from './voice-lines'
+import { speaking } from './scene-line'
 import { contacts } from './story'
 import './studio-reel.css'
 
@@ -160,11 +161,12 @@ export function studioReel() {
       phase = 'voice'
       // Use the decoded clip duration. A missing clip or native speech without
       // end events can never strand the player or block manual alignment.
-      deadline = performance.now() + (sound.speech && sound.dialogueOutput ? 3600 : 0)
+      started = performance.now() / 1000
+      deadline = started + (sound.speech && sound.dialogueOutput ? 3.6 : 0)
       say(script.window[lang], 0, {
         channel: 'phone',
         onStart(duration) {
-          if (phase === 'voice') deadline = performance.now() + duration * 1000 + 90
+          if (phase === 'voice') deadline = performance.now() / 1000 + duration + 0.09
         },
       })
       revision = speechRevision
@@ -175,7 +177,8 @@ export function studioReel() {
     if (!root || phase === 'idle') return
     if (revision !== speechRevision) return stop()
     if (phase === 'voice') {
-      if (performance.now() < deadline) return
+      const now = performance.now() / 1000
+      if (now < deadline || speaking('window', now - started, deadline - started)) return
       const out = sound.hasEffects ? sound.output : undefined
       clock = out?.context
       if (out) duck(tapeEnd)

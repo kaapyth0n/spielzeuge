@@ -352,6 +352,7 @@
   background: transparent;
   border: 0;
   box-shadow: none;
+  translate: none;
   transform: none;
   transition: none;
   backdrop-filter: none;

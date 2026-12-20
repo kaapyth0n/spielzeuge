@@ -174,6 +174,8 @@ def mix(samples, target, *, pause=370, floor=0.012, effects=()):
 
 def sessions(rows, cast, lang, profile=None):
     """Keep approved sessions intact. Give every new line its own independent seed."""
+    # Pronunciation hints are production text only. Keep caption matching intact.
+    rows = {key: {**row, lang: row.get("spoken", {}).get(lang, row[lang])} for key, row in rows.items()}
     approved = set()
     name = LANGUAGES[lang]
     if profile:

@@ -85,6 +85,26 @@ for (const [lang, label] of [
 }
 
 // Only the top-right approach strip and temperature bar are sampled.
+// Skip a glancing brush. On a sustained scrape the HUD must point away
+// from the actual rail, including on a phone with a compact instrument panel.
+for (const [lang, text] of [
+  ['ru', 'К ЦЕНТРУ'],
+  ['de', 'ZUR MITTE'],
+  ['en', 'TO CENTRE'],
+]) {
+  const { race } = races('drive', { count: 1, hero: 0, power: 0, level: 0, seed: 42, fx() {} })
+  const p = race.cars[0]
+  for (const side of [-1, 1]) {
+    const hint = '↓ + ' + (side < 0 ? '→' : '←') + '  ' + text
+    for (const pressure of [2, 18, 0]) {
+      Object.assign(p, { rail: 9, x: side * shoulder, pressure })
+      const hud = recorder(344)
+      dashboard(hud.ctx, race, [p], lang, 0)
+      assert.equal(hud.text.includes(hint), pressure === 18)
+    }
+  }
+}
+
 // Round to screen pixels. No knowledge of tyre or opponent velocities,
 // special routes or future gate layout. The driver steers and taps A.
 function drive(seed, period, lag, forecast, story) {

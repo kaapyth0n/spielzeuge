@@ -305,7 +305,12 @@ for (const [n, frequencies] of [
         z = ((run * 83 + j * 47) % 159) - 79
       if (!open(x, z, false)) continue
       move(x, z)
-      if (!auto(frequencies[j])) blocked++
+      if (!auto(frequencies[j])) {
+        // A bad baseline is now rejected before adding a useless ray.
+        // Count that separately from a blocked or noisy signal.
+        if (probe(g).move !== undefined) base++
+        else blocked++
+      }
     }
     if (p.radio.marks.length === 2) {
       const fix = triangulate(p.radio.marks)

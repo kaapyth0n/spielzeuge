@@ -29,6 +29,9 @@ export class Delivery {
     this.begin(text)('start', 0)
     this.recording = position
   }
+  speaking(text?: string) {
+    return this.status === 'live' && (text === undefined || this.text === text) && (!this.recording || this.recording() < 1)
+  }
   begin(text: string, sent = now()) {
     this.recording = undefined
     const order = ++this.order
