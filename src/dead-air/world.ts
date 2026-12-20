@@ -376,6 +376,7 @@ function air() {
 const pressed = new Set<string>()
 let thumbs: ReturnType<typeof portTouch> | undefined
 let padButtons = 0
+let padMoving = false
 const game = new Tide(readPort(), tape, (n) => {
   if (courierLine(game, n.message)) {
     fx(n.fx)
@@ -603,6 +604,7 @@ export function fieldWin() {
 }
 export function resetInput(preserveVelocity = !!camera, keepKeys = false) {
   if (!keepKeys) pressed.clear()
+  padMoving = false
   resetAction(keepKeys)
   thumbs?.reset()
   if (!preserveVelocity && (!game.loft.active || game.loft.roof >= 0)) game.vx = game.vz = 0
@@ -1939,7 +1941,9 @@ function key(e: KeyboardEvent) {
   if (!enabled) return
   const code = e.code
   const alone = !pressed.size || (pressed.size === 1 && pressed.has(code))
-  if (thumbs?.mouse.key(e, alone && !p.ride && !game.loft.active && game.speed < 0.12)) return
+  // Use movement input here. Velocity lingers briefly after the player lets go.
+  const atRest = alone && !padMoving && !thumbs?.stick.x && !thumbs?.stick.z
+  if (thumbs?.mouse.key(e, atRest && !p.ride && !game.loft.active)) return
   if (e.type === 'keyup') {
     pressed.delete(code)
     actuate(code, false, false)
@@ -2116,6 +2120,7 @@ let reprise = false
 export function runPort(elapsed: number) {
   if (!enabled || !ready || document.hidden) return
   const controller = pad()
+  padMoving = !!(controller.x || controller.z)
   if (!enabled || !thumbs || playingScene()) return
   if (scene) {
     things.reel.step()

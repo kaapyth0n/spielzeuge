@@ -112,6 +112,9 @@ async function check(base, lang, mode) {
         'free cursor moved the camera, or mouse look did not follow the mouse'
       )
       await snap('cursor')
+      // Releasing movement and immediately tapping Shift should work even
+      // while the character's last step is still decelerating.
+      await page.keyboard.press('w', { delay: 200 })
       await press('Shift')
       await lock(true)
       await press('g')

@@ -151,7 +151,18 @@ try {
       .filter((r) => r.id < 3 && /^#[123]$/.test(r.place))
       .map((r) => 'P' + (r.id + 1))
       .sort()
-    const label = await p.locator('.stopwatch span').first().textContent()
+    // Coaching belongs to this driver. The podium is shared by the whole room.
+    const tip = p.locator('.stopwatch > .race-tip')
+    const driver = 'P' + (i + 1)
+    if (podium.includes(driver)) {
+      assert.equal(await tip.count(), 0)
+    } else {
+      assert.equal(await tip.count(), 1)
+      const heading = driver + ' · ' + ['Следующий заезд', 'Nächstes Rennen', 'Next race'][i]
+      assert.equal(await tip.locator('b').textContent(), heading)
+      assert.ok((await tip.textContent()).slice(heading.length).trim())
+    }
+    const label = await p.locator('.stopwatch > span:not(.race-tip)').first().textContent()
     assert.equal(
       label,
       podium.length
