@@ -69,6 +69,7 @@ let toastTimer = 0,
   future = 0,
   lastCue: Cue | undefined
 let missionText = ''
+let lastAction = ''
 let started = false
 let lastFocus: HTMLElement | null = null
 
@@ -307,7 +308,7 @@ function con(key: string) {
 }
 function context() {
   const target = need(g)
-  const action = $('action')
+  let html: string
   if (stage.room) {
     const useful =
       target !== 'tree' &&
@@ -316,31 +317,34 @@ function context() {
       near !== stage.room.activity &&
       near !== 'sleep' &&
       near !== 'bath'
-    action.innerHTML = useful
+    html = useful
       ? button(near, icon(siteName(near)) + tr(siteName(near)), 'pill wish')
       : target && target !== 'home'
         ? button('visit:' + target, icon(target) + tr(target), 'pill', lines[target][lang])
         : ''
   } else if (stage.shore && trailState.done && !stage.state.ride)
-    action.innerHTML =
+    html =
       button(stage.shore.night ? 'travel:grove' : 'travel:bay', '↻ ' + tr('again'), 'pill wish') +
       button('quest', icon('quest') + tr('quest'), 'pill')
   else if (stage.racing || stage.park)
-    action.innerHTML =
+    html =
       (stage.park ? button('changeLevel', '★ ' + (stage.courseLevel + 1) + ' ⇄', 'pill wish', tr('levels')) : '') +
       button('end', '× ' + tr('end'), 'pill')
-  else if (stage.state.ride === 4) action.innerHTML = button('land', icon('land') + tr('land'), 'pill wish')
+  else if (stage.state.ride === 4) html = button('land', icon('land') + tr('land'), 'pill wish')
   else if (stage.state.ride === 3 && canFly(pet(g)))
-    action.innerHTML =
-      button('ride:4', icon('fly') + tr('fly'), 'pill wish') + button('ride:0', icon('walk') + tr('walk'), 'pill')
-  else if (stage.state.ride) action.innerHTML = button('ride:0', icon('walk') + tr('walk'), 'pill')
-  else if (near.startsWith('house:'))
-    action.innerHTML = button(near, icon(siteName(near)) + tr(siteName(near)), 'pill wish')
-  else if (pet(g)?.stage === 2) action.innerHTML = button('ride:3', icon('ride') + tr('ride'), 'pill wish')
-  else if (stage.shore) action.innerHTML = button('visit:spawn', icon('home') + tr('spawn'), 'pill')
-  else if (target)
-    action.innerHTML = button('visit:' + target, icon(target) + tr(target), 'pill wish', lines[target][lang])
-  else action.innerHTML = button('claimNow', icon('gift') + tr('today'), 'pill welcome')
+    html = button('ride:4', icon('fly') + tr('fly'), 'pill wish') + button('ride:0', icon('walk') + tr('walk'), 'pill')
+  else if (stage.state.ride) html = button('ride:0', icon('walk') + tr('walk'), 'pill')
+  else if (near.startsWith('house:')) html = button(near, icon(siteName(near)) + tr(siteName(near)), 'pill wish')
+  else if (pet(g)?.stage === 2) html = button('ride:3', icon('ride') + tr('ride'), 'pill wish')
+  else if (stage.shore) html = button('visit:spawn', icon('home') + tr('spawn'), 'pill')
+  else if (target) html = button('visit:' + target, icon(target) + tr(target), 'pill wish', lines[target][lang])
+  else html = button('claimNow', icon('gift') + tr('today'), 'pill welcome')
+  // Walking by another villager changes 'near' even while mounted.
+  // Keep the pressed node alive until release if the action is unchanged.
+  if (html !== lastAction) {
+    $('action').innerHTML = html
+    lastAction = html
+  }
 }
 function hud() {
   document.body.classList.toggle('island', !!stage.shore)

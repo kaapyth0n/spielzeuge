@@ -202,7 +202,23 @@ function ears(m: Figure, head: Bone, kind: Species) {
   })
 }
 
-function muzzle(m: Figure, head: Bone, kind: Species) {
+function eyelid(m: Figure, parent: Bone, x: number, y: number, z: number, size: number, color = ink) {
+  for (const i of [-1, 0, 1]) {
+    m.oval(
+      parent,
+      color,
+      x + size * i * 0.051,
+      y + size * Math.abs(i) * 0.014,
+      z,
+      size * 0.084,
+      size * 0.035,
+      size * 0.028,
+      i * 0.429,
+    )
+  }
+}
+
+function muzzle(m: Figure, head: Bone, kind: Species, asleep: boolean) {
   const [coat, light, dark] = palettes[kind]
   const eyes = m.joint(head, 0, 1.161, 1.187)
   m.box(head, coat, 0, 1.128, 0.807, 0.857, 0.703, 0.741, 0.183)
@@ -214,7 +230,7 @@ function muzzle(m: Figure, head: Bone, kind: Species) {
       m.oval(head, dark, s * 0.198, 1.126, 1.168, 0.111, 0.256, 0.063, s * 0.484)
     } else if (kind === 'owl') {
       m.oval(head, light, s * 0.189, 1.143, 1.161, 0.421, 0.479, 0.178)
-      m.oval(head, gold, s * 0.189, 1.156, 1.236, 0.237, 0.277, 0.072)
+      if (!asleep) m.oval(eyes, gold, s * 0.189, 1.156, 1.236, 0.237, 0.277, 0.072)
     } else if (kind === 'panda') {
       m.oval(head, dark, 0.211 * s, 1.167, 1.166, 0.235, 0.313, 0.118, 0.389 * s)
     } else {
@@ -237,6 +253,11 @@ function muzzle(m: Figure, head: Bone, kind: Species) {
       m.point(head, light, 0.343 * s, 1.236, 1.131, 0.154, 0.417, 0.121, -1.129 * s)
     }
     const z = kind === 'owl' ? 1.271 : kind === 'panda' || kind === 'redPanda' ? 1.23 : 1.191
+    if (asleep) {
+      const lidZ = kind === 'owl' ? 1.25 : kind === 'phoenix' ? 1.211 : z
+      eyelid(m, head, x, 1.145, lidZ, 1, kind === 'panda' || kind === 'phoenix' || kind === 'redPanda' ? milk : ink)
+      continue
+    }
     m.oval(eyes, ink, x, 1.161, z, 0.136, 0.164, 0.059)
     m.oval(eyes, milk, x - 0.017, 1.196, z + 0.027, 0.048, 0.052, 0.017)
     m.oval(eyes, '#9fd8ff', x + 0.012, 1.122, z + 0.026, 0.035, 0.023, 0.017)
@@ -454,7 +475,7 @@ function wings(m: Figure, body: Bone, kind: Species) {
   })
 }
 
-function makeEgg(kind: Species, wear: Wear, index: number) {
+function makeEgg(kind: Species, wear: Wear, index: number, asleep: boolean) {
   const m = new Figure()
   const shell = m.joint(null, 0, 0.315, 0)
   const [coat, light, dark] = palettes[kind]
@@ -468,8 +489,11 @@ function makeEgg(kind: Species, wear: Wear, index: number) {
       m.point(shell, dark, s * 0.119, 0.641, 0, 0.156, 0.193, 0.162, -0.341 * s)
     }
     m.star(shell, ribbon[index], 0, 0.256, s * 0.29, 0.156)
-    m.oval(shell, ink, s * 0.091, 0.403, 0.244, 0.055, 0.074, 0.036)
-    m.oval(shell, milk, s * 0.091, 0.419, 0.261, 0.019, 0.017, 0.011)
+    if (asleep) eyelid(m, shell, s * 0.091, 0.403, 0.261, 0.53)
+    else {
+      m.oval(shell, ink, s * 0.091, 0.403, 0.244, 0.055, 0.074, 0.036)
+      m.oval(shell, milk, s * 0.091, 0.419, 0.261, 0.019, 0.017, 0.011)
+    }
   }
   for (let i = 0; i < 10; i++) {
     const a = (i * Math.PI) / 5
@@ -492,6 +516,10 @@ function makeEgg(kind: Species, wear: Wear, index: number) {
   }
   const rig = m.finish()
   function animate(time: number, speed: number, jumping = false, waving = false) {
+    if (asleep) {
+      shell.scale.y = 1 + 0.024 * Math.sin(time * 2.16)
+      return
+    }
     const bounce = Math.abs(Math.sin(time * 6.7))
     shell.rotation.z = Math.sin(time * (waving ? 13 : 3.9)) * (waving ? 0.38 : 0.179)
     shell.position.y = 0.341 + (jumping ? 0.051 : 0.029 + speed * 0.153 + (waving ? 0.121 : 0)) * bounce
@@ -501,16 +529,16 @@ function makeEgg(kind: Species, wear: Wear, index: number) {
 }
 
 /** Stage two has a 1.15 m seat at z = -.08. Babies have oversized heads. */
-export function createPet(index: number, stage: number, clothing: number) {
+export function createPet(index: number, stage: number, clothing: number, asleep = false) {
   const kind = species[index],
     wear = petWear[clothing]
-  if (stage === 0) return makeEgg(kind, wear, index)
+  if (stage === 0) return makeEgg(kind, wear, index, asleep)
   const [coat, light, dark] = palettes[kind]
   const baby = stage === 1
   const m = new Figure()
   const body = m.joint(null, 0, 0.788, 0)
   const head = m.joint(body, 0, 1.119, 0.804)
-  const eyes = muzzle(m, head, kind)
+  const eyes = muzzle(m, head, kind, asleep)
   const earPair = ears(m, head, kind)
   mane(m, head, kind)
   dress(m, head, wear, index)
@@ -524,7 +552,7 @@ export function createPet(index: number, stage: number, clothing: number) {
     for (let i = 0; i < count; i++)
       m.box(body, dark, 0, 0.889, 0.236 - 0.193 * i, 0.759, 0.546, count === 3 ? 0.078 : 0.334, 0.115)
   }
-  const legs: { leg: Bone; direction: number }[] = []
+  const legs: { leg: Bone; direction: number; front: number }[] = []
   for (const s of sides) {
     if (kind === 'faun' || kind === 'manta' || kind === 'owl')
       for (let j = 0; j < 4; j++)
@@ -543,7 +571,7 @@ export function createPet(index: number, stage: number, clothing: number) {
       m.box(leg, kind === 'panda' ? dark : tint(coat, 0.91), x, 0.422, z, 0.271, 0.592, 0.288, 0.116)
       m.box(leg, boot, x, 0.139, z + 0.026, 0.283, 0.279, 0.321, 0.108)
       if (kind === 'unicorn' || kind === 'phoenix') m.box(leg, gold, x, 0.2, z, 0.298, 0.081, 0.322, 0.039)
-      legs.push({ leg, direction: s * front })
+      legs.push({ leg, direction: s * front, front })
     }
   }
   const rig = m.finish()
@@ -555,7 +583,24 @@ export function createPet(index: number, stage: number, clothing: number) {
   }
   const height = body.position.y * body.scale.y
   body.position.y = height
+  if (asleep) {
+    // Fold feathers back along the body and rest the chin on the paws.
+    for (const { leg, front } of legs) leg.rotation.x = -1.32 * front
+    head.position.y -= 0.16
+    wingPair.forEach((wing, i) => {
+      wing.rotation.y = sides[i] * (kind === 'manta' ? 0.19 : 0.714)
+    })
+    tail.rotation.y = -0.962
+    tail.rotation.x = -0.279
+  }
   function animate(time: number, speed: number, jumping = false, waving = false, flying = false) {
+    if (asleep) {
+      const breath = Math.sin(time * 2.16)
+      body.position.y = body.scale.x * (0.358 + 0.012 * breath)
+      body.scale.y = body.scale.x * (1 + 0.029 * breath)
+      head.rotation.set(-0.232 + 0.018 * breath, 0.321, -0.159)
+      return
+    }
     speed = Math.min(1, speed)
     const stride = flying ? 0 : Math.sin(time * 11.6 + index)
     const breath = Math.sin(time * 2.894 + index)

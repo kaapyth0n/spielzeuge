@@ -4,6 +4,7 @@ import { bed, tub, shell, wall, furnishing, stations } from './room-art.ts'
 import { walls, furniture } from './adventures.ts'
 import { createPet } from './pets.ts'
 import { createPerson, styleFor } from './people.ts'
+import { shadow } from './actor.ts'
 import type { PetData } from './game.ts'
 
 // The eighteen front doors around the two outer streets, in lot order.
@@ -107,7 +108,8 @@ export function createRoom(area: number, layout: number[], colour: number) {
     curtains = new Group(),
     puppets = new Group(),
     stars = new Group()
-  root.add(bubbles, curtains, puppets, stars)
+  const shade = shadow(1, 1)
+  root.add(bubbles, curtains, puppets, stars, shade)
   // Small moving props are kept in separate batches from the static room.
   for (let j = 0; j < 4; j++) {
     const soap = new Kit()
@@ -163,7 +165,7 @@ export function createRoom(area: number, layout: number[], colour: number) {
     pet = undefined
     petData = friend
     if ((next === 'bath' || next === 'sleep' || next === 'machine') && friend) {
-      pet = createPet(friend.kind, friend.stage, friend.wear)
+      pet = createPet(friend.kind, friend.stage, friend.wear, next === 'sleep')
       root.add(pet.root)
       if (friend.stage === 2) pet.root.scale.setScalar(0.713)
     }
@@ -195,8 +197,12 @@ export function createRoom(area: number, layout: number[], colour: number) {
     if (focus === 'decorate') {
       cam.position.set(0, Math.max(14, 11.3 / cam.aspect), 5.31)
       cam.lookAt(0, 0, 1)
+    } else if (focus === 'sleep') {
+      const view = centre(bedX, tubZ, 0.438, Math.max(2.334, 1.583 / cam.aspect))
+      cam.position.set(view.x, 2.46, view.z)
+      cam.lookAt(bedX, 1.138, tubZ + 0.131)
     } else if (spot) {
-      const yaw = spot.yaw + (focus === 'sleep' ? 0.408 : focus === 'bath' ? -0.34 : 0)
+      const yaw = spot.yaw + (focus === 'bath' ? -0.34 : 0)
       const at = centre(spot.x, spot.z, yaw, Math.max(focus === 'theatre' ? 3.21 : 4.15, 3.682 / cam.aspect))
       cam.position.set(at.x, focus === 'theatre' ? 2.18 : focus === 'machine' ? 3.15 : 4.1, at.z)
       const h = focus === 'machine' ? 1.942 : focus === 'theatre' ? 1.338 : 0.68
@@ -209,6 +215,7 @@ export function createRoom(area: number, layout: number[], colour: number) {
     bubbles.visible = !!(focus === 'bath' && foam && !(sceneAction === 'rinse' && dt > 1.3))
     drops.visible = focus === 'bath' && sceneAction === 'rinse' && dt < 1.6
     if (drops.visible) drops.position.set(tubX, 1.012 - ((dt * 4) % 0.352), tubZ)
+    shade.visible = focus === 'sleep'
     stars.visible = focus === 'sleep' || focus === 'machine'
     if (stars.visible)
       stars.children.forEach((v, i) => {
@@ -234,18 +241,17 @@ export function createRoom(area: number, layout: number[], colour: number) {
       pet.animate(t, 0, false, true)
     } else if (pet && petData) {
       const washing = focus === 'bath'
-      pet.root.position.set(
-        washing ? tubX : bedX,
-        (washing ? 0.837 : 0.756) + (petData.stage === 2 && washing ? -0.17 : 0),
-        tubZ,
-      )
-      pet.root.rotation.y = washing ? -0.31 : 0.34
-      pet.animate(washing ? t : t * 0.34, 0, false, washing && dt < 1.5)
-      if (!washing && petData.stage > 0) {
-        pet.root.rotation.z = -1.172
-        pet.root.position.y = petData.stage === 2 ? 1.028 : 0.952
-        pet.root.position.x -= 0.493
+      if (washing) {
+        pet.root.position.set(tubX, petData.stage === 2 ? 0.667 : 0.837, tubZ)
+        pet.root.rotation.y = -0.31
+      } else {
+        const r = petData.stage === 2 ? 0.71 : petData.stage === 1 ? 0.534 : 0.316
+        shade.position.set(bedX - r * 0.067, 0.786, tubZ + r * 0.321)
+        shade.scale.set(r * 0.587, 1, r * 0.998)
+        pet.root.position.set(bedX + r * 0.091, 0.79, tubZ)
+        shade.rotation.y = pet.root.rotation.y = petData.stage === 0 ? 0.437 : -0.353
       }
+      pet.animate(t, 0, false, washing && dt < 1.5)
     }
     puppets.visible = curtains.visible = focus === 'theatre'
     if (puppets.visible) {

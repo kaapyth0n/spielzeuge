@@ -140,6 +140,17 @@ export function bed(b: Kit) {
   b.box(snow, 0, 0.491, 0, 2.45, 0.411, 2.448)
   b.box(coral, 0, 0.703, 0.512, 2.48, 0.154, 1.38)
   b.box(pink, 0, 0.757, 0.841, 2.524, 0.139, 0.325)
+  // A row of little paw prints on the folded edge of the blanket.
+  for (let i = -4; i <= 4; i++) {
+    b.place(i * 0.272, 0.829, 0.841, i % 2 ? -0.32 : 0.32, () => {
+      b.shape('drum', cream, 0, 0, 0.034, 0.117, 0.008, 0.088)
+      for (const j of [-1, 0, 1]) b.shape('drum', cream, j * 0.059, 0, j ? -0.031 : -0.061, 0.044, 0.008, 0.051)
+    })
+  }
+  for (const s of sides) {
+    b.shape('star', 0xffdc74, s * 0.65, 1.247, -1.057, 0.222, 0.222, 0.061, s * 0.263)
+    b.shape('star', cream, s * 0.937, 1.491, -1.057, 0.121, 0.121, 0.061)
+  }
   b.shape('heart', cream, 0, 1.39, -1.043, 0.614, 0.549, 0.134)
 }
 export function tub(b: Kit) {

@@ -210,6 +210,22 @@ async function tryOut([lang, width, height]) {
     await page.locator('body.celebrating').waitFor()
     await bar('endParty')
     if (lang === 'ru') {
+      // Hold takeoff while riding past the tree. Replacing the button when
+      // the closest villager changes loses the click on Safari.
+      await go('visit:tree')
+      await tap('light')
+      await tap('ride:3', '#action')
+      const takeoff = await key('ride:4', '#action').elementHandle()
+      const wings = await takeoff.boundingBox()
+      await page.mouse.move(wings.x + wings.width / 2, wings.y + wings.height / 2)
+      await page.mouse.down()
+      await page.keyboard.down('ArrowRight')
+      await page.waitForTimeout(540)
+      await page.keyboard.up('ArrowRight')
+      assert.ok(await takeoff.evaluate((el) => el.isConnected), 'Replaced the takeoff button mid-press')
+      await page.mouse.up()
+      await key('land', '#action').waitFor()
+      console.log('Took off while moving past a villager')
       await go('house:1')
       await bar('scoop')
       for (let i = 0; i < 3; i++) {
