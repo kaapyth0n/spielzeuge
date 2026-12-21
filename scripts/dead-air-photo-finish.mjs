@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { pilot } from './dead-air-races.mjs'
+// Install storage before the game reads the playthrough revision.
+const db = new Map()
+globalThis.localStorage = { getItem: (k) => db.get(k) ?? null, setItem: (k, v) => db.set(k, v) }
 const app = await createServer({
   configFile: false,
   optimizeDeps: { noDiscovery: true },
@@ -119,8 +122,7 @@ for (const offset of [0, 1]) {
   assert.equal(p.charge, 38)
 }
 // Full persisted championship with a tie broken by first places, then last finish.
-const db = new Map()
-globalThis.localStorage = { getItem: (k) => db.get(k), setItem: (k, v) => db.set(k, v) }
+db.clear()
 let championship = new Midnight()
 for (const [i, [course, pick, a, b, c, d, read]] of [
   [1, 2, 2, 1, 3, 4, true],

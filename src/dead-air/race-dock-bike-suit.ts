@@ -6,7 +6,7 @@ const ink = '#0a0926',
   paper = '#ffefd4'
 // Jacket, trim and shadow echo the three guests in Car 07. HUD colours
 // belong to the controller slot, so the costumes never rely on them.
-const costumes = [
+export const costumes = [
   { light: '#ffb779', coat: '#f52749', shadow: '#6f173d', hair: '#006775' },
   { light: '#ffe4a0', coat: '#897746', shadow: '#3e2b42', hair: '#23172a' },
   { light: '#fff0a5', coat: '#ff9e1c', shadow: '#bf2446', hair: '#eb135f' },

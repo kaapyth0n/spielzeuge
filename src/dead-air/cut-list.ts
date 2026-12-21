@@ -4,7 +4,7 @@ import type { TakeId } from './voice-lines'
 import { line, tracks, type Text } from './story'
 
 export type Location = 'studio' | 'diner' | 'garage' | 'cinema'
-export type Shot = Mode | Location | 'metro' | 'broadcast' | 'date' | 'dawn' | 'return' | 'bridge' | 'wing' | 'seat'
+export type Shot = Mode | Location | 'metro' | 'broadcast' | 'date' | 'dawn' | 'return' | 'bridge' | 'wing' | 'seat' | 'delivery'
 export type Phase = 'in' | 'win' | 'loss'
 export type SceneCue = {
   shot: Shot
@@ -12,6 +12,7 @@ export type SceneCue = {
   title: Text
   voice?: TakeId
   actor?: number
+  parcel?: number
   // Different contexts get separate premieres. An arcade run should never
   // spend a story scene. Repeated attempts within a chapter stay fast.
   premiere: string
@@ -33,7 +34,8 @@ export function eventScene(
   phase: Phase,
   context: string,
   actor: number,
-  title = tracks[mode][0]
+  title = tracks[mode][0],
+  breakwater = false
 ): SceneCue {
   return {
     shot: mode,
@@ -41,7 +43,7 @@ export function eventScene(
     actor,
     title:
       mode === 'drive' && title === tracks.drive[0] && phase === 'in' ? line('Виадук', 'Viadukt', 'Viaduct') : title,
-    premiere: context + '/' + mode + '/' + phase,
+    premiere: context + '/' + mode + '/' + phase + (breakwater ? '/coast' : ''),
     voice:
       phase === 'in'
         ? `in-${mode}`
@@ -60,7 +62,7 @@ const portShots = {
   cinema: ['cinema', 'door-cinema', 'in'],
   metro: ['metro', 'down-metro', 'in'],
   dispatch: ['metro', 'dispatch', 'win'],
-  delivery: ['side', 'start-job', 'in'],
+  delivery: ['delivery', 'start-job', 'in'],
   date: ['date', 'meet-night', 'in'],
   quest: ['studio', 'cat-tape', 'in'],
   dial: ['broadcast', 'first-call', 'in'],

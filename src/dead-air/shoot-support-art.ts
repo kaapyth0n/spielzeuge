@@ -238,12 +238,13 @@ export function escortBehind(
   c: Ctx,
   e: Escort & { arrivals?: Parameters<typeof entrance>[1]; falls?: Parameters<typeof collapse>[1] },
   lang: Lang,
-  reduced = reducedMotion()
+  reduced = reducedMotion(),
+  filming = false
 ) {
   collapse(c, e.falls, e.time, e.vertical, reduced)
   entrance(c, e.arrivals, e.time, e.vertical)
   if (e.vertical) {
-    choice(c, e, lang)
+    if (!filming) choice(c, e, lang)
     convoy(c, e)
   } else deck(c, e)
 }

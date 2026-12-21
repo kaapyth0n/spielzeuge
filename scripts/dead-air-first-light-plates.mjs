@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { filmStock } from './dead-air-film-stock.mjs'
 
 const output = 'public/dead-air/first-light'
 await mkdir(output, { recursive: true })
@@ -71,6 +72,7 @@ try {
     }
   }
   await page.evaluate(() => window.stage.dispose())
+  await filmStock(true)
 } finally {
   await browser.close()
   await vite.close()

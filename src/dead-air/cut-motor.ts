@@ -16,8 +16,8 @@ export function motorShot(scene: T.Scene, camera: T.PerspectiveCamera, key: Road
   const shop = location(scene, key, phase)
   const set = key === 'run' ? undefined : dock(shop, scene, key)
   const gate = key === 'run' ? airlock(shop, scene) : undefined
-  const road = key === 'drive' ? highway(scene, hero) : key === 'side' ? bike(shop, scene) : undefined
-  const craft = key === 'fly' || key === 'top' ? skiff(shop, scene, key === 'fly') : undefined
+  const road = key === 'drive' ? highway(scene, hero) : key === 'side' ? bike(shop, scene, hero) : undefined
+  const craft = key === 'fly' || key === 'top' ? skiff(shop, scene, key === 'fly', hero) : undefined
   const buoys = key === 'top' ? fairway(shop, scene) : undefined
   if (key === 'fly') inversion(scene, shop)
   camera.near = 0.042

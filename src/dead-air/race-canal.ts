@@ -6,7 +6,7 @@ import { wake, craft, streams } from './race-top-craft'
 import { L, type Lang } from './engine'
 import { canalCue, canalRoute } from './canal-guide'
 
-export function drawCanal(c: Ctx, race: Race, p: Driver, w: number, lang: Lang) {
+export function drawCanal(c: Ctx, race: Race, p: Driver, w: number, lang: Lang, entrance = false) {
   const half = Math.min(140, w * 0.39)
   const scale = half / 115
   const speed = 2.38
@@ -158,6 +158,7 @@ export function drawCanal(c: Ctx, race: Race, p: Driver, w: number, lang: Lang) 
     c.restore()
   }
 
+  if (entrance) return
   if (route?.steer) {
     const sign = route.steer === L ? -1 : 1
     const x = bow + sign * (30 * scale + 2 * Math.sin(race.t * 0.13))

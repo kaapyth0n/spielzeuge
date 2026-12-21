@@ -17,6 +17,7 @@ export interface Turn {
   focus?: number
   audience?: number
   reduced?: boolean
+  entrance?: number
 }
 let open: typeof openRing | undefined
 let waiting = false
@@ -25,7 +26,7 @@ export function booth(duel: boolean) {
     failed = false
   function draw(c: CanvasRenderingContext2D, turn: Turn) {
     const target = c.canvas
-    if (!target || !['game', 'preview', 'spar'].includes(target.id)) return false
+    if (!target || !['game', 'preview', 'spar', 'entrance'].includes(target.id)) return false
     if (!open && !waiting && !failed) {
       waiting = true
       import('./ring-scene')
@@ -49,7 +50,7 @@ export function booth(duel: boolean) {
         failed = true
       }
     }
-    const layer = live ? 'webgl' : 'canvas'
+    const layer = live ? 'webgl' : !open && waiting && !failed ? 'loading' : 'canvas'
     if (target.dataset.layer !== layer) target.dataset.layer = layer
     return live
   }

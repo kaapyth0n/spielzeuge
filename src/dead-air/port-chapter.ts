@@ -1,5 +1,6 @@
 import { lang, btn, t, portrait, icon } from './ui'
 import { contacts } from './story'
+import { filmPrint, firstLightPlate } from './film-stock'
 import type { Tide, Port } from './tide'
 import { rescued } from './tide'
 import { translations, script, type TakeId } from './voice-lines'
@@ -164,17 +165,17 @@ export function pages(g: Tide, cast: number) {
       ][cast]
   const artwork = story
     ? p.berth
-      ? 'art/reunion'
+      ? '/dead-air/art/reunion.webp'
       : p.radio.vera
-        ? 'film/return-win'
+        ? filmPrint('return', 'win')
         : p.radio.bus
-          ? 'film/metro-in'
+          ? filmPrint('metro', 'in')
           : p.radio.clues & clue.tape
-            ? 'film/studio-in'
+            ? filmPrint('studio', 'in')
             : p.saved
-              ? 'film/return-win'
-              : 'first-light/6'
-    : ['film/drive-in', 'film/return-win', 'film/side-in', 'film/studio-in'][cast]
+              ? filmPrint('return', 'win')
+              : firstLightPlate(6)
+    : '/dead-air/art/meet' + (cast === 3 ? 5 : cast) + '.webp'
   const tabs = [-1, hero, ...[0, 1, 2].filter((i) => i !== hero), 3]
     .map((i) =>
       btn(
@@ -214,7 +215,7 @@ export function pages(g: Tide, cast: number) {
       : ''
   return `<article class="ws" data-act="${actIndex(p)}">
  <nav>${tabs}</nav>
- <div class="ws-cover" style="--still:url('/dead-air/${artwork}.webp')">
+ <div class="ws-cover" style="--still:url('${artwork}')">
  <small>${
    story
      ? '2089　·　' + t(...translations('map-saved')) + ' ' + rescued(p) + '/42'

@@ -30,6 +30,9 @@ const server = await createServer({
       name: 'shoot-light-test',
       enforce: 'pre',
       transform(code, id) {
+        // Use the same game script for the CPU and rendered runs. Vite's
+        // SSR build normally adds studio directions to the result dialogue.
+        if (id.endsWith('/voices/recording.ts')) return 'export const forRecording = false'
         if (id.endsWith('/shoot.ts'))
           return code.replace(
             'return game',

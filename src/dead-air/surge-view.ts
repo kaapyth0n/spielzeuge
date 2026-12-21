@@ -14,7 +14,7 @@ import { footfalls } from './surge-scene-splash'
 import type { Surge } from './surge-model'
 
 export interface SurgeView {
-  draw(sim: Surge, view: number, w: number, h: number): void
+  draw(sim: Surge, view: number, w: number, h: number, entrance?: number): void
   project(q: Point, y: number): { x: number; y: number } | undefined
   step(id: number): { x: number; z: number; side: number } | undefined
   dispose(): void
@@ -50,7 +50,7 @@ export function createSurge(canvas: HTMLCanvasElement): SurgeView | undefined {
     stamp = -1,
     late = 0,
     low = compact
-  function draw(s: Surge, view: number, w: number, h: number) {
+  function draw(s: Surge, view: number, w: number, h: number, entrance?: number) {
     const p = s.runners[view]
     if (!p || w < 1 || h < 1) return
     if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
@@ -76,6 +76,19 @@ export function createSurge(canvas: HTMLCanvasElement): SurgeView | undefined {
       steps?.(s)
     }
     camera = cameras[view].pose(s, p, w / h)
+    if (entrance !== undefined) {
+      // Leave the bus at the actual pick-up point, climbing back above
+      // the wet roadway to reveal the runner and the first street.
+      const pull = T.MathUtils.smoothstep(entrance, -0.05, 0.95)
+      const high = Math.sin(Math.PI * pull)
+      const bus = s.bus
+      camera.position.set(bus.x + (6.2 + 1.1 * high) * (1 - pull), 0.98 + pull * 1.69 + high * 4.7,
+        T.MathUtils.lerp(bus.z + 5.2, p.z + 4.36, pull))
+      camera.lookAt(T.MathUtils.lerp(bus.x, p.x, pull), 1.49, T.MathUtils.lerp(bus.z, p.z - 1.84, pull ** 2))
+      camera.fov = (split ? 63 : 44) + pull * 14
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+    }
     focus(p)
     cast.focus(p)
     city.update(reduced ? 0 : time, 0.82 + 0.16 * sky.at.fronts.value.x, p)

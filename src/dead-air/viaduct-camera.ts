@@ -199,7 +199,8 @@ export function viaductCamera(race: Race, reduced: boolean) {
     n: number,
     shot: number,
     driving?: number,
-    ride?: Ride
+    ride?: Ride,
+    entrance?: number
   ) {
     const base = roadFrame(race, p.s)
     const compact = n > 1 || camera.aspect < 1.46
@@ -240,7 +241,22 @@ export function viaductCamera(race: Race, reduced: boolean) {
     camera.up.setFromMatrixColumn(base, 1).lerp(Y, 0.42).normalize()
     let reverse = shot === 3
 
-    if (finish) {
+    if (entrance !== undefined) {
+      // The right lane starts 5.8 m ahead, the left 9.5 m. Come round
+      // the left lamp so the lens never passes through a rival's boot.
+      const arc = ramp(entrance, -0.07, 0.96)
+      const crane = ramp(entrance, 0.43, 1)
+      const narrow = 1 - ramp(camera.aspect, 0.45, 1.65)
+      const az = lerp(-2.87, 1.04, arc)
+      const radius = 4.93 + 0.62 * sin(PI * arc) + 0.2 * crane + 0.6 * narrow
+      eye.set(clamp(radius * sin(az), -wall, wall), 0.68 + arc * 0.57 + crane * 0.97, radius * cos(az) - 1.21 * (1 - crane))
+      target.set(-0.54 * (1 - arc), 0.57 + 0.44 * crane, -2.94 + 1.62 * ramp(arc, 0, 0.45) + 0.77 * crane)
+      camera.position.copy(eye).applyMatrix4(base)
+      camera.lookAt(target.applyMatrix4(base))
+      camera.rotateZ(-0.049 * sin(PI * arc))
+      camera.fov = 33.6 + 9.5 * arc + 10.4 * crane + narrow * 31
+      reverse = az < -PI / 2
+    } else if (finish) {
       // Latch the side of the passing shot once. A contact across x=0 on
       // the run-out cannot switch the camera to the opposite side.
       if (reset || !rail.arm) rail.arm = p.x + p.vx * 3.4 > 0 ? -1 : 1

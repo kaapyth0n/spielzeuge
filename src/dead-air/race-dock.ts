@@ -156,7 +156,7 @@ function block(c: Ctx, t: number) {
   if (t % 23 < 14) halo(c, 0, -24, 21, '#ff6133')
 }
 
-export function drawDocks(c: Ctx, race: Race, p: Driver, h: number, w = 640) {
+export function drawDocks(c: Ctx, race: Race, p: Driver, h: number, w = 640, entrance = false) {
   // Keep the outer edge of a roll and the rider's helmet below the divider.
   const scale = h === 360 ? 1.42 : h === 180 ? 0.96 : 0.64
   const road = h - (h === 360 ? 66 : h === 180 ? 33 : 23)
@@ -234,7 +234,7 @@ export function drawDocks(c: Ctx, race: Race, p: Driver, h: number, w = 640) {
     }
     c.restore()
   }
-  dockGuide(c, race, p, road, speed, h)
+  if (!entrance) dockGuide(c, race, p, road, speed, h)
   c.save()
   c.translate(px, road)
   c.scale(scale, scale)

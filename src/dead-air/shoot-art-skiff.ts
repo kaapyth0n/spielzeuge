@@ -6,7 +6,7 @@ import { flip, glow, line, oval, reducedMotion } from './shoot-art-light'
 const ink = '#070822',
   silver = '#a7c3e6',
   slate = '#5f77a8'
-const liveries = [
+export const liveries = [
   ['#962955', '#ec4060', '#ff9a83'],
   ['#695143', '#e7873d', '#ffe092'],
   ['#4c42a3', '#847af3', '#ffc1ef'],

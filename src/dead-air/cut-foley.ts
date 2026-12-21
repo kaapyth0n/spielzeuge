@@ -54,12 +54,26 @@ export class FilmSound {
       (shot === 'drive' || shot === 'side' || shot === 'top' || shot === 'run' || shot === 'fly')
     ) {
       if (shot === 'run' && at(0.48)) tap('ceramic', 0.22, 0.96)
-      if (cue.voice === 'after-drive' && at(0.72))
-        for (const i of [0, 1, 2]) tap('hull', 0.32, 1 - i * 0.045, 0.18 * i, 0.28 - i * 0.25)
+      if (cue.voice === 'after-side' && at(0.67)) {
+        tap('switch', 0.15)
+        ring(880, 0.036, 0.23)
+      }
+      if (cue.voice === 'after-top' && at(0.4)) tap('chip', 0.18, 1.31)
+      // The unanswered pair belongs to Nika. Vera's lower third knock
+      // only arrives on the second trace, after the jammer is gone.
+      if (cue.voice === 'after-drive' || cue.voice === 'after-fly') {
+        if (at(0.31)) tap('hull', 0.27, 1, 0, 0.28)
+        if (at(0.4)) tap('hull', 0.27, 1, 0, 0.28)
+        if (cue.voice === 'after-fly' && at(0.59)) tap('hull', 0.36, 0.73, 0, -0.44)
+      }
       this.last = p
       return
     }
     switch (shot) {
+      case 'delivery':
+        if (at(0.33)) tap('switch', 0.24)
+        if (at(0.59)) tap('hull', 0.17, 1.17)
+        break
       case 'drive':
       case 'side':
       case 'fly':

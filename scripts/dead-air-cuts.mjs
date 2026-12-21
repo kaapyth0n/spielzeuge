@@ -81,10 +81,15 @@ try {
     const cut = (a) => action(a, 'cut')
     const shutter = page.locator('.cut[data-shot]')
     const ready = async (key) => {
-      await page
-        .locator(`.cut[data-shot=${key}][data-format="${mode === 'flat' ? 'still' : '3d'}"].cut-lines`)
-        .waitFor()
-      if (mode === 'flat') await page.waitForFunction(() => document.querySelector('.cut-view img')?.naturalWidth > 0)
+      const format = key === 'studio' ? '3d' : 'live'
+      await page.locator(`.cut[data-shot=${key}][data-format="${format}"].cut-lines`).waitFor()
+      if (format === 'live') {
+        assert.equal(await shutter.locator('img').count(), 0)
+        const view = shutter.locator('canvas#entrance')
+        await view.waitFor()
+        if (mode === 'flat') assert.equal(await view.getAttribute('data-layer'), 'canvas')
+        if (key === 'drive' && mode !== 'flat') await shutter.locator('canvas[data-layer="webgl"]').waitFor()
+      }
       const trouble = await shutter.evaluate((el) => {
         const buttons = [...el.querySelectorAll('button')]
         return [...buttons, el.querySelector('#cut-location'), el.querySelector('.cut-dialogue')]

@@ -377,7 +377,7 @@ export function atlas(initial: number[] = []) {
     return source
   }
   if (typeof Image !== 'undefined') initial.forEach(sheet)
-  return (id: number, pose: Pose | 'portrait', t: number) => {
+  const poseFrame = (id: number, pose: Pose | 'portrait', t: number) => {
     const source = sheet(id)
     if (source.complete && source.naturalWidth === columns * width) {
       const current = frameIndex(pose, t)
@@ -405,4 +405,6 @@ export function atlas(initial: number[] = []) {
     if (!fallback.has(key)) fallback.set(key, frame(id, standIn, step))
     return fallback.get(key)!
   }
+  poseFrame.loading = () => Array.from(sheets.values()).some((sheet) => !sheet.complete)
+  return poseFrame
 }

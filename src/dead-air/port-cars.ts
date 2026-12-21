@@ -129,9 +129,9 @@ function rider(b: Batch) {
   }
 }
 
-export function fairing(b: Batch, player: boolean, moving: boolean) {
-  const paint = player ? 0xef2464 : 0x6046ce,
-    hot = player ? 0xff6348 : 0xb480ff
+export function fairing(b: Batch, player: boolean, moving: boolean, livery?: { paint: number; trim: number }) {
+  const paint = livery?.paint ?? (player ? 0xef2464 : 0x6046ce),
+    hot = livery?.trim ?? (player ? 0xff6348 : 0xb480ff)
   b.box(0, 0.27, -0.015, 0.42, 0.42, 1.04, dark)
   b.box(0, 0.253, -0.06, 0.46, 0.046, 0.78, aqua)
   shell(

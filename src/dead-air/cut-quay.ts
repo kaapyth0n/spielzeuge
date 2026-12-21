@@ -10,7 +10,7 @@ import { rng } from './engine'
 import { pierLabel } from './pier-label'
 import type { Phase } from './cut-list'
 import { location, lights } from './cut-motor-light'
-import { Stage, light, metal, ease, lerp, paper, decal } from './cut-places-kit'
+import { Stage, brassKey, light, metal, ease, lerp, paper, decal } from './cut-places-kit'
 import type { CameraMove } from './cut-frame'
 
 const { sin, cos, PI } = Math
@@ -102,19 +102,8 @@ function evidence(s: Stage, duel: boolean) {
   const prop = s.pivot(s.scene, -0.19, 0.018, 0.69)
   if (duel) {
     prop.rotation.set(-PI / 2, 0, -0.44, 'YXZ')
-    const brass = metal(0xffbe53)
     s.shadow(s.scene, -0.19, 0.009, 0.69, 0.38, 0.28)
-    s.ring(prop, -0.052, 0, 0.005, 0.028, 0.005, brass)
-    s.ring(prop, -0.052, 0, 0.007, 0.021, 0.0016, metal(0xffe399))
-    s.box(prop, 0.031, 0, 0.005, 0.119, 0.017, 0.009, brass, 0.002)
-    s.box(prop, 0.029, 0.004, 0.01, 0.111, 0.002, 0.001, light(0xffedb5))
-    for (const [i, h] of [0.013, 0.024, 0.016, 0.009, 0.025].entries())
-      s.box(prop, 0.082 - i * 0.01, -h * 0.5 - 0.005, 0.005, 0.0078, h, 0.009, brass)
-    const chain = metal(0x9ea0ce)
-    for (let j = 0; j < 20; j++) {
-      const link = s.ring(prop, -0.078 - j * 0.009, 0.019 * sin(j * 0.36) - 0.002, 0.007, 0.0065, 0.0011, chain)
-      link.rotation.x = j % 2 ? 1.06 : -0.14
-    }
+    brassKey(s, prop)
     return prop
   }
   s.box(prop, 0, 0, 0.008, 0.196, 0.123, 0.015, ink, 0.005)

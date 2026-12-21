@@ -321,6 +321,8 @@ function course(setup: Setup, { art, reduced, cast, city }: ReturnType<typeof ar
   let waitForReturn = false
   let corrected: Runner | undefined
   const game: Game = { tick, draw }
+  game.loadingArt = () => cast.loading() || art.loading()
+  if (setup.entrance) game.lead = () => ({ x: runners[0].x - scroll, y: runners[0].y - 31 })
   game.roof = radio
   Object.defineProperties(game, {
     shutter: { get: () => !confirmed && !!arrivals && finale >= 149 && finale <= 180 },
@@ -988,6 +990,7 @@ function course(setup: Setup, { art, reduced, cast, city }: ReturnType<typeof ar
       const y = p.y
       if (
         !age &&
+        !setup.entrance &&
         (setup.view === undefined || p.index === setup.view) &&
         !p.arrival &&
         !hold &&
@@ -1013,7 +1016,7 @@ function course(setup: Setup, { art, reduced, cast, city }: ReturnType<typeof ar
       if (age) continue
       if (p.distress) help(c, x, y, time, reduced)
     }
-    if (!age) readouts(c, runners, scroll, frame.runners, setup.view)
+    if (!age && !setup.entrance) readouts(c, runners, scroll, frame.runners, setup.view)
     if (finale && !arrivals) {
       const u = clamp(finale / 84, 0, 1)
       const tide = 330 - u * u * (3 - 2 * u) * 124
@@ -1043,7 +1046,7 @@ function course(setup: Setup, { art, reduced, cast, city }: ReturnType<typeof ar
       c.restore()
       return
     }
-    hud(c, lang, frame, runners[setup.view ?? 0]?.charge)
+    if (!setup.entrance) hud(c, lang, frame, runners[setup.view ?? 0]?.charge)
     c.restore()
   }
 

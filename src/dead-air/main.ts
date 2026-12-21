@@ -15,6 +15,7 @@ import {
   warmScenes,
 } from './cut-player'
 import { dawnTitle, eventScene, harbourTitle, portScene } from './cut-list'
+import { entrance, make } from './entrance'
 import { FirstLight } from './first-light'
 import { PitLane, roadSwitch } from './pit-lane'
 import { seawall, beamCue, lightOn, connected, crossings } from './breakwater-copy'
@@ -100,14 +101,13 @@ import { LANG_LABEL } from '../languages'
 import { A, B, R, type Game, type Mode, type Result, type Setup } from './engine'
 import { bindControls, clearKeys, releaseMenu, keys } from './controls'
 import { streets } from './streets'
-import { races, type Race } from './races'
+import type { Race } from './races'
 import { loadRoster } from './race-photo'
 import { Feed } from './race-feed'
 import { Cassette } from './race-vhs'
 import { FilmRoom } from './ring-player'
 import { LastFrame } from './last-frame'
 import { club, stamp, photoStamp } from './race-lap'
-import { shoot } from './shoot'
 import { quest, inspect, clue } from './quest'
 import { Wire } from './wire'
 import { NightTape, canSelect } from './night-tape'
@@ -121,7 +121,7 @@ import { callMenu, playable } from './roof-calls'
 import { roofView } from './roof-view'
 import { roofReply } from './street-jump-end'
 import { roofTapes } from './street-jump-radio'
-import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
+import { reportShift, shiftManual, shiftHint } from './surge-game'
 import { relayHint } from './relay-race'
 import './surge.css'
 import { tape, rank, power, crewCount, save, resetProfile } from './profile'
@@ -218,6 +218,7 @@ function chime(id: number, reply: boolean) {
 }
 const bout = new FilmRoom(() => render())
 const pit = new PitLane()
+pit.hero = tape.hero
 let pitFromField = false
 const drivingCoast = () =>
   selected === 'drive' &&
@@ -228,7 +229,8 @@ let dockRadio: DockRadio | undefined
 function driverId() {
   if (count() !== 1 || online()) return 0
   if (selected === 'side' && session === 'local' && !inCup) return bikePilot
-  return selected === 'drive' ? (pitFromField ? pit.driver : pit.hero) : 0
+  if (selected === 'drive') return pitFromField ? pit.driver : pit.hero
+  return session === 'local' && selected !== 'surge' ? tape.hero : 0
 }
 let clubTrack = !!feed.lap.best,
   tideTrial = false
@@ -274,7 +276,12 @@ function toggleTeam() {
   )
 }
 
-let fighter = 0
+let fighter = tape.hero
+// The title choice carries into solo arcade play. A separate pick in
+// the garage, at the docks or in the ring lasts until the next change.
+function syncArcadeHero() {
+  fighter = bikePilot = pit.hero = tape.hero
+}
 let sceneHero = 0
 const isRing = () => selected === 'brawl' || selected === 'duel'
 function movesHelp() {
@@ -393,7 +400,7 @@ function story() {
   const mission = ch ? ch.title[lang] : t('Последний эфир', 'Letzte Sendung', 'Final broadcast')
   const need = ch && [0, 3, 7].includes(tape.chapter) && tape.unlocked <= tape.chapter
   return `<section class="hub arc">
-    ${evidence(tape.chapter)}
+    ${evidence(tape.chapter, tape.hero)}
     <article class="panel transmission">
     ${tapeLabel(!tape.chapter ? ch.time : '')}
     <div class="progress">${chapters
@@ -861,13 +868,15 @@ function playing() {
         : ''
     }>${label}</button>`
   const layout = selected === 'side' ? ' dock-race' : freeway ? ' road-race' : ''
+  const fullSize = ['drive', 'brawl', 'duel', 'surge', 'jump', 'side'].includes(selected) ||
+    (Math.max(innerWidth, innerHeight) * devicePixelRatio >= 960 && (navigator.hardwareConcurrency || 4) >= 4)
   return `<div class="cabinet${layout}${game?.convoy ? ' convoy' : ''}">
     ${pierMonitor()}
     ${dockRadio ? '<div class="dock-air" role="status"></div>' : ''}
     ${game?.convoy ? '<canvas class="convoy-signals" width="444" height="92" aria-hidden="true"></canvas>' : ''}
     ${service() >= 0 ? '<div class="roof-cc" role="status"></div>' : ''}
     <canvas id="game" ${
-      ['drive', 'brawl', 'duel', 'surge', 'jump', 'side'].includes(selected)
+      fullSize
         ? 'class="chase" width="1280" height="720"'
         : 'width="640" height="360"'
     } aria-label="${track()[0][lang]}"></canvas>
@@ -1158,12 +1167,36 @@ const views: Record<Screen, () => string> = {
   play: playing,
   result: results,
 }
-function make(mode: Mode, setup: Setup) {
-  if (mode === 'surge') return surge(setup)
-  return (['jump', 'brawl', 'duel'].includes(mode) ? streets : mode === 'fly' || mode === 'run' ? shoot : races)(
-    mode,
-    setup
-  )
+function stageOptions() {
+  return {
+    hero: pitFromField
+      ? pit.driver
+      : inCup || session === 'story' || session === 'field'
+      ? tape.hero
+      : session === 'local' && isRing()
+      ? fighter
+      : driverId(),
+    dockLights:
+      selected === 'side' && (session === 'local' || session === 'field') && count() === 1 && !inCup
+        ? tape.dockLights
+        : undefined,
+    breakwater: drivingCoast(),
+    tide: !online() || wire.room?.tide === true,
+    convoy: !online() || wire.room?.convoy === true,
+  }
+}
+function attract() {
+  const demo = make(selected, {
+    ...stageOptions(),
+    count: 1,
+    level: 0,
+    power: 0,
+    team: selected === 'surge' && team(),
+    seed: 42,
+    fx: () => {},
+  })
+  for (let i = 0; i < 86; i++) demo.tick([selected === 'surge' ? (i < 27 ? 4 : 0) : A])
+  return demo
 }
 function bar() {
   chrome(screen, screen === 'carriage' && lounge.quiet ? 'off' : scene(), online(), paused)
@@ -1283,19 +1316,7 @@ function render(reset = false) {
   if (screen === 'pit') pit.mount()
   stage.scrollTop = offset
   preview?.dispose?.()
-  if ($('#preview')) {
-    preview = make(selected, {
-      count: 1,
-      level: 0,
-      power: 0,
-      hero: screen === 'arcade' && isRing() ? fighter : driverId(),
-      breakwater: drivingCoast(),
-      convoy: !online() || wire.room?.convoy === true,
-      seed: 42,
-      fx: () => {},
-    })
-    for (let i = 0; i < 86; i++) preview.tick([selected === 'surge' ? (i < 27 ? 4 : 0) : A])
-  } else preview = undefined
+  preview = $('#preview') ? attract() : undefined
   if (screen !== 'play' && (!preview || selected !== 'drive')) feed.close()
   if (preview) drawPreview(preview)
   if (screen === 'play') paint()
@@ -1414,38 +1435,17 @@ function showScreen(next: Screen, words: string) {
 }
 const sceneContext = () => (inCup ? 'cup' : session)
 function launch(seed = Math.floor(Math.random() * 1e8)) {
-  if (online() || count() > 1 || screen === 'result') return startGame(seed)
-  const actor = pitFromField ? pit.driver : inCup || session !== 'local' ? tape.hero : isRing() ? fighter : driverId()
-  passage(eventScene(selected, 'in', sceneContext(), actor, track()[0]), () => startGame(seed))
-}
-function startGame(seed: number) {
   const story = session === 'story' || session === 'field'
   const personal = !inCup && session === 'local' && count() === 1 && selected === 'drive' && trial()
   if (personal) seed = club
-  if (grouped() && count() > 1) show.begin(count())
-  raceSeed = seed
-  game?.dispose?.()
-  const config = {
+  const config: Setup = {
+    ...stageOptions(),
     count: count(),
     level: session === 'field' ? Math.min(5, rank() - 1) : story ? tape.chapter : 0,
     power: story ? power(selected) : 0,
-    dockLights:
-      selected === 'side' && (session === 'local' || session === 'field') && count() === 1 && !inCup
-        ? tape.dockLights
-        : undefined,
     splice: freeDrive(),
-    tide: !online() || wire.room?.tide === true,
-    convoy: !online() || wire.room?.convoy === true,
     league: inCup,
     pick: inCup ? midnight.pick : undefined,
-    hero: pitFromField
-      ? pit.driver
-      : story || inCup
-      ? tape.hero
-      : session === 'local' && isRing()
-      ? fighter
-      : driverId(),
-    breakwater: drivingCoast(),
     view: wire.room?.slot,
     team: team(),
     seed,
@@ -1453,6 +1453,15 @@ function startGame(seed: number) {
     speak: (id: keyof typeof script) => say(script[id][lang], 0, { channel: id === 'pier-hand' ? 'clear' : 'phone' }),
   }
   if (['drive', 'side', 'top'].includes(selected)) loadRoster()
+  const begin = () => startGame(config, personal)
+  if (online() || count() > 1 || screen === 'result') return begin()
+  passage(eventScene(selected, 'in', sceneContext(), config.hero, track()[0], config.breakwater), begin,
+    () => entrance(selected, config))
+}
+function startGame(config: Setup, personal: boolean) {
+  if (grouped() && count() > 1) show.begin(count())
+  raceSeed = config.seed
+  game?.dispose?.()
   sceneHero = config.hero
   game = make(selected, config)
   dockRadio = config.dockLights === undefined ? undefined : new DockRadio()
@@ -1747,15 +1756,7 @@ function frame(now: number) {
       for (let j = 0; j < 2; j++) preview.tick([selected === 'surge' ? 0 : A | B | (selected === 'jump' ? R : 0)])
       if (preview.result) {
         preview.dispose?.()
-        preview = make(selected, {
-          count: 1,
-          level: 0,
-          power: 0,
-          hero: screen === 'arcade' && isRing() ? fighter : driverId(),
-          breakwater: drivingCoast(),
-          seed: 42,
-          fx: () => {},
-        })
+        preview = attract()
       }
     }
     drawPreview(preview)
@@ -1768,6 +1769,8 @@ function drawPreview(current: Game) {
   if (selected === 'drive') feed.draw(c, current, lang, 0, undefined, true)
   else current.draw(c, lang)
   c.restore()
+  c.canvas.classList.toggle('tuning', c.canvas.dataset.layer === 'loading' ||
+    (c.canvas.dataset.layer !== 'webgl' && !!current.loadingArt?.()))
 }
 function publish() {
   if (online() && inGame()) wire.input(stereo || prompt ? 0 : keys(1)[0])
@@ -2043,7 +2046,10 @@ function action(el: HTMLElement) {
     opening.open(tape.hero, firstArrival())
     return go('prologue')
   }
-  if (screen === 'home' && frequency.action(act, i, render)) return
+  if (screen === 'home' && frequency.action(act, i, render)) {
+    if (act === 'heroLeft' || act === 'heroRight') syncArcadeHero()
+    return
+  }
   if (film.active && film.action(act)) return
   if (screen === 'result' && act === 'reviewbout') {
     bout.start(score.won)
@@ -2474,6 +2480,7 @@ function action(el: HTMLElement) {
       break
     case 'hero':
       tape.hero = i
+      syncArcadeHero()
       save()
       render()
       say(who(i))

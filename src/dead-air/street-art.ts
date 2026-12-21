@@ -321,7 +321,7 @@ export function painter(mode: 'duel' | 'brawl' | 'jump', hero: number, count: nu
       c.restore()
     }
   }
-  return { skyline, rain, sprite, portrait }
+  return { skyline, rain, sprite, portrait, loading: () => docks?.complete === false || get.loading() }
 }
 
 export type Painter = ReturnType<typeof painter>

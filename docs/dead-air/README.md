@@ -44,7 +44,17 @@ Each of the nine solo events has an arrival, a victory and a defeat. In the Arch
 
 **Skip** or Esc goes straight to the next beat. P pauses the scene. The clock stops during these shots, and you can change the language and mute sound. Open the record player with the disc or N. **Scenes · new** plays the first occurrence of each scene per context in the current page session. Cycle to **all** to see repeats or **off** to disable them. The preference persists across visits. A direct retry starts immediately. Local multiplayer and online rounds also start and finish without waiting for scenes.
 
-The game renders these short sequences in Three.js. Reduced motion holds the camera still. A slow or unavailable renderer falls back to one of 42 frames from the same sets, fetched as needed. Some story events share a shot with a different line and caption. Regenerate the frames with `node scripts/dead-air-cut-prints.mjs` after changing a set or camera. Run `npm run test:dead-air-cuts` and `ENGINE=webkit npm run test:dead-air-cuts` for controls, language changes, mixer output, pause, replay and fallback checks. Set `BASE_URL` to test a release build.
+[Solo entrances](../../src/dead-air/entrance.ts) play a short rehearsal of the selected level, with the same seed, rider, road and equipment as the upcoming match. The countdown and score start fresh when control returns. The title character carries into solo arcade play. You can override that choice in the ring, the garage and Red Docks. The two roads have separate first views. Reduced motion holds a frame from the level. Without WebGL, the game uses its regular software view.
+
+The story, locations and outcomes use Three.js. The Archive keeps the object recovered during the previous chapter. Watch the two pulses at 05:18 and listen for the answer at 05:56. A device without 3D can load just the current shot, framed separately for landscape and portrait. To refresh these assets, run the relevant command from the project root.
+
+| What changed | Command |
+| --- | --- |
+| Locations, evidence, characters, vehicles or exit cameras | `node scripts/dead-air-cut-prints.mjs` |
+| Prologue | `node scripts/dead-air-first-light-plates.mjs` |
+| Intercepts | `node scripts/dead-air-broadcast.mjs --write` |
+
+These commands also update the [asset revisions](../../src/dead-air/film-rolls.ts). Include that file with the media. Run `npm run test:dead-air-entrances` for stage selection, late loading, software rendering and cache revisions. Run `npm run test:dead-air-cuts` for controls, language changes, mixer output, pause and replay. Both accept `ENGINE=webkit`, `SHOTS=tmp/entrances` and `BASE_URL` for a release build.
 
 ## Title and radio intercepts
 

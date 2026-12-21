@@ -5,7 +5,7 @@ import { parcelColors } from './kit-rig'
 import { dist, sites } from './port'
 import { jobs, type Tide } from './tide'
 
-function packageCase(i: number) {
+export function packageCase(i: number) {
   const b = new Batch()
   const color = parcelColors[i]
   // Sealed cells, a stack of letter packets, or a metal case for the master.

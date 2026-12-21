@@ -152,7 +152,7 @@ export function surge(setup: Setup): Run {
         if (renderer && target) {
           try {
             const ratio = preview ? 0.715 : count > 1 ? 1.06 : 1.35
-            renderer.draw(stage, index, Math.round(windowWidth * ratio), Math.round(540 * ratio))
+            renderer.draw(stage, index, Math.round(windowWidth * ratio), Math.round(540 * ratio), setup.entrance?.progress)
             c.drawImage(target, 0, 0, windowWidth, 540)
           } catch (e) {
             console.warn('Surge paint', e)
@@ -160,7 +160,8 @@ export function surge(setup: Setup): Run {
             release()
           }
         }
-        hud.draw(c, stage, index, windowWidth, lang, renderer, preview, setup.view !== undefined)
+        if (!setup.entrance || !renderer)
+          hud.draw(c, stage, index, windowWidth, lang, renderer, preview || !!setup.entrance, setup.view !== undefined)
         if (i) {
           c.fillStyle = '#090417'
           c.fillRect(-2, 0, 4, 540)
@@ -169,12 +170,13 @@ export function surge(setup: Setup): Run {
         }
         c.restore()
       }
-      if (!preview) {
+      if (!preview && !setup.entrance) {
         hud.top(c, stage, width, lang)
         if (sim.tick > 0 && !document.hidden) audio.update(stage, sound.output, renderer?.step)
       }
       c.restore()
-      c.canvas.dataset.layer = renderer ? 'webgl' : 'map'
+      c.canvas.dataset.layer = renderer ? 'webgl' : loading ? 'loading' : 'map'
+      if (setup.entrance) return
       c.canvas.dataset.beacon = String(sim.last.some((v) => v & 64))
       if (!preview) {
         const i = setup.view ?? 0

@@ -23,6 +23,7 @@ try {
     : { channel: 'chrome' }
   browser = process.env.ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch(launch)
   const mobile = process.env.MOBILE === '1'
+  const software = process.env.SOFTWARE === '1'
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     isMobile: mobile,
@@ -31,7 +32,13 @@ try {
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.addInitScript(() => {
+  await page.addInitScript((software) => {
+    if (software) {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+        return name === 'webgl2' ? null : get.call(this, name, ...args)
+      }
+    }
     const queue = []
     let now = 0
     window.requestAnimationFrame = (cb) => queue.push(cb)
@@ -40,7 +47,7 @@ try {
       for (const cb of queue.splice(0)) cb(now)
     }
     Math.random = () => 42.5 / 1e8
-  })
+  }, software)
   await page.goto(new URL('/dead-air/', base).href)
   const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('dead-air.tape.1')))
   const button = (action) => page.locator('[data-action="' + action + '"]').first()
@@ -67,19 +74,23 @@ try {
     assert.equal((await save()).cash, before + 50)
   }
 
-  async function checkTouchPad(combat) {
+  async function checkTouchPad(mode) {
+    const bits = ['1', '2']
+    if (mode !== 'top' && mode !== 'drive') bits.push('4')
+    if (mode !== 'top') bits.push('8')
+    bits.push('16', '32')
+    if (['idle', 'brawl', 'duel'].includes(mode)) bits.push('48')
+    assert.equal(await page.locator('.pad button:visible').count(), bits.length)
     // Tap each control before advancing the countdown. Observe the actual
     // pointer handler, including reset on release, in each phone orientation.
-    await page.evaluate((combat) => {
+    await page.evaluate((count) => {
       const log = (window.pressLog = [])
       const read = () => {
         log.push(document.querySelector('.pad .pressed')?.dataset.bit)
-        if (log.length === (combat ? 7 : 6)) window.removeEventListener('pointerdown', read)
+        if (log.length === count) window.removeEventListener('pointerdown', read)
       }
       window.addEventListener('pointerdown', read)
-    }, combat)
-    const bits = ['1', '2', '4', '8', '16', '32']
-    if (combat) bits.push('48')
+    }, bits.length)
     for (const bit of bits) await page.locator('[data-bit="' + bit + '"]').tap()
     assert.deepEqual(await page.evaluate(() => window.pressLog), bits)
     assert.equal(await page.locator('.pad .pressed').count(), 0)
@@ -90,11 +101,9 @@ try {
     await skipScene()
     assert.equal(await screen(), 'play')
     if (mobile) {
-      const combat = ['idle', 'brawl', 'duel'].includes(mode)
-      assert.equal(await page.locator('.pad button:visible').count(), combat ? 7 : 6)
       const bounds = await page.locator('#game').boundingBox()
       assert.ok(bounds.width >= 300 && bounds.height > 155, 'playfield too small: ' + JSON.stringify(bounds))
-      if (['brawl', 'duel', 'top', 'drive'].includes(mode)) await checkTouchPad(combat)
+      await checkTouchPad(mode)
     }
     if (mode === 'idle') {
       await click('pause')
@@ -134,6 +143,22 @@ try {
     const closing = page.locator('.cut:not(.cut-finished)')
     assert.equal(await closing.getAttribute('data-shot'), mode === 'idle' ? 'brawl' : mode)
     assert.equal(await closing.getAttribute('data-phase'), mode === 'idle' ? 'loss' : 'win')
+    if (software) {
+      await page.evaluate(() => {
+        for (let i = 0; i < 13; i++) window.nextFrame(6)
+      })
+      const source = await closing.locator('img').evaluate(async (img) => {
+        await img.decode()
+        return new URL(img.currentSrc).pathname
+      })
+      const { width, height } = page.viewportSize()
+      const name = ['drive', 'fly', 'side', 'top', 'jump'].includes(mode)
+        ? mode + '-proof'
+        : mode === 'idle'
+        ? 'brawl-loss'
+        : mode + '-win'
+      assert.equal(source, '/dead-air/film/' + (width < height ? 'tall-' : '') + name + '.webp')
+    }
     await skipScene()
     assert.equal(await screen(), 'result', mode)
     const result = await page.locator('.result h1').innerText()

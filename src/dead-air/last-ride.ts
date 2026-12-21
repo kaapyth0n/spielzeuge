@@ -1,4 +1,5 @@
 import type { shoot } from './cut-frame'
+import { filmPair } from './film-stock'
 import { line } from './story'
 import { $, btn, lang, t, sound, say, hush } from './ui'
 import { translations, script } from './voice-lines'
@@ -51,10 +52,9 @@ export class LastRide {
   markup(p: Port) {
     const id = this.done ? (p.berth ? 'seat-near' : 'seat-far') : 'seat-two'
     const name = this.done ? t('Вера', 'Vera', 'Vera') : t(...translations('name-nika'))
+    const { wide, tall } = filmPair({ shot: 'seat', phase: p.berth ? 'win' : 'in' })
     return `<article class="ride-end" data-taps="${this.knocks}">
-      <div class="ride-window" aria-hidden="true" style="background-image:url('/dead-air/film/seat-${
-        p.berth ? 'win' : 'in'
-      }.webp')"></div>
+      <div class="ride-window" aria-hidden="true" style="--wide:url('${wide}');--tall:url('${tall}')"></div>
       <div class="ride-light" aria-hidden="true"></div>
       <div class="ride-response" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="ride-caption"><small>07　/　${titleOf(p.ending)}</small><strong>${t(...translations('chapter-seat'))}</strong></div>

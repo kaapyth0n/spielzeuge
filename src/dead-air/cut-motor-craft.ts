@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { liveries } from './shoot-art-skiff'
+import { hulls } from './race-top-craft'
 import {
   Panels,
   type V,
@@ -44,22 +46,25 @@ function loft(g: Panels, paint: Paint, sections: [z: number, x: number, y: numbe
   g.face(paint, ...prev)
 }
 
-export function skiff(shop: Workshop, scene: T.Scene, flight: boolean) {
+export function skiff(shop: Workshop, scene: T.Scene, flight: boolean, hero: number) {
   const rig = new T.Group()
   scene.add(rig)
   const g = new Panels()
-  const tone = flight ? 0xfc2144 : 0x11acb6
-  const gap = flight ? 1.31 : 0.87
+  const shape = hulls[hero]
+  const tone = flight ? new T.Color(liveries[hero][1]).getHex() : 0x11acb6
+  const gap = flight ? 1.31 : (0.87 * shape.width) / 16
+  const nose = flight ? -2.81 : (2.81 * shape.nose) / 29
+  const tip = flight ? -1.746 : (1.746 * shape.tip) / 20
   const end = flight ? 1.87 : 1.55
   loft(g, tone, [
-    [-2.81, 0, 0.47, 0.036, 0.047],
+    [nose, 0, 0.47, 0.036, 0.047],
     [-1.31, 0, 0.56, 0.45, 0.26],
     [-0.47, 0, 0.57, 0.65, 0.38],
     [0.68, 0, 0.54, 0.67, 0.39],
     [1.56, 0, 0.55, 0.42, 0.21],
   ])
   loft(g, ink, [
-    [-2.67, 0, 0.405, 0.071, 0.047],
+    [nose + 0.14, 0, 0.405, 0.071, 0.047],
     [-1.26, 0, 0.38, 0.43, 0.22],
     [0.1, 0, 0.42, 0.69, 0.32],
     [1.48, 0, 0.41, 0.53, 0.2],
@@ -100,7 +105,7 @@ export function skiff(shop: Workshop, scene: T.Scene, flight: boolean) {
     const x = gap * d
     g.rod(steel, [0.089 * d, 0.9, -1.47], [0.289 * d, 1.336, -0.47], 0.022)
     g.rod(ink, [0.124 * d, 0.82, -1.45], [0.393 * d, 0.999, 0.29], 0.054)
-    g.rod(cyan, [0.041 * d, 0.54, -2.62], [0.187 * d, 0.811, -1.44], 0.015)
+    g.rod(cyan, [0.041 * d, 0.54, nose + 0.19], [0.187 * d, 0.811, -1.44], 0.015)
     g.rod(metal, [0.63 * d, 0.616, -0.6], [0.26 * d, 0.435, -2.1], 0.039)
     g.rod(porcelain, [0.47 * d, 0.62, -1.24], [0.654 * d, 0.71, -0.25], 0.043)
     g.rod(amber, [0.678 * d, 0.68, -0.23], [0.671 * d, 0.69, 0.16], 0.023)
@@ -111,7 +116,7 @@ export function skiff(shop: Workshop, scene: T.Scene, flight: boolean) {
       [end - 0.07, x, 0.322, 0.32, 0.294],
     ])
     loft(g, tone, [
-      [-1.746, x, 0.44, 0.037, 0.062],
+      [tip, x, 0.44, 0.037, 0.062],
       [-0.45, x, 0.509, 0.25, 0.273],
       [0.46, x, 0.56, 0.37, 0.335],
       [end - 0.1, x, 0.46, 0.325, 0.31],
@@ -123,8 +128,15 @@ export function skiff(shop: Workshop, scene: T.Scene, flight: boolean) {
         [end, x, 0.109, 0.29, 0.344],
       ])
       g.rod(cyan, [x + d * 0.112, 0.374, -1.36], [x + d * 0.347, 0.256, 0.11], 0.026)
-      g.rod(ink, [0.046 * d, 0.415, -2.671], [0.286 * d, 0.398, -1.553], 0.055)
-      g.rod(porcelain, [0.057 * d, 0.471, -2.634], [0.29 * d, 0.458, -1.53], 0.016)
+      g.rod(ink, [0.046 * d, 0.415, nose + 0.139], [0.286 * d, 0.398, -1.553], 0.055)
+      g.rod(porcelain, [0.057 * d, 0.471, nose + 0.176], [0.29 * d, 0.458, -1.53], 0.016)
+      if (hero === 1) {
+        g.box(metal, x, 0.886, 0.53, 0.32, 0.08, 0.67)
+        for (let k = 0; k < 3; k++) g.box(ink, x, 0.933, 0.34 + 0.19 * k, 0.29, 0.02, 0.085)
+      } else if (hero === 2) {
+        g.face(tone, [x, 0.71, 0.61], [d * 1.58, 0.94, 1.44], [x, 0.68, 1.35])
+        g.rod(cyan, [x, 0.71, 0.61], [d * 1.58, 0.94, 1.44], 0.023)
+      }
       for (let j = 0; j < 5; j++) {
         const s = j * 0.121
         g.rod(
@@ -141,7 +153,7 @@ export function skiff(shop: Workshop, scene: T.Scene, flight: boolean) {
       for (let j = 0; j < 11; j++)
         g.box(j === 2 ? hot : chrome, x + d * 0.446, 0.52, 0.396 + j * 0.083, 0.012, 0.191, 0.031)
     } else {
-      // The wings follow the pink scissor-wing sprite in the flight itself.
+      // The wings follow the selected pilot's sprite in the flight itself.
       loft(g, steel, [
         [-1.2, 0.51 * d, 0.47, 0.091, 0.092],
         [0.02, d, 0.481, 0.78, 0.164],

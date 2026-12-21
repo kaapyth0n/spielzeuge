@@ -593,10 +593,14 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
           c.translate(Math.cos(p.hit * 2) * shake, Math.sin(p.hit * 3) * shake)
         }
         const camera = race.relay?.camera(race, p) ?? p
-        if (side) drawDocks(c, race, camera, h, w)
+        if (side) drawDocks(c, race, camera, h, w, !!setup.entrance)
         else if (drive) drawDrive(c, race, camera, w)
-        else drawCanal(c, race, camera, w, lang)
+        else drawCanal(c, race, camera, w, lang, !!setup.entrance)
         c.restore()
+        if (setup.entrance) {
+          c.restore()
+          continue
+        }
         const speed = drive ? 216 : side ? 178 : 135
         if (race.relay) relayRaster(c, race, p, lang, w, h, speed)
         else if (!scoreboard(c, race, p, lang, w, h)) {
@@ -608,5 +612,8 @@ export function races(mode: Mode, setup: Setup): Game & { race: Race } {
       }
     },
   }
+  if (setup.entrance) game.lead = () => side
+    ? { x: 127, y: 249 - jumpHeight(cars[0]) * 94 }
+    : { x: 320 + cars[0].x * 140, y: 263 }
   return game
 }

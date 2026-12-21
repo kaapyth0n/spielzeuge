@@ -639,6 +639,7 @@ export function shoot(mode: Mode, setup: Setup): Game {
   }
   const game: Game = {
     convoy: radio,
+    loadingArt: () => bg?.complete === false || pose.loading(),
     tick,
     get shutter() {
       if (!aftermath) return false
@@ -689,8 +690,8 @@ export function shoot(mode: Mode, setup: Setup): Game {
         c.restore()
         return
       }
-      if (vertical) uplink(c, crew, hero, ticks, reduced)
-      escortBehind(c, escort, lang, reduced)
+      if (vertical && !setup.entrance) uplink(c, crew, hero, ticks, reduced)
+      escortBehind(c, escort, lang, reduced, !!setup.entrance)
       for (const g of gates) {
         if (vertical) lock(c, g, ticks, reduced)
         else shutter(c, g, ticks, reduced, escort.car && escort.overpass(g.x) ? escort.car.y + 25 : undefined)
@@ -783,9 +784,13 @@ export function shoot(mode: Mode, setup: Setup): Game {
         }
       })
       if (aftermath) aftermath.down(c, escort, hero, pose, visualTick)
-      else squadTags(c, escort, lang)
+      else if (!setup.entrance) squadTags(c, escort, lang)
       for (const r of rays) if (r.owner < 0) hostile(c, r)
       for (const p of parts) box(p.owner < 0 ? (p.time < 8 ? hot : light) : trim[p.owner], p.x, p.y, 3, 3)
+      if (setup.entrance) {
+        c.restore()
+        return
+      }
       const boss = drones.find((d) => d.type === 3)
       if (boss) {
         box(ink, 198, 36, 244, 10)

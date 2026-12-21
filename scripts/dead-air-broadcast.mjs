@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { quayPilot } from './dead-air-quay.mjs'
 import { pilot as rescue } from './dead-air-surge-pilot.mjs'
 import { rooftopDemo } from './dead-air-loft-pilot.mjs'
+import { filmStock } from './dead-air-film-stock.mjs'
 
 const clips = { wire: [8, 121], air: [28, 139], sea: [4, 125], quay: [14, 127], bus: [0, 124] }
 const dest = 'tmp/dead-air/broadcast'
@@ -90,11 +91,12 @@ try {
           }
           const drive = eval('(' + quay + ')')()
           const take = {
-            text: 'Сегодня с могилы Веры принесли пустую вазу. Включаю радио, а там сестра просит оставить свет на кухне.',
+            // Vera speaks on this frequency. Nika is listening in the booth.
+            text: '',
             site: -1,
             object: 'nika',
             elapsed: 0,
-            duration: 7.2,
+            duration: 0.1,
             dt: 1 / 30,
             mood: 'sad',
             shot: 'close',
@@ -208,6 +210,7 @@ try {
     }
     console.log(shot, captured.length, 'frames')
   }
+  if (process.argv.includes('--write')) await filmStock(true)
 } finally {
   await browser.close()
   await app.close()

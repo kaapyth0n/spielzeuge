@@ -307,3 +307,19 @@ export function harbour(s: Stage, evening = false) {
   s.box(s.scene, 0, -0.07, -3, 15, 0.14, 0.3, ink)
   return { sky, wet }
 }
+
+// The chain at the lock and the key recovered in the ring are one prop.
+export function brassKey(s: Stage, prop: T.Group) {
+  const brass = metal(0xffbe53)
+  s.ring(prop, -0.052, 0, 0.005, 0.028, 0.005, brass)
+  s.ring(prop, -0.052, 0, 0.007, 0.021, 0.0016, metal(0xffe399))
+  s.box(prop, 0.031, 0, 0.005, 0.119, 0.017, 0.009, brass, 0.002)
+  s.box(prop, 0.029, 0.004, 0.01, 0.111, 0.002, 0.001, light(0xffedb5))
+  for (const [i, h] of [0.013, 0.024, 0.016, 0.009, 0.025].entries())
+    s.box(prop, 0.082 - i * 0.01, -h * 0.5 - 0.005, 0.005, 0.0078, h, 0.009, brass)
+  const chain = metal(0x9ea0ce)
+  for (let j = 0; j < 20; j++) {
+    const link = s.ring(prop, -0.078 - j * 0.009, 0.019 * Math.sin(j * 0.36) - 0.002, 0.007, 0.0065, 0.0011, chain)
+    link.rotation.x = j % 2 ? 1.06 : -0.14
+  }
+}

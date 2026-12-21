@@ -3,6 +3,7 @@ import { interceptor } from './interceptor'
 import { races } from './races'
 import { Batch } from './architecture-mesh'
 import { fairing, wheel } from './port-cars'
+import { costumes } from './race-dock-bike-suit'
 import { Panels, type V, sides, ink, metal, porcelain, amber, glow, glass, chrome, tau } from './interceptor-mesh'
 import { lights, type Workshop } from './cut-motor-light'
 
@@ -33,13 +34,41 @@ export function highway(scene: T.Scene, hero: number) {
 
 // Reuse the port bike, but light each panel like the racing shells and add
 // a curved face shield, a collar, helmet vents and animated wheel assemblies.
-export function bike(shop: Workshop, scene: T.Scene) {
+export function bike(shop: Workshop, scene: T.Scene, hero: number) {
   const rig = new T.Group()
   rig.rotation.y = Math.PI
   scene.add(rig)
   const coat = new Panels()
-  const red = 0xfb1757,
+  const jacket = new T.Color(costumes[hero].coat).getHex(),
     cyan = glow(0x66fffc)
+  // Carry the helmet silhouettes and rear hardware across the cut from
+  // Red Docks: Vega's fins, Ruslan's vented cells, Kira's split tail.
+  for (const d of sides) {
+    if (hero === 0) {
+      coat.rod(cyan, [0.11 * d, 1.65, 0.13], [0.17 * d, 1.74, -0.13], 0.028)
+      coat.rod(jacket, [0.11 * d, 1.587, 0.12], [0.17 * d, 1.59, -0.101], 0.033)
+    } else if (hero === 1) {
+      const x = 0.188 * d
+      coat.box(ink, x, 1.04, -0.915, 0.35, 0.225, 0.63)
+      coat.box(metal, x, 1.155, -0.915, 0.35, 0.037, 0.63)
+      coat.box(cyan, x, 1.18, -0.915, 0.34, 0.017, 0.07)
+      for (let i = 0; i < 5; i++) {
+        coat.box(amber, x + 0.052 * (i - 2), 1.04, -1.233, 0.026, 0.115, 0.015)
+        coat.box(amber, 0.363 * d, 1.04, -0.73 - 0.09 * i, 0.026, 0.11, 0.028)
+      }
+    } else {
+      const top: V = [0.19 * d, 1.85, 0.155]
+      const ear: V[] = [
+        [0.052 * d, 1.661, 0.21],
+        [0.207 * d, 1.563, 0.225],
+        [0.146 * d, 1.578, 0.07],
+      ]
+      for (let j = 0; j < 3; j++) coat.face(j === 0 ? 0xff3262 : jacket, ear[j], ear[(j + 1) % 3], top)
+      for (const point of ear) coat.rod(jacket, point, top, 0.019)
+      coat.rod(porcelain, [0.205 * d, 0.953, -0.62], [0.355 * d, 1.092, -1.241], 0.057)
+      coat.rod(glow(0xff1468), [0.261 * d, 0.954, -0.714], [0.36 * d, 1.041, -1.201], 0.026)
+    }
+  }
   // Form the crown and wrap the double visor around it.
   function visor(from: number, to: number, r: number, begin = 0, arc = tau) {
     return (u: number, v: number): V => {
@@ -49,22 +78,22 @@ export function bike(shop: Workshop, scene: T.Scene) {
     }
   }
   coat.grid(ink, 36, 13, visor(-1.32, 1.57, 0.218))
-  coat.grid(red, 36, 11, visor(0.35, 1.57, 0.231))
+  coat.grid(jacket, 36, 11, visor(0.35, 1.57, 0.231))
   coat.grid(metal, 30, 4, visor(-1.05, -0.36, 0.231))
   coat.grid(glass, 26, 6, visor(-0.24, 0.39, 0.244, -1.62, 3.24))
   coat.grid(cyan, 26, 2, visor(0.04, 0.137, 0.247, -1.62, 3.24))
   coat.grid(porcelain, 18, 3, visor(0.416, 1.57, 0.235, -0.084, 0.168))
-  coat.grid(red, 18, 5, visor(-1.144, -0.334, 0.24, -1.23, 2.46))
+  coat.grid(jacket, 18, 5, visor(-1.144, -0.334, 0.24, -1.23, 2.46))
   coat.grid(ink, 18, 4, visor(-0.74, -0.45, 0.249, -0.49, 0.98))
   for (let i = 0; i < 5; i++) coat.grid(metal, 3, 4, visor(-0.72, -0.44, 0.252, -0.34 + i * 0.15, 0.051))
   for (const d of sides) {
     coat.rod(metal, [0.201 * d, 1.513, 0.121], [0.241 * d, 1.513, 0.121], 0.071, 16, true)
     coat.rod(amber, [0.241 * d, 1.513, 0.121], [0.244 * d, 1.513, 0.121], 0.041, 12, true)
-    coat.rod(red, [0.093 * d, 1.456, 0.061], [0.211 * d, 1.355, 0.071], 0.043)
+    coat.rod(jacket, [0.093 * d, 1.456, 0.061], [0.211 * d, 1.355, 0.071], 0.043)
     coat.rod(chrome, [0.172 * d, 1.434, 0.046], [0.312 * d, 1.233, 0.166], 0.013)
     coat.rod(porcelain, [0.278 * d, 1.261, 0.116], [0.305 * d, 1.214, 0.159], 0.095)
     coat.rod(ink, [0.268 * d, 0.704, 0.238], [0.353 * d, 0.704, 0.238], 0.118, 12, true)
-    coat.rod(red, [0.348 * d, 0.702, 0.238], [0.357 * d, 0.702, 0.238], 0.092, 12, true)
+    coat.rod(jacket, [0.348 * d, 0.702, 0.238], [0.357 * d, 0.702, 0.238], 0.092, 12, true)
     coat.rod(ink, [0.305 * d, 0.401, -0.151], [0.319 * d, 0.396, 0.061], 0.109, 10, true)
     coat.rod(amber, [0.326 * d, 0.343, -0.208], [0.338 * d, 0.334, 0.115], 0.031, 8, true)
     coat.rod(cyan, [0.323 * d, 1.205, 0.571], [0.335 * d, 1.214, 0.633], 0.017, 8, true)
@@ -76,12 +105,12 @@ export function bike(shop: Workshop, scene: T.Scene) {
     coat.rod(amber, [0.381 * d, 0.679, 0.224], [0.381 * d, 0.739, 0.224], 0.012, 8)
     coat.rod(ink, [0.343 * d, 0.654, 0.19], [0.343 * d, 0.548, 0.056], 0.072, 9, true)
     coat.rod(metal, [0.357 * d, 0.573, 0.068], [0.359 * d, 0.455, -0.108], 0.069, 8, true)
-    coat.rod(red, [0.405 * d, 0.613, 0.141], [0.41 * d, 0.511, -0.021], 0.019)
+    coat.rod(jacket, [0.405 * d, 0.613, 0.141], [0.41 * d, 0.511, -0.021], 0.019)
     coat.rod(porcelain, [0.327 * d, 0.858, 0.124], [0.389 * d, 0.739, 0.211], 0.016)
     coat.rod(chrome, [0.371 * d, 1.198, 0.221], [0.368 * d, 1.213, 0.424], 0.011)
-    coat.rod(red, [0.275 * d, 1.159, 0.399], [0.288 * d, 1.165, 0.464], 0.109, 10, true)
+    coat.rod(jacket, [0.275 * d, 1.159, 0.399], [0.288 * d, 1.165, 0.464], 0.109, 10, true)
     coat.rod(ink, [0.251 * d, 1.245, 0.124], [0.323 * d, 1.301, 0.124], 0.119, 12, true)
-    coat.rod(red, [0.316 * d, 1.302, 0.128], [0.349 * d, 1.326, 0.133], 0.089, 12, true)
+    coat.rod(jacket, [0.316 * d, 1.302, 0.128], [0.349 * d, 1.326, 0.133], 0.089, 12, true)
     coat.rod(amber, [0.351 * d, 1.317, 0.137], [0.356 * d, 1.32, 0.132], 0.042, 12, true)
     coat.rod(ink, [0.214 * d, 0.569, 0.558], [0.271 * d, 0.767, 0.563], 0.086, 8, true)
     for (let i = 0; i < 6; i++)
@@ -96,7 +125,7 @@ export function bike(shop: Workshop, scene: T.Scene) {
     coat.rod(ink, [0.33 * d, 0.301, -0.196], [0.36 * d, 0.539, -0.856], 0.057, 10, true)
     coat.rod(chrome, [0.36 * d, 0.539, -0.856], [0.349 * d, 0.591, -0.957], 0.065, 10, true)
     coat.rod(cyan, [0.349 * d, 0.591, -0.957], [0.348 * d, 0.602, -0.985], 0.052, 10, true)
-    coat.rod(red, [0.251 * d, 0.552, -0.531], [0.297 * d, 0.72, -0.88], 0.066, 10, true)
+    coat.rod(jacket, [0.251 * d, 0.552, -0.531], [0.297 * d, 0.72, -0.88], 0.066, 10, true)
     coat.rod(ink, [0.167 * d, 0.379, -0.84], [0.238 * d, 0.379, -0.84], 0.13, 12, true)
     coat.rod(metal, [0.235 * d, 0.379, -0.84], [0.272 * d, 0.379, -0.84], 0.103, 12, true)
     coat.rod(amber, [0.272 * d, 0.379, -0.84], [0.28 * d, 0.379, -0.84], 0.047, 12, true)
@@ -137,7 +166,7 @@ export function bike(shop: Workshop, scene: T.Scene) {
     return m
   }
   const paint = new Batch()
-  fairing(paint, true, true)
+  fairing(paint, true, true, { paint: hero === 2 ? 0xd4cafa : 0x10cbd3, trim: [0xe51a50, 0xfea14d, 0xff1468][hero] })
   body(paint)
   const wheels = [-0.84, 0.92].map((z) => {
     const f = z > 0,

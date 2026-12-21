@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { pilot } from './dead-air-races.mjs'
 
+// Install storage before the game reads the playthrough revision.
+const book = new Map()
+globalThis.localStorage = { getItem: (k) => book.get(k) ?? null, setItem: (k, v) => book.set(k, v) }
 const server = await createServer({
   configFile: false,
   optimizeDeps: { noDiscovery: true },
@@ -174,8 +177,8 @@ for (const wet of [false, true]) {
   const key = wet ? 'dead-air.breakwater.2' : 'dead-air.sunset.3'
   const old = wet ? 'dead-air.breakwater.1' : 'dead-air.sunset.2'
   const legacy = JSON.stringify({ time: 2000, frames: Array.from({ length: 401 }, (_, k) => [k * 87, 0, 0, 0, 0]) })
-  const book = new Map([[old, legacy]])
-  globalThis.localStorage = { getItem: (k) => book.get(k), setItem: (k, v) => book.set(k, v) }
+  book.clear()
+  book.set(old, legacy)
   const clock = new Timelapse(wet)
   const { race: r, p } = lane(0)
   r.finish = 3500
@@ -192,8 +195,8 @@ for (const wet of [false, true]) {
   assert.equal(JSON.parse(book.get(key)).time, 2800)
   assert.equal(new Timelapse(wet).best.time, 2800)
   assert.equal(book.get(old), legacy)
-  delete globalThis.localStorage
 }
+delete globalThis.localStorage
 
 function street(i, period) {
   const g = races('drive', { ...setup, seed: i * 125711 })

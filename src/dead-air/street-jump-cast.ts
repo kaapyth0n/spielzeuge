@@ -278,7 +278,7 @@ export function athletes(art: Painter, reduce: boolean) {
     } else body(c, p, x, y + strap(p), frame, p.gear.roll && !reduce ? p.gear.direction : p.face, t)
     c.restore()
   }
-  return { paint }
+  return { paint, loading: () => img?.complete === false }
 }
 
 // Try all close positions first. The local pilot's outlined label needs

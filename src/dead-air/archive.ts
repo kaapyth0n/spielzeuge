@@ -1,5 +1,6 @@
 import { chapters, contacts, endings, lastCall } from './story'
 import { script } from './voice-lines'
+import { filmPrint, firstLightPlate } from './film-stock'
 import { btn, icon, lang, portrait, t } from './ui'
 import './archive.css'
 
@@ -23,13 +24,13 @@ export function playback(recording: Recording, hero = -1) {
     <p data-voice>${recording[lang]}</p></div>`
 }
 
-export function evidence(chapter: number) {
+export function evidence(chapter: number, hero: number) {
   const part = chapters[chapter] ?? lastCall
   // A new profile sees the same phone as in the prologue. A returning
   // player sees the evidence they recovered, even with cutscenes off.
-  const source = chapter ? 'film/' + chapters[chapter - 1].mode + '-win' : 'first-light/6'
+  const source = chapter ? filmPrint(chapters[chapter - 1].mode, 'win', hero, true) : firstLightPlate(6)
   return `<figure class="arc-proof">
-    <div class="arc-frame" style="background-image:url(/dead-air/${source}.webp)"></div>
+    <div class="arc-frame" style="background-image:url('${source}')"></div>
     <figcaption><div><time>${chapter ? part.time : '2086'}</time>${part.place[lang]}</div>${
     part.clue[lang]
   }</figcaption>

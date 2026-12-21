@@ -1364,7 +1364,7 @@ function command(raw: string, label = '') {
   else if (!bridge && game.bridge) passage(portScene('bridge', sites[5].name))
   else if (job < 0 && p.job >= 0) {
     const line = departure(game)
-    passage({ ...portScene('delivery', titles[p.job], String(p.job)), voice: line.id })
+    passage({ ...portScene('delivery', titles[p.job], String(p.job)), voice: line.id, parcel: p.job })
     if (!playingScene()) say(line[lang], 0, { channel: 'phone' })
   }
 }

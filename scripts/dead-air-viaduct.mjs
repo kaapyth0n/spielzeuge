@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
+// The game snapshots the save revision at module load. An empty browser
+// returns null for an absent key. Undefined means storage is unavailable.
+const data = new Map()
+globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }
 const server = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null } })
 const { races, bendAt } = await server.ssrLoadModule('/src/dead-air/races.ts')
 const { forkNear, lip, target } = await server.ssrLoadModule('/src/dead-air/race-switch.ts')
@@ -7,8 +11,6 @@ const { Timelapse, stamp, club } = await server.ssrLoadModule('/src/dead-air/rac
 const { rng, A, B, R, L } = await server.ssrLoadModule('/src/dead-air/engine.ts')
 const { Tide, fresh } = await server.ssrLoadModule('/src/dead-air/tide.ts')
 await server.close()
-const data = new Map()
-globalThis.localStorage = { getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v) }
 function play(seed, policy, delay = 11, n = 1, view, record = false) {
   const game = races('drive', { count: n, hero: 0, power: 0, seed, level: 0, view, fx() {} })
   const { race } = game

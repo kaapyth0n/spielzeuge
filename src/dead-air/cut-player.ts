@@ -1,6 +1,8 @@
 import type { shoot } from './cut-frame'
+import type { entrance } from './entrance'
 import { frequency, type SceneCue } from './cut-list'
 import { FilmSound } from './cut-foley'
+import { filmPair, isExhibit, storyShot } from './film-stock'
 import { script, translations } from './voice-lines'
 import { prepareDialogue } from './voice-track'
 import { speaking } from './scene-line'
@@ -15,7 +17,8 @@ let live: Passage | undefined
 const muted = () => document.body.classList.contains('muted')
 const skipLabel = () => t('Пропустить', 'Überspringen', 'Skip')
 
-type Screen = NonNullable<Awaited<ReturnType<typeof shoot>>>
+type Opening = () => ReturnType<typeof entrance>
+type Screen = NonNullable<Awaited<ReturnType<typeof shoot>>> | ReturnType<Opening>
 type Change = (language: boolean) => void
 let update: Change, home: () => void
 export const bindScenes = (callback: Change, onHome: () => void) => {
@@ -47,14 +50,14 @@ export function dissolve() {
   document.body.append(shade)
   setTimeout(() => shade.remove(), 420)
 }
-export function passage(cue: SceneCue, next: () => void = () => {}) {
+export function passage(cue: SceneCue, next: () => void = () => {}, opening?: Opening) {
   if (live) return
   if (frequency === 'off' || (frequency === 'first' && seen.has(cue.premiere))) {
     dissolve()
     return next()
   }
   seen.add(cue.premiere)
-  live = new Passage(cue, next)
+  live = new Passage(cue, next, opening)
   live.start()
 }
 
@@ -62,6 +65,7 @@ class Passage {
   private root = document.createElement('div')
   private effect = new FilmSound()
   private view?: Screen
+  private opening?: Opening
   private cue: SceneCue
   private end: () => void
   private age = 0
@@ -79,7 +83,8 @@ class Passage {
   private focus: HTMLElement | null = null
   private sink = new AbortController()
 
-  constructor(cue: SceneCue, next: () => void) {
+  constructor(cue: SceneCue, next: () => void, opening?: Opening) {
+    this.opening = opening
     this.cue = cue
     this.end = next
   }
@@ -134,31 +139,50 @@ class Passage {
       { capture: true, signal: this.sink.signal }
     )
     $('[data-cut=skip]').focus({ preventScroll: true })
-    const current = () => live === this && !this.ready
+    if (this.opening) {
+      try {
+        this.view = this.opening()
+      } catch {
+        this.print()
+      }
+      return
+    }
+    // A slow chunk can still take over from the matching print, until
+    // the closing beat. Don't swap a held frame in reduced motion.
+    const current = () => live === this && (!this.ready || (!reduced.matches && this.progress < 0.68))
     void import('./cut-frame')
       .then((m) => m.shoot(cue, current))
       .then((view) => {
-        if (!current() || this.ready) return view?.dispose()
+        if (!current()) return view?.dispose()
         this.view = view
         this.ready = true
       })
       .catch(() => {
-        if (current()) this.print()
+        if (current() && !this.ready) this.print()
       })
   }
   private print() {
     this.release()
+    this.ready = true
+    // If even Canvas 2D fails, keep the radio and controls. Never bring
+    // back a generic vehicle or a different character from a saved film.
+    if (this.opening) return
     const host = this.root.querySelector<HTMLElement>('.cut-view')!
-    host.replaceChildren()
+    const { tall, wide } = filmPair(this.cue)
+    const picture = document.createElement('picture')
+    const source = document.createElement('source')
+    source.media = '(max-aspect-ratio: 4/5)'
+    source.srcset = tall
     const photo = document.createElement('img')
     photo.alt = ''
-    photo.src = `/dead-air/film/${this.cue.shot}-${this.cue.phase}.webp`
+    picture.append(source, photo)
+    host.replaceChildren(picture)
     photo.onerror = () => {
-      photo.remove()
+      if (source.isConnected && photo.currentSrc.endsWith(tall)) source.remove()
+      else picture.remove()
     }
-    host.append(photo)
+    photo.src = wide
     this.root.dataset.format = 'still'
-    this.ready = true
   }
   private labels() {
     const { cue, root } = this
@@ -205,6 +229,7 @@ class Passage {
     if (key === 'pause') this.paused = !this.paused
     if (key === 'language') {
       changeLanguage()
+      this.dirty = true
       update(true)
     }
     if (key === 'mute') {
@@ -241,6 +266,10 @@ class Passage {
   step(dt: number) {
     if (document.hidden || this.paused) return
     this.age += dt
+    if (!this.ready && this.view) {
+      this.project(0)
+      return
+    }
     if (!this.ready && this.age > 1.15) this.print()
     if (!muted()) {
       try {
@@ -258,18 +287,30 @@ class Passage {
     // longer than expected, e.g. after changing languages mid-sentence.
     this.progress += Math.min(1, dt / Math.max(0.001, this.span - this.elapsed + dt)) * (1 - this.progress)
     const p = this.progress
+    const { root } = this
+    this.project(p)
+    root.style.setProperty('--time', String(p))
+    root.classList.toggle('cut-lines', this.elapsed > 0.22 && this.elapsed < this.span - 0.16)
+    if (p >= 1 || this.elapsed >= this.span) this.finish(false)
+  }
+  private project(p: number) {
     const { root, view } = this
     if (view) {
       const w = root.clientWidth || innerWidth,
         h = root.clientHeight || innerHeight
       if (!reduced.matches || w !== this.w || h !== this.h || this.dirty) {
         try {
-          view.draw(reduced.matches ? 0.55 : p, reduced.matches ? 1.95 : this.elapsed, w, h)
-          if (this.dirty) {
+          const hold = storyShot(this.cue) && isExhibit(this.cue.shot) ? 0.82 : 0.55
+          const pending = view.draw(reduced.matches ? hold : p, reduced.matches ? 1.95 : this.elapsed, w, h) === false
+          // Give the real stage a short head start over its software
+          // renderer. No dependency can stall play or strand the skip key.
+          if (pending && !this.ready && this.age < 1.15) return
+          if (view.canvas.parentElement?.parentElement !== root) {
             root.querySelector('.cut-view')!.replaceChildren(view.canvas)
-            root.dataset.format = '3d'
+            root.dataset.format = this.opening ? 'live' : '3d'
           }
-          this.dirty = false
+          this.ready = true
+          this.dirty = pending
           this.w = w
           this.h = h
         } catch {
@@ -277,9 +318,6 @@ class Passage {
         }
       }
     }
-    root.style.setProperty('--time', String(p))
-    root.classList.toggle('cut-lines', this.elapsed > 0.22 && this.elapsed < this.span - 0.16)
-    if (p >= 1 || this.elapsed >= this.span) this.finish(false)
   }
   pad(press: number) {
     if (press & 3) this.finish(true)

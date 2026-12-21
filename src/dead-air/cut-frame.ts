@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { SceneCue } from './cut-list'
+import { isExhibit, storyShot } from './film-stock'
 
 export type CameraMove = ((progress: number, seconds: number) => void) & { dispose?(): void }
 let screen: T.WebGLRenderer | undefined
@@ -35,6 +36,14 @@ function clear(scene: T.Scene) {
 
 async function build(scene: T.Scene, camera: T.PerspectiveCamera, cue: SceneCue, current: () => boolean) {
   const { shot, phase } = cue
+  if (shot === 'delivery') {
+    const { parcel } = await import('./cut-exhibits')
+    return current() && parcel(scene, camera, cue.parcel ?? 0)
+  }
+  if (phase === 'win' && storyShot(cue) && isExhibit(shot)) {
+    const { exhibit } = await import('./cut-exhibits')
+    return current() && exhibit(scene, camera, shot)
+  }
   switch (shot) {
     case 'seat': {
       const { lastWindow } = await import('./last-window')

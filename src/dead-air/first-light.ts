@@ -1,4 +1,5 @@
 import { speakerNames as names } from './speaker-names'
+import { firstLightPlate } from './film-stock'
 import { $, activate, btn, fx, hush, icon, lang, portrait, say, sound, t } from './ui'
 import { contacts } from './story'
 import { counts, names as districts } from './port'
@@ -243,8 +244,8 @@ export class FirstLight {
     this.plate = next
     const plate = $('.fl-still')
     if (plate) {
-      plate.style.setProperty('--wide', 'url(/dead-air/first-light/' + next + '.webp)')
-      plate.style.setProperty('--tall', 'url(/dead-air/first-light/tall-' + next + '.webp)')
+      plate.style.setProperty('--wide', 'url(' + firstLightPlate(next) + ')')
+      plate.style.setProperty('--tall', 'url(' + firstLightPlate(next, true) + ')')
     }
   }
   private get code() {

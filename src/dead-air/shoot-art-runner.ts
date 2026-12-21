@@ -17,13 +17,16 @@ function rim(frame: HTMLCanvasElement, n: number, tint: string) {
   }
   let sprite = bank.get(n)
   if (!sprite) {
-    const w = 128,
-      h = 84
+    // Keep the detail of the packaged 336px pose in the close-up and
+    // the 2x playfield. A missing sheet still has its 1x ink fallback.
+    const scale = frame.width >= 256 ? 2 : 1
+    const w = 128 * scale,
+      h = 84 * scale
     // Do the rim and cel boost on the GPU. Reading the atlas back on a
     // newly visited pose used to stall the first steps on a phone.
     const film = plate(w, h, (c) => {
       c.beginPath()
-      c.rect(21, 2, 75, 78)
+      c.rect(21 * scale, 2 * scale, 75 * scale, 78 * scale)
       c.clip()
       c.drawImage(frame, 0, 0, w, h)
     })
@@ -234,7 +237,7 @@ export function runner(
   // A secondary ribbon has a shorter lag and a stitched hem.
   path(c, scarf, ox, yy - 2, -12, yy - 2, -23, yy + 7 + wave, -28, yy + 7 + wave, -17, yy + 6, -9, yy, ox + 6, yy + 1)
   box(c, col, -24, yy + 6 + wave, 3, 1)
-  c.drawImage(rim(frame, frameIndex(stance, tick), col), -58, -54)
+  c.drawImage(rim(frame, frameIndex(stance, tick), col), -58, -54, 128, 84)
   c.translate(p.duck ? 19 : 16, (p.duck ? 1 : stance === 'aimFall' ? -11 : -15) + lift - (id === 1 ? 1 : 0))
   c.rotate(angle)
   if (recoil && !reduced) {

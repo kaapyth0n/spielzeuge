@@ -1,10 +1,11 @@
-// Capture the original sets on a development machine. A still is fetched
-// only if WebGL or the corresponding lazy chunk is unavailable.
+// Capture the story inserts, locations and outcomes. Every match entrance
+// runs the real level and has no print, even without WebGL.
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { filmStock } from './dead-air-film-stock.mjs'
 
 const root = 'public/dead-air/film'
 const server = await createServer({
@@ -30,6 +31,7 @@ try {
   const cues = await page.evaluate(async () => {
     const { modes } = await import('/src/dead-air/story.ts')
     const { shoot } = await import('/src/dead-air/cut-frame.ts')
+    const { filmKey, isExhibit } = await import('/src/dead-air/film-stock.ts')
     window.shoot = shoot
     const frames = {
       studio: 0.66,
@@ -45,43 +47,55 @@ try {
     }
     const list = Object.entries(frames).map(([shot, p]) => [shot, 'in', p])
     list.push(['metro', 'win', 0.46], ['dawn', 'win', 0.32], ['return', 'win', 0.56])
-    for (const mode of modes)
-      for (const phase of ['in', 'win', 'loss']) {
-        const beat = {
-          brawl: 0.76,
-          duel: 0.7,
-          jump: 0.49,
-          drive: 0.27,
-          fly: 0.62,
-          top: 0.54,
-          side: 0.43,
-          run: 0.59,
-          surge: 0.85,
-        }
-        list.push([mode, phase, phase === 'in' ? beat[mode] : phase === 'loss' ? 0.48 : 0.62])
-      }
+    list.push(['delivery', 'in', 0.76])
+    for (const mode of modes) {
+      list.push([mode, 'loss', 0.48], [mode, 'win', 0.62])
+      if (isExhibit(mode)) list.push([mode, 'win', 0.82, true])
+    }
     list.push(['seat', 'win', 0.32], ['seat', 'in', 0.32])
-    return list
+    const stocks = new Map()
+    for (const [shot, phase, p, story] of list) {
+      for (const actor of [0, 1, 2]) {
+        const key = filmKey(shot, phase, actor, story)
+        if (!stocks.has(key))
+          stocks.set(key, {
+            key,
+            shot,
+            phase,
+            p,
+            actor,
+            parcel: shot === 'delivery' ? actor : undefined,
+            voice: story ? 'after-' + shot : undefined,
+          })
+      }
+    }
+    return Array.from(stocks.values())
   })
-  for (const [shot, phase, p] of cues) {
-    if (process.env.SHOT && process.env.SHOT !== shot) continue
-    const data = await page.evaluate(
-      async ({ shot, phase, p }) => {
-        const view = await window.shoot({ shot, phase, actor: 0 }, () => true)
-        try {
-          for (let i = 1; i <= 5; i++) view.draw((p * i) / 5, (4 * p * i) / 5, 960, 540)
+  let count = 0
+  for (const cue of cues) {
+    if (process.env.SHOT && process.env.SHOT !== cue.shot) continue
+    const prints = await page.evaluate(async (cue) => {
+      const { p } = cue
+      const view = await window.shoot(cue, () => true)
+      try {
+        const print = (w, h) => {
+          for (let i = 1; i <= 5; i++) view.draw((p * i) / 5, (4 * p * i) / 5, w, h)
           return view.canvas.toDataURL('image/webp', 0.83)
-        } finally {
-          view.dispose()
         }
-      },
-      { shot, phase, p }
-    )
-    assert.match(data, /^data:image\/webp;base64,/)
-    await writeFile(`${root}/${shot}-${phase}.webp`, Buffer.from(data.split(',')[1], 'base64'))
+        return { [cue.key]: print(960, 540), ['tall-' + cue.key]: print(456, 960) }
+      } finally {
+        view.dispose()
+      }
+    }, cue)
+    for (const [key, data] of Object.entries(prints)) {
+      assert.match(data, /^data:image\/webp;base64,/)
+      await writeFile(`${root}/${key}.webp`, Buffer.from(data.split(',')[1], 'base64'))
+      count++
+    }
   }
   assert.deepEqual(errors, [])
-  console.log(cues.filter(([shot]) => !process.env.SHOT || process.env.SHOT === shot).length, 'frames recorded')
+  await filmStock(true)
+  console.log(count, 'frames recorded')
 } finally {
   await browser?.close()
   await server.close()

@@ -41,6 +41,8 @@ export type Fx =
   | 'induction'
   | 'ground'
 export interface Setup {
+  /** Silent opening reel. Only the renderer reads this, never the rules or the relay. */
+  entrance?: { progress: number }
   /** False when an earlier client or relay needs the original roof physics. */
   tide?: boolean
   /** Opt in only when the full crew supports the revised escort and return rules. */
@@ -82,6 +84,10 @@ export interface Game {
   /** A brief window for the presentation layer to keep a photo of the last action. */
   readonly shutter?: boolean
   readonly photoTime?: number
+  /** Avoid showing a placeholder during the first frame of a preview. */
+  loadingArt?(): boolean
+  /** Position of the subject in the 2D stage, in logical pixels. */
+  lead?(): { x: number; y: number }
   dispose?(): void
   dojo?: {
     lesson(lang: Lang): string

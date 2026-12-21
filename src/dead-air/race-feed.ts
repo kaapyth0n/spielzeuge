@@ -8,7 +8,7 @@ import { Timelapse, type Mirage } from './race-lap'
 import type { createRaceView } from './race-view'
 
 type View = ReturnType<typeof createRaceView>
-function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], rival?: Mirage) {
+function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], rival?: Mirage, entrance?: number) {
   const tot = (c.canvas.width * 360) / c.canvas.height
   for (const [index, p] of views.entries()) {
     const x = Math.floor((index * tot) / views.length)
@@ -18,6 +18,13 @@ function software(c: CanvasRenderingContext2D, race: Race, views: Driver[], riva
     c.beginPath()
     c.rect(0, 0, w, 360)
     c.clip()
+    if (entrance !== undefined) {
+      // Move the lens, not the starting grid, while the 3D view loads.
+      // Both renderers can then switch at any point in the same take.
+      const zoom = 1 + 0.94 * (1 - entrance) ** 2
+      c.translate((w / 2) * (1 - zoom), 276 * (1 - zoom))
+      c.scale(zoom, zoom)
+    }
     drawDrive(c, race, p, w, rival)
     c.restore()
   }
@@ -67,7 +74,7 @@ export class Feed {
     cd: number,
     out?: AudioNode,
     preview = false,
-    reel?: { slot: number; shot: number }
+    reel?: { slot: number; shot: number; entrance?: number }
   ) {
     if (!('race' in g)) return
     const race = g.race as Race
@@ -91,7 +98,7 @@ export class Feed {
             this.stage = Feed.view(race, preview)
             if (!this.stage) this.failed = true
           }
-          ok = this.stage?.draw(c, cameras, cd, rival, reel?.shot, reel || preview ? undefined : this.driving) ?? false
+          ok = this.stage?.draw(c, cameras, cd, rival, reel?.shot, reel || preview ? undefined : this.driving, reel?.entrance) ?? false
         } catch {
           this.failed = true
         }
@@ -109,9 +116,9 @@ export class Feed {
           })
       }
     }
-    const layer = ok ? 'webgl' : reel && this.importing ? 'loading' : 'canvas'
+    const layer = ok ? 'webgl' : (preview || reel) && this.importing ? 'loading' : 'canvas'
     if (c.canvas.dataset.layer !== layer) c.canvas.dataset.layer = layer
-    if (!ok) software(c, race, cameras, rival)
+    if (!ok) software(c, race, cameras, rival, reel?.entrance)
     if (!preview && !reel) dashboard(c, race, views, lang, cd, rival)
   }
   close() {

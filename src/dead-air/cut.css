@@ -49,6 +49,9 @@
 .cut-view img {
   object-fit: cover;
 }
+.cut-view canvas {
+  image-rendering: auto;
+}
 .cut-view {
   opacity: 0;
   transition: opacity 0.2s ease-out;

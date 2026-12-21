@@ -313,6 +313,8 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
   let sparks: Spark[] = []
   const roundTime = duel ? 45 : 100
   const game: Game = { tick, draw }
+  game.loadingArt = art.loading
+  if (setup.entrance) game.lead = () => ({ x: team[0].x, y: team[0].y - 46 * unit })
   // The host can keep a single photograph without delaying the result.
   // Never capture the first round, a mere wave transition, or a stale pose.
   Object.defineProperty(game, 'shutter', {
@@ -1596,7 +1598,7 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
         c.restore()
       }
     }
-    if (ending) return
+    if (ending || setup.entrance) return
     if (f.guard && !stage3) {
       c.strokeStyle = f.parry ? gold : blue
       c.lineWidth = f.parry ? 5 : 2
@@ -1623,6 +1625,7 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
     if (shake && !reduced) c.translate((elapsed % 2 ? 1 : -1) * Math.round(shake * 0.7), (elapsed % 3) - 1)
     const stage3 = screen.draw(c, {
       field: visible,
+      entrance: setup.entrance?.progress,
       elapsed,
       offset,
       wave,
@@ -1644,7 +1647,7 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
     }
     if (!duel) drawHazards(c, stage3, reduced)
     const ready = !duel && !ending ? replies(field, team, setup.view) : new Map<Fighter, Fighter[]>()
-    if (!ending) drawTells(c, ready)
+    if (!ending && !setup.entrance) drawTells(c, ready)
     for (const f of [...visible].sort((a, b) => a.y - b.y || a.z - b.z || Number(!!a.hp) - Number(!!b.hp)))
       drawFighter(c, f, lang, stage3)
     for (const f of field) inkImpact(c, f, elapsed, offset, unit, reduced)
@@ -1652,8 +1655,9 @@ export function fight(duel: boolean, setup: Setup, screen = booth(duel)): Game {
       path(c, p.col, p.x, p.y - 2, p.x + p.vx * 2, p.y + p.vy * 2, p.x, p.y + 2, p.x - p.vx, p.y - p.vy)
     }
     if (!duel && !reduced) art.rain(c, elapsed, offset)
-    if (!ending) drawFeedback(c, lang, ready)
+    if (!ending && !setup.entrance) drawFeedback(c, lang, ready)
     c.restore()
+    if (setup.entrance) return
 
     c.save()
     c.imageSmoothingEnabled = false

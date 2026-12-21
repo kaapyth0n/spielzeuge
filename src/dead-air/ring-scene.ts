@@ -60,14 +60,22 @@ export function openRing(duel: boolean, preview: boolean) {
     const starZ = victor ? (victor.y - floor) / (u * sin) : 0
     // Arc the dolly around the lead after impact. Keeping the winner in
     // place avoids a second framing jump when the HUD leaves the picture.
-    const bearing = focus * (victor?.dir ?? 1) * (duel ? 0.107 : 0.062)
-    const dip = sin - focus * (duel ? 0.036 : 0.041)
+    const entry = state.entrance
+    const close = entry === undefined ? 0 : 1 - T.MathUtils.smoothstep(entry, 0.07, 0.96)
+    const bearing = focus * (victor?.dir ?? 1) * (duel ? 0.107 : 0.062) + close * 0.37
+    const dip = sin - focus * (duel ? 0.036 : 0.041) - close * (sin - 0.073)
     const forward = Math.sqrt(1 - dip * dip)
     const side = Math.sin(bearing)
     const front = Math.cos(bearing)
-    const tx = starX * (1 - front) - starZ * side
+    const narrow = entry === undefined ? 0 : 1 - T.MathUtils.smoothstep(c.canvas.width / c.canvas.height, 0.5, 1.46)
+    const lead = entry !== undefined && field.length ? (field[0].x - 320) / u : 0
+    const tx = starX * (1 - front) - starZ * side + T.MathUtils.lerp(close * (lead + 0.28), lead + 0.41 - 0.34 * close, narrow)
     const tz = starZ * (1 - front) + starX * side
-    const ty = (floor - 180) / (u * forward)
+    const ty = T.MathUtils.lerp((floor - 180) / (u * forward), 1.03, close)
+    if (entry !== undefined) {
+      camera.zoom = 1.03 + close * (duel ? 0.72 : 1.94) * (1 - narrow * 0.24)
+      camera.updateProjectionMatrix()
+    }
     camera.position.set(tx + 17 * forward * side, ty + 17 * dip, tz + 17 * forward * front)
     camera.lookAt(tx, ty, tz)
     const boss = field.find((f) => f.id === 5)

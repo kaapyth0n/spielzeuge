@@ -134,9 +134,9 @@ export function createRaceView(race: Race, preview: boolean) {
     shadow.group.visible = rival
   }
 
-  function followCar(p: Driver, countdown: number, n: number, shot: number, driving?: number) {
+  function followCar(p: Driver, countdown: number, n: number, shot: number, driving?: number, entrance?: number) {
     const ride = garage[p.id].ride
-    const lens = rig.follow(camera, p, countdown, n, shot, driving, ride)
+    const lens = rig.follow(camera, p, countdown, n, shot, driving, ride, entrance)
     const tube = tintTube(p.s),
       blue = blueTube(p.s),
       night = midnight(p.s)
@@ -156,7 +156,8 @@ export function createRaceView(race: Race, preview: boolean) {
     countdown: number,
     trace?: Mirage,
     shot = 0,
-    driving?: number | number[]
+    driving?: number | number[],
+    entrance?: number
   ) {
     if (disposed || lost || gl!.isContextLost()) return false
     const w = c.canvas.width,
@@ -192,7 +193,8 @@ export function createRaceView(race: Race, preview: boolean) {
         countdown,
         n,
         shot,
-        Array.isArray(driving) ? driving[index] : driving
+        Array.isArray(driving) ? driving[index] : driving,
+        entrance
       )
       if (inside) lookBack(p, n)
       for (const o of race.cars) {

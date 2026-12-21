@@ -30,6 +30,7 @@
     "test:dead-air-signals": "node scripts/dead-air-directory.mjs && node scripts/dead-air-passengers.mjs && node scripts/dead-air-airwaves.mjs && node scripts/dead-air-signals.mjs && node scripts/dead-air-airwaves-ui.mjs && node scripts/dead-air-connections.mjs",
     "test:dead-air-window-seat": "node scripts/dead-air-window-seat.mjs",
     "test:dead-air-cuts": "node scripts/dead-air-cuts.mjs",
+    "test:dead-air-entrances": "node scripts/dead-air-film-stock.mjs && node scripts/dead-air-entrances.mjs",
     "test:dead-air-reel": "node scripts/dead-air-bay-tape.mjs && node scripts/dead-air-studio-reel.mjs",
     "test:dead-air-canal": "node scripts/dead-air-canal.mjs",
     "test:dead-air-mouse": "node scripts/dead-air-mouse.mjs",

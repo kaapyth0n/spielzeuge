@@ -50,15 +50,18 @@ export function wake(c: Ctx, p: Driver, t: number, xAt: PointAt, yAt: PointAt, h
   if (b.draft > 9) halo(c, front, y + 5, 39, '#ffec8760')
 }
 
+export const hulls = [
+  { frame: '#523963', width: 16, nose: -29, tip: -20 },
+  { frame: '#465681', width: 19, nose: -24, tip: -13 },
+  { frame: '#652b63', width: 15, nose: -32, tip: -24 },
+]
 export function craft(c: Ctx, p: Driver, t: number) {
   const color = paint(p),
     b = p.branch!,
     style = p.chassis % 3
   if (p.rival) return raceCraft(c, p, t, color)
-  const frame = style === 0 ? '#523963' : style === 1 ? '#465681' : '#652b63'
+  const { frame, width, nose, tip } = hulls[style]
   const beam = p.boost || p.burst ? 54 : 24
-  const width = style === 0 ? 16 : style === 1 ? 19 : 15
-  const nose = style === 0 ? -29 : style === 1 ? -24 : -32
   c.save()
   c.scale(1.06, 1.06)
   for (const d of [-1, 1]) {
@@ -76,7 +79,6 @@ export function craft(c: Ctx, p: Driver, t: number) {
     line(c, '#dcd7df', 1, d * 3, -9, d * 11, -6, d * 15, -2)
     c.save()
     c.translate(0, wobble)
-    const tip = style === 1 ? -13 : style === 2 ? -24 : -20
     poly(c, dark, d * 8, tip, d * (width - 3), tip + 5, d * width, 6, d * (width - 1), 18, d * 11, 17, d * 9, 8)
     poly(
       c,
