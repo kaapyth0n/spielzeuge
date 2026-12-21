@@ -16,6 +16,7 @@
     "capture": "node scripts/capture.mjs",
     "test": "vitest run",
     "dev:kvisti": "node server/kvisti/relay.mjs",
+    "test:domik": "node scripts/domik-spec.mjs",
     "test:kvisti": "node scripts/kvisti-spec.mjs && node scripts/kvisti-courses.mjs",
     "test:kvisti-online": "node server/kvisti/test.mjs && node scripts/kvisti-online-spec.mjs && node scripts/kvisti-friends.mjs",
     "dev:radio": "node server/dead-air/relay.mjs",

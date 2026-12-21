@@ -7,6 +7,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        domik: resolve(__dirname, 'domik/index.html'),
         kvisti: resolve(__dirname, 'kvisti/index.html'),
         deadAir: resolve(__dirname, 'dead-air/index.html'),
         main: resolve(__dirname, 'index.html'),

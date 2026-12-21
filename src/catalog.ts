@@ -3,6 +3,7 @@ import '@fontsource/pt-serif/latin-400.css'
 import '@fontsource/pt-serif/latin-ext-400.css'
 import '@fontsource/pt-serif/latin-700.css'
 import './catalog.css'
+import { title as domikTitle, blurb as domikBlurb } from './domik/copy.ts'
 import { title as kvistiTitle, blurb as kvistiBlurb } from './kvisti/copy.ts'
 import { title as lunchTitle, blurb as lunchBlurb } from './devochka-copy.ts'
 import { copy as PUZZLES_COPY } from './puzzles-data'
@@ -29,6 +30,8 @@ function setText(selector: string, value: string): void {
 
 function applyCatalog(lang: Lang): void {
   const copy = CATALOG_COPY[lang]
+  setText('[data-i18n="domik-name"]', domikTitle[lang])
+  setText('[data-i18n="domik-blurb"]', domikBlurb[lang])
   setText('[data-i18n="kvisti-name"]', kvistiTitle[lang])
   setText('[data-i18n="kvisti-blurb"]', kvistiBlurb[lang])
   setText('[data-i18n="radio-blurb"]', {

@@ -338,6 +338,8 @@ a {
 }
 
 .toy-card--sobachka .toy-card-art { background: #e6dac2; }
+.toy-card--domik .toy-card-art { background: #ffdea6; }
+.toy-card--domik img { width: 100%; height: auto; }
 .toy-card--kvisti .toy-card-art { background: linear-gradient(145deg, #abf2ff, #bba8ff 65%, #ffb7d5); }
 .toy-card--kvisti img { width: 100%; height: auto; align-self: end; }
 .toy-card--devochka .toy-card-art { background: #f4dd9c url('/devochka/shop.webp') 15% 55% / 290%; }

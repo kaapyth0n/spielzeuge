@@ -1,4 +1,4 @@
-const CACHE = 'spielzeuge-v34'
+const CACHE = 'spielzeuge-v35'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -6,6 +6,8 @@ self.addEventListener('install', (event) => {
       cache.addAll([
         './',
         './index.html',
+        './domik/',
+        './domik/index.html',
         './kvisti/',
         './kvisti/index.html',
         './dead-air/',
@@ -86,7 +88,13 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => cached)
+        .catch(() => {
+          // A first visit to the shop may be offline. Give VoiceTrack a
+          // failed HTTP response so it can fall back without WebKit
+          // rejecting respondWith(undefined) for an uncached recording.
+          if (!cached && url.pathname.startsWith('/domik/voices/')) return new Response(null, { status: 503 })
+          return cached
+        })
       return cached ?? fetched
     }),
   )
