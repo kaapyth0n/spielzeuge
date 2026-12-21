@@ -5,9 +5,10 @@ import { terrace } from './frequency-roof'
 import { port } from './frequency-port'
 import { backdrop } from './frequency-air'
 import { protagonist } from './frequency-avatar'
+import type { ActorPerformance } from './actors-performance'
 
 export interface FrequencyStage {
-  step(dt: number, id: number, over: number, px: number, py: number): boolean
+  step(dt: number, id: number, over: number, px: number, py: number, take?: ActorPerformance): boolean
   dispose(): void
 }
 
@@ -41,7 +42,7 @@ export function frequencyStage(canvas: HTMLCanvasElement, id: number, reduced: b
     eyeY = 0
   let width = 0,
     height = 0
-  function step(delta: number, who: number, over: number, px: number, py: number) {
+  function step(delta: number, who: number, over: number, px: number, py: number, take?: ActorPerformance) {
     if (closed || renderer.getContext().isContextLost()) return false
     const dt = Math.max(0, Math.min(0.1, delta))
     if (!reduced) time.value += dt
@@ -62,7 +63,7 @@ export function frequencyStage(canvas: HTMLCanvasElement, id: number, reduced: b
     if (reset && last >= 0 && !reduced) cut = 0.65
     last = who
     cut *= Math.exp(-dt * 19)
-    const eyes = actor.pose(dt, over, px, py, reset)
+    const eyes = actor.pose(dt, over, px, py, reset, take)
     const a = width / height
     const mobile = Math.max(0, Math.min(1, (1.02 - a) * 3.1))
     sky.frame(a, mobile)

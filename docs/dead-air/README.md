@@ -56,6 +56,31 @@ The story, locations and outcomes use Three.js. The Archive keeps the object rec
 
 These commands also update the [asset revisions](../../src/dead-air/film-rolls.ts). Include that file with the media. Run `npm run test:dead-air-entrances` for stage selection, late loading, software rendering and cache revisions. Run `npm run test:dead-air-cuts` for controls, language changes, mixer output, pause and replay. Both accept `ENGINE=webkit`, `SHOTS=tmp/entrances` and `BASE_URL` for a release build.
 
+### Rebuild the 42-second trailer
+
+The [trailer edit](../../scripts/dead-air-promo/edit.mjs) follows Vera's request for a window seat through the flood, the three passenger calls and the reply at 89.9. Its Russian dialogue and music come from the game. It needs Chromium with WebGL 2, FFmpeg with libx264 and AAC, and ffprobe. Run from the repository root.
+
+```sh
+node scripts/dead-air-promo.mjs --proof --only=glass,highway,dash,wings
+node scripts/dead-air-promo.mjs --draft
+node scripts/dead-air-promo.mjs
+node scripts/dead-air-promo.mjs --tall --reuse-mix
+```
+
+Look in `tmp/dead-air/promo/` for six samples per shot, a draft at 30 fps and full HD movies at 60 fps. The landscape and portrait passes each render the game with their own framing. Use `--masters=/path/to/folder` for the original stereo WAV files named `DEAD AIR 89.9 — Platform Underwater.wav` and `DEAD AIR 89.9 — Redline Ferry.wav`. The default uses the packaged tracks. With `--reuse-mix`, the second render keeps the identical AAC recording from the first. The playable build does not load the trailer.
+
+After retiming a shot, render all affected shots again. Use `--only=vega,grid` to replace two clips in an existing render, `--audio` to rebuild the shared mix, and `--join` to assemble and verify the current set of clips. Keep the same format flags for the clips and the join. Check the [camera sequence](../../scripts/dead-air-promo/stage.mjs) and [sound cues](../../scripts/dead-air-promo/sound.mjs) together whenever physics or voice takes change. The input pilots play the current game. A different jump or hit can move outside the cut even when the frame count is correct.
+
+For a smaller copy with the same audio, dimensions and frame rate, use this second pass on either master.
+
+```sh
+cd tmp/dead-air/promo
+ffmpeg -i wide/DEAD-AIR-89.9-1920x1080-RU.mp4 -c:v libx264 -preset slow \
+  -profile:v high -level:v 4.2 -crf 19.5 -maxrate 19M -bufsize 30M -g 120 \
+  -pix_fmt yuv420p -x264-params colorprim=bt709:transfer=bt709:colormatrix=bt709 \
+  -c:a copy -movflags +faststart share-wide.mp4
+```
+
 ## Title and radio intercepts
 
 The port keeps your character, place, time of day and number of evacuees. Use left and right on the title to switch between Vega's faster bike, Ruslan's armour and Kira's extended pulse. The character walking with you stays in the city. Up and down select a channel, Enter opens it. On a controller use the D-pad and A, B to return. The cover control switches to the painted sleeve, even when WebGL is available.

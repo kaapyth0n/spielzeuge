@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { createActor } from './actors'
-import { performer } from './actors-performance'
+import { performer, type ActorPerformance } from './actors-performance'
 import { coverLook } from './frequency-tailor'
 import { poster } from './frequency-paint'
 import { mark, handMark } from './frequency-gesture'
@@ -33,7 +33,7 @@ export function protagonist(scene: T.Scene, id: number, time: { value: number },
     eyePitch = 0,
     turn = 0,
     tilt = 0
-  function pose(dt: number, over: number, px: number, py: number, reset: boolean) {
+  function pose(dt: number, over: number, px: number, py: number, reset: boolean, take?: ActorPerformance) {
     first = first || reset
     if (reduced) {
       dt = 0
@@ -85,7 +85,7 @@ export function protagonist(scene: T.Scene, id: number, time: { value: number },
       l.shoulder.position.y =
         (id === 0 && l.s > 0 ? 34.54 : 31.39) + 0.311 * breath + (l.s === (id === 0 ? -1 : 1) ? 1.044 * reach : 0)
     const mood = id === 1 ? (headTurn > 0.6 ? 'calm' : 'guarded') : 'warm'
-    actor.play({ role: 'wait', mood, text: '', elapsed: t + 3.26 - id * 0.544, duration: 5.82, reduced }, dt, first)
+    actor.play(take ?? { role: 'wait', mood, text: '', elapsed: t + 3.26 - id * 0.544, duration: 5.82, reduced }, dt, first)
     first = false
     for (const l of limbs) {
       l.shoulder.rotation.set(
