@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Spielzeuge · Голоса</title>
+  <style>
+    /* ROOM_CSS */
+  </style>
+  <body>
+    <section>
+      <header>
+        <span class="badge" id="game"></span>
+        <div>
+          <h1 id="pageName">Голоса</h1>
+          <div id="stat" class="small"></div>
+        </div>
+        <div id="langs" role="group">
+          <button lang="ru" aria-label="Русский">RU</button><button lang="de" aria-label="Deutsch">DE</button
+          ><button lang="en" aria-label="English">EN</button>
+        </div>
+      </header>
+      <main>
+        <section class="col" id="player">
+          <div class="scene">
+            <div class="row spread">
+              <div class="row editions">
+                <button id="say" type="button" aria-pressed="false"></button>
+                <button id="take" type="button" aria-pressed="false"></button>
+              </div>
+              <button type="button" id="mark"></button>
+            </div>
+            <div id="author">
+              <div class="badge" id="num"></div>
+              <h2 id="who"></h2>
+            </div>
+            <p id="quote"></p>
+          </div>
+          <div class="track">
+            <div class="row spread"><button id="code"></button><span id="stamp"></span></div>
+            <div class="wave">
+              <svg viewBox="0 0 448 64" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <clipPath id="progress"><rect id="amount" x="0" y="0" width="0" height="64" /></clipPath>
+                </defs>
+                <path id="signal" fill="#766f99" />
+                <use href="#signal" fill="#6df4ea" clip-path="url(#progress)" />
+                <rect id="needle" y="0" width="1.5" height="64" fill="#ff75ae" />
+              </svg>
+              <input type="range" min="0" max="1000" value="0" id="scrub" />
+            </div>
+            <div class="row actions">
+              <select id="speed">
+                <option value=".75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+              </select>
+              <button id="prev">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4H6V20H3ZM20 4V20L7 12Z" /></svg>
+              </button>
+              <button id="play" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path id="triangle" d="M6 3.2L21 12L6 20.8Z" />
+                  <path id="bars" d="M5 4H10V20H5ZM14 4H19V20H14Z" />
+                </svg>
+              </button>
+              <button id="next">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4H21V20H18ZM4 4L17 12L4 20Z" /></svg>
+              </button>
+              <button id="auto" aria-pressed="false"></button>
+            </div>
+            <div id="message" role="status"></div>
+          </div>
+        </section>
+        <section class="col index">
+          <div class="filters">
+            <div class="row" id="searchline">
+              <input type="search" id="q" autocomplete="off" spellcheck="false" /><button
+                id="stars"
+                aria-pressed="false"
+              ></button>
+            </div>
+            <select id="role"></select
+            ><select id="category"></select>
+          </div>
+          <div id="results"></div>
+          <div class="row spread shelf">
+            <span id="totals" class="small" role="status"></span><button id="reset"></button>
+          </div>
+        </section>
+      </main>
+      <footer><span id="help"></span></footer>
+    </section>
+    <audio id="sound" preload="metadata"></audio>
+    <script id="catalog" type="application/json">
+      /* ROOM_DATA */
+    </script>
+    <script type="module">
+      /* ROOM_JS */
+    </script>
+  </body>
+</html>

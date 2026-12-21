@@ -1,28 +1,14 @@
+import { translations } from './voice-lines'
 import { line } from './story'
 import { tone, drumKit, bus, play } from './synth'
 export const calls = [
-  line(
-    '«Руслан, придержи двери. Мне ещё два пролёта с этим пианино».',
-    '„Ruslan, halt die Tür auf. Noch zwei Treppen mit dem Klavier.“',
-    '“Ruslan, hold the doors. Two more flights with this piano.”'
-  ),
-  line(
-    '«Не объявляй мою остановку. Хочу ещё немного послушать, как она играет».',
-    '„Sag meine Haltestelle nicht an. Ich will ihr noch ein bisschen zuhören.“',
-    '“Skip my stop. I want to hear her play a little longer.”'
-  ),
-  line(
-    '«Последняя. Никто не вышел. Пришлось ехать по кругу до рассвета».',
-    '„Endstation. Niemand stieg aus. Wir fuhren bis zum Morgen im Kreis.“',
-    '“End of the line. Nobody got off. Had to keep going round till dawn.”'
-  ),
+  line(...translations('cat-piano')),
+  line(...translations('cat-stop')),
+  line(...translations('cat-dawn')),
 ]
 
-export const ticketTitle = line('Билет 43', 'Fahrschein 43', 'Ticket 43')
-export const takes = [
-  line('Ночное кольцо', 'Nachtlinie', 'Night loop'),
-  line('Тише, Рыжий спит', 'Leise, der Kater schläft', 'Shh, Ginger’s asleep'),
-]
+export const ticketTitle = line(...translations('punch-title'))
+export const takes = [line(...translations('punch-loop')), line(...translations('punch-ginger'))]
 // The claw marks on the three bits of tape each correspond to a piano
 // phrase. The fourth phrase is heard only when the pieces resolve.
 const piano = [

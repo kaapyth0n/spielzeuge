@@ -1,6 +1,8 @@
+import { translations } from './voice-lines'
 import { LANG_LABEL, loadLang, nextLang, saveLang } from '../languages'
 import { delivery } from './delivery'
-import { playRecording, recordedLine, stopRecording, timeLeft, type Reading } from './voice-track'
+import { pendingLine, playRecording, stopRecording, timeLeft, type Reading } from './voice-track'
+import { readingFor } from './voice-plan'
 import { ToySpeech } from '../speech'
 import { Synth } from './synth'
 import { records } from './turntable'
@@ -48,11 +50,12 @@ let muted = false
 try {
   muted = localStorage.getItem('dead-air.mute') === '1'
 } catch {}
-try {
-  voice = new ToySpeech()
-} catch {}
 let waiting: number | undefined
 let cancelRetry: (() => void) | undefined
+// Ambient chatter must also leave room for a phone ring and the first download.
+export function voiceBusy() {
+  return waiting !== undefined || pendingLine() || delivery.busy()
+}
 // A fading source can release its own voice without cutting off a new call.
 export let speechRevision = 0
 export function cancelLine() {
@@ -89,13 +92,13 @@ export function say(text: string, after = 0, reading?: Reading) {
   const mark = speechRevision,
     language = lang
   const current = () => mark === speechRevision && language === lang && !muted && !document.hidden && !!sound.speech
-  const id = recordedLine(text, language)
+  const clips = reading?.clips ?? readingFor(text, language, reading?.speaker)
   const fallback = () => {
     if (!current()) return
     // WebKit can require a second gesture after returning from another
     // app. Recover the current line if neither audio path could start.
     const ctx = sound.dialogueOutput?.context
-    if (id && ctx?.addEventListener && (ctx.state === 'suspended' || String(ctx.state) === 'interrupted')) {
+    if (clips && ctx?.addEventListener && (ctx.state === 'suspended' || String(ctx.state) === 'interrupted')) {
       const retry = () => {
         if (ctx.state !== 'running') return
         cancelRetry?.()
@@ -108,10 +111,11 @@ export function say(text: string, after = 0, reading?: Reading) {
       }
     }
     try {
-      if (!voice || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
         reading?.onEnd?.()
         return
       }
+      voice ??= new ToySpeech()
       const cue = delivery.begin(text)
       voice.speak(
         text,
@@ -129,13 +133,13 @@ export function say(text: string, after = 0, reading?: Reading) {
       if (current()) reading?.onEnd?.()
     }
   }
-  if (id && sound.dialogueOutput) {
+  if (clips && sound.dialogueOutput) {
     try {
       voice?.silence()
     } catch {
       /* native speech is optional */
     }
-    void playRecording(id, text, language, sound, reading, current, fallback)
+    void playRecording(clips, text, language, sound, reading, current, fallback)
   } else fallback()
 }
 export function fx(s: Fx) {
@@ -148,7 +152,7 @@ export function activate() {
   if (!muted && !document.hidden) {
     sound.start()
     try {
-      voice?.prime()
+      if (!sound.dialogueOutput) (voice ??= new ToySpeech()).prime()
     } catch {}
   }
 }
@@ -207,7 +211,7 @@ function updateLabel() {
   const target = $('#footer .now')
   if (!target) return
   const track = nowPlaying()
-  target.setAttribute('aria-label', t('Музыка', 'Musik', 'Music') + ' · ' + track)
+  target.setAttribute('aria-label', t(...translations('studio-music')) + ' · ' + track)
   const label = target.querySelector<HTMLElement>('.on-air')
   if (label) label.textContent = track
   const badge = target.querySelector<HTMLElement>('.suno')
@@ -239,7 +243,7 @@ export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise' | 'o
         )
       : ''
   }
-  ${playing || screen === 'world' ? iconButton('radio', 'disc', t('Музыка', 'Musik', 'Music') + ' · Suno') : ''}
+  ${playing || screen === 'world' ? iconButton('radio', 'disc', t(...translations('studio-music')) + ' · Suno') : ''}
   <div class="utilities">
   ${btn('lang', lang.toUpperCase(), 'tool', `aria-label="${t('Язык', 'Sprache', 'Language')} · ${LANG_LABEL[lang]}"`)}
   ${iconButton(
@@ -247,7 +251,7 @@ export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise' | 'o
     muted ? 'muted' : 'sound',
     muted ? t('Включить звук', 'Ton an', 'Unmute') : t('Выключить звук', 'Ton aus', 'Mute')
   )}
-  ${document.fullscreenEnabled ? iconButton('full', 'full', t('Во весь экран', 'Vollbild', 'Fullscreen')) : ''}
+  ${document.fullscreenEnabled ? iconButton('full', 'full', t(...translations('control-fullscreen'))) : ''}
   </div>`
   const bars = Array.from({ length: 13 }, (_, i) => `<i style="--n:${((i * 53) % 9) + 3}"></i>`).join('')
   $('#footer').innerHTML = `${btn(

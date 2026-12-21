@@ -57,6 +57,10 @@ async function check(base, lang, id, width, height, flat, missing = false) {
           value: Object.assign(new EventTarget(), {
             speak(u) {
               window.spoken.push([u.lang, u.text])
+              // RAF advances by several seconds in a single task here. Finish
+              // the simulated line on that clock before the next radio call.
+              u.dispatchEvent(new Event('start'))
+              u.dispatchEvent(new Event('end'))
             },
             cancel() {},
             resume() {},

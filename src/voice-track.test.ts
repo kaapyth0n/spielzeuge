@@ -231,6 +231,147 @@ describe('ToySpeech', () => {
 })
 
 describe('VoiceTrack', () => {
+  it('holds a scene through download and a delayed ended callback after the last sample', async () => {
+    const { ctx, destination } = browser()
+    const track = new VoiceTrack('forest')
+    const options = { fallback: vi.fn() }
+    const ready = track.play('window', 'en', destination, options)
+    expect(track.holdsLine('window')).toBe(true)
+    await ready
+    ctx.currentTime = 3.6
+    expect(track.timeLeft('window')).toBe(0)
+    expect(track.pendingLine('window')).toBe(false)
+    expect(track.holdsLine('window')).toBe(true)
+    expect(track.holdsLine('glass')).toBe(false)
+    ctx.createBufferSource.mock.results[0].value.onended()
+    expect(track.holdsLine('window')).toBe(false)
+    await track.play('glass', 'en', destination, options)
+    track.stop()
+    expect(track.holdsLine('glass')).toBe(false)
+    expect(options.fallback).not.toHaveBeenCalled()
+  })
+
+  it('uses the same fresh URL for preloads and playback after a cast revision', async () => {
+    const { destination, fetch, start } = browser()
+    const track = new VoiceTrack('forest', '2')
+    track.prepare(destination.context, 'de', 'ticket')
+    await track.play(['ticket', 'reply'], 'de', destination, { fallback: vi.fn() })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/forest/voices/de/ticket.mp3?v=2',
+      '/forest/voices/de/reply.mp3?v=2',
+    ])
+    expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('schedules repeated notes once per beat, using the audio clock until the final note', async () => {
+    const { ctx, destination, fetch, start } = browser()
+    ctx.currentTime = 2
+    ctx.decodeAudioData.mockResolvedValueOnce({ duration: 0.5 })
+    const track = new VoiceTrack('forest')
+    const onStart = vi.fn(),
+      onEnd = vi.fn(),
+      fallback = vi.fn()
+    const playing = track.play(['tap', 'ring', 'tap'], 'ru', destination, { onStart, onEnd, fallback })
+    expect(track.pendingLine('ring')).toBe(true)
+    await playing
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(start.mock.calls).toEqual([[2], [2.5], [5.5]])
+    expect(onStart).toHaveBeenCalledOnce()
+    const [duration, progress] = onStart.mock.calls[0]
+    expect(duration).toBe(4)
+    ctx.currentTime = 4
+    expect(progress()).toBe(0.5)
+    expect(progress(0)).toBeGreaterThan(1)
+    expect(progress(1)).toBe(0.5)
+    expect(progress(2)).toBeLessThan(0)
+    expect(track.timeLeft('ring')).toBe(2)
+    for (const node of ctx.createBufferSource.mock.results.slice(0, 2)) node.value.onended?.()
+    expect(onEnd).not.toHaveBeenCalled()
+    ctx.createBufferSource.mock.results[2].value.onended()
+    expect(onEnd).toHaveBeenCalledOnce()
+    expect(fallback).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('only shares quiet edges, preserving consonants in either channel and the last word clock', async () => {
+    const { ctx, destination, start } = browser()
+    // At 1000 Hz every sample represents 1 ms. The second channel carries
+    // the final consonant much later than the first.
+    const clip = (head: number, tail: number) => {
+      const channels = [new Float32Array(500), new Float32Array(500).fill(0.08, head, 500 - tail)]
+      return {
+        duration: 0.5,
+        length: 500,
+        sampleRate: 1000,
+        numberOfChannels: 2,
+        getChannelData: (i: number) => channels[i],
+      }
+    }
+    for (const sample of [clip(0, 40), clip(50, 0), clip(0, 140), clip(100, 0)]) {
+      ctx.decodeAudioData.mockResolvedValueOnce(sample)
+    }
+    const track = new VoiceTrack('forest')
+    const onStart = vi.fn()
+    await track.play(['a', 'b', 'c', 'd'], 'ru', destination, { fallback: vi.fn(), join: () => true, onStart })
+    const [duration, progress] = onStart.mock.calls[0]
+    // 40 + 50 - 20 ms, then no spare padding, then the 120 ms cap.
+    expect(start.mock.calls[1][0]).toBeCloseTo(0.43)
+    expect(start.mock.calls[2][0]).toBeCloseTo(0.93)
+    expect(start.mock.calls[3][0]).toBeCloseTo(1.31)
+    expect(duration).toBeCloseTo(1.81)
+    ctx.currentTime = 1.56
+    expect(progress(3)).toBeCloseTo(0.5)
+    expect(track.timeLeft('d')).toBeCloseTo(0.25)
+  })
+
+  it('never plays a prefix when the final file is missing and retries only the missing file', async () => {
+    const { destination, fetch, start } = browser()
+    const track = new VoiceTrack('forest')
+    const fallback = vi.fn()
+    track.prepare(destination.context, 'de', 'score')
+    fetch.mockRejectedValueOnce(Error('offline'))
+    await track.play(['score', 'ten'], 'de', destination, { fallback })
+    expect(start).not.toHaveBeenCalled()
+    expect(fallback).toHaveBeenCalledOnce()
+    await track.play(['score', 'ten'], 'de', destination, { fallback })
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls.map(([url]) => url.split('/').pop())).toEqual(['score.mp3', 'ten.mp3', 'ten.mp3'])
+    expect(fallback).toHaveBeenCalledOnce()
+  })
+
+  it('cancels the scheduled suffix and ignores a late end after a language change', async () => {
+    const { ctx, destination, fetch, stop } = browser()
+    const track = new VoiceTrack('forest')
+    const fallback = vi.fn(),
+      onEnd = vi.fn()
+    await track.play(['seat', 'hello', 'online'], 'de', destination, { fallback, onEnd })
+    const lateEnd = ctx.createBufferSource.mock.results[2].value.onended
+    await track.play('hello', 'en', destination, { fallback })
+    lateEnd()
+    expect(stop).toHaveBeenCalledTimes(3)
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe('/forest/voices/en/hello.mp3')
+    expect(onEnd).not.toHaveBeenCalled()
+    expect(fallback).not.toHaveBeenCalled()
+  })
+
+  it('protects a pending phrase from preloads and restores the cache limit after playback', async () => {
+    const { ctx, destination, start, fetch } = browser()
+    const track = new VoiceTrack('forest')
+    const fallback = vi.fn()
+    const many = Array.from({ length: 26 }, (_, i) => String(i))
+    const loading = track.play(many, 'ru', destination, { fallback })
+    track.prepare(destination.context, 'de', ...many)
+    await loading
+    expect(start).toHaveBeenCalledTimes(26)
+    expect(fallback).not.toHaveBeenCalled()
+    const n = fetch.mock.calls.length
+    track.prepare(destination.context, 'ru', '25', '0')
+    await flush()
+    expect(fetch).toHaveBeenCalledTimes(n + 1)
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(26)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('separates background warmup and a pending line, with a cancellable cold-start deadline', async () => {
     const { destination, fetch, start } = browser()
     const track = new VoiceTrack('forest')
@@ -301,6 +442,32 @@ describe('VoiceTrack', () => {
     expect(fetch).toHaveBeenCalledOnce()
     expect(start).toHaveBeenCalledTimes(outcome === 'resume' ? 1 : 0)
     expect(fallback).toHaveBeenCalledTimes(outcome === 'blocked' ? 1 : 0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('holds a full reading through interrupted and suspended states until audio resumes', async () => {
+    const { ctx, destination, start } = browser()
+    const events = new EventTarget()
+    Object.assign(ctx, {
+      state: 'interrupted',
+      addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events),
+    })
+    const track = new VoiceTrack('forest')
+    const fallback = vi.fn()
+    const ready = track.play(['ticket', 'two'], 'de', destination, { fallback, wakeTimeoutMs: 1600 })
+    await vi.advanceTimersByTimeAsync(40)
+    ctx.state = 'suspended'
+    events.dispatchEvent(new Event('statechange'))
+    await vi.advanceTimersByTimeAsync(850)
+    expect(track.pendingLine('two')).toBe(true)
+    expect(start).not.toHaveBeenCalled()
+    expect(fallback).not.toHaveBeenCalled()
+    ctx.state = 'running'
+    events.dispatchEvent(new Event('statechange'))
+    await ready
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(fallback).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   })
 

@@ -1,5 +1,5 @@
 // Playwright init script. Listen on the last connection before the speakers.
-export function audioProbe() {
+export function audioProbe({ monitorOutput = true } = {}) {
   const original = AudioNode.prototype.connect,
     start = AudioBufferSourceNode.prototype.start
   const samples = new Float32Array(4096)
@@ -26,6 +26,7 @@ export function audioProbe() {
     return track(decode.call(this, data, ...args), paths.get(data))
   }
   const sources = new WeakMap()
+  const outputs = new WeakMap()
   const stop = AudioBufferSourceNode.prototype.stop,
     disconnect = AudioNode.prototype.disconnect
   AudioBufferSourceNode.prototype.stop = function (...args) {
@@ -52,8 +53,9 @@ export function audioProbe() {
     }),
   })
   AudioNode.prototype.connect = function (destination, ...args) {
+    outputs.set(this, destination)
     // Only silence real speakers. Offline contexts render the player's WAV file.
-    if (destination === this.context.destination && !('startRendering' in this.context)) {
+    if (monitorOutput && destination === this.context.destination && !('startRendering' in this.context)) {
       const monitor = this.context.createAnalyser()
       monitor.fftSize = samples.length
       const quiet = this.context.createGain()
@@ -69,8 +71,14 @@ export function audioProbe() {
   AudioBufferSourceNode.prototype.start = function (...args) {
     const path = paths.get(this.buffer)
     if (path) {
+      const level = outputs.get(outputs.get(this))?.gain
       const row = {
         path,
+        start: args[0] ?? 0,
+        // Clear dialogue passes through its trim and the speech fader.
+        get volume() {
+          return level?.value
+        },
         beat: document.querySelector('.fl[data-beat]')?.dataset.beat,
         ended: false,
         duration: this.buffer.duration,
@@ -91,4 +99,17 @@ export function audioProbe() {
     }
     return peak
   }
+}
+
+// Some game tests drive rAF manually. Poll audio on wall time instead.
+export async function expectRecording(page, lang, id, since = 0) {
+  const prefix = '/dead-air/voices/' + lang + '/'
+  const match = id ? prefix + id + '.mp3' : prefix
+  await page.waitForFunction(
+    ([match, since]) => window.recordings.slice(since).some((r) => r.path.startsWith(match) && !r.stopped),
+    [match, since],
+    { polling: 25 }
+  )
+  const native = await page.evaluate(() => window.nativeLines)
+  if (native.length) throw new Error('Unexpected system speech ' + JSON.stringify(native))
 }

@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { btn, t, lang, sound, portrait } from './ui'
 import { sites, counts, stopFor } from './port'
 import { calls, callFrom } from './port-stories'
@@ -12,9 +13,9 @@ import { lightOn, connected } from './breakwater-copy'
 import { grateBook } from './underpass-log'
 
 export const passengerName = (id: number) =>
-  [t('Лада', 'Lada', 'Lada'), t('Майя', 'Maya', 'Maya'), t('Егор', 'Egor', 'Egor')][id]
+  [t(...translations('bus-stop-lada')), t(...translations('bus-stop-maya')), t(...translations('bus-stop-egor'))][id]
 const handle = (id: number) =>
-  [t('Эмаль', 'Emaille', 'Enamel'), t('Волна', 'Welle', 'Wave'), t('Поплавок', 'Schwimmer', 'Float')][id]
+  [t(...translations('broadcast-cup')), t(...translations('broadcast-wave')), t(...translations('broadcast-float'))][id]
 const landing = (p: Port, id: number) => (p.landing >> (id * 2)) & 3
 const stop = (p: Port, id: number) =>
   [sites[3].name[lang], sites[4].name[lang], t('Баржа', 'Lastkahn', 'Barge'), sites[stopFor[id]].name[lang]][
@@ -27,69 +28,21 @@ const cardStop = (p: Port, id: number) =>
 const photo = (id: number) => `<img src="/dead-air/actors/rider-${id}.webp" width="104" height="130" alt="">`
 const rows = [0, 1, 2]
 const phrase = (id: number) =>
-  [
-    t(
-      'Два удара ложкой по кружке. Сразу друг за другом. Так папа звал меня к столу.',
-      'Zweimal mit dem Löffel an die Tasse. Direkt hintereinander. So rief Papa mich zum Essen.',
-      'Two taps of a spoon on a mug. No gap. That was Dad calling me to dinner.'
-    ),
-    t(
-      'Я складываю море из старых афиш. Волна, пауза, волна. Покажешь, как у тебя?',
-      'Ich falte das Meer aus alten Plakaten. Welle, Pause, Welle. Wie geht das bei dir?',
-      'I fold old movie posters into the sea. One wave, a beat of silence, another wave. Your turn.'
-    ),
-    t(
-      'Слышишь, как поплавок бьётся о причал? Две доли тишины между ударами. Так мы с учительницей перестукивались через стенку.',
-      'Der Schwimmer stößt gegen den Steg. Zwei Schläge Pause dazwischen. So klopften meine Lehrerin und ich durch die Wand.',
-      'Hear my float hit the pier? Two beats of silence between taps. My teacher and I used to talk through the wall that way.'
-    ),
-  ][id]
+  [t(...translations('bus-stop-cup')), t(...translations('bus-stop-waves')), t(...translations('bus-stop-float'))][id]
 const reply = (id: number) =>
-  [
-    t(
-      'Точно! Только ты тоже слышишь третий? Он идёт снизу. Мы нижний этаж в первую ночь потеряли.',
-      'Genau! Hörst du den dritten? Der kommt von unten. Das Stockwerk stand schon in der ersten Nacht unter Wasser.',
-      'That’s it! Can you hear the third one too? It comes from below. We lost that floor the first night.'
-    ),
-    t(
-      'А потом из пустой будки киномеханика смех. Я наверх. Там только маленький приёмник и две мокрые батарейки.',
-      'Dann lachte es im leeren Vorführraum. Ich rannte hoch. Nur ein kleines Radio und zwei nasse Batterien.',
-      'Then someone laughed in the empty projection booth. I ran up. Just a little radio and two wet batteries.'
-    ),
-    t(
-      'Ночью поплавок дёрнуло. К леске билет привязан. Маршрут семь, место у окна. Кто ж на дне ездит?',
-      'Nachts zog etwas am Schwimmer. An der Schnur hing ein Fahrschein. Linie sieben, Fensterplatz. Wer fährt da unten?',
-      'Last night the float dipped. A ticket was tied to the line. Route seven, window seat. Who rides down there?'
-    ),
-  ][id]
+  [t(...translations('bus-stop-third')), t(...translations('bus-stop-laugh')), t(...translations('bus-stop-sinker'))][
+    id
+  ]
 const help = (id: number) =>
   [
-    t(
-      'Все кружки на столе. Одна у самого края, жду папу. А ты дай сюда рацию, я перепаяю контакт.',
-      'Alle Tassen sind gedeckt. Eine am Rand für Papa. Gib mir dein Funkgerät, ich löte den Kontakt nach.',
-      'I laid out all the mugs. One on the end for Dad. Hand me your radio, I’ll solder the loose contact.'
-    ),
-    t(
-      'Устроила второй сеанс. Первый ряд встал, чтобы всем было видно море. Оставь мне список адресов, я прозвоню их до старта.',
-      'Wir spielen jetzt zweimal. Die erste Reihe steht auf, damit alle das Meer sehen. Gib mir die Adressen. Ich rufe vor der Abfahrt an.',
-      'We added a second show. The front row stood up so everyone could see the sea. Leave your delivery list. I’ll call ahead.'
-    ),
-    t(
-      'Поспал без ручки под щекой. Непривычно. Теперь вяжу из поплавков жилеты. Тебе оставить один для метро?',
-      'Ohne Türgriff an der Wange geschlafen. Ungewohnt. Ich knüpfe Westen aus Schwimmern. Willst du eine für die Metro?',
-      'Slept without a door handle against my cheek. Felt strange. I’m tying floats into life jackets. Want one for the metro?'
-    ),
+    t(...translations('bus-stop-mugs')),
+    t(...translations('bus-stop-second')),
+    t(...translations('bus-stop-lifejacket')),
   ][id]
 const benefit = (id: number) =>
-  [
-    t('Импульс при эскорте на 1 с быстрее', 'Puls bei Eskorte 1 s früher bereit', 'Escort pulse recharges 1 s sooner'),
-    t('На доставку ещё 4 с', '4 s mehr pro Lieferung', '4 extra seconds per delivery'),
-    t(
-      'Вода в метро наносит на 40% меньше урона',
-      '40 % weniger Wasserschaden in der Metro',
-      '40% less water damage in the metro'
-    ),
-  ][id]
+  [t(...translations('bus-stop-pulse')), t(...translations('bus-stop-courier')), t(...translations('bus-stop-damage'))][
+    id
+  ]
 export function passengerButton(id: number, done = false) {
   if (!id && !done)
     return btn('rider0', t('Повторить стук Лады', 'Ladas Klopfen nachmachen', 'Repeat Lada’s knock'), 'pr-chat')
@@ -112,24 +65,12 @@ export function passengerPage(g: Tide, id: number, answer: number, live: boolean
     known = bit(p.knocks, id),
     done = bit(p.favours, id)
   const wrong = !known && answer >= 0
-  const question = wrong
-    ? t(
-        'Почти. Посчитай, сколько долей тишины между ударами.',
-        'Fast. Zähle die Pausen zwischen den Schlägen.',
-        'Almost. Count the silent beats between the taps.'
-      )
-    : phrase(id)
+  const question = wrong ? t(...translations('bus-stop-count')) : phrase(id)
   const cue = known
     ? done
-      ? [
-          t('Готово. Попробуй с группой.', 'Fertig. Versuchs mit einer Gruppe.', 'All set. Try it on an escort.'),
-          t('Звонки за мной. Удачи!', 'Ich rufe an. Viel Glück!', 'I’ll make the calls. Good luck!'),
-          t(
-            'Затяни по бокам, и можно в воду.',
-            'Zieh die Seiten fest, dann ab ins Wasser.',
-            'Tighten the sides before you go in.'
-          ),
-        ][id] +
+      ? [t(...translations('bus-stop-go')), t(...translations('bus-stop-call')), t(...translations('bus-stop-vest'))][
+          id
+        ] +
         ' ' +
         benefit(id)
       : safe && answer !== id
@@ -155,7 +96,7 @@ export function passengerPage(g: Tide, id: number, answer: number, live: boolean
     : ''
   const controls =
     act +
-    btn('taplisten' + id, measure(id, true) + t('Позывной', 'Rufzeichen', 'Call sign'), 'pr-rhythm') +
+    btn('taplisten' + id, measure(id, true) + t(...translations('job-callsign')), 'pr-rhythm') +
     btn('backrider', t('Назад', 'Zurück', 'Back'))
   if (live)
     return `<article class="port-talk" data-script="-3"><div class="pr-script">
@@ -227,7 +168,7 @@ export function diary(g: Tide) {
 }
 export function allCalls(g: Tide) {
   const items = calls.filter((q) => bit(g.p.inbox | g.p.heard, q.id))
-  return `<article class="port-talk"><h2 data-voice>${t('Входящие', 'Anrufliste', 'Received calls')}</h2>${btn(
+  return `<article class="port-talk"><h2 data-voice>${t(...translations('bus-stop-inbox'))}</h2>${btn(
     'pguide',
     t('В журнал', 'Zum Logbuch', 'Back to log')
   )}${items

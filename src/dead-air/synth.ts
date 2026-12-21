@@ -953,15 +953,18 @@ export class Synth implements Pick<Mixer, 'read' | 'volume' | 'seek' | 'select'>
     }
   }
 
-  narration(active: boolean, overConvoy = false) {
+  narration(active: boolean, overConvoy = false, duration = 0) {
     // Keep the user's effects fader independent. Ease the impacts back
     // up after the caller's last consonant has cleared the radio.
+    // The timer rescues a lost end event. Long briefings and multi-clip
+    // readings can run beyond the usual 16 seconds.
+    const timeout = Math.max(16, duration + 0.4)
     const lower = active && overConvoy
     fade(this.underRadio, lower ? 0.59 : 1, lower ? 0.035 : 0.14)
     if (lower && this.underRadio)
-      this.underRadio.gain.setTargetAtTime(1, this.underRadio.context.currentTime + 16, 0.14)
+      this.underRadio.gain.setTargetAtTime(1, this.underRadio.context.currentTime + timeout, 0.14)
     fade(this.voice, active ? 0.41 : 1, active ? 0.06 : 0.22)
-    if (active && this.voice) this.voice.gain.setTargetAtTime(1, this.voice.context.currentTime + 16, 0.24)
+    if (active && this.voice) this.voice.gain.setTargetAtTime(1, this.voice.context.currentTime + timeout, 0.24)
   }
   duck(seconds: number) {
     if (!this.hasEffects || !this.bed || !(seconds > 0)) return

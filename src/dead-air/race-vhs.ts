@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Game } from './engine'
 import type { Driver, Race } from './races'
 import { clamp } from './races'
@@ -7,11 +8,11 @@ import { Feed } from './race-feed'
 import { raceNote, showPedals, tip, type Note } from './race-coach'
 
 const angle = () => [
-  t('Погоня', 'Verfolgung', 'Chase'),
-  t('С борта', 'Seite', 'Quarter'),
-  t('Сверху', 'Von oben', 'Overhead'),
-  t('Передняя', 'Front', 'Front'),
-  t('Из салона', 'Cockpit', 'Cockpit'),
+  t(...translations('replay-chase')),
+  t(...translations('replay-side')),
+  t(...translations('replay-top')),
+  t(...translations('replay-front')),
+  t(...translations('replay-cockpit')),
 ]
 const index = (i: number) => 'P' + (i + 1)
 const step = 3
@@ -36,13 +37,13 @@ function display(p: Driver, q: Driver, a: number): Driver {
 
 type Mark = 'hit' | 'pass' | 'flight' | 'ring' | 'lead' | 'exit' | 'start'
 const chapters = () => ({
-  hit: t('Авария', 'Unfall', 'Collision'),
-  pass: t('Прорыв', 'Durchbruch', 'Breakaway'),
-  flight: t('Трамплин', 'Rampe', 'Jump'),
-  ring: t('Кольцо', 'Ring', 'Ring'),
-  lead: t('Выход вперёд', 'In Führung', 'Took the lead'),
-  exit: t('Финиш', 'Ziel', 'Finish'),
-  start: t('Старт', 'Start', 'Grid'),
+  hit: t(...translations('replay-hit')),
+  pass: t(...translations('replay-pass')),
+  flight: t(...translations('replay-flight')),
+  ring: t(...translations('replay-ring')),
+  lead: t(...translations('replay-lead')),
+  exit: t(...translations('replay-exit')),
+  start: t(...translations('replay-start')),
 })
 interface Cut {
   time: number
@@ -121,7 +122,7 @@ export class Cassette {
     return this.note
       ? btn(
           'coach',
-          t('Разбор', 'Analyse', 'Review') + ' · ' + index(this.slot) + ' · ' + stamp(this.note.time),
+          t(...translations('replay-review')) + ' · ' + index(this.slot) + ' · ' + stamp(this.note.time),
           'review-moment',
           `title="${this.advice}"`
         )
@@ -155,7 +156,7 @@ export class Cassette {
     this.road = undefined
   }
   markup() {
-    const label = t('Повтор заезда', 'Rennwiederholung', 'Race replay')
+    const label = t(...translations('replay-race'))
     const icon = (act: Key, key: string, word: string) =>
       btn(act, key, '', 'aria-label="' + word + '" title="' + word + '"')
     this.dirty = true
@@ -184,8 +185,8 @@ export class Cassette {
         ${btn('rate', this.speed + '×')}
         ${btn('driver', index(this.driver))}
         ${btn('shot', angle()[this.camera])}
-        ${btn('still', t('Снимок', 'Foto', 'Photo'))}
-        ${btn('eject', t('Результат', 'Ergebnis', 'Results'))}
+        ${btn('still', t(...translations('replay-snapshot')))}
+        ${btn('eject', t(...translations('control-results')))}
       </nav>
       </div></section>`
   }
@@ -195,7 +196,7 @@ export class Cassette {
     toggle.textContent = this.playing ? 'Ⅱ' : '▶'
     toggle.setAttribute('aria-label', text)
     $(name('driver')).textContent = index(this.driver)
-    $(name('driver')).setAttribute('aria-label', t('Гонщик', 'Fahrer', 'Driver') + ' ' + index(this.driver))
+    $(name('driver')).setAttribute('aria-label', t(...translations('replay-driver')) + ' ' + index(this.driver))
     $(name('rate')).textContent = this.speed + '×'
     $(name('rate')).setAttribute('aria-label', t('Скорость', 'Tempo', 'Speed') + ' ' + this.speed + '×')
     $(name('shot')).textContent = angle()[this.camera]
@@ -231,7 +232,7 @@ export class Cassette {
       case 'take':
         if (this.playhead >= this.until) this.playhead = 0
         this.playing = !this.playing
-        say(this.playing ? t('Пуск', 'Wiedergabe', 'Play') : t('Пауза', 'Pause', 'Pause'))
+        say(this.playing ? t(...translations('replay-play')) : t('Пауза', 'Pause', 'Pause'))
         break
       case 'rewind':
       case 'forward': {
@@ -245,7 +246,7 @@ export class Cassette {
       }
       case 'driver':
         this.driver = (this.driver + 1) % this.film[0].length
-        say(t('Гонщик', 'Fahrer', 'Driver') + ' ' + index(this.driver))
+        say(t(...translations('replay-driver')) + ' ' + index(this.driver))
         break
       case 'shot':
         this.camera = (this.camera + 1) % angle().length
@@ -267,7 +268,7 @@ export class Cassette {
           image.download = 'DEAD-AIR-89.9-' + index(driver) + '-' + moment + '.png'
           image.href = $<HTMLCanvasElement>('#vhs').toDataURL('image/png')
           image.click()
-          say(t('Снимок', 'Foto', 'Photo'))
+          say(t(...translations('replay-snapshot')))
         } catch {
           say(t('Кадр недоступен', 'Foto nicht verfügbar', 'Photo unavailable'))
         } finally {

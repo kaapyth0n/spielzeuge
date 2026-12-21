@@ -3,7 +3,7 @@ import type { Fx, Lang } from './engine'
 import { A, B } from './engine'
 import { clamp, words } from './street-art'
 import { ease } from './ring-impact'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 
 export const invite = 46,
   last = 156,
@@ -13,19 +13,7 @@ export const invite = 46,
   playback = 214
 export const voice = (lang: Lang) => script.window[lang]
 export const line = (lang: Lang, help: boolean) =>
-  help
-    ? words(
-        lang,
-        'Смотритель сжимает твою руку и вкладывает в неё кассету.',
-        'Der Wächter drückt dir die Kassette in die Hand.',
-        'The Warden takes your hand and presses the tape into it.'
-      )
-    : words(
-        lang,
-        'Из разбитого реле выкатилась кассета.',
-        'Aus dem kaputten Relais fällt eine Kassette.',
-        'A tape slips out of the broken relay.'
-      )
+  help ? words(lang, ...translations('ending-help')) : words(lang, ...translations('ending-reel'))
 
 // Input stays on the same timeline as the round for LAN, replays and guest slots.
 // Every live player must first release B while the invitation is on screen.

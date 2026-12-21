@@ -1,3 +1,4 @@
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -25,6 +26,7 @@ async function visit(base, lang, width, height, hero, trip, film) {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(-440))
   })
+  await page.addInitScript(audioProbe)
   await page.addInitScript(() => {
     const next = []
     let now = 0
@@ -33,23 +35,6 @@ async function visit(base, lang, width, height, hero, trip, film) {
       now += ms
       for (const cb of next.splice(0)) cb(now)
     }
-    window.spoken = []
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: Object.assign(new EventTarget(), {
-        speak: (u) => window.spoken.push([u.lang, u.text]),
-        getVoices: () => [],
-        cancel() {},
-        resume() {},
-      }),
-    })
-    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-      value: class extends EventTarget {
-        constructor(text) {
-          super()
-          this.text = text
-        }
-      },
-    })
   })
   const touch = async (name, kind = 'action') =>
     page
@@ -93,12 +78,12 @@ async function visit(base, lang, width, height, hero, trip, film) {
   const examine = async (label, pattern, choice) => {
     const target = await page.locator('.pr-use').innerText()
     assert.match(target, pattern)
+    const beforeVoice = await page.evaluate(() => window.recordings.length)
     await command('interact')
     await step()
     await sheet()
     await snap(label)
-    const voice = await page.evaluate(() => window.spoken.at(-1))
-    assert.equal(voice[0].slice(0, 2), lang)
+    await expectRecording(page, lang, undefined, beforeVoice)
     if (choice) {
       if (label === 'starter' || label === 'projector') {
         const before = (await state()).props
@@ -188,10 +173,12 @@ async function visit(base, lang, width, height, hero, trip, film) {
     await walk('A', 1.34)
     await examine('grom', /гром|grom/i, 'hand')
     await walk('A', 3.8)
+    const beforeVoice = await page.evaluate(() => window.recordings.length)
     await command('interact')
     await step()
     await sheet()
     await snap('phone')
+    await expectRecording(page, lang, undefined, beforeVoice)
     for (const n of ['4', '1', '7', 'listen']) {
       await pick(n)
       await step()

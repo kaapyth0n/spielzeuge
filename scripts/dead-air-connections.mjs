@@ -3,6 +3,7 @@ import { chromium, webkit } from 'playwright-core'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { audioProbe } from './dead-air-audio-probe.mjs'
 const engine = process.env.ENGINE === 'webkit' ? 'webkit' : 'chromium'
 const server = await createServer({
   configFile: false,
@@ -85,6 +86,7 @@ try {
     p.setDefaultTimeout(7500)
     p.on('pageerror', (e) => errors.push(e.message))
     await p.route('**/*', (r) => (new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()))
+    await p.addInitScript(audioProbe)
     await p.addInitScript(
       ({ seed, saveKey, flat }) => {
         if (seed && !localStorage.getItem(saveKey)) localStorage.setItem(saveKey, JSON.stringify(seed))
@@ -94,29 +96,8 @@ try {
             return mode === 'webgl2' ? null : original.call(this, mode, ...a)
           }
         }
-        window.voices = []
         window.pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) }
         Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] })
-        Object.defineProperty(window, 'speechSynthesis', {
-          value: Object.assign(new EventTarget(), {
-            speak(a) {
-              window.voices.push([a.lang, a.text])
-            },
-            cancel() {},
-            resume() {},
-            getVoices() {
-              return []
-            },
-          }),
-        })
-        Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-          value: class extends EventTarget {
-            constructor(text) {
-              super()
-              this.text = text
-            }
-          },
-        })
       },
       { seed, saveKey, flat }
     )
@@ -172,11 +153,11 @@ try {
       await p.goto(url + lang)
       await button('story').waitFor()
       await route({ p, pad, profile, button, click, words, check })
-      const voices = await p.evaluate(() => window.voices)
-      assert(
-        voices.some(([l, w]) => l?.startsWith(lang) && w.trim()),
-        'speech ' + lang
+      await p.waitForFunction(
+        (l) => window.recordings.some((r) => r.path.startsWith('/dead-air/voices/' + l + '/')),
+        lang
       )
+      assert.deepEqual(await p.evaluate(() => window.nativeLines), [])
     } catch (e) {
       console.error((await p.locator('body').innerText()).slice(0, 820))
       throw e

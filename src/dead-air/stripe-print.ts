@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { atStripe } from './race-flag'
 import { nameOf, paint } from './race-photo'
 import { photoStamp } from './race-lap'
@@ -60,7 +61,7 @@ export function lineCard(race: Race, seat: number) {
   const b = others.sort((u, v) => Math.abs(a.arrived! - u.arrived!) - Math.abs(a.arrived! - v.arrived!))[0]
   const point = a.arrived
   const diff = b ? delta(point - b.arrived!) : ''
-  const note = t('Датчик на задней оси', 'Sensor an der Hinterachse', 'Rear axle sensor')
+  const note = t(...translations('replay-sensor'))
   const readout = (b ? nameOf(a, lang) + ' ' + diff + ' / ' + nameOf(b, lang) + ' · ' : '') + note
   return {
     note: readout,

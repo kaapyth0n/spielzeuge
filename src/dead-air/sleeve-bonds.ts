@@ -1,4 +1,4 @@
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import type { Pressing } from './sleeve'
 import { line as l, contacts } from './story'
 
@@ -7,47 +7,27 @@ import { line as l, contacts } from './story'
 export const requests = [
   {
     hits: [1, 2, 6, 7],
-    cue: l(
-      'Два щелчка поворотника. Пауза. Ещё два.',
-      'Zweimal blinkt es. Pause. Noch zweimal.',
-      'Two clicks of the turn signal. A rest. Two more.'
-    ),
+    cue: l(...translations('mix-vega-cue')),
   },
   {
     hits: [1, 2, 5],
-    cue: l(
-      'Два звонка у двери. Потом я отвечаю.',
-      'Zweimal klingelt es an der Tür. Dann antworte ich.',
-      'Two bells at the doors. Then I answer.'
-    ),
+    cue: l(...translations('mix-ruslan-cue')),
   },
   {
     hits: [1, 3, 4, 7],
-    cue: l('Шаг, два быстрых, поворот.', 'Schritt, zwei schnelle, Drehung.', 'Step, two quick steps, turn.'),
+    cue: l(...translations('mix-kira-cue')),
   },
   {
     hits: [2, 5, 8],
-    cue: l(
-      'Мой маяк моргает через каждые три шага.',
-      'Mein Leuchtfeuer blinkt alle drei Schritte.',
-      'My beacon flashes every three steps.'
-    ),
+    cue: l(...translations('mix-sol-cue')),
   },
   {
     hits: [1, 4, 5, 8],
-    cue: l(
-      'Два стежка. Поверни ткань. Ещё два.',
-      'Zwei Stiche. Stoff drehen. Noch zwei.',
-      'Two stitches. Turn the cloth. Two more.'
-    ),
+    cue: l(...translations('mix-grom-cue')),
   },
   {
     hits: [1, 2, 3],
-    cue: l(
-      'Три коротких. Остальное оставь тишине.',
-      'Dreimal kurz. Den Rest überlassen wir der Stille.',
-      'Three quick taps. Leave the rest to silence.'
-    ),
+    cue: l(...translations('mix-nika-cue')),
   },
 ]
 export const requestedNotes = (id: number) => requests[id].hits.reduce((bits, n) => bits | (1 << (n - 1)), 0)
@@ -100,36 +80,12 @@ export function greeting(id: number, q: Pressing) {
   return repaired(q) ? peace(id) : shared[id]
 }
 export const duet = [
-  l(
-    'Если сама нажму «Пуск», готова услышать своё имя даже на стадионе.',
-    'Wenn ich selbst auf Start drücke, darf das ganze Stadion meinen Namen hören.',
-    'If I get to press play, even the stadium can hear my name.'
-  ),
-  l(
-    'А давай я сегодня пассажиром. Разрешишь позвонить на своей остановке?',
-    'Heute fahre ich als Fahrgast mit. Darf ich an meiner Haltestelle klingeln?',
-    'I’ll ride as a passenger today. Can I ring the bell at my stop?'
-  ),
-  l(
-    'Первую песню станцуем вдвоём. А потом зови остальных.',
-    'Beim ersten Lied tanzen wir zu zweit. Dann hol die anderen.',
-    'First song’s just for us. Then invite everyone.'
-  ),
-  l(
-    'Наноси звезду на карту. Имя я ей дам сама.',
-    'Trag den Stern ein. Ich gebe ihm den Namen.',
-    'Put that star on the chart. I’ll name it myself.'
-  ),
-  l(
-    'Только дай мне самому завести часы, пока ты пишешь.',
-    'Lass mich die Uhr selbst aufziehen, während du schreibst.',
-    'Let me wind the watch myself while you write.'
-  ),
-  l(
-    'Открой окно. Я сама подниму руку с микрофона, когда буду готова.',
-    'Mach das Fenster auf. Ich gebe das Mikro frei, wenn ich bereit bin.',
-    'Open the window. I’ll take my hand off the mic when I’m ready.'
-  ),
+  l(...translations('duet-vega')),
+  l(...translations('duet-ruslan')),
+  l(...translations('duet-kira')),
+  l(...translations('duet-sol')),
+  l(...translations('duet-grom')),
+  l(...translations('duet-nika')),
 ]
 export const bondLabel = (q: Pressing) =>
   q.trust === 1

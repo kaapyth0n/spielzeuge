@@ -1,3 +1,4 @@
+import { expectRecording } from './dead-air-audio-probe.mjs'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -137,8 +138,7 @@ async function run(lang, width, height, flat = false) {
     const saved = await page.locator('#car-story [role=status]').textContent()
     await hearRun(page, lang, { id: 'meet-nika-saved', [lang]: saved })
     // The current request follows the short studio confirmation.
-    const words = await page.locator('#car-story [data-voice]').innerText()
-    await page.waitForFunction((line) => window.nativeLines.at(-1) === line, words)
+    await expectRecording(page, lang, 'tape-vega-vow-a')
     await click('locate0')
     await page.locator('#port[data-view]').waitFor()
     assert.equal(await page.evaluate((name) => JSON.parse(localStorage.getItem(name)).course, save), 10)

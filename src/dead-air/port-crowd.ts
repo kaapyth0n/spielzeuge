@@ -83,6 +83,9 @@ function routines() {
         sample(game) {
           const { p } = game
           if (where === 'club' && night(p) < 0.42) return
+          const cue = game.conversation
+          if (cue && cue.x === x && cue.z === z)
+            return onDuty(q, yaw, cue.speaker === i ? 'talk' : 'listen')
           const elapsed = (p.clock + x * 2.73 + z * 3.21 + 1000) % 12
           if (where === 'market' && night(p) > 0.77) {
             return onDuty(q, z > 0 ? Math.PI : 0, i ? 'listen' : 'idle')
@@ -173,7 +176,7 @@ function routines() {
         true
       )
     )
-    meeting(66, sign * 41.3, 1.31, 2, 4, 'market')
+    meeting(66, sign * 41.3, 1.31, sign < 0 ? 2 : 0, sign < 0 ? 0 : 4, 'market')
     meeting(-74, sign * 41.55, 1.79, 3, 1, 'market')
   }
 
@@ -214,8 +217,8 @@ function routines() {
       1.45
     )
   )
-  meeting(12.6, 49.2, 1.32, 4, 1, 'club')
-  meeting(-28.5, 40.1, 1.26, 5, 2, 'club')
+  meeting(12.6, 49.2, 1.32, 4, 3, 'club')
+  meeting(-28.5, 40.1, 1.26, 5, 0, 'club')
   return list
 }
 

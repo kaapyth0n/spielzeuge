@@ -128,7 +128,7 @@ async function run(base, id, lang, width, height, flat = false, mode = '') {
   }
   try {
     if (!missing) await runAudio(page)
-    if (fallback) await page.route('**/dead-air/voices/*/*.mp3', (r) => r.abort())
+    if (fallback) await page.route('**/dead-air/voices/*/*.mp3*', (r) => r.abort())
     await page.addInitScript(
       ({ id, flat, missing, mode, memory, call }) => {
         if (flat) {

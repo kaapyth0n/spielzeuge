@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Port, Tide } from './tide'
 import { dist, lineOfSight, sites, type Point } from './port'
 import { neighbours, destinations } from './street-life'
@@ -48,22 +49,10 @@ export function noticeWork(g: Tide) {
     ) {
       g.inform({
         message: [
-          line(
-            'Ася · «Горит! На этот раз держится».',
-            'Asja · „Es leuchtet! Diesmal hält es.“',
-            'Asya · “There! It’s staying lit this time.”'
-          ),
-          line(
-            'Лев · «Синее кольцо видишь? Тебе туда».',
-            'Lew · „Siehst du den blauen Ring? Da musst du hin.“',
-            'Lev · “See that blue ring? That’s the spot.”'
-          ),
-          line(
-            'Тая · «Поставь кружку вверх дном, когда допьёшь».',
-            'Taja · „Den leeren Becher bitte umdrehen.“',
-            'Taya · “Leave the cup upside down when you’re done.”'
-          ),
-          line('Марек · «Подтянул. Пробуй».', 'Marek · „Fest. Versuch’s.“', 'Marek · “That’ll hold. Give it a try.”'),
+          line(...translations('work-light')),
+          line(...translations('work-ring')),
+          line(...translations('work-tea')),
+          line(...translations('work-rope')),
         ][n.id],
         fx: (['dynamo', 'snap', 'china', 'cable'] as const)[n.id],
       })
@@ -88,11 +77,7 @@ export function stationEffects(g: Tide, dt: number) {
     if (g.reliefUntil <= p.clock) {
       g.reliefUntil = p.clock + 20
       g.inform({
-        message: line(
-          'Врач · «Подойди к свету. Сейчас поправим».',
-          'Arzt · „Komm ans Licht. Das kriegen wir hin.“',
-          'Doctor · “Let me see you in the light. I can fix that.”'
-        ),
+        message: line(...translations('work-clinic')),
         fx: 'snap',
       })
     }
@@ -104,11 +89,7 @@ export function stationEffects(g: Tide, dt: number) {
     if (g.reliefUntil <= p.clock) {
       g.reliefUntil = p.clock + 20
       g.inform({
-        message: line(
-          'Лев · Перевязочная. Задержись на три секунды.',
-          'Lew · Verbandplatz. Bleib drei Sekunden hier.',
-          'Lev · First aid. Stay for three seconds.'
-        ),
+        message: line(...translations('work-dressing')),
         fx: 'snap',
       })
     }
@@ -122,11 +103,7 @@ export function stationEffects(g: Tide, dt: number) {
     g.exhaustion = false
     remember(p, 2)
     g.inform({
-      message: line(
-        'Чай Таи · Полминуты можно бежать без устали.',
-        'Tajas Tee · Eine halbe Minute sprinten, ohne müde zu werden.',
-        'Taya’s tea · Sprint for half a minute without tiring.'
-      ),
+      message: line(...translations('work-sprint')),
       fx: 'china',
     })
   }

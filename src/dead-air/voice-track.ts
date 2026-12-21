@@ -1,28 +1,34 @@
 import { VoiceTrack } from '../voice-track'
 import type { Lang } from './engine'
 import { delivery } from './delivery'
-import { takes, type TakeId } from './voice-lines'
+import { recordedLine, type ClipId } from './voice-plan'
+import type { TakeId } from './voice-lines'
 import type { Synth } from './synth'
+export { recordedLine } from './voice-plan'
 
 export type Reading = {
+  clips?: readonly ClipId[]
+  speaker?: string
   onStart?: (duration: number) => void
   onEnd?: () => void
   channel?: 'clear' | 'phone' | 'water'
 }
 
-const track = new VoiceTrack('dead-air')
+// A returning player can still be controlled by the previous service worker.
+// Change this revision when replacing a take under an existing ID.
+const track = new VoiceTrack('dead-air', '2')
 export const timeLeft = (id: TakeId) => track.timeLeft(id)
 export const pendingLine = (id?: TakeId) => track.pendingLine(id)
+export const holdsLine = (id: TakeId) => track.holdsLine(id)
 export const stopRecording = () => track.stop()
-export const recordedLine = (text: string, lang: Lang) => takes.find((part) => part[lang] === text)?.id
 
-export function prepareDialogue(sound: Synth, lang: Lang, ...ids: TakeId[]) {
+export function prepareDialogue(sound: Synth, lang: Lang, ...ids: ClipId[]) {
   const ctx = sound.dialogueOutput?.context
   if (ctx && sound.speech) track.prepare(ctx, lang, ...ids)
 }
 
 export function playRecording(
-  id: TakeId,
+  ids: readonly ClipId[],
   text: string,
   lang: Lang,
   sound: Synth,
@@ -31,8 +37,14 @@ export function playRecording(
   fallback: () => void
 ) {
   const out = sound.dialogueOutput
-  return track.play(id, lang, out, {
-    loadTimeoutMs: 2800,
+  return track.play(ids, lang, out, {
+    loadTimeoutMs: ids.length > 1 ? 4800 : 2800,
+    // On return the first caption can be ready before WebKit has
+    // restarted the audio clock. Keep it pending through a second tap.
+    wakeTimeoutMs: 1600,
+    // Keep individual characters in explicitly spelled invitation codes
+    // separate. Only tighten a quantity, e.g. “five hundred thirty-seven credits”.
+    join: (a, b) => !reading?.clips && a.startsWith('number-') && /^(number-|unit-|gap-plus-)/.test(b),
     current: () => current() && out === sound.dialogueOutput,
     fallback,
     volume: 1.72,
@@ -59,8 +71,19 @@ export function playRecording(
       }
     },
     onStart(duration, progress) {
-      delivery.recorded(text, progress)
-      sound.narration(true, id.startsWith('convoy-'))
+      delivery.recorded(text, (phrase) => {
+        if (ids.length > 1 && phrase && phrase !== text) {
+          const part = recordedLine(phrase, lang)
+          const i = part ? ids.indexOf(part) : -1
+          if (i >= 0) return progress(i)
+        }
+        return progress()
+      })
+      sound.narration(
+        true,
+        ids.some((id) => id.startsWith('convoy-')),
+        duration
+      )
       reading?.onStart?.(duration)
     },
     onEnd() {

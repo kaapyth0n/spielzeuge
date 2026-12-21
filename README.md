@@ -30,6 +30,8 @@ Language is shared across the catalog and every toy (`localStorage` key `spielze
 
 **Use local neural voices for every game's new and revised speech.** Give each character a consistent voice. Record dialogue, instructions and meaningful action feedback in all three languages using the [shared voice workflow](docs/voices.md). Generate MP3 files locally during development. The browser plays the packaged files. Device speech covers dynamic text, older lines awaiting recording and playback failures.
 
+Run `npm run voices:listen -- <game>` to audition the local pack. [Мастерская · примеры из DEAD AIR](best-practices/dead-air.md) covers voice direction, WebKit audio, music, effects, camera controls and graphics.
+
 Add quiet sound effects. A visible sound toggle must mute both speech and effects, save the preference and stop pending audio. Changing language must cancel speech in the old language. Delayed feedback must use the current language.
 
 Verify all three languages, audible narration, effects, mute, saved preferences and mobile controls before considering a new game complete.

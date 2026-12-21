@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Mode, Result } from './engine'
 import type { Desk, RequestSide, Room } from './wire'
 import { seawall } from './breakwater-copy'
@@ -16,14 +17,16 @@ const catalogue: RequestSide[] = [
 ]
 const title = (pick: RequestSide) =>
   (pick.breakwater ? seawall[0][lang] : tracks[pick.mode][0][lang]) +
-  (pick.team ? ' · ' + (pick.mode === 'surge' ? t('Буря', 'Sturm', 'Storm') : t('Эстафета', 'Staffel', 'Relay')) : '')
+  (pick.team
+    ? ' · ' + (pick.mode === 'surge' ? t(...translations('ensemble-storm')) : t(...translations('ensemble-relay')))
+    : '')
 const find = (req: RequestSide) =>
   catalogue.findIndex((c) => req.mode === c.mode && !!req.team === c.team && !!req.breakwater === !!c.breakwater)
-const cassette = () => t('Ночной эфир', 'Nachtsendung', 'Night show')
+const cassette = () => t(...translations('ensemble-show'))
 export const atDial = (room: Room) => (room.desk?.take ?? 0) % room.count
 export const canSelect = (room: Room) => room.slot === atDial(room)
-const handoff = (take: number, n: number) => `P${(take % n) + 1} · ${t('выбор игры', 'Spiel wählen', 'picks next')}`
-const photos = () => t('Сохранить три кадра', 'Drei Fotos speichern', 'Save photo strip')
+const handoff = (take: number, n: number) => `P${(take % n) + 1} · ${t(...translations('party-next'))}`
+const photos = () => t(...translations('ensemble-photos'))
 
 // The set list lives on each machine. Only the dial and requests travel
 // between friends. Neither screenshots nor story progress enter the room.
@@ -82,7 +85,7 @@ export class NightTape {
   }
   get next() {
     return this.local === undefined || this.local === 2
-      ? t('К выбору игр', 'Zur Spielauswahl', 'Choose a game')
+      ? t(...translations('ending-games'))
       : handoff(this.local + 1, this.count)
   }
   begin(n: number) {
@@ -125,9 +128,7 @@ export class NightTape {
     if (this.takes.length === 3) {
       const on = this.hits >= 2
       return `<div class="night-finale ${on ? 'night-on' : ''}"><span>${
-        on
-          ? t('Нас взяли в ротацию', 'Wir sind im Programm', 'On the air')
-          : t('Пробная запись', 'Demoaufnahme', 'Demo tape')
+        on ? t(...translations('ensemble-rotation')) : t(...translations('ensemble-test'))
       } · ${this.hits}/3</span>
       <div class="night-strip"></div>${btn('saveSet', icon('cassette') + photos())}
       ${
@@ -159,11 +160,7 @@ export class NightTape {
            }</b>`
          : ''
      }
-     <span>${t(
-       'Для эфира победи в двух разных играх.',
-       'Gewinnt zwei verschiedene Spiele für die Sendung.',
-       'Win two different games to get on air.'
-     )}</span>
+     <span>${t(...translations('party-goal'))}</span>
    </div>`
   }
   print() {
@@ -184,24 +181,20 @@ export class NightTape {
       a.click()
       say(photos())
     } catch {
-      say(t('Кадр недоступен', 'Foto nicht verfügbar', 'Photo unavailable'))
+      say(t(...translations('ensemble-no-photo')))
     }
   }
   panel(n: number, room?: Room) {
     if (n < 2 || (room && !room.desk)) return room ? '' : single.buttons()
     this.count = n
-    const help = t(
-      'Три игры · выбираем по очереди',
-      'Drei Spiele · abwechselnd wählen',
-      'Three games · take turns picking'
-    )
+    const help = t(...translations('party-on'))
     const active = this.take !== undefined
     return `<div class="set-list">
      ${
        !room?.slot
          ? btn(
              'switchSet',
-             icon('cassette') + (active ? t('Завершить эфир', 'Sendung beenden', 'End the set') : cassette() + '　×3'),
+             icon('cassette') + (active ? t(...translations('party-off')) : cassette() + '　×3'),
              'night-switch ' + (active ? 'chosen' : ''),
              'aria-pressed="' + active + '" title="' + help + '"'
            )
@@ -220,8 +213,8 @@ export class NightTape {
   requests(room: Room, selection: RequestSide, result = false) {
     const desk = room.desk
     if (!desk || room.count < 2) return ''
-    const ask = t('Предложить игру', 'Spiel vorschlagen', 'Suggest a game')
-    const caption = t('Заявка', 'Wunsch', 'Request')
+    const ask = t(...translations('party-offer'))
+    const caption = t(...translations('party-pick'))
     const offered = room.coast ? catalogue : catalogue.filter((c) => !c.breakwater)
     const chosen = Math.min(offered.length - 1, this.cue ?? find(desk.requests[room.slot] ?? selection))
     return `<div class="night-line" data-can-pick="${!result && canSelect(room)}">
@@ -247,8 +240,8 @@ export class NightTape {
       .map((v, i) => {
         if (!v) return ''
         const text = 'P' + (i + 1) + ' · ' + title(v)
-        const take = t('Выбрать', 'Wählen', 'Choose')
-        const clear = t('Убрать', 'Zurückziehen', 'Withdraw')
+        const take = t(...translations('party-select'))
+        const clear = t(...translations('party-undo'))
         return `<div style="--ink:${lamps(room.mode)[i]}">${
           picker
             ? btn('pickVote' + i, '▸ ' + text, '', 'aria-label="' + take + ' ' + text + '"')
@@ -268,7 +261,7 @@ export class NightTape {
     if (this.wrapUntil && !before) send(this.wait())
   }
   wait() {
-    return t('Сохрани кадр · скоро в комнату', 'Foto sichern · gleich zurück', 'Save a frame · returning soon')
+    return t(...translations('ensemble-return'))
   }
   updateWrap() {
     const n = $('.night-wrap')

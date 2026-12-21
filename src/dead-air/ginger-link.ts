@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { $, btn, fx, lang, say, sound, t } from './ui'
 import { tape, save } from './profile'
 import { line } from './story'
@@ -10,17 +11,17 @@ import { den, GingerTrail, scents, type TrailNote, type Paws } from './ginger-tr
 import './ginger.css'
 
 const seconds = () => t(' с', ' s', ' s')
-const name = () => t('Рыжий', 'Kater', 'Ginger')
-const live = () => t('Камера на ошейнике', 'Halsbandkamera', 'Collar camera')
-const run = () => t('Ночной дозор', 'Nachtwache', 'Night watch')
+const name = () => t(...translations('cat-ginger'))
+const live = () => t(...translations('cat-link'))
+const run = () => t(...translations('cat-watch'))
 const leap = () => t('Прыжок', 'Sprung', 'Pounce')
 const stop = () => t('Вернуться', 'Zurück', 'Return')
 const fast = () => t('Рывок', 'Spurt', 'Dash')
 const chase = () => t('Мыши', 'Mäuse', 'Mice')
 const award = [
-  line('Метро · рывок тратит меньше сил', 'Metro · Sprint kostet weniger Kraft', 'Metro · sprint with less effort'),
-  line('Эфир · импульс на 2 м шире', 'Funk · Puls reicht 2 m weiter', 'Radio · pulse reaches 2 m further'),
-  line('Мотор · байк быстрее на 7 км/ч', 'Motor · Bike 7 km/h schneller', 'Engine · bike gains 7 km/h'),
+  line(...translations('cat-metro')),
+  line(...translations('cat-pulse')),
+  line(...translations('cat-bike')),
 ]
 export function pawLoadout() {
   return tape.purr
@@ -32,18 +33,14 @@ export function pawLoadout() {
     : ''
 }
 const messages: Record<TrailNote, ReturnType<typeof line>> = {
-  home: line(
-    'Ищи след. Замри, чтобы увидеть его.',
-    'Bleib stehen, um die Spur zu sehen.',
-    'Stand still to reveal the trail.'
-  ),
-  scent: line('След ведёт к мыши', 'Spur zur Maus', 'Follow the scent'),
-  alarm: line('Вспугнул! Отпусти рывок.', 'Erschreckt! Spurt loslassen.', 'Spooked! Release dash.'),
-  quiet: line('Ближе', 'Näher', 'Closer'),
-  leap: line('Прыгай!', 'Spring!', 'Pounce!'),
-  miss: line('Мимо. Подкрадись ближе.', 'Daneben. Näher ran.', 'Missed. Get closer.'),
-  last: line('Осталось десять секунд', 'Noch zehn Sekunden', 'Ten seconds left'),
-  found: line('Запись поймана', 'Aufnahme geborgen', 'Recording recovered'),
+  home: line(...translations('cat-home')),
+  scent: line(...translations('cat-trail')),
+  alarm: line(...translations('cat-alarm')),
+  quiet: line(...translations('cat-quiet')),
+  leap: line(...translations('cat-pounce')),
+  miss: line(...translations('cat-miss')),
+  last: line(...translations('cat-ten')),
+  found: line(...translations('cat-recording')),
 }
 
 let playback: GainNode | undefined
@@ -173,28 +170,17 @@ export function catMenu() {
     ? t('Села батарея', 'Akku leer', 'Battery flat')
     : live()
   const old = tape.purr > 0
-  const opening = t(
-    'Рыжий таскает домой заводных мышей из депо. В каждой по кусочку последней записи с рейса 07. Поймай все три за 89 секунд.',
-    'Der Kater schleppt Blechmäuse aus dem Depot an. Jede hat ein Stück der letzten Aufnahme von Linie 07. Fang alle drei in 89 Sekunden.',
-    'Ginger keeps bringing clockwork mice home from the depot. Each carries part of the last recording from bus 07. Catch all three in 89 seconds.'
-  )
+  const opening = t(...translations('cat-start'))
   const explanation = t(
     'Замри, чтобы учуять след. Рывок пугает мышей. Отпусти его в шести метрах и прыгай на зелёный сигнал. После прыжка дай лапам отдохнуть.',
     'Steh still, um die Spur zu wittern. Spurten schreckt Mäuse auf. Lass sechs Meter vorher los und spring bei Grün. Erhol dich nach jedem Sprung.',
     'Stand still to catch the scent. Dashing scares mice. Let go six metres out and pounce on green. Rest between leaps.'
   )
   const text = won
-    ? t(
-        'Возьми брелок. Руслан ждёт в вагоне 07 с билетом №43.',
-        'Such dir einen Anhänger aus. Ruslan wartet mit Fahrschein 43 in Wagen 07.',
-        'Choose a charm. Ruslan is waiting in Car 07 with ticket 43.'
-      )
+    ? t(...translations('cat-won'))
     : lost
-    ? t('Камера отключилась. На плёнке осталось', 'Die Kamera ist aus. Gerettet', 'Camera offline. You recovered') +
-      ' ' +
-      result?.count +
-      ' / 3.'
-    : opening
+      ? t(...translations('cat-lost')) + ' ' + result?.count + ' / 3.'
+      : opening
   const badges = award
     .map((a, i) => btn('catgift' + i, (count === i + 1 ? '✓ ' : '') + a[lang], count === i + 1 ? 'hot' : ''))
     .join('')
@@ -291,16 +277,7 @@ export function claim(i: number) {
   }
   save()
   fx('coin')
-  say(
-    award[i][lang] +
-      (first
-        ? t(
-            '. Руслан зовёт в вагон 07. У него билет сорок три.',
-            '. Ruslan wartet in Wagen 07 mit Fahrschein 43.',
-            '. Meet Ruslan in Car 07. He has ticket forty-three.'
-          )
-        : '')
-  )
+  say(award[i][lang] + (first ? t(...translations('cat-fare')) : ''))
 }
 export function catTick(elapsed: number, input: Omit<Paws, 'jump'>) {
   if (!remote) return

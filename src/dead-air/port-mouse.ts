@@ -1,7 +1,5 @@
-import { delivery } from './delivery'
-import { activate, fx, lang, say, t } from './ui'
+import { activate, fx, lang, say, t, voiceBusy } from './ui'
 import { script } from './voice-lines'
-import { pendingLine } from './voice-track'
 
 // After a map or a cut, resume on the next walking gesture. An explicit
 // unlock (even the browser's Escape gesture) selects cursor mode instead.
@@ -11,7 +9,7 @@ const cursor = () => t('Курсор', 'Mauszeiger', 'Cursor')
 
 function confirmMode(on: boolean) {
   fx('select')
-  if (!pendingLine() && !delivery.speaking()) say(script[on ? 'mouse-look' : 'mouse-cursor'][lang])
+  if (!voiceBusy()) say(script[on ? 'mouse-look' : 'mouse-cursor'][lang])
 }
 
 export function mouseButton() {

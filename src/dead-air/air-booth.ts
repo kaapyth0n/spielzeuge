@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Lang } from './engine'
 import { words } from './street-art'
 import { studio, type Seats } from './air-stage'
@@ -14,13 +15,13 @@ type Bank = Omit<Seats, 'mode'> & {
 export function airBooth({ lang, count, hero, slot, names, selected }: Bank) {
   const local = slot === undefined
   const t = (ru: string, de: string, en: string) => words(lang, ru, de, en)
-  const parts = [t('Скорость', 'Tempo', 'Speed'), t('Защита', 'Schutz', 'Shield'), t('Эскорт', 'Geleit', 'Escort')]
+  const parts = [t('Скорость', 'Tempo', 'Speed'), t('Защита', 'Schutz', 'Shield'), t(...translations('slot-escort'))]
   const chairs = lamps(selected)
     .map((lamp, i) => {
       const present = i < count
       const status =
         slot === i
-          ? t('Ты', 'Du', 'You')
+          ? t(...translations('champ-you'))
           : !present
           ? t('Ждём…', 'Warten…', 'Waiting…')
           : i === 0

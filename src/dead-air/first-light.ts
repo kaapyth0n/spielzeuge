@@ -2,7 +2,7 @@ import { speakerNames as names } from './speaker-names'
 import { $, activate, btn, fx, hush, icon, lang, portrait, say, sound, t } from './ui'
 import { contacts } from './story'
 import { counts, names as districts } from './port'
-import { script, type TakeId } from './voice-lines'
+import { translations, script, type TakeId } from './voice-lines'
 import { pendingLine, prepareDialogue } from './voice-track'
 import { delivery } from './delivery'
 import { speaking } from './scene-line'
@@ -290,7 +290,7 @@ export class FirstLight {
   }
   private identity(now: boolean) {
     if (this.beat === 'hero' || this.beat === 'why') return you() + ' · ' + role(this.hero)
-    if (this.beat === 'works') return t('Укрытие • Цех', 'Schutzraum • Werk', 'Shelter • The Works')
+    if (this.beat === 'works') return t(...translations('place-works'))
     if (this.beat === 'echo') return t('Источник неизвестен', 'Quelle unbekannt', 'Unknown source')
     if (now) return t('Ведущая · 89.9 FM', 'Moderatorin · 89.9 FM', 'Host · 89.9 FM')
     if (this.beat === 'window' || this.beat === 'glass')
@@ -311,7 +311,7 @@ export class FirstLight {
       ? t('Три года спустя', 'Drei Jahre später', 'Three years later')
       : t('Ночь потопа', 'Die Flutnacht', 'The night of the flood')
     $('.fl-caption').innerHTML = `<b>${now ? '2089' : '2086'}</b><div><strong>${
-      now ? districts[0][lang] : t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')
+      now ? districts[0][lang] : t(...translations('menu-port'))
     }</strong><span>${era}</span></div><em>${
       now ? you() + ' · ' + this.code + ' · ' + role(this.hero) : chapter()
     }</em>`

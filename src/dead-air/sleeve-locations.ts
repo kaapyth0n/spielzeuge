@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { line as l, type Text } from './story'
 import { dist, type Point, clearView } from './port'
 import type { Tide } from './tide'
@@ -10,63 +11,38 @@ export const listens = [
   point(
     25,
     47,
-    l('Щелчок реле', 'Relaisklick', 'Relay click'),
+    l(...translations('sample-click')),
     l('К юго-востоку от студии', 'Südöstlich vom Studio', 'Southeast of the studio')
   ),
-  point(72, -81, l('Рёв трибун', 'Fangesang', 'Crowd roar'), l('Северная насыпь', 'Norddamm', 'North embankment')),
-  point(
-    -16,
-    41,
-    l('Ложка в стакане', 'Teelöffel', 'Tea spoon'),
-    l('У старого буфета', 'Am alten Kiosk', 'By the old buffet')
-  ),
-  point(
-    -60,
-    81,
-    l('Звонок кондуктора', 'Schaffnerglocke', 'Conductor’s bell'),
-    l('Конечная на юге', 'Südliche Endstation', 'South terminus')
-  ),
+  point(72, -81, l(...translations('sample-crowd')), l('Северная насыпь', 'Norddamm', 'North embankment')),
+  point(-16, 41, l(...translations('sample-spoon')), l('У старого буфета', 'Am alten Kiosk', 'By the old buffet')),
+  point(-60, 81, l(...translations('sample-bell')), l('Конечная на юге', 'Südliche Endstation', 'South terminus')),
   point(
     33,
     50,
-    l('Шаг на паркете', 'Schritt auf Parkett', 'Parquet step'),
+    l(...translations('sample-step')),
     l('Служебный вход в клуб', 'Hintereingang des Clubs', 'Club service entrance')
   ),
-  point(
-    90,
-    -36,
-    l('Шорох конвертов', 'Papierrascheln', 'Paper shuffle'),
-    l('Восточная почта', 'Postamt Ost', 'East post office')
-  ),
+  point(90, -36, l(...translations('sample-envelope')), l('Восточная почта', 'Postamt Ost', 'East post office')),
   point(
     14,
     10,
-    l('Стена каюты', 'Kabinenwand', 'Cabin wall'),
+    l(...translations('sample-wall')),
     l('Между мостом и рынком', 'Zwischen Brücke und Markt', 'Between the bridge and the market')
   ),
-  point(
-    -25,
-    -10,
-    l('Гудок буксира', 'Schleppersignal', 'Tug horn'),
-    l('На северном берегу', 'Am Nordufer', 'North canal bank')
-  ),
-  point(
-    -84,
-    -52,
-    l('Пружина', 'Uhrfeder', 'Watch spring'),
-    l('За кинотеатром', 'Hinter dem Kino', 'Behind the cinema')
-  ),
+  point(-25, -10, l(...translations('sample-tug')), l('На северном берегу', 'Am Nordufer', 'North canal bank')),
+  point(-84, -52, l(...translations('sample-spring')), l('За кинотеатром', 'Hinter dem Kino', 'Behind the cinema')),
   point(
     -63,
     -19,
-    l('Отбой по металлу', 'Metallklopfen', 'Metal knocks'),
+    l(...translations('sample-metal')),
     l('К западу от моста', 'Westlich der Brücke', 'West of the bridge')
   ),
-  point(4, 61, l('Стоп винила', 'Plattenstopp', 'Vinyl stop'), l('В переулке студии', 'Studiogasse', 'Studio alley')),
+  point(4, 61, l(...translations('sample-record')), l('В переулке студии', 'Studiogasse', 'Studio alley')),
   point(
     -15,
     82,
-    l('Балконный хор', 'Balkonchor', 'Balcony choir'),
+    l(...translations('sample-choir')),
     l('Над южной дорогой', 'Über der Südstraße', 'Over the south road')
   ),
 ]

@@ -193,15 +193,15 @@ async function run(lang, mode) {
       await tap('mute')
       await track('redline')
     } else {
-      const first = mode === 'opening'
+      const first = mode === 'opening' || mode === 'locked'
       if (!first) await tap('arcade')
       await tap(first ? 'prologue' : 'launch')
       const id = first ? 'ticket' : 'in-drive'
       await speaking(id, 1)
       await hide()
       if (first) {
-        // Keep the mixer locked past VoiceTrack's short wake grace.
-        // A gesture must revive the same caption without a mute cycle.
+        // A slow wake should not replace a ready performance with system
+        // speech. A long block must still recover without a mute cycle.
         await page.evaluate(() => {
           ctx().resume = () => Promise.reject(new DOMException('Gesture required', 'NotAllowedError'))
         })
@@ -210,10 +210,13 @@ async function run(lang, mode) {
       if (first) {
         await page.waitForTimeout(850)
         assert.equal(await page.evaluate(() => peak()), 0)
+        assert.deepEqual(await page.evaluate(() => window.nativeLines), [])
+        if (mode === 'locked') await page.waitForTimeout(1200)
         await page.evaluate(() => delete ctx().resume)
         await page.touchscreen.tap(6, 6)
       }
       await speaking(id, 2)
+      if (mode !== 'locked') assert.deepEqual(await page.evaluate(() => window.nativeLines), [])
       const key = first ? 'action' : 'cut'
       await tap('mute', key)
       await page.waitForFunction(() => !peak())
@@ -241,6 +244,7 @@ async function run(lang, mode) {
 try {
   await run('ru', 'music')
   await run('de', 'opening')
+  await run('ru', 'locked')
   await run('en', 'cut')
 } finally {
   await browser.close()

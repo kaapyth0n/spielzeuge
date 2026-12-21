@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { line } from './story'
 import { btn, lang, t, sound } from './ui'
 import { bus, tone } from './synth'
@@ -7,77 +8,43 @@ const reel = [
   {
     x: 71.5,
     y: 63.4,
-    name: line('Дека', 'Rekorder', 'Tape deck'),
-    hint: line(
-      'Пусто. В щели застрял оранжевый волосок.',
-      'Leer. Ein orangefarbenes Haar steckt im Schlitz.',
-      'Empty. A single orange hair is caught in the slot.'
-    ),
+    name: line(...translations('cat-deck')),
+    hint: line(...translations('cat-slot')),
   },
   {
     x: 52.6,
     y: 20.2,
-    name: line('Мачта', 'Sendemast', 'Mast'),
-    hint: line(
-      'Три короткие вспышки. Перерыв. Три короткие.',
-      'Drei kurze Blitze. Pause. Drei kurze.',
-      'Three short flashes. A pause. Three short flashes.'
-    ),
+    name: line(...translations('cat-tower')),
+    hint: line(...translations('cat-flashes')),
   },
   {
     x: 76.8,
     y: 80,
-    name: line('Кружка', 'Becher', 'Mug'),
-    hint: line(
-      'Кофе холодный. На дне монетка из старого метро.',
-      'Kalter Kaffee. Auf dem Boden eine alte U-Bahn-Münze.',
-      'Cold coffee. An old subway token lies at the bottom.'
-    ),
+    name: line(...translations('cat-cup')),
+    hint: line(...translations('cat-coffee')),
   },
   {
     x: 91,
     y: 19,
-    name: line('Фикус', 'Ficus', 'Fig tree'),
-    hint: line(
-      'В земле следы лап. Кто-то любит высоту.',
-      'Pfotenabdrücke in der Erde. Jemand mag es hoch oben.',
-      'Paw prints in the soil. Someone likes heights.'
-    ),
+    name: line(...translations('cat-fig')),
+    hint: line(...translations('cat-earth')),
   },
   {
     x: 61,
     y: 50,
-    name: line('Микрофон', 'Mikrofon', 'Microphone'),
-    hint: line('На ветрозащите шерсть. Апчхи!', 'Fell am Windschutz. Hatschi!', 'Fur on the windscreen. Achoo!'),
+    name: line(...translations('cat-mic')),
+    hint: line(...translations('cat-hair')),
   },
   {
     x: 93,
     y: 47,
-    name: line('Экран', 'Monitor', 'Monitor'),
-    hint: line(
-      'Камера 07. Автобусное депо. Дождь на пустой остановке.',
-      'Kamera 07. Busdepot. Regen an der leeren Haltestelle.',
-      'Camera 07. Bus depot. Rain on an empty bus stop.'
-    ),
+    name: line(...translations('cat-screen')),
+    hint: line(...translations('cat-camera')),
   },
 ]
 const steps = [
-  [
-    5,
-    line(
-      'У Руслана пропал кот. На ошейнике камера седьмого маршрута. Загляни туда, где виден мир его глазами.',
-      'Ruslans Kater fehlt. Am Halsband trägt er die Kamera der Linie sieben. Wo siehst du die Welt durch seine Augen?',
-      'Ruslan’s cat is missing. He wears the route seven camera on his collar. Where can you see through his eyes?'
-    ),
-  ],
-  [
-    3,
-    line(
-      'Рыжая морда на секунду заслонила объектив. Кот здесь! В кадре земля и огромный зелёный лист.',
-      'Ein rotes Gesicht verdeckt die Linse. Er ist hier! Erde und ein riesiges grünes Blatt im Bild.',
-      'A ginger face fills the frame. He’s here! There’s soil and an enormous green leaf.'
-    ),
-  ],
+  [5, line(...translations('cat-collar'))],
+  [3, line(...translations('cat-whiskers'))],
   [
     2,
     line(
@@ -86,28 +53,10 @@ const steps = [
       'An orange collar in the leaves. Grom left a note. “Food in the tin. Key under my coffee.”'
     ),
   ],
-  [
-    4,
-    line(
-      'Нашёлся ключ. Звон открытой банки разбудил кого-то в стене. Как передать этот звук на весь дом?',
-      'Der Schlüssel! Das Klirren der Dose weckt etwas in der Wand. Wie hört man das im ganzen Haus?',
-      'Found the key. A clink from the tin wakes something in the wall. How can we send that sound through the whole building?'
-    ),
-  ],
-  [
-    0,
-    line(
-      'Мяуканье забило весь эфир. Рыжий вылез и лёг греться прямо на кнопку перемотки. Сними его оттуда!',
-      'Miauen auf allen Frequenzen. Der Kater liegt auf der warmen Rückspultaste. Heb ihn hoch!',
-      'Meows on every channel. Ginger is warming himself on the rewind button. Pick him up!'
-    ),
-  ],
+  [4, line(...translations('cat-key'))],
+  [0, line(...translations('cat-rewind'))],
 ] as const
-const found = line(
-  'Руслан забрал Рыжего. Гром вернул камеру на ошейник. Теперь видно, откуда кот таскает заводных мышей. Из депо!',
-  'Ruslan hat seinen Kater wieder. Grom hat die Kamera am Halsband befestigt. Jetzt sehen wir, woher die Blechmäuse kommen. Aus dem Depot!',
-  'Ruslan took Ginger home. Grom fixed the camera back on his collar. Now we know where those clockwork mice come from. The depot!'
-)
+const found = line(...translations('cat-depot'))
 let examined = -1
 // Six close sounds from the objects under the studio lens. The mast
 // repeats exactly the rhythm described by its visual clue.
@@ -199,7 +148,7 @@ export function quest(field = false) {
       }
     </article>
     <div class="panel">
-      <small>${t('Рыжий · Квест', 'Kater · Suche', 'Ginger · Quest')}　${tape.clue} / 5</small>
+      <small>${t(...translations('cat-title'))}　${tape.clue} / 5</small>
       <p data-voice>${
         !complete && detail ? `<strong>${examined < 0 ? '✓ ' : ''}${detail}.</strong> ` : ''
       }${narration}</p>

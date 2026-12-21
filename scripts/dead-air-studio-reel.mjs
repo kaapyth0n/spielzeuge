@@ -42,7 +42,7 @@ async function visit(lang, width, height, mode) {
     if (r.status() >= 400 && r.url().includes('/dead-air/')) errors.push(r.url())
   })
   if (audio || effects || fallback) await page.addInitScript(audioProbe)
-  if (fallback) await page.route('**/voices/*/reel-label.mp3', (route) => route.abort())
+  if (fallback) await page.route('**/voices/*/reel-label.mp3*', (route) => route.abort())
   if (effects)
     await page.addInitScript(() => {
       const start = AudioBufferSourceNode.prototype.start

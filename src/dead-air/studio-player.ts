@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { t, fx, say, lang } from './ui'
 import { cycleScenes, settings, frequency } from './cut-list'
 import { sleeve } from './studio-sleeve'
@@ -38,11 +39,7 @@ const clamp = (v: number, hi: number) => Math.min(hi, Math.max(0, Number.isFinit
 function nameOf(id: MixState['playing'] | MusicPick) {
   switch (id) {
     case 'auto':
-      return t(
-        'Автоматический выбор музыки по сцене',
-        'Automatische Musikauswahl je nach Szene',
-        'Choose music automatically for each scene'
-      )
+      return t(...translations('studio-auto'))
     case 'night':
       return 'After Hours'
     case 'battle':
@@ -50,9 +47,9 @@ function nameOf(id: MixState['playing'] | MusicPick) {
     case 'cruise':
       return 'Coastal Drive'
     case 'tape':
-      return t('Кассета из порта', 'Kassette vom Hafen', 'Tape from the port')
+      return t(...translations('studio-tape'))
     case 'synth':
-      return t('Синтезатор', 'Synthesizer', 'Synthesizer')
+      return t(...translations('studio-synth'))
     case 'off':
       return t('Музыка выкл.', 'Musik aus', 'Music off')
     default:
@@ -65,13 +62,13 @@ function controls() {
   const previous = t('Предыдущий трек', 'Voriger Titel', 'Previous track')
   const next = t('Следующий трек', 'Nächster Titel', 'Next track')
   const labels: Record<Fader, string> = {
-    score: t('Музыка', 'Musik', 'Music'),
-    effects: t('Эффекты', 'Effekte', 'Effects'),
-    speech: t('Речь', 'Stimmen', 'Speech'),
+    score: t(...translations('studio-music')),
+    effects: t(...translations('studio-effects')),
+    speech: t(...translations('studio-speech')),
   }
   const seek = t('Позиция в треке', 'Position im Titel', 'Track position')
   const auto = t('Авто', 'Auto', 'Auto'),
-    synth = t('Синт', 'Synth', 'Synth')
+    synth = t(...translations('mix-synth'))
   const online = t('Матч идёт', 'Spiel läuft', 'Match live')
   return `<header class="sp-header">
  <button class="sp-scenes" type="button" aria-live="polite">${settings[frequency][lang]}</button>
@@ -240,10 +237,10 @@ export function studioPanel(host: HTMLElement, mixer: Mixer) {
         s.pick === 'auto'
           ? t('Авто · по сцене', 'Auto · je Szene', 'Auto · by scene')
           : s.pick === 'off'
-          ? '89.9 FM'
-          : s.pick === 'synth'
-          ? t('Синт', 'Synth', 'Synth')
-          : 'A / 0' + (songs.findIndex((song) => song.id === s.pick) + 1)
+            ? '89.9 FM'
+            : s.pick === 'synth'
+              ? t(...translations('mix-synth'))
+              : 'A / 0' + (songs.findIndex((song) => song.id === s.pick) + 1)
       setText(mode, source)
       setText(status, msg)
       setText(
@@ -324,7 +321,7 @@ export function studioPanel(host: HTMLElement, mixer: Mixer) {
     mixer.select(id)
     paint(mixer.read())
     fx('select')
-    say(id === 'off' ? t('Музыка выключена', 'Musik ausgeschaltet', 'Music off') : nameOf(id))
+    say(id === 'off' ? t(...translations('studio-off')) : nameOf(id))
   }
   function skip(d: number) {
     const s = mixer.read()

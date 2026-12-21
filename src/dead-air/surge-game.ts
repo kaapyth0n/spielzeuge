@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Game, Lang, Setup } from './engine'
 import type { SurgeView } from './surge-view'
 import { departure, stepDeparture, makeSurge, stepSurge, fixedCount, colors, type Shift } from './surge-sim'
@@ -202,30 +203,21 @@ export function surge(setup: Setup): Run {
         const said = finale ? 'depart' : opened ? 'map' : line && request ? (low ? 'low' : line) : message
         if (said !== last) {
           if (finale) {
-            say(
-              sim.extracted
-                ? l(lang, 'Ноль семь уходит.', 'Null sieben fährt ab.', 'Zero seven is leaving.')
-                : l(lang, 'Эфир оборвался.', 'Funk abgerissen.', 'Signal lost.')
-            )
+            say(sim.extracted ? l(lang, ...translations('sos-away')) : l(lang, ...translations('sos-lost')))
           } else if (opened) {
-            say(l(lang, 'Карта. Фонари', 'Stadtplan. Lampen', 'Map. Lamps') + ' ' + litCount(sim) + '/3')
+            say(l(lang, ...translations('sos-lamps')) + ' ' + litCount(sim) + '/3')
           } else if (line && request) {
-            say(
-              (count > 1 ? 'P' + (subject.id + 1) + '. ' : '') +
-                (low
-                  ? l(lang, 'Для ответа нужно 31 энергии', 'Antwort kostet 31 Energie', 'Reply costs 31 stamina')
-                  : line)
-            )
+            say((count > 1 ? 'P' + (subject.id + 1) + '. ' : '') + (low ? l(lang, ...translations('sos-cost')) : line))
           } else if (
             message &&
             ['ready', 'found', 'storm', 'finish', 'quorum', 'down', 'power', 'stopped', 'flee'].includes(message)
           ) {
             say(
               message === 'ready' && i === 1
-                ? l(lang, 'Группа слева', 'Gruppe links', 'Group on the left')
+                ? l(lang, ...translations('sos-left'))
                 : message === 'ready' && i === 2
-                ? l(lang, 'Группа справа', 'Gruppe rechts', 'Group on the right')
-                : signs[cue.text][lang]
+                  ? l(lang, ...translations('sos-right'))
+                  : signs[cue.text][lang]
             )
           }
           last = said

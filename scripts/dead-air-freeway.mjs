@@ -91,7 +91,11 @@ async function run(lang, width, height, n, flat) {
     assert.equal(await layer(), flat ? 'canvas' : 'webgl')
     await snap('grid')
     if (touch) {
-      assert.equal(await page.locator('.pad button:visible').count(), n === 1 ? 6 : 7)
+      // Auto-throttle leaves steering, brake and two action buttons.
+      const buttons = await page.locator('.pad button:visible').evaluateAll((buttons) =>
+        buttons.map((b) => Number(b.dataset.bit)).sort((a, b) => a - b)
+      )
+      assert.deepEqual(buttons, n === 1 ? [1, 2, 8, 16, 32] : [1, 2, 8, 16, 32, 64])
       assert.equal(await page.locator('.pad .crew-bell [data-bit="64"]:visible').count(), n === 1 ? 0 : 1)
       await page.locator('[data-bit="16"]').tap()
     }

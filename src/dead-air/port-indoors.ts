@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { clamp, dist, mix, pt, sites, turn } from './port'
 import { isRoomId, roomOpen, roomSpots, type RoomId } from './room-plan'
 import { line, type Text } from './story'
@@ -31,27 +32,27 @@ export const furnishings: Record<RoomId, { x: number; y: number; z: number; id: 
   9: [...Object.values(roomSpots[9]), ...details[9], threshold],
 }
 export const labels: Record<string, Text> = {
-  grom: line('Гром', 'Grom', 'Grom'),
-  vega: line('Вега', 'Vega', 'Vega'),
-  projector: line('Кинопроектор', 'Filmprojektor', 'Film projector'),
-  canister: line('Коробка с плёнкой', 'Filmdose', 'Film can'),
-  seat: line('Кресло B14', 'Sitz B14', 'Seat B14'),
-  booth: line('Телефон киномеханика', 'Vorführtelefon', 'Projectionist’s phone'),
-  starter: line('Пусковой блок', 'Starterbatterie', 'Starter pack'),
-  helmet: line('Шлем Веги', 'Vegas Helm', 'Vega’s helmet'),
-  waybill: line('Путевой лист', 'Fahrtenbuch', 'Driver’s log'),
-  dispatch: line('Телефон диспетчера', 'Leitstellentelefon', 'Dispatch phone'),
-  nika: line('Ника', 'Nika', 'Nika'),
-  kira: line('Кира', 'Kira', 'Kira'),
-  mixer: line('Монтажный пульт', 'Mischpult', 'Mixing desk'),
-  jukebox: line('Радиола', 'Musikbox', 'Jukebox'),
-  tape: line('Кассета под лампой', 'Kassette unter der Lampe', 'Tape under the lamp'),
-  ticket: line('Чек со штампом', 'Bon mit Stempel', 'Stamped receipt'),
-  power: line('План электросети', 'Stromnetz', 'Power grid'),
-  picture: line('Три снимка', 'Drei Fotos', 'Three photos'),
-  cup: line('Бумажный кораблик', 'Papierschiff', 'Paper boat'),
-  letter: line('Незапечатанный конверт', 'Offener Umschlag', 'Unsealed envelope'),
-  door: line('На улицу', 'Nach draußen', 'Back outside'),
+  grom: line(...translations('name-grom')),
+  vega: line(...translations('name-vega')),
+  projector: line(...translations('prop-projector')),
+  canister: line(...translations('prop-film')),
+  seat: line(...translations('prop-seat')),
+  booth: line(...translations('prop-booth')),
+  starter: line(...translations('prop-starter')),
+  helmet: line(...translations('prop-helmet')),
+  waybill: line(...translations('prop-waybill')),
+  dispatch: line(...translations('prop-dispatch')),
+  nika: line(...translations('name-nika')),
+  kira: line(...translations('name-kira')),
+  mixer: line(...translations('probe-mixer')),
+  jukebox: line(...translations('probe-record-player')),
+  tape: line(...translations('prop-tape')),
+  ticket: line(...translations('prop-receipt')),
+  power: line(...translations('prop-power')),
+  picture: line(...translations('prop-pictures')),
+  cup: line(...translations('prop-boat')),
+  letter: line(...translations('prop-letter')),
+  door: line(...translations('booth-outside')),
 }
 export const isHost = (id: string) => id === 'nika' || id === 'kira' || id === 'vega' || id === 'grom'
 export function resident(g: Tide) {

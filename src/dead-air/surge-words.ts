@@ -1,26 +1,27 @@
+import { translations } from './voice-lines'
 import type { Lang } from './engine'
 import { line } from './story'
 import type { Signal } from './surge-sim'
 export const signs: Record<Signal, ReturnType<typeof line>> = {
-  ready: line('↑ К первой группе', '↑ Zur ersten Gruppe', '↑ Reach the first group'),
-  found: line('Веди их к автобусу', 'Zum Bus führen', 'Lead them to the bus'),
+  ready: line(...translations('sos-ready')),
+  found: line(...translations('sos-found')),
   home: line('Снова в строю', 'Zurück im Einsatz', 'Back in service'),
   shield: line('Щит', 'Schild', 'Shield'),
   miss: line('Удар дрона', 'Drohnentreffer', 'Drone hit'),
   reflect: line('Идеальный щит', 'Perfekter Schild', 'Perfect shield'),
-  stopped: line('Включи станции', 'Stationen starten', 'Power the stations'),
+  stopped: line(...translations('sos-stop')),
   revive: line('Тебя подняли', 'Dir wurde geholfen', 'Revived by a friend'),
-  down: line('Жди помощи', 'Warte auf Hilfe', 'Wait for help'),
+  down: line(...translations('sos-down')),
   help: line('Друг спасён', 'Hilfe geleistet', 'Teammate revived'),
-  flee: line('Группа в панике', 'Gruppe in Panik', 'Group in panic'),
+  flee: line(...translations('sos-panic')),
   low: line('Мало сил', 'Wenig Energie', 'Low stamina'),
-  power: line('Станция работает', 'Station aktiv', 'Station online'),
+  power: line(...translations('sos-power')),
   share: line('Общий щит', 'Gruppenschild', 'Shared shield'),
   aboard: line('Люди в салоне', 'Gruppe an Bord', 'Group aboard'),
-  finish: line('Всем в автобус!', 'Alle zum Bus!', 'Everyone to the bus!'),
-  storm: line('Шторм через 5 с', 'Sturm in 5 s', 'Storm in 5 s'),
+  finish: line(...translations('sos-bus')),
+  storm: line(...translations('sos-storm')),
   panic: line('Защити группу', 'Gruppe schützen', 'Protect the group'),
-  quorum: line('Сбор у автобуса', 'Treffen beim Bus', 'Rally at the bus'),
+  quorum: line(...translations('sos-gather')),
   cancel: line('Снова на улице', 'Zurück draußen', 'Back on the street'),
   wait: line('В пути', 'Unterwegs', 'En route'),
   boost: line('Рывок', 'Sprint', 'Dash'),
@@ -31,9 +32,9 @@ export const stationName = [
   line('Помехи', 'Störung', 'Jammer'),
 ]
 export const storyNames = [
-  line('Вега', 'Vega', 'Vega'),
-  line('Руслан', 'Ruslan', 'Ruslan'),
-  line('Кира', 'Kira', 'Kira'),
+  line(...translations('name-vega')),
+  line(...translations('name-ruslan')),
+  line(...translations('name-kira')),
 ]
 export const l = (lang: Lang, ru: string, de: string, en: string) => ({ ru, de, en }[lang])
 export function shiftHint(lang: Lang, n: number, hard: boolean) {

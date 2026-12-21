@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Tide } from './tide'
 import { bit, cells, relays } from './tide'
 import { sites } from './port'
@@ -48,76 +49,27 @@ export function detail(g: Tide, id: string, action = ''): Cue {
               cells(p) +
               '.'
           )
-        : line(
-            'Сначала подай ток на месте, например у моста или клиники. После этого сможешь включать и выключать их из студии.',
-            'Schalte zuerst den Strom an der Brücke oder der Klinik ein. Danach kannst du ihn vom Studio aus ein- und ausschalten.',
-            'Switch on the power in person first, for example at the bridge or clinic. Then you can switch it on and off from the studio.'
-          )
+        : line(...translations('token-power'))
     )
   }
   if (id === 'picture') {
     if (action === 'branch' && !found()) {
       p.keepsakes |= 1
-      return tell(
-        line(
-          'Голубая веточка хрустит в кармане. Под ней карандашом выведены две звезды.',
-          'Der blaue Zweig raschelt in deiner Tasche. Darunter sind zwei Sterne mit Bleistift gezeichnet.',
-          'The blue sprig crackles in your pocket. Under it, two stars in pencil.'
-        )
-      )
+      return tell(line(...translations('token-blue')))
     }
     if (!found()) option('branch', line('Взять веточку', 'Zweig mitnehmen', 'Pocket the sprig'))
-    if (done())
-      return tell(
-        line(
-          'Четвёртый снимок ещё не проявился. На сером прямоугольнике проступают две чашки.',
-          'Das vierte Foto entwickelt sich noch. Auf dem grauen Papier erscheinen zwei Tassen.',
-          'A fourth print is developing. Two cups emerge from the grey.'
-        )
-      )
-    if (found())
-      return tell(
-        line(
-          'На столе остались две звезды. Такие же есть в «Соли», на стекле и у стойки для зонтов.',
-          'Zwei Sterne sind übrig. Dieselben habe ich im Salz gesehen, an der Scheibe und am Schirmständer.',
-          'Two stars remain on the table. I saw the same pair at Salt, on the window and by the umbrella stand.'
-        )
-      )
-    return tell(
-      line(
-        'На первом снимке Кира держит над заливом зонт. На втором зонт один. На третьем — Вера с мокрой головой, смеётся. У края стола голубая веточка тамариска.',
-        'Auf dem ersten Bild hält Kira einen Schirm über die Bucht. Auf dem zweiten ist nur der Schirm. Auf dem dritten lacht Vera mit nassem Haar. Am Rand liegt ein blauer Tamariskenzweig.',
-        'In the first photo Kira holds an umbrella over the bay. In the second it’s just the umbrella. In the third Vera is laughing, hair soaking wet. A blue sprig of tamarisk lies at the edge.'
-      )
-    )
+    if (done()) return tell(line(...translations('token-fourth')))
+    if (found()) return tell(line(...translations('token-table')))
+    return tell(line(...translations('token-shots')))
   }
   if (id === 'letter') {
     if (done())
-      return tell(
-        p.keepsakes & 4
-          ? line(
-              'Зонтик высох. В кармане чехла две мандариновые корки.',
-              'Der Schirm ist trocken. In der Hülle liegen zwei Mandarinenschalen.',
-              'The umbrella’s dry. In its sleeve are two tangerine peels.'
-            )
-          : line(
-              'Конверт пахнет мандаринами.',
-              'Der Umschlag riecht nach Mandarinen.',
-              'The envelope smells of tangerines.'
-            )
-      )
+      return tell(p.keepsakes & 4 ? line(...translations('token-dry')) : line(...translations('token-mandarin')))
     if (action === 'send' && found()) {
       p.keepsakes |= 4
       g.crew.relations[2] = Math.min(3, g.crew.relations[2] + 1)
       g.gain(95, 0)
-      return tell(
-        line(
-          'Я три года вожу пустой конверт. А теперь в нём хоть что-то растёт. У тебя всегда будет лишних пять секунд на моих маршрутах.',
-          'Drei Jahre fahre ich einen leeren Umschlag herum. Jetzt wächst etwas darin. Auf meinen Routen hast du ab jetzt fünf Sekunden mehr.',
-          'I’ve carried an empty envelope for three years. Now there’s something growing in it. You get five extra seconds on my routes from here on.'
-        ),
-        2
-      )
+      return tell(line(...translations('token-route')), 2)
     }
     p.keepsakes |= 2
     if (found())
@@ -137,27 +89,13 @@ export function detail(g: Tide, id: string, action = ''): Cue {
       )
     )
   }
-  if (p.keepsakes & 8)
-    return tell(
-      line(
-        'Кораблик снова держится прямо. Соль дорисовала на парусе спящего кита.',
-        'Das Schiff steht wieder aufrecht. Sol hat einen schlafenden Wal auf das Segel gezeichnet.',
-        'The boat sits upright. Sol drew a sleeping whale on the sail.'
-      )
-    )
+  if (p.keepsakes & 8) return tell(line(...translations('token-whale')))
   if (!done() && found()) {
     if (action === 'mast') {
       p.keepsakes |= 8
       g.gain(95, 0)
       g.crew.relations[3] = Math.min(3, g.crew.relations[3] + 1)
-      return tell(
-        line(
-          'Мачта выдержала. Соль забирает кораблик и отдаёт свою рацию. Теперь прилив отнимает вдвое меньше сил.',
-          'Der Mast hält. Sol nimmt das Schiff und gibt dir ihr Funkgerät. Die Flut kostet dich jetzt nur noch halb so viel Kraft.',
-          'The mast holds. Sol takes the boat and gives you her radio. Surges now cause half as much damage.'
-        ),
-        3
-      )
+      return tell(line(...translations('token-mast')), 3)
     }
     option(
       'mast',
@@ -168,11 +106,5 @@ export function detail(g: Tide, id: string, action = ''): Cue {
       )
     )
   }
-  return tell(
-    line(
-      'Один кофе холодный, второй ещё дымится. На стекле две звезды. Кораблик из билета №07 лёг на бок. Соль ищет ему мачту.',
-      'Ein Kaffee ist kalt, der andere dampft noch. Zwei Sterne am Fenster. Das Papierschiff aus Fahrkarte 07 liegt auf der Seite. Sol sucht einen Mast.',
-      'One coffee’s cold. The other still steams. Two stars on the window. A boat folded from ticket 07 lies on its side. Sol’s looking for a mast.'
-    )
-  )
+  return tell(line(...translations('token-coffee')))
 }

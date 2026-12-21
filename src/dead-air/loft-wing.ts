@@ -1,7 +1,7 @@
 import { blocks, clamp, dist, mix, open, turn, type Point } from './port'
 import { launch, locals, radius, rings, roofEquipment, roofs, windAt, type Roof } from './loft-plan'
 import { line } from './story'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import type { Tide, DriverInput } from './tide'
 
 // The wing uses the same horizontal axes, turning convention and world clock
@@ -152,7 +152,7 @@ export class Loft {
     this.push = 1.06
     this.flare = 0.65
     g.inform({
-      message: line('Почтовый парус поймал ветер.', 'Postsegel fängt Wind.', 'The mail sail caught a gust.'),
+      message: line(...translations('airmail-sail')),
       fx: 'sling',
     })
   }
@@ -244,33 +244,21 @@ export class Loft {
     if (!safe) {
       Object.assign(p, this.safe)
       g.inform({
-        message: line(
-          'Трос вернул тебя к потоку.',
-          'Das Seil bringt dich zum Aufwind zurück.',
-          'The line pulled you back to the updraft.'
-        ),
+        message: line(...translations('airmail-cable')),
         fx: 'snap',
       })
     } else if (l.vy < -9) {
       g.stamina = Math.max(0, g.stamina - 26)
       g.impact = 0.22
       g.inform({
-        message: line(
-          'Жёсткая посадка. Открой крыло пораньше.',
-          'Harte Landung. Öffne den Schirm früher.',
-          'Hard landing. Open the wing earlier.'
-        ),
+        message: line(...translations('airmail-land')),
         fx: 'hit',
       })
     }
     if (p.loft.sealed) {
       p.loft.sealed = false
       g.inform({
-        message: line(
-          'Письмо цело. Премия за полёт потеряна.',
-          'Brief sicher. Flugbonus verloren.',
-          'Letter safe. Air bonus lost.'
-        ),
+        message: line(...translations('airmail-safe')),
         fx: 'select',
       })
     }
@@ -309,14 +297,10 @@ export class Loft {
         if (p.loft.rings === 4095) {
           p.reserve++
           g.inform({
-            message: line(
-              'Сеть ветра замкнута! +1 батарея',
-              'Windnetz komplett! +1 Zelle',
-              'All wind rings linked! +1 cell'
-            ),
+            message: line(...translations('airmail-network')),
             fx: 'coin',
           })
-        } else g.inform({ message: line('Кольцо · +28 ₡', 'Ring · +28 ₡', 'Ring · +28 ₡'), fx: 'sling' })
+        } else g.inform({ message: line(...translations('airmail-credit')), fx: 'sling' })
       }
     }
   }

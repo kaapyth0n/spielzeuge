@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { blocks, dist, type Point } from './port'
 import { line } from './story'
 import type { Tide } from './tide'
@@ -5,18 +6,18 @@ import type { Tide } from './tide'
 // The coordinates and absolute deck heights are shared by both renderers,
 // the wing's swept collision tests, the residents and the air mail routes.
 const names = [
-  line('Кинотеатр', 'Kino', 'Cinema'),
-  line('Депо', 'Depot', 'Depot'),
-  line('Дом крановщиков', 'Kranführerhaus', 'Crane House'),
-  line('Отель «Орион»', 'Hotel Orion', 'Orion Hotel'),
-  line('Клиника', 'Klinik', 'Clinic'),
-  line('Автоматы', 'Spielhalle', 'Arcade'),
-  line('Крыша «Соли»', 'Salzdach', 'Salt roof'),
-  line('Автопарк', 'Busdepot', 'Bus garage'),
-  line('Бокс Веги', 'Vegas Garage', 'Vega’s garage'),
-  line('Цех', 'Werk', 'The Works'),
-  line('Студия 89.9', 'Studio 89.9', 'Studio 89.9'),
-  line('Рынок', 'Markt', 'Market'),
+  line(...translations('high-cinema')),
+  line(...translations('high-depot')),
+  line(...translations('high-crane')),
+  line(...translations('high-orion')),
+  line(...translations('place-clinic')),
+  line(...translations('high-arcade')),
+  line(...translations('high-salt')),
+  line(...translations('high-bus')),
+  line(...translations('place-garage')),
+  line(...translations('high-works')),
+  line(...translations('place-station')),
+  line(...translations('high-market')),
 ]
 export const roofs = [0, 2, 5, 8, 10, 14, 18, 20, 23, 26, 28, 30].map((block, id) => {
   const b = blocks[block]
@@ -29,10 +30,10 @@ export const roofEquipment = (r: Roof, x: number, z: number, radius = 0.32) =>
 export const locals = [10, 6, 3, 2].map((roof, id) => {
   const r = roofs[roof]
   const name = [
-    line('Лина', 'Lina', 'Lina'),
-    line('Иво', 'Ivo', 'Ivo'),
-    line('Нора', 'Nora', 'Nora'),
-    line('Вадим', 'Wadim', 'Vadim'),
+    line(...translations('high-lina')),
+    line(...translations('high-ivo')),
+    line(...translations('high-nora')),
+    line(...translations('high-vadim')),
   ][id]
   return { id, name, roof, actor: [2, 12, 10, 3][id], x: r.x + 2.5, y: r.y, z: r.z - 2.35 }
 })

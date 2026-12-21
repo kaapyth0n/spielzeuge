@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { $, btn, lang, t } from './ui'
 import { bit, countBits, type Tide } from './tide'
 import { dist } from './port'
@@ -10,7 +11,7 @@ const plain = (text: string) => '<p>' + text + '</p>'
 const close = () => btn('closeport', t('Дальше', 'Weiter', 'Continue'))
 const count = (n: number, s: number) => countBits(n) + ' / ' + s
 const address = (id: number) => locals[id].name[lang] + ' · ' + roofs[locals[id].roof].name[lang]
-const mark = (id: number) => t('Поток', 'Aufwind', 'Updraft') + ' ' + (id + 1)
+const mark = (id: number) => t(...translations('near-updraft')) + ' ' + (id + 1)
 export function loftLink(g: Tide) {
   return btn('postlog', '✉　' + mailName[lang] + '　' + count(g.p.loft.quests, 4), 'pr-wave-log')
 }
@@ -43,7 +44,7 @@ export function airMap(g: Tide, photo = '') {
     loftLink(g) +
     close() +
     '</div></div><div class="pr-sites"><h3 data-voice>' +
-    t('Выбери крышу', 'Wähle ein Dach', 'Pick a roof') +
+    t(...translations('airmail-select')) +
     '</h3>' +
     [...locals.map((n) => n.roof), ...roofs.map((r) => r.id).filter((i) => !locals.some((q) => q.roof === i))]
       .map(roof)
@@ -63,11 +64,7 @@ export function postLog(g: Tide) {
       available(g) || g.loft.active ? '' : 'disabled'
     )
   }
-  const words = t(
-    'Встань пешком в струю воздуха и нажми C. Полети вперёд через первое кольцо. Над крышей отпусти движение и мягко опустись.',
-    'Stell dich zu Fuß in den Aufwind und drücke C. Flieg vorwärts durch den ersten Ring. Lass über dem Dach los, um weich zu landen.',
-    'Step into an updraft on foot and press C. Fly forward through the first ring. Release movement above the roof to settle gently.'
-  )
+  const words = t(...translations('airmail-first'))
   const mail =
     s.mail < 0
       ? ''
@@ -78,7 +75,7 @@ export function postLog(g: Tide) {
     mailName[lang] +
     '</h2>' +
     '<div class="loft-counts"><b>' +
-    t('Письма', 'Briefe', 'Letters') +
+    t(...translations('near-mail')) +
     ' ' +
     count(s.quests, 4) +
     '</b><b>' +
@@ -166,7 +163,7 @@ export function postCard(g: Tide, receipt: Receipt) {
   } else if (s.mail >= 0 && receiver(s.mail) === id) {
     const bonus = s.sealed ? 90 : 0
     story = t(
-      'Письмо от ' + locals[s.mail].name[lang] + '! Как с тобой рассчитаться?',
+      'Письмо от ' + ['Лины', 'Иво', 'Норы', 'Вадима'][s.mail] + '! Как с тобой рассчитаться?',
       'Post von ' + locals[s.mail].name[lang] + '! Was bekommst du dafür?',
       'Mail from ' + locals[s.mail].name[lang] + '! How can I repay you?'
     )
@@ -181,14 +178,7 @@ export function postCard(g: Tide, receipt: Receipt) {
       btn('beacon', t('Поставить маяк', 'Signalfeuer bauen', 'Build a beacon') + ' · +' + (80 + bonus) + ' ₡', 'hot') +
       btn('pay', t('Взять гонорар', 'Lohn nehmen', 'Take the fee') + ' · +' + (210 + bonus) + ' ₡')
   } else if (s.mail >= 0) {
-    story =
-      s.mail === id
-        ? letter.ask[lang]
-        : t(
-            'Сначала доставь письмо. У тебя только один сухой карман.',
-            'Erst den Brief zustellen. Du hast nur eine trockene Tasche.',
-            'Deliver your letter first. You only have one dry pocket.'
-          )
+    story = s.mail === id ? letter.ask[lang] : t(...translations('airmail-pocket'))
     detail = plain('✉　→　' + address(receiver(s.mail)))
     if (s.mail === id) actions = btn('giveback', t('Вернуть письмо', 'Brief zurückgeben', 'Return letter'))
   } else if (bit(s.quests, id)) {
@@ -234,19 +224,19 @@ export function loftStatus(g: Tide, set: (s: string, x: string) => void) {
   const floating = q.active && q.roof < 0
   const jump =
     vent || q.roof >= 0
-      ? t('Взлёт', 'Start', 'Launch')
+      ? t(...translations('near-lift'))
       : floating
-      ? q.gliding
-        ? t('Сложить', 'Falten', 'Fold')
-        : t('Крыло', 'Schirm', 'Wing')
-      : t('Прыжок', 'Sprung', 'Jump')
+        ? q.gliding
+          ? t(...translations('near-fold'))
+          : t(...translations('near-wing'))
+        : t(...translations('yard-c'))
   set('[data-skill=jump] span', jump)
   $('#port').classList.toggle('pr-loft', q.active)
-  set('[data-port=sprint] span', floating ? t('Пике', 'Sturzflug', 'Dive') : t('Рывок', 'Sprint', 'Sprint'))
+  set('[data-port=sprint] span', floating ? t('Пике', 'Sturzflug', 'Dive') : t(...translations('city-dash')))
   if (!q.active) {
     if (vent && ((!p.course && p.target !== 7) || p.course === 22 + vent.id) && g.visiting < 0) {
       set('#pr-hint', mark(vent.id) + ' · ' + locals[vent.id].name[lang])
-      set('#pr-tip', t('C · вверх к кольцу', 'C · hoch zum Ring', 'C · up to the ring'))
+      set('#pr-tip', t(...translations('near-launch')))
     }
     return
   }
@@ -265,19 +255,19 @@ export function loftStatus(g: Tide, set: (s: string, x: string) => void) {
   const info =
     p.loft.mail >= 0
       ? '✉ ' + locals[receiver(p.loft.mail)].name[lang] + (p.loft.sealed ? ' +90' : '')
-      : t('Письма ', 'Briefe ', 'Letters ') + count(p.loft.quests, 4)
+      : t(...translations('near-mail')) + ' ' + count(p.loft.quests, 4)
   const help =
     q.lift >= 0
-      ? t('Вперёд к кольцу', 'Vorwärts zum Ring', 'Fly through the ring')
+      ? t(...translations('near-through'))
       : q.roof >= 0
-      ? n
-        ? info
-        : t('С края или C', 'Vom Rand oder C', 'Step off or C')
-      : !q.gliding
-      ? t('C · раскрой крыло', 'C · Schirm öffnen', 'C · open wing')
-      : q.flare > 0
-      ? t('Порыв', 'Auftrieb', 'Gust')
-      : info
+        ? n
+          ? info
+          : t(...translations('near-edge'))
+        : !q.gliding
+          ? t(...translations('near-open'))
+          : q.flare > 0
+            ? t(...translations('near-gust'))
+            : info
   set('#pr-tip', help + ' · ◎ ' + countBits(p.loft.rings) + '/12')
   $('.pr-use').hidden = !n
   if (n) set('.pr-use span', n.name[lang] + ' · ' + mailName[lang])

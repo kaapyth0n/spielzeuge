@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { clamp, dist, lineOfSight, type Point } from './port'
 import { line, type Text } from './story'
 import { cells, type Tide } from './tide'
@@ -86,52 +87,18 @@ export function traced(r: RadioSave, n = stage(r)) {
   return n >= 0 && n < 3 && paired(r, n) && identified(readings(r, n), n)
 }
 
-const tuning = [
-  line(
-    'Телефон · 89,2. Повернись на голос.',
-    'Telefon · 89,2. Such die Stimme.',
-    'Phone · 89.2. Turn towards the voice.'
-  ),
-  line(
-    'Шкаф · 91,3. Ищи пик без эха.',
-    'Kasten · 91,3. Such die Spitze ohne Echo.',
-    'Cabinet · 91.3. Find the peak without the echo.'
-  ),
-]
-const leads = [
-  line(
-    'Кассета в студии · настрой FM на 89,2.',
-    'Band im Studio · stell FM auf 89,2.',
-    'Studio tape · tune FM to 89.2.'
-  ),
-  line('Чек в «Соли» · настрой FM на 91,3.', 'Bon im Salz · stell FM auf 91,3.', 'Salt receipt · tune FM to 91.3.'),
-]
+const tuning = [line(...translations('bearing-phone')), line(...translations('bearing-box'))]
+const leads = [line(...translations('bearing-tape')), line(...translations('bearing-receipt'))]
 export function radioLead(r: RadioSave): Text {
   const n = stage(r)
-  if (n === 3)
-    return r.vera === 1
-      ? line(
-          'Вера прикрывает группы и берег.',
-          'Vera schützt Gruppen und Ufer.',
-          'Vera covers escorts and the waterfront.'
-        )
-      : line(
-          'Личная волна 89,9. Пешком импульс заряжается быстрее.',
-          'Privat auf 89,9. Zu Fuß lädt der Puls schneller.',
-          'Private line 89.9. Faster pulse recharge on foot.'
-        )
+  if (n === 3) return r.vera === 1 ? line(...translations('bearing-vera')) : line(...translations('bearing-ours'))
   if (n === 2) {
-    if (!r.marks.length)
-      return line(
-        'Две полосы. Сними по лучу на 88,8 и 91,0.',
-        'Zwei Bänder. Peile auf 88,8 und 91,0.',
-        'Get a bearing on both 88.8 and 91.0.'
-      )
+    if (!r.marks.length) return line(...translations('bearing-split'))
     if (!paired(r))
       return r.marks[0].freq === 888
-        ? line('Второй голос на 91,0.', 'Zweite Stimme auf 91,0.', 'Second voice on 91.0.')
-        : line('Второй голос на 88,8.', 'Zweite Stimme auf 88,8.', 'Second voice on 88.8.')
-    return line('Слышны обе полосы.', 'Beide Bänder hörbar.', 'Both bands received.')
+        ? line(...translations('bearing-other-high'))
+        : line(...translations('bearing-other-low'))
+    return line(...translations('bearing-both'))
   }
   return r.seen & (1 << n) ||
     (n === 0 && r.relay) ||
@@ -144,54 +111,22 @@ export function radioLead(r: RadioSave): Text {
 }
 
 const located = [
-  line(
-    'Ищи красную трубку за западным складом.',
-    'Such den roten Hörer hinter dem Westlager.',
-    'Find the red handset behind the western warehouse.'
-  ),
-  line(
-    'Шкаф с жёлтыми полосами на северном берегу.',
-    'Gelb gestreifter Schaltkasten am Nordufer.',
-    'Yellow-striped cabinet on the north bank.'
-  ),
-  line('Оранжевый буй у южных перил.', 'Orange Boje am südlichen Geländer.', 'Orange buoy by the south railing.'),
+  line(...translations('bearing-receiver')),
+  line(...translations('bearing-yellow')),
+  line(...translations('bearing-orange')),
 ]
 
 export function radioObjective(r: RadioSave): Text {
   if (traced(r)) {
     if (stage(r) === 2 && !(r.bus && r.relay)) {
-      if (!r.bus && !r.relay)
-        return line(
-          'Буй записан. Телефон 89,2 или шкаф 91,3.',
-          'Boje notiert. Telefon 89,2 oder Kasten 91,3.',
-          'Buoy logged. Phone 89.2 or cabinet 91.3.'
-        )
-      return !r.bus
-        ? line(
-            'Буй записан. Нужен телефон на 89,2.',
-            'Boje notiert. Jetzt Telefon auf 89,2.',
-            'Buoy logged. Find the phone on 89.2.'
-          )
-        : line(
-            'Буй записан. Нужен шкаф на 91,3.',
-            'Boje notiert. Jetzt Kasten auf 91,3.',
-            'Buoy logged. Find the cabinet on 91.3.'
-          )
+      if (!r.bus && !r.relay) return line(...translations('bearing-two-left'))
+      return !r.bus ? line(...translations('bearing-one-left')) : line(...translations('bearing-cabinet'))
     }
     return located[stage(r)]
   }
   if (r.marks.length > 1 && paired(r) && r.marks.some((a) => r.marks.some((b) => dist(a, b) >= 12)))
-    return line(
-      'Почти параллельно. Иди поперёк сигнала.',
-      'Fast parallel. Geh quer zum Signal.',
-      'Nearly parallel. Walk across the signal.'
-    )
-  if (r.marks.length && paired(r))
-    return line(
-      'Отойди на 12 м вбок. Снова нажми «Пеленг».',
-      'Geh 12 m zur Seite. Peile noch einmal.',
-      'Move 12 m sideways. Take another bearing.'
-    )
+    return line(...translations('bearing-parallel'))
+  if (r.marks.length && paired(r)) return line(...translations('bearing-baseline'))
   return radioLead(r)
 }
 
@@ -270,33 +205,18 @@ function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean, move?: n
   const p = g.p,
     r = p.radio
   if (!s.live) return radioObjective(r)
-  if (p.ride)
-    return line(
-      'Сойди с байка. Мотор забивает эфир.',
-      'Steig ab. Der Motor stört den Empfang.',
-      'Dismount. Engine noise drowns the signal.'
-    )
+  if (p.ride) return line(...translations('bearing-motor'))
   // A loud street echo on the idle dial must not displace the first lead.
   if (r.freq !== s.freq) return radioObjective(r)
   if (traced(r)) {
-    if (s.distance < 2.64 && !s.wall)
-      return line(
-        'Замер есть. Осмотри корпус.',
-        'Messung gespeichert. Prüf das Gehäuse.',
-        'Bearing saved. Inspect the casing.'
-      )
+    if (s.distance < 2.64 && !s.wall) return line(...translations('bearing-captured'))
     return radioObjective(r)
   }
   // Keep the missing water band visible even while standing at the buoy.
   if (r.marks.some((m) => m.freq === r.freq)) {
     if (!paired(r)) return radioLead(r)
     const left = move ?? baseline(g, s)
-    if (left === 0)
-      return line(
-        'Иди поперёк сигнала ещё немного.',
-        'Noch etwas quer zum Signal gehen.',
-        'Keep moving across the signal.'
-      )
+    if (left === 0) return line(...translations('bearing-more'))
     if (left) {
       // The panel has a separate non-live meter. A manual F press needs
       // the distance in the spoken alert too.
@@ -306,25 +226,17 @@ function hint(g: Tide, s: ReturnType<typeof reception>, ready: boolean, move?: n
           'Noch ' + left + ' m zur Seite.',
           'Move another ' + left + ' m sideways.'
         )
-      return line('До замера · ещё вбок', 'Bis zur Peilung · seitlich', 'Next bearing · move sideways')
+      return line(...translations('bearing-side'))
     }
   }
-  if (s.masked && s.aligned)
-    return line(
-      'Эхо. Отойди, отключи рупор у «Соли» или рискни с V.',
-      'Echo. Geh weiter, schalte den Lautsprecher beim Salz aus oder riskiere V.',
-      'Echo. Move, silence the horn near Salt or risk a ping with V.'
-    )
+  if (s.masked && s.aligned) return line(...translations('bearing-echo'))
   if (!s.aligned) {
-    if (Math.abs(s.arc) > 2.58)
-      return line('Волна за спиной. Развернись.', 'Signal von hinten. Dreh dich um.', 'Signal behind you. Turn around.')
-    return s.arc < 0
-      ? line('Левее. Ищи пик.', 'Weiter links. Such das Maximum.', 'Turn left. Find the peak.')
-      : line('Правее. Ищи пик.', 'Weiter rechts. Such das Maximum.', 'Turn right. Find the peak.')
+    if (Math.abs(s.arc) > 2.58) return line(...translations('bearing-turn'))
+    return s.arc < 0 ? line(...translations('bearing-left')) : line(...translations('bearing-right'))
   }
-  if (!s.still) return line('Остановись для замера.', 'Bleib zum Peilen stehen.', 'Stand still to take a bearing.')
-  if (!ready) return line('Держи направление.', 'Richtung halten.', 'Hold this heading.')
-  return line('Сигнал чистый. Нажми «Пеленг».', 'Klares Signal. Drück „Peilen“.', 'Clear signal. Press Bearing.')
+  if (!s.still) return line(...translations('bearing-stop'))
+  if (!ready) return line(...translations('bearing-hold'))
+  return line(...translations('bearing-lock'))
 }
 
 function beat(t: number) {
@@ -367,7 +279,7 @@ export function radioToggle(g: Tide) {
   r.on = !r.on
   r.lock = r.peak = 0
   g.inform({
-    message: r.on ? radioObjective(r) : line('Приёмник выключен', 'Empfänger aus', 'Receiver off'),
+    message: r.on ? radioObjective(r) : line(...translations('bearing-off')),
     fx: 'select',
   })
 }
@@ -423,32 +335,12 @@ export function listen(g: Tide, boost = false) {
     return ok
   }
   if (r.vera && r.on && r.freq === 899 && !p.room && !p.below)
-    return tell(
-      r.vera === 1
-        ? line(
-            '«Вера на связи. Вижу оба моста. Дам ложный вызов для группы или у воды».',
-            '„Hier Vera. Beide Brücken in Sicht. Ich lenke die Patrouille bei Gruppen oder am Wasser ab.“',
-            '“Vera here. Both bridges in sight. I’ll cover your escort or draw the patrol off at the water.”'
-          )
-        : line(
-            '«Ника, сыграй ту, где в конце шипит иголка. Я под неё снова засыпаю».',
-            '„Nika, spiel die Platte, bei der am Ende die Nadel rauscht. Dazu kann ich wieder einschlafen.“',
-            '“Nika, play the one where the needle hisses at the end. I can fall asleep to that again.”'
-          )
-    )
+    return tell(r.vera === 1 ? line(...translations('bearing-cover')) : line(...translations('bearing-song')))
   if (!s.live) return tell(radioObjective(r))
   if (p.ride) return tell(hint(g, s, false))
-  if (boost && r.freq !== s.freq)
-    return tell(line('Сначала поймай несущую.', 'Stell zuerst die Trägerfrequenz ein.', 'Tune to the carrier first.'))
+  if (boost && r.freq !== s.freq) return tell(line(...translations('bearing-carrier')))
   if (!boost && (!s.usable || r.lock < 0.99)) return tell(hint(g, s, false))
-  if (boost && !s.active && cells(p) < 1)
-    return tell(
-      line(
-        'Нет свободной батареи. Сними два луча пешком.',
-        'Keine Zelle frei. Peile zweimal zu Fuß.',
-        'No spare cell. Take two bearings on foot.'
-      )
-    )
+  if (boost && !s.active && cells(p) < 1) return tell(line(...translations('bearing-battery')))
   if (!boost && baseline(g, s) !== undefined) return tell(hint(g, s, false))
   const m = ray(g, boost, s)
   // A local reading at the handset is decisive, even when the previous
@@ -478,16 +370,8 @@ export function listen(g: Tide, boost = false) {
   if (boost)
     return tell(
       r.relay === 2 || g.active(6)
-        ? line(
-            'Дальность получена. Передача скрыта.',
-            'Entfernung gemessen. Sendung getarnt.',
-            'Range measured. Transmission masked.'
-          )
-        : line(
-            'Дальность получена. Патруль слышит передачу.',
-            'Entfernung gemessen. Die Patrouille hört mit.',
-            'Range measured. Patrols can hear you.'
-          ),
+        ? line(...translations('bearing-distance'))
+        : line(...translations('bearing-noticed')),
       true
     )
   return tell(radioObjective(r), true)
@@ -529,14 +413,7 @@ export function radioTick(g: Tide, dt: number) {
     if (used) {
       r.nextCover = p.clock + (doubled ? 12 : 19)
       g.inform({
-        message:
-          r.vera === 1
-            ? line(
-                'Вера уводит патруль к воде.',
-                'Vera lockt die Patrouille ans Wasser.',
-                'Vera draws the patrol to the water.'
-              )
-            : line('Автобус подаёт ложный вызов.', 'Der Bus sendet einen Fehlalarm.', 'The bus sends a decoy call.'),
+        message: r.vera === 1 ? line(...translations('bearing-water')) : line(...translations('bearing-bus')),
         fx: 'boost',
       })
     }

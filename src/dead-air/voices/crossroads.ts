@@ -1,0 +1,532 @@
+import { forRecording } from './recording'
+
+export const linesCrossroads = [
+  {
+    id: 'visit-spoons',
+    speaker: 'lada',
+    ru: 'Три года мы отбивали ложкой по трубам. Одиннадцать человек. А сегодня кто-то постучал в ответ. Ты?',
+    de: 'Drei Jahre haben wir mit Löffeln an die Rohre geklopft. Elf Menschen. Heute hat jemand geantwortet. Du?',
+    en: 'Three years tapping spoons against the pipes. Eleven of us. Today someone tapped back. Was that you?',
+  },
+  {
+    id: 'visit-credits',
+    speaker: 'maya',
+    ru: 'Шли титры. Свет погас. По ступеням пошла вода. С тех пор дважды в день мы играем тот фильм сами. Я там море.',
+    de: 'Beim Abspann fiel das Licht aus. Wasser kam die Treppe hoch. Seitdem spielen wir den Film zweimal täglich selbst. Ich bin das Meer.',
+    en: 'Credits rolled. Lights went out. Water came up the stairs. We act out the film twice a day now. I play the sea.',
+    ...(forRecording && {
+      direction: 'A wry theatrical smile. One beat before the last sentence.',
+      spoken: {
+        en: 'The credits rolled. The lights went out. Water came up the stairs. We act out the film twice a day now. I play the sea.',
+      },
+    }),
+  },
+  {
+    id: 'visit-doors',
+    speaker: 'egor',
+    ru: 'Наши койки из дверей. На каждой ручка со стороны подушки. Так легче заснуть. Словно есть куда выйти.',
+    de: 'Wir schlafen auf Türen. Die Klinke neben dem Kissen. So schläft man besser. Als gäbe es einen Weg hinaus.',
+    en: 'We sleep on doors. Handles next to our pillows. Makes it easier to sleep, like there’s a way out.',
+    ...(forRecording && {
+      direction: 'Tired but warm and very human. A brief, thoughtful pause before the last phrase.',
+    }),
+  },
+  {
+    id: 'visit-mat',
+    speaker: 'guide',
+    ru: 'Соль оставила ключ под ковриком. Если запитать второй приёмный пункт, северянам не придётся идти через канал.',
+    de: 'Sol hat den Schlüssel unter die Matte gelegt. Mit Strom hier kann der Norden den Kanal meiden.',
+    en: 'Sol left a key under the mat. Power this second refuge and the north won’t have to cross the canal.',
+    ...(forRecording && {
+      spoken: {
+        ru: 'Соль оставила ключ под ковриком. Если запитАть второй приёмный пункт, северянам не придётся идти через канал.',
+      },
+    }),
+  },
+  {
+    id: 'visit-lever',
+    speaker: 'guide',
+    ru: 'Ручной привод с обеих сторон. Опусти пролёт, и путь к автобусу станет короче. На боковых мостах патрули.',
+    de: 'Handbetrieb auf beiden Seiten. Senke die Brücke für eine Abkürzung zum Bus. Die äußeren Brücken werden bewacht.',
+    en: 'Manual override on both banks. Lower the bridge for a shortcut to the bus. Patrols watch the outer crossings.',
+  },
+  {
+    id: 'visit-voices',
+    speaker: 'guide',
+    ru: 'Эта штука три года скрывала их голоса. Переключи фазу, и она замедлит патрули во всём порту.',
+    de: 'Drei Jahre verschluckte das Ding ihre Stimmen. Ein Phasenwechsel bremst die Patrouillen im ganzen Hafen.',
+    en: 'This thing buried their voices for three years. Reverse the phase to slow patrols across the port.',
+  },
+  {
+    id: 'visit-dents',
+    speaker: 'vega',
+    ru: 'Видишь эти вмятины? Так я узнала, сколько здесь переулков. Бери байк. На нём тебя услышат издалека.',
+    de: 'Siehst du die Dellen? So habe ich die Gassen gezählt. Nimm das Motorrad. Man hört es von Weitem.',
+    en: 'See those dents? That’s how I counted the alleys. Take the bike. They’ll hear you coming.',
+  },
+  {
+    id: 'visit-antenna',
+    speaker: 'guide',
+    ru: 'На крыше остался передатчик Руслана. На плёнке тридцать секунд до потопа.',
+    de: 'Ruslans Sender liegt noch auf dem Dach. Dreißig Sekunden vor der Flut, auf Band.',
+    en: 'Ruslan’s transmitter is still up on the roof. Thirty seconds before the flood, on tape.',
+    ...(forRecording && {
+      spoken: {
+        en: 'Roos-lahn’s transmitter is still up on the roof. Thirty seconds before the flood, on tape.',
+        de: 'Auf dem Dach liegt noch der Sender von Rußlaan. Die letzten dreißig Sekunden vor der Flut sind auf einer Kassette.',
+      },
+    }),
+  },
+  {
+    id: 'visit-generator',
+    speaker: 'guide',
+    ru: 'Внутри гудит генератор. Снаружи написано «Списано за три дня до аварии».',
+    de: 'Drinnen brummt ein Generator. Draußen steht „Drei Tage vor dem Unfall ausgemustert“.',
+    en: 'A generator hums inside. The stencil reads “Decommissioned three days before the accident.”',
+  },
+  {
+    id: 'visit-bell',
+    speaker: 'guide',
+    ru: 'Звонница собирает эхо. Ищи три голоса там, где лужи не высыхают. Дай импульс в переулке за закусочной, у восточного берега и на северо-западном краю.',
+    de: 'Der Turm sammelt Echos. Suche drei Stimmen. Sende einen Puls hinter dem Imbiss, am Ostufer und ganz im Nordwesten.',
+    en: 'The bells collect echoes. Seek three voices. Pulse behind the diner, at the east shore and in the far northwest.',
+  },
+  {
+    id: 'visit-envelope',
+    speaker: 'guide',
+    ru: 'Аккумулятор сухой. Внутри конверт с твоим адресом.',
+    de: 'Die Zelle ist trocken. Im Fach liegt ein Umschlag mit deiner Adresse.',
+    en: 'A dry cell. Inside the case, an envelope with your address.',
+  },
+  {
+    id: 'visit-ferry',
+    speaker: 'guide',
+    ru: 'Билет на паром. Обратная сторона ещё тёплая от батареи.',
+    de: 'Ein Fährticket. Die Rückseite ist noch warm von der Zelle.',
+    en: 'A ferry ticket. The back is still warm from the cell.',
+    ...(forRecording && {
+      spoken: { ru: 'Паромный билет. Обратная сторона ещё тёплая от батареи.' },
+    }),
+  },
+  {
+    id: 'visit-outside',
+    speaker: 'guide',
+    ru: 'На улицу',
+    de: 'Zur Straße',
+    en: 'Back outside',
+    ...(forRecording && {
+      spoken: { ru: 'Выйти на улицу.', de: 'Zurück auf die Straße.', en: 'Back outside.' },
+    }),
+  },
+  {
+    id: 'visit-together',
+    speaker: 'lada',
+    ru: 'Все в сборе. Веди нас к зелёному кресту.',
+    de: 'Alle da. Bring uns zum grünen Kreuz.',
+    en: 'All here. Lead us to the green cross.',
+    ...(forRecording && {
+      direction: 'Quick, relieved, a little out of breath. The last worker is here.',
+    }),
+  },
+  {
+    id: 'visit-play',
+    speaker: 'grom',
+    ru: 'Майя просит подождать до конца сцены. Играют эвакуацию. Слушай, по-моему, они и правда идут к выходу.',
+    de: 'Maya will noch die Szene zu Ende spielen. Sie proben die Evakuierung. Hör mal, ich glaub, sie gehen wirklich zum Ausgang.',
+    en: 'Maya wants to finish the scene. They’re acting out an evacuation. Listen. I think they’re really heading for the exit.',
+  },
+  {
+    id: 'visit-hinges',
+    speaker: 'sol',
+    ru: 'Егор снял с петель все двери в доке. Идём тихо, ночная смена спит на них.',
+    de: 'Egor hat alle Türen am Dock ausgehängt. Leise, die Nachtschicht schläft darauf.',
+    en: 'Egor took every door off its hinges at the dock. Quiet now, the night shift is sleeping on them.',
+    ...(forRecording && {
+      spoken: {
+        en: 'Yeh-gor took every door off its hinges at the dock. Quiet now, the night shift is sleeping on them.',
+        ru: 'Егор снял с пЕтель все двери в доке. Идём тихо, ночная смена спит на них.',
+        de: 'Jegor hat alle Türen am Dock ausgehängt. Leise, die Nachtschicht schläft darauf.',
+      },
+    }),
+  },
+  {
+    id: 'visit-again',
+    speaker: 'lada',
+    ru: 'Лада узнала стук. «Они опять открыли шлюз? Тогда скажи им, нас тут одиннадцать. Мы идём».',
+    de: 'Lada kennt das Klopfen. „Die Schleuse ist wieder offen? Sag ihnen, wir sind elf. Wir kommen.“',
+    en: 'Lada knows that knock. “They opened the sluice again? Tell them there are eleven of us. We’re coming.”',
+    ...(forRecording && {
+      spoken: {
+        ru: 'Они опять открыли шлюз? Тогда скажи им, нас тут одиннадцать. Мы идём.',
+        de: 'Die Schleuse ist wieder offen? Sag ihnen, wir sind elf. Wir kommen.',
+        en: 'They opened the sluice again? Tell them there are eleven of us. We’re coming.',
+      },
+    }),
+  },
+  {
+    id: 'visit-above',
+    speaker: 'lada',
+    ru: '«Это ты сверху? — слышно за дверью. — Я Лада. Нас одиннадцать. Пока ты стучишь, вода стоит».',
+    de: '„Bist du da oben?“, ruft es durch die Tür. „Ich bin Lada. Wir sind elf. Solange du klopfst, steigt das Wasser nicht.“',
+    en: '“Is that you up there?” A voice behind the door. “I’m Lada. Eleven of us here. While you knock, the water stays still.”',
+    ...(forRecording && {
+      direction: 'A little out of breath, then reassured. Speaking to a rescuer through a door.',
+      spoken: {
+        ru: 'Это ты сверху? Я Лада. Нас одиннадцать. Пока ты стучишь, вода не поднимается.',
+        de: 'Bist du da oben? Ich bin Lada. Wir sind elf. Solange du klopfst, steigt das Wasser nicht.',
+        en: 'Is that you up there? I’m Lada. Eleven of us here. While you knock, the water stays still.',
+      },
+    }),
+  },
+  {
+    id: 'visit-power',
+    speaker: 'guide',
+    ru: 'Соль запитала клинику.',
+    de: 'Sol versorgt die Klinik.',
+    en: 'Sol powers the clinic.',
+    ...(forRecording && {
+      spoken: { de: 'Sol liefert der Klinik Strom.' },
+    }),
+  },
+  {
+    id: 'visit-static',
+    speaker: 'guide',
+    ru: 'В эфире белый шум.',
+    de: 'Weißes Rauschen auf Sendung.',
+    en: 'Broadcasting static.',
+  },
+  {
+    id: 'visit-bridge',
+    speaker: 'guide',
+    ru: 'На мосту ещё люди.',
+    de: 'Noch Menschen auf der Brücke.',
+    en: 'People are still on the bridge.',
+  },
+  {
+    id: 'visit-dusk',
+    speaker: 'guide',
+    ru: 'Дождаться заката',
+    de: 'Auf den Sonnenuntergang warten',
+    en: 'Wait for sunset',
+    ...(forRecording && {
+      spoken: { ru: 'Дождаться заката.', de: 'Auf den Sonnenuntergang warten.', en: 'Wait for sunset.' },
+    }),
+  },
+  {
+    id: 'visit-step',
+    speaker: 'guide',
+    ru: 'Отойти',
+    de: 'Zurücktreten',
+    en: 'Step back',
+    ...(forRecording && {
+      spoken: { de: 'Einen Schritt zurück.', ru: 'Отойти.', en: 'Step back.' },
+    }),
+  },
+  {
+    id: 'visit-signal',
+    speaker: 'guide',
+    ru: 'Мы ждём твоего сигнала.',
+    de: 'Wir warten auf dein Zeichen.',
+    en: 'Waiting for your signal.',
+  },
+  {
+    id: 'visit-cross',
+    speaker: 'guide',
+    ru: 'Все идут за тобой. Ищи зелёный крест.',
+    de: 'Alle folgen dir. Suche das grüne Kreuz.',
+    en: 'Everyone’s following you. Look for a green cross.',
+  },
+  {
+    id: 'visit-roll',
+    speaker: 'guide',
+    ru: 'В перекличке одно имя звучит дважды. Во второй раз его произносит женщина. В студии Ника сохранила её голос.',
+    de: 'Ein Name fällt beim Appell zweimal. Beim zweiten Mal spricht eine Frau. Nika hat ihre Stimme im Studio aufgenommen.',
+    en: 'One name comes up twice at roll call. A woman says it the second time. Nika kept her voice on tape at the studio.',
+  },
+  {
+    id: 'visit-plaque',
+    speaker: 'guide',
+    ru: 'На месте у окна в автобусе табличка «Занято». Под ней мокрый билет. Ника просит послушать звонок в студии.',
+    de: 'Am Fensterplatz im Bus steht „Besetzt“. Darunter liegt ein nasser Fahrschein. Nika will dir im Studio einen Anruf vorspielen.',
+    en: 'A sign on the window seat says RESERVED. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.',
+    ...(forRecording && {
+      spoken: {
+        en: 'A sign on the window seat says “Reserved”. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.',
+        ru: 'В автобусе у окна табличка: «Место занято». Под ней мокрый билет. Ника просит послушать звонок в студии.',
+      },
+    }),
+  },
+  {
+    id: 'visit-turns',
+    speaker: 'guide',
+    ru: 'Укрытия выходят на связь по очереди. Из цеха отвечает Лада. Кого поведёшь к автобусу первым?',
+    de: 'Die Schutzräume melden sich nacheinander. Lada funkt aus dem Werk. Wen bringst du zuerst zum Bus?',
+    en: 'The shelters are checking in. Lada is calling from the works. Who will you take to the bus first?',
+  },
+  {
+    id: 'visit-log',
+    speaker: 'guide',
+    ru: 'Радиодневник',
+    de: 'Funktagebuch',
+    en: 'Radio log',
+    ...(forRecording && {
+      spoken: { de: 'Das Funktagebuch.', ru: 'Дневник радиосвязи.', en: 'Radio log.' },
+    }),
+  },
+  {
+    id: 'visit-help',
+    speaker: 'guide',
+    ru: 'Памятка по городу',
+    de: 'Stadthilfe',
+    en: 'City guide',
+    ...(forRecording && {
+      spoken: { ru: 'Памятка по городу.', de: 'Stadthilfe.', en: 'City guide.' },
+    }),
+  },
+  {
+    id: 'empty-mug',
+    speaker: 'guide',
+    ru: 'На полу светлый круг. Здесь всегда стояла кружка Лады.',
+    de: 'Ein heller Kreis am Boden. Da stand immer Ladas Tasse.',
+    en: 'A pale ring on the floor. Lada always put her cup here.',
+    ...(forRecording && {
+      spoken: { ru: 'На полу светлый круг. Сюда Лада всегда ставила свою кружку.' },
+    }),
+  },
+  {
+    id: 'empty-scene',
+    speaker: 'guide',
+    ru: 'На сцене сохнет море, за кулисами ждёт ещё один закат.',
+    de: 'Das Meer trocknet auf der Bühne. Hinter den Kulissen wartet der nächste Sonnenuntergang.',
+    en: 'The sea is drying on stage. Another sunset waits in the wings.',
+  },
+  {
+    id: 'empty-bed',
+    speaker: 'guide',
+    ru: 'У стены стоят двери с подушками. Последнюю забрали с собой.',
+    de: 'An der Wand stehen Türen mit Kissen. Die letzte haben sie mitgenommen.',
+    en: 'Doors with pillows stand against the wall. They took the last one along.',
+    ...(forRecording && {
+      spoken: { ru: 'У стенЫ стоят двери с подушками. Последнюю забрали с собой.' },
+    }),
+  },
+  {
+    id: 'bus-stop-lada',
+    speaker: 'guide',
+    ru: 'Лада',
+    de: 'Lada',
+    en: 'Lada',
+    ...(forRecording && {
+      spoken: { de: 'Lada.', ru: 'Лада.', en: 'Lahda.' },
+    }),
+  },
+  {
+    id: 'bus-stop-maya',
+    speaker: 'guide',
+    ru: 'Майя',
+    de: 'Maya',
+    en: 'Maya',
+    ...(forRecording && {
+      spoken: { de: 'Maja.', ru: 'Майя.', en: 'Maya.' },
+    }),
+  },
+  {
+    id: 'bus-stop-egor',
+    speaker: 'guide',
+    ru: 'Егор',
+    de: 'Egor',
+    en: 'Egor',
+    ...(forRecording && {
+      spoken: { ru: 'Егор.', en: 'Yegor.', de: 'Das ist Jegor.' },
+    }),
+  },
+  {
+    id: 'bus-stop-cup',
+    speaker: 'lada',
+    ru: 'Два удара ложкой по кружке. Сразу друг за другом. Так папа звал меня к столу.',
+    de: 'Zweimal mit dem Löffel an die Tasse. Direkt hintereinander. So rief Papa mich zum Essen.',
+    en: 'Two taps of a spoon on a mug. No gap. That was Dad calling me to dinner.',
+  },
+  {
+    id: 'bus-stop-waves',
+    speaker: 'maya',
+    ru: 'Я складываю море из старых афиш. Волна, пауза, волна. Покажешь, как у тебя?',
+    de: 'Ich falte das Meer aus alten Plakaten. Welle, Pause, Welle. Wie geht das bei dir?',
+    en: 'I fold old movie posters into the sea. One wave, a beat of silence, another wave. Your turn.',
+  },
+  {
+    id: 'bus-stop-float',
+    speaker: 'egor',
+    ru: 'Слышишь, как поплавок бьётся о причал? Две доли тишины между ударами. Так мы с учительницей перестукивались через стенку.',
+    de: 'Der Schwimmer stößt gegen den Steg. Zwei Schläge Pause dazwischen. So klopften meine Lehrerin und ich durch die Wand.',
+    en: 'Hear my float hit the pier? Two beats of silence between taps. My teacher and I used to talk through the wall that way.',
+    ...(forRecording && {
+      spoken: {
+        de: 'Der Schwimmer stößt gegen den Steg. Zwei Schläge Pause dazwischen. So klopften meine Lehrerin und ich durch die Wand.',
+      },
+    }),
+  },
+  {
+    id: 'bus-stop-third',
+    speaker: 'lada',
+    ru: 'Точно! Только ты тоже слышишь третий? Он идёт снизу. Мы нижний этаж в первую ночь потеряли.',
+    de: 'Genau! Hörst du den dritten? Der kommt von unten. Das Stockwerk stand schon in der ersten Nacht unter Wasser.',
+    en: 'That’s it! Can you hear the third one too? It comes from below. We lost that floor the first night.',
+  },
+  {
+    id: 'bus-stop-laugh',
+    speaker: 'maya',
+    ru: 'А потом из пустой будки киномеханика смех. Я наверх. Там только маленький приёмник и две мокрые батарейки.',
+    de: 'Dann lachte es im leeren Vorführraum. Ich rannte hoch. Nur ein kleines Radio und zwei nasse Batterien.',
+    en: 'Then someone laughed in the empty projection booth. I ran up. Just a little radio and two wet batteries.',
+  },
+  {
+    id: 'bus-stop-sinker',
+    speaker: 'egor',
+    ru: 'Ночью поплавок дёрнуло. К леске билет привязан. Маршрут семь, место у окна. Кто ж на дне ездит?',
+    de: 'Nachts zog etwas am Schwimmer. An der Schnur hing ein Fahrschein. Linie sieben, Fensterplatz. Wer fährt da unten?',
+    en: 'Last night the float dipped. A ticket was tied to the line. Route seven, window seat. Who rides down there?',
+    ...(forRecording && {
+      spoken: {
+        ru: 'Ночью поплавок дёрнуло. К леске привязан билет на седьмой маршрут, место у окна. Кто ж на дне ездит?',
+      },
+    }),
+  },
+  {
+    id: 'bus-stop-mugs',
+    speaker: 'lada',
+    ru: 'Все кружки на столе. Одна у самого края, жду папу. А ты дай сюда рацию, я перепаяю контакт.',
+    de: 'Alle Tassen sind gedeckt. Eine am Rand für Papa. Gib mir dein Funkgerät, ich löte den Kontakt nach.',
+    en: 'I laid out all the mugs. One on the end for Dad. Hand me your radio, I’ll solder the loose contact.',
+    ...(forRecording && {
+      spoken: { ru: 'Все кружки на столе. Одна у самого края, жду папу. А ты дай сюда рацию, я перепаяю контакт.' },
+    }),
+  },
+  {
+    id: 'bus-stop-second',
+    speaker: 'maya',
+    ru: 'Устроила второй сеанс. Первый ряд встал, чтобы всем было видно море. Оставь мне список адресов, я прозвоню их до старта.',
+    de: 'Wir spielen jetzt zweimal. Die erste Reihe steht auf, damit alle das Meer sehen. Gib mir die Adressen. Ich rufe vor der Abfahrt an.',
+    en: 'We added a second show. The front row stood up so everyone could see the sea. Leave your delivery list. I’ll call ahead.',
+  },
+  {
+    id: 'bus-stop-lifejacket',
+    speaker: 'egor',
+    ru: 'Поспал без ручки под щекой. Непривычно. Теперь вяжу из поплавков жилеты. Тебе оставить один для метро?',
+    de: 'Ohne Türgriff an der Wange geschlafen. Das war ungewohnt. Ich knüpfe Westen aus Schwimmern. Willst du eine für die Metro?',
+    en: 'Slept without a door handle against my cheek. Felt strange. I’m tying floats into life jackets. Want one for the metro?',
+    ...(forRecording && {
+      spoken: {
+        ru: 'Я поспал без ручки под щекой. Непривычно. Теперь вяжу из поплавков жилеты. Тебе оставить один для метро?',
+      },
+    }),
+  },
+  {
+    id: 'bus-stop-pulse',
+    speaker: 'guide',
+    ru: 'Импульс при эскорте на 1 с быстрее',
+    de: 'Puls bei Eskorte 1 s früher bereit',
+    en: 'Escort pulse recharges 1 s sooner',
+    ...(forRecording && {
+      spoken: {
+        ru: 'Импульс при эскорте на секунду быстрее.',
+        de: 'Der Puls lädt beim Begleiten eine Sekunde schneller.',
+        en: 'Escort pulse recharges one second faster.',
+      },
+    }),
+  },
+  {
+    id: 'bus-stop-courier',
+    speaker: 'guide',
+    ru: 'На доставку ещё 4 с',
+    de: '4 s mehr pro Lieferung',
+    en: '4 extra seconds per delivery',
+    ...(forRecording && {
+      spoken: {
+        ru: 'На доставку ещё четыре секунды.',
+        de: 'Für Lieferungen hast du vier Sekunden mehr Zeit.',
+        en: 'Four extra seconds for deliveries.',
+      },
+    }),
+  },
+  {
+    id: 'bus-stop-damage',
+    speaker: 'guide',
+    ru: 'Вода в метро наносит на 40% меньше урона',
+    de: '40 % weniger Wasserschaden in der Metro',
+    en: '40% less water damage in the metro',
+    ...(forRecording && {
+      spoken: {
+        ru: 'Вода в метро наносит на сорок процентов меньше урона.',
+        de: 'Vierzig Prozent weniger Wasserschaden in der U-Bahn.',
+        en: 'Forty percent less water damage in the subway.',
+      },
+    }),
+  },
+  {
+    id: 'bus-stop-count',
+    speaker: 'guide',
+    ru: 'Почти. Посчитай, сколько долей тишины между ударами.',
+    de: 'Fast. Zähle die Pausen zwischen den Schlägen.',
+    en: 'Almost. Count the silent beats between the taps.',
+  },
+  {
+    id: 'bus-stop-go',
+    speaker: 'lada',
+    ru: 'Готово. Попробуй с группой.',
+    de: 'Fertig. Versuchs mit einer Gruppe.',
+    en: 'All set. Try it on an escort.',
+  },
+  {
+    id: 'bus-stop-call',
+    speaker: 'maya',
+    ru: 'Звонки за мной. Удачи!',
+    de: 'Ich rufe an. Viel Glück!',
+    en: 'I’ll make the calls. Good luck!',
+    ...(forRecording && {
+      spoken: { ru: 'Звонки беру на себя. Удачи тебе!' },
+    }),
+  },
+  {
+    id: 'bus-stop-vest',
+    speaker: 'egor',
+    ru: 'Затяни по бокам, и можно в воду.',
+    de: 'Zieh die Seiten fest, dann ab ins Wasser.',
+    en: 'Tighten the sides before you go in.',
+    ...(forRecording && {
+      spoken: { ru: 'Затяни по бокам, и можно в воду.' },
+    }),
+  },
+  {
+    id: 'bus-stop-inbox',
+    speaker: 'guide',
+    ru: 'Входящие',
+    de: 'Anrufliste',
+    en: 'Received calls',
+    ...(forRecording && {
+      spoken: { de: 'Die Anrufliste.', ru: 'Входящие.', en: 'Received calls.' },
+    }),
+  },
+  {
+    id: 'visit-together-maya',
+    speaker: 'maya',
+    ru: 'Все вышли из зала. Веди нас к зелёному кресту.',
+    de: 'Alle sind aus dem Saal. Bring uns zum grünen Kreuz.',
+    en: 'Everyone’s out of the auditorium. Lead us to the green cross.',
+    ...(forRecording && {
+      direction: 'Counting heads outside the cinema. Relieved but on the move.',
+      spoken: { de: 'Alle sind aus dem Kinosaal. Führ uns zum grünen Kreuz.' },
+    }),
+  },
+  {
+    id: 'visit-together-egor',
+    speaker: 'egor',
+    ru: 'Из дока вышли все. Веди нас к зелёному кресту.',
+    de: 'Alle sind vom Dock runter. Bring uns zum grünen Kreuz.',
+    en: 'Everyone’s off the dock. Lead us to the green cross.',
+    ...(forRecording && {
+      direction: 'Checking the last stretcher. A quick request while carrying it.',
+      spoken: { ru: 'Из дОка вышли все. Веди нас к зелёному кресту.' },
+    }),
+  },
+] as const

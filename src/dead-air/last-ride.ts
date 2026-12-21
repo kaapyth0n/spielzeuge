@@ -1,7 +1,7 @@
 import type { shoot } from './cut-frame'
 import { line } from './story'
 import { $, btn, lang, t, sound, say, hush } from './ui'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { taps } from './first-light-audio'
 import { impulse } from './line-foley'
 import { seatLabel } from './port-chapter'
@@ -50,18 +50,14 @@ export class LastRide {
   }
   markup(p: Port) {
     const id = this.done ? (p.berth ? 'seat-near' : 'seat-far') : 'seat-two'
-    const name = this.done ? t('Вера', 'Vera', 'Vera') : t('Ника', 'Nika', 'Nika')
+    const name = this.done ? t('Вера', 'Vera', 'Vera') : t(...translations('name-nika'))
     return `<article class="ride-end" data-taps="${this.knocks}">
       <div class="ride-window" aria-hidden="true" style="background-image:url('/dead-air/film/seat-${
         p.berth ? 'win' : 'in'
       }.webp')"></div>
       <div class="ride-light" aria-hidden="true"></div>
       <div class="ride-response" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="ride-caption"><small>07　/　${titleOf(p.ending)}</small><strong>${t(
-      'Место у окна',
-      'Am Fenster',
-      'Window seat'
-    )}</strong></div>
+      <div class="ride-caption"><small>07　/　${titleOf(p.ending)}</small><strong>${t(...translations('chapter-seat'))}</strong></div>
       <div class="ride-words"><b>${name}　/　${
       this.done ? this.where(p) : t('Семёрка', 'Linie 7', 'The Seven')
     }</b><p data-voice aria-live="polite">${script[id][lang]}</p></div>

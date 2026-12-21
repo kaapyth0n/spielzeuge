@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
 
-const base = process.env.BASE_URL || 'http://localhost:5173'
+const base = (process.env.BASE_URL || 'http://localhost:5173').replace(/\/$/, '')
 const browser =
   process.env.ENGINE === 'webkit'
     ? await webkit.launch()
@@ -34,7 +34,7 @@ async function check(index, missing = false) {
   page.on('pageerror', (e) => errors.push(e.message))
   // Exercise device speech when the packaged Archive recording is unavailable.
   // The Archive and meeting tests cover playback of the actual files.
-  if (!missing) await page.route('**/dead-air/voices/*/*.mp3', (route) => route.abort())
+  if (!missing) await page.route('**/dead-air/voices/*/*.mp3*', (route) => route.abort())
   await page.addInitScript((missing) => {
     if (missing) {
       for (const key of ['localStorage', 'speechSynthesis', 'AudioContext', 'webkitAudioContext'])
@@ -63,12 +63,12 @@ async function check(index, missing = false) {
     }
   }, missing)
   await page.goto(base + '/?lang=' + lang)
-  const first = page.locator('.toy-card').first()
-  assert.equal(await first.getAttribute('href'), './dead-air/')
-  assert.match(await first.innerText(), /16\+/)
+  const game = page.locator('.toy-card[href="./dead-air/"]')
+  assert.equal(await game.count(), 1)
+  assert.match(await game.innerText(), /16\+/)
   if (!missing) {
     await page.evaluate((lang) => localStorage.setItem('spielzeuge.lang', lang), lang)
-    await first.tap()
+    await game.tap()
     await page.waitForURL('**/dead-air/')
   } else await page.goto(base + '/dead-air/')
   const act = (name) =>

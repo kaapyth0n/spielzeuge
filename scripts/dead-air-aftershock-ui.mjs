@@ -57,7 +57,8 @@ async function run(mode, count, choice, lang, width, height, quiet) {
   await click('count' + count)
   await click(mode === 'run' ? 'mode7' : 'mode3')
   await click('launch')
-  const { masks, result, contact } = record(mode, count, choice)
+  // The local game includes the convoy rescue and its scoring bonus.
+  const { masks, result, contact } = record(mode, count, choice, 899, false, true)
   const replay = await page.evaluate(
     ({ masks, contact }) => {
       const codes = [

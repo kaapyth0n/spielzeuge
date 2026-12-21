@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { line, type Text } from './story'
 
 export type Mark = {
@@ -44,10 +45,10 @@ const stations: readonly number[][] = [[892], [913], [888, 910]]
 export const minFreq = 880,
   maxFreq = 929
 export const chapters = [
-  line('Обратный звонок', 'Der Rückruf', 'Return call'),
-  line('Нулевой билет', 'Fahrkarte Null', 'Ticket zero'),
-  line('По ту сторону воды', 'Jenseits des Wassers', 'Across the water'),
-  line('Две чашки', 'Zwei Tassen', 'Two cups'),
+  line(...translations('field-call')),
+  line(...translations('field-ticket')),
+  line(...translations('field-across')),
+  line(...translations('field-tea')),
 ]
 /** A lead is a physical transmitter, not a chapter number. You may log the
  * hydrophone on sight, but both land circuits are needed to talk back. */
@@ -86,15 +87,15 @@ export type FieldObject = {
   yaw: number
 }
 export const fieldObjects: FieldObject[] = [
-  { id: 'callbox', x: -57, z: 20.96, yaw: Math.PI, name: line('Аварийный телефон', 'Notrufsäule', 'Emergency phone') },
-  { id: 'relay', x: 31, z: -22.03, yaw: 0, name: line('Шкаф диспетчера', 'Schaltkasten', 'Dispatch cabinet') },
-  { id: 'buoy', x: 56, z: 8.44, yaw: 0, name: line('Портовый гидрофон', 'Hafenhydrofon', 'Harbour hydrophone') },
+  { id: 'callbox', x: -57, z: 20.96, yaw: Math.PI, name: line(...translations('field-box')) },
+  { id: 'relay', x: 31, z: -22.03, yaw: 0, name: line(...translations('field-relay')) },
+  { id: 'buoy', x: 56, z: 8.44, yaw: 0, name: line(...translations('field-buoy')) },
   {
     id: 'horn',
     x: -13,
     z: 22.07,
     yaw: Math.PI,
-    name: line('Уличный репродуктор', 'Straßenlautsprecher', 'Street loudspeaker'),
+    name: line(...translations('field-horn')),
   },
 ]
 

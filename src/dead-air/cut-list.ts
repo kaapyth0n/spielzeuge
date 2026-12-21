@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Mode } from './engine'
 import type { TakeId } from './voice-lines'
 import { line, tracks, type Text } from './story'
@@ -76,7 +77,7 @@ export function portScene(id: keyof typeof portShots, title: Text, variation = '
   const [shot, voice, phase] = portShots[id]
   return { shot, phase, voice, title, premiere: id + variation }
 }
-export const harbourTitle = line('Порт Аврора', 'Hafen Aurora', 'Port Aurora')
+export const harbourTitle = line(...translations('menu-port'))
 export const dawnTitle = line('Первая смена', 'Frühschicht', 'First shift')
 export const rollCall = (n: number) =>
   line(`В безопасности · ${n} / 42`, `In Sicherheit · ${n} / 42`, `Safe · ${n} / 42`)
@@ -102,7 +103,7 @@ export function cycleScenes() {
   }
 }
 export const settings = {
-  first: line('Сцены · новые', 'Szenen · neu', 'Scenes · new'),
-  always: line('Сцены · все', 'Szenen · alle', 'Scenes · all'),
-  off: line('Сцены · выкл.', 'Szenen · aus', 'Scenes · off'),
+  first: line(...translations('scenes-new')),
+  always: line(...translations('scenes-always')),
+  off: line(...translations('scenes-off')),
 }

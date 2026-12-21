@@ -1,9 +1,10 @@
+import { translations } from './voice-lines'
 import type { Lang } from './engine'
 import { words } from './street-art'
 export const styleName = (i: number, lang: Lang) =>
   [
     words(lang, 'Сквозняк', 'Durchzug', 'Slipstream'),
-    words(lang, 'Катапульта', 'Katapult', 'Catapult'),
+    words(lang, ...translations('champ-catapult')),
     words(lang, 'Ласточка', 'Schwalbe', 'Swallow'),
   ][i % 3]
 export const styleHint = (i: number, lang: Lang) =>

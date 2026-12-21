@@ -1,3 +1,4 @@
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
@@ -27,6 +28,7 @@ async function check(base, lang, width, height, flat, missing = false) {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(-300))
   })
+  if (!missing) await page.addInitScript(audioProbe)
   await page.addInitScript(
     ({ flat, missing }) => {
       const q = []
@@ -50,26 +52,6 @@ async function check(base, lang, width, height, flat, missing = false) {
       if (missing) {
         for (const prop of ['localStorage', 'AudioContext', 'speechSynthesis', 'webkitAudioContext'])
           Object.defineProperty(window, prop, { value: undefined })
-      } else {
-        window.voices = []
-        Object.defineProperty(window, 'speechSynthesis', {
-          value: Object.assign(new EventTarget(), {
-            speak: (u) => {
-              if (u.text.trim()) window.voices.push([u.lang, u.text])
-            },
-            getVoices: () => [],
-            cancel() {},
-            resume() {},
-          }),
-        })
-        Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-          value: class extends EventTarget {
-            constructor(text) {
-              super()
-              this.text = text
-            }
-          },
-        })
       }
     },
     { flat, missing }
@@ -140,6 +122,7 @@ async function check(base, lang, width, height, flat, missing = false) {
     await pass('', 1)
     await command('map')
     await click('catlog')
+    if (await page.locator('[data-cut=skip]').isVisible()) await click('skip', 'cut')
     await page.locator('.investigate').waitFor()
     // Use object positions on the artwork instead of the locations of
     // the buttons. This catches a misaligned hit area on small screens.
@@ -208,24 +191,17 @@ async function check(base, lang, width, height, flat, missing = false) {
     if (!missing) {
       // The note starts first. Switching language during the intro must drop
       // any pending narration, including one queued before the switch.
-      await page.evaluate(() => (window.voices.length = 0))
+      await page.evaluate(() => (window.recordings.length = 0))
       await click('catlisten1')
       await click('lang')
       await page.waitForTimeout(1670)
-      assert.ok(!(await page.evaluate(() => window.voices.some(([, s]) => /остановку|Haltestelle|stop/.test(s)))))
+      assert.ok(!(await page.evaluate(() => window.recordings.some((r) => r.path.endsWith('/cat-stop.mp3')))))
       await click('lang')
       await click('lang')
     }
     await click('catlisten1')
     if (!missing) {
-      // rAF belongs to the deterministic simulation above. Audio is wall time.
-      await page.waitForFunction(() => /остановку|Haltestelle|stop/.test(window.voices.at(-1)?.[1]), undefined, {
-        polling: 55,
-        timeout: 4000,
-      })
-      const [locale, text] = await page.evaluate(() => window.voices.at(-1))
-      assert.equal(locale.slice(0, 2), lang)
-      assert.match(text, /остановку|Haltestelle|stop/)
+      await expectRecording(page, lang, 'cat-stop')
     }
     await click('catgift1')
     if (!missing) {

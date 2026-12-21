@@ -10,7 +10,7 @@ export class Delivery {
   private text = ''
   private order = 0
   private status: 'pending' | 'live' | 'done' | 'off' = 'off'
-  private recording?: () => number
+  private recording?: (phrase?: string) => number
   private queued = 0
   private start = 0
   private mark = 0
@@ -25,12 +25,18 @@ export class Delivery {
     this.text = ''
   }
   // The actual sample clock advances even if a throttled display drops frames.
-  recorded(text: string, position: () => number) {
+  recorded(text: string, position: (phrase?: string) => number) {
     this.begin(text)('start', 0)
     this.recording = position
   }
   speaking(text?: string) {
     return this.status === 'live' && (text === undefined || this.text === text) && (!this.recording || this.recording() < 1)
+  }
+  // Background calls wait for a real sample clock. A device fallback
+  // sometimes sends neither the start nor the end notification.
+  busy(time = now()) {
+    if (this.status === 'pending') return time - this.queued < 0.8
+    return this.speaking() && (!!this.recording || time - this.start < 5 + this.text.length / 8)
   }
   begin(text: string, sent = now()) {
     this.recording = undefined
@@ -67,7 +73,9 @@ export class Delivery {
     if (index < 0) return fallback
     const shut = { speech: 0, voice: 0 }
     if (this.recording) {
-      const fraction = Math.min(1, Math.max(0, this.recording()))
+      const progress = this.recording(text)
+      if (progress < 0) return shut
+      const fraction = Math.min(1, progress)
       return { speech: fraction * duration, voice: fraction < 1 ? 1 : 0 }
     }
     if (this.status === 'pending') return time - this.queued < 0.48 ? shut : fallback

@@ -3,7 +3,7 @@ import { box, gold, text, white, words, type Ctx } from './street-art'
 import { mark } from './street-jump-relay'
 import { tapeFrame } from './street-jump-city'
 import type { Escort } from './shoot-escort'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 
 // Each entry is a section of the actual route. The queue of boss assists
 // is packed, so it cannot tell us which passenger was heard.
@@ -15,7 +15,7 @@ export const convoyTapes = {
 const accents = [gold, '#78ffee', '#ffca5a', '#f6a6ff']
 
 function caller(vertical: boolean, channel: number, lang: Lang) {
-  if (!channel) return vertical ? words(lang, 'Ника', 'Nika', 'Nika') : words(lang, 'Кира', 'Kira', 'Kira')
+  if (!channel) return vertical ? words(lang, ...translations('name-nika')) : words(lang, ...translations('name-kira'))
   const job =
     channel === 1
       ? words(lang, 'Медик', 'Sanitäterin', 'Medic')

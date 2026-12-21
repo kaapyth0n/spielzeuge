@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Tide } from './tide'
 import type { View } from './port-hud'
 import { venueObjective, venueTarget } from './room-stories'
@@ -31,7 +32,7 @@ export function floorGuide(g: Tide) {
         (q, i) => `<span><b style="color:${pigment[i]}">${i + 1}　${icon(q.id, i)}　${roomName(g, q.id)}</b></span>`
       )
       .join('')}
-    ${id === 1 || id === 8 ? '' : btn('manual', t('Настройка приёмника', 'Empfänger einstellen', 'Tuning the receiver'))}
+    ${id === 1 || id === 8 ? '' : btn('manual', t(...translations('city-receiver')))}
     ${btn('outside', labels.door[lang], 'hot')}
     </div>
   </article>`

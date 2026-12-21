@@ -1,11 +1,11 @@
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import type { Lang, Mode } from './engine'
 export const line = (ru: string, de: string, en: string) => ({ ru, de, en })
 export type Text = Record<Lang, string>
 export const modes: Mode[] = ['drive', 'brawl', 'side', 'fly', 'duel', 'top', 'jump', 'run', 'surge']
 export const tracks: Record<Mode, [Text, Text, Text]> = {
   surge: [
-    line('Последний рейс', 'Letzte Fahrt', 'Last service'),
+    line(...translations('track-surge')),
     line('Город · спасение', 'Stadt · Rettung', 'City · Rescue'),
     line(
       '↑ беги, ← → поворот. Веди людей к автобусу 07. A рывок, удерживай у станции, друга или автобуса. B щит. Уезжайте вместе.',
@@ -14,76 +14,44 @@ export const tracks: Record<Mode, [Text, Text, Text]> = {
     ),
   ],
   drive: [
-    line('Шоссе на закат', 'Abendrot', 'Sunset freeway'),
+    line(...translations('track-drive')),
     line('Гонка 3D', '3D-Rennen', '3D race'),
-    line(
-      'Войди в тройку. ← → рули · ↓ сбрось газ · B занос. Выйди из следа и жми A для обгона. Охлади мотор (60+) в воде или прыгни к кольцу.',
-      'Unter die ersten drei! ← → lenken · ↓ vom Gas · B Drift. Ausscheren und mit A überholen. Motor (60+) im Wasser kühlen oder zum Ring springen.',
-      'Finish top three. ← → steer · ↓ lift off · B drift. Pull out and hit A to pass. Cool a hot engine (60+) in water or jump for the ring.'
-    ),
+    line(...translations('brief-drive')),
   ],
   brawl: [
-    line('Зона отчуждения', 'Sperrzone', 'Exclusion zone'),
+    line(...translations('track-brawl')),
     line('Уличная драка', 'Straßenkampf', 'Beat ’em up'),
-    line(
-      'Выдержи три волны. A серия · B контрудар на жёлтой вспышке. Удерживай B рядом с павшим другом. После попадания отпусти A и нажми B.',
-      'Drei Wellen. A Kombo · bei Gelb B zum Kontern. Halte B neben einem gefallenen Partner. Nach Treffer A loslassen, B drücken.',
-      'Survive three waves. A combo · B counter on yellow. Hold B by a downed partner to revive. After a hit, release A and tap B.'
-    ),
+    line(...translations('brief-brawl')),
   ],
   side: [
-    line('Красный причал', 'Roter Kai', 'Red docks'),
+    line(...translations('track-side')),
     line('Мотогонка сбоку', 'Motorrad · Seitenansicht', 'Side view · bikes'),
-    line(
-      'Войди в тройку. B на светлой полосе, ↓ под дроном, A нитро. Для рельса прыгни с жёлтой полосы, в воздухе держи →. На каждой метке держи ↑ или ↓ по стрелке. Все стрелки дают разгон.',
-      'In die Top 3. B am hellen Streifen, ↓ unter Drohnen, A Nitro. Für die Schiene am gelben Streifen springen, in der Luft → halten. Halte an jedem Pfeil ↑ oder ↓. Alle Pfeile geben Schub.',
-      'Finish top three. B on bright strips, ↓ under drones, A for nitro. To ride a rail, jump on the yellow strip and hold → in the air. Hold ↑ or ↓ at each arrow. Match them all for a boost.'
-    ),
+    line(...translations('brief-side')),
   ],
   fly: [
-    line('Коридор ноль', 'Korridor Null', 'Corridor zero'),
+    line(...translations('track-fly')),
     line('Вертикальный шутер', 'Vertikal-Shooter', 'Vertical shooter'),
-    line(
-      '↕ ↔ полёт · A огонь · B импульс. Отпусти A в рамке и прикрой баржу. Рядом с упавшим отпусти A для спасения. Голубые маяки снимают щит.',
-      '↕ ↔ fliegen · A Feuer · B Impuls. A im Feld loslassen und Kahn schützen. A bei Gestürzten loslassen, um zu helfen. Blaue Baken knacken den Schild.',
-      '↕ ↔ fly · A fire · B pulse. Release A in a box and guard the barge. Release A near a downed pilot to revive. Cyan beacons break the shield.'
-    ),
+    line(...translations('brief-fly')),
   ],
   duel: [
-    line('Стальной круг', 'Stahlring', 'Steel ring'),
+    line(...translations('track-duel')),
     line('Файтинг', 'Duell', 'Fighting'),
-    line(
-      'Два раунда до победы. A серия · B рывок · ↓ на жёлтый, ↑ на красный. Полный заряд и A+B дают три удара. После попадания A → B.',
-      'Gewinne zwei Runden. A Kombo · B Sprint · ↓ bei Gelb, ↑ bei Rot. Volle Energie und A+B für drei Treffer. Nach Treffer A → B.',
-      'Win two rounds. A combo · B rush · ↓ on yellow, ↑ on red. A+B at full charge for three hits. On hit, A → B.'
-    ),
+    line(...translations('brief-duel')),
   ],
   top: [
-    line('Мёртвая вода', 'Totes Wasser', 'Dead water'),
+    line(...translations('track-top')),
     line('Гонка сверху', 'Rennen · Draufsicht', 'Top-down race'),
-    line(
-      'Войди в тройку. Катер сам даёт газ. Рули ← → в обход красных барьеров. Голубые стрелки заряжают нитро (A). На повороте притормози (B). Три золотых буя подряд дают рывок.',
-      'Fahr unter die ersten drei. Das Boot gibt selbst Gas. Umfahre mit ← → die roten Sperren. Blaue Pfeile laden Nitro (A) nach. Bremse in Kurven mit B. Drei goldene Bojen in Folge geben Schub.',
-      'Finish in the top three. The boat accelerates on its own. Steer ← → around red barriers. Blue arrows refill nitro (A). Brake with B in turns. Three gold buoys in a row give a burst.'
-    ),
+    line(...translations('brief-top')),
   ],
   jump: [
-    line('Выше прилива', 'Über der Flut', 'High tide'),
+    line(...translations('track-jump')),
     line('Платформер', 'Plattformer', 'Platformer'),
-    line(
-      '← → бег · A дважды прыжок · B рывок · ↓ спрыгнуть. В воздухе держи ↑ для троса. Отпусти на золотой дуге и подбрось друзей потоком.',
-      '← → Laufen · zweimal A Doppelsprung · B Sprint · ↓ fallen. In der Luft ↑ zum Einhaken halten. Bei Gold loslassen für Aufwind im Team.',
-      '← → run · double tap A to double jump · B dash · ↓ drop through. Hold ↑ in the air to latch. Release on gold to give allies an updraft.'
-    ),
+    line(...translations('brief-jump')),
   ],
   run: [
-    line('Линия огня', 'Feuerlinie', 'Line of fire'),
+    line(...translations('track-run')),
     line('Беги и стреляй', 'Run and Gun', 'Run and gun'),
-    line(
-      '← → бег · A огонь, пауза заряжает ×4 · B прыжок · ↓ пригнись. Держи ↑ на крышу за дроном. Отпусти A у шлюза или раненого. Маяки снимают щит.',
-      '← → laufen · A Feuer, Pause lädt ×4 · B Sprung · ↓ ducken. ↑ halten, Drohne vom Dach holen. An der Luke oder bei Verletzten A loslassen. Baken brechen den Schild.',
-      '← → run · A fire, pause to charge ×4 · B jump · ↓ duck. Hold ↑ to reach the drone. Release A at the hatch or near a downed ally. Beacons break the shield.'
-    ),
+    line(...translations('brief-run')),
   ],
 }
 // The recording contains tomorrow's departure date, not tomorrow's voice.
@@ -134,7 +102,7 @@ export const chapters = [
     title: line('Сорок два ответа', '42 Antworten', 'Forty-two answers'),
     story: script['archive-4'],
     time: '23:03',
-    place: line('Крыша депо', 'Depotdach', 'Depot roof'),
+    place: line(...translations('place-rooftop')),
     clue: line(
       'Штурман Соль отметила на карте три укрытия. Из каждого люди вышли к метро.',
       'Navigatorin Sol hat drei Bunker markiert. Alle Gruppen sind zur U-Bahn aufgebrochen.',
@@ -209,7 +177,7 @@ export const lastCall = {
 
 export const contacts = [
   [
-    line('Вега', 'Vega', 'Vega'),
+    line(...translations('name-vega')),
     line('Гонщица', 'Rennfahrerin', 'Racer'),
     28,
     script['meet-vega-place'],
@@ -219,7 +187,7 @@ export const contacts = [
     script['meet-vega-close'],
   ],
   [
-    line('Руслан', 'Ruslan', 'Ruslan'),
+    line(...translations('name-ruslan')),
     line('Водитель', 'Busfahrer', 'Bus driver'),
     36,
     script['meet-ruslan-place'],
@@ -229,7 +197,7 @@ export const contacts = [
     script['meet-ruslan-close'],
   ],
   [
-    line('Кира', 'Kira', 'Kira'),
+    line(...translations('name-kira')),
     line('Курьер', 'Kurierin', 'Courier'),
     26,
     script['meet-kira-place'],
@@ -239,7 +207,7 @@ export const contacts = [
     script['meet-kira-close'],
   ],
   [
-    line('Соль', 'Sol', 'Sol'),
+    line(...translations('name-sol')),
     line('Штурман', 'Navigatorin', 'Navigator'),
     32,
     script['meet-sol-place'],
@@ -249,7 +217,7 @@ export const contacts = [
     script['meet-sol-close'],
   ],
   [
-    line('Гром', 'Grom', 'Grom'),
+    line(...translations('name-grom')),
     line('Сварщик', 'Schweißer', 'Welder'),
     47,
     script['meet-grom-place'],
@@ -259,7 +227,7 @@ export const contacts = [
     script['meet-grom-close'],
   ],
   [
-    line('Ника', 'Nika', 'Nika'),
+    line(...translations('name-nika')),
     line('Диджей', 'DJ', 'DJ'),
     30,
     script['meet-nika-place'],

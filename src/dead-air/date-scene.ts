@@ -6,7 +6,7 @@ import { nights } from './sleeve-stories'
 import { contacts, places, line, type Text } from './story'
 import { $, btn, icon, lang, t, sound } from './ui'
 import { tone } from './synth'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { dateQuestion, strollLabel } from './world'
 import './date.css'
 
@@ -125,7 +125,7 @@ export class Meeting {
       icon('play') +
         (hurt
           ? t('Попробовать помириться', 'Versöhnung versuchen', 'Try to make up')
-          : t('Вагон 07', 'Wagen 07', 'Car 07') + ' · ' + night.name[lang]),
+          : t(...translations('menu-car')) + ' · ' + night.name[lang]),
       'hot'
     )
     const options = reply

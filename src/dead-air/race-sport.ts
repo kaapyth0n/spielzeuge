@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { A, type Lang } from './engine'
 import type { Race, Driver } from './races'
 
@@ -6,30 +7,18 @@ import type { Race, Driver } from './races'
 const text = (ru: string, de: string, en: string): Record<Lang, string> => ({ ru, de, en })
 export const roster = [
   {
-    name: text('Кай', 'Kai', 'Kai'),
-    motto: text(
-      'Первым на трамплин. В воздухе не обойдут.',
-      'Als Erster auf die Rampe. In der Luft holt mich keiner ein.',
-      'First up the ramp. No one passes me in midair.'
-    ),
+    name: text(...translations('champ-kai')),
+    motto: text(...translations('champ-kai-trick')),
     color: '#9d80ff',
   },
   {
-    name: text('Рута', 'Ruta', 'Ruta'),
-    motto: text(
-      'Умей тормозить. Тогда и на выходе будешь впереди.',
-      'Wer bremsen kann, kommt vorn aus der Kurve.',
-      'Brake well and you’ll lead out of the turn.'
-    ),
+    name: text(...translations('champ-ruta')),
+    motto: text(...translations('champ-ruta-trick')),
     color: '#ff6b3f',
   },
   {
-    name: text('Ноль', 'Null', 'Zero'),
-    motto: text(
-      'Я поберегу заряд. Встретимся у черты.',
-      'Ich spare mir den Schub. Wir sehen uns im Ziel.',
-      'I’ll save my boost. See you at the line.'
-    ),
+    name: text(...translations('champ-zero')),
+    motto: text(...translations('champ-zero-trick')),
     color: '#b6ff59',
   },
 ] as const

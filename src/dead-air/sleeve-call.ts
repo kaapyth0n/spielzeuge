@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Tide } from './tide'
 import { canCall, type Sleeve } from './sleeve'
 import { line } from './story'
@@ -62,26 +63,10 @@ export function call(g: Tide, s: Sleeve) {
   return true
 }
 export const greeting = [
-  line('Вега на линии. Газ до пола!', 'Vega hier. Vollgas!', 'Vega here. Floor it!'),
-  line('Это Руслан. Все снова вместе.', 'Ruslan hier. Alle sind wieder da.', 'Ruslan here. We’re all together.'),
-  line(
-    'Посылка у меня. Езжай на следующую точку.',
-    'Ich habe das Paket. Fahr zur nächsten Adresse.',
-    'Got the package. Go to the next stop.'
-  ),
-  line(
-    'Соль на связи. Тринадцать секунд сухого хода.',
-    'Sol hier. Dreizehn Sekunden trockener Weg.',
-    'Sol here. Thirteen seconds of dry passage.'
-  ),
-  line(
-    'Подварил крепления. Ещё послужат.',
-    'Halterungen geschweißt. Die halten noch.',
-    'Welded the brackets. Plenty of life left.'
-  ),
-  line(
-    'Дала им послушать мою первую запись. Беги.',
-    'Sie hören gerade mein erstes Band. Lauf!',
-    'They’re listening to my first tape. Run.'
-  ),
+  line(...translations('help-vega')),
+  line(...translations('help-ruslan')),
+  line(...translations('help-kira')),
+  line(...translations('help-sol')),
+  line(...translations('help-grom')),
+  line(...translations('help-nika')),
 ]

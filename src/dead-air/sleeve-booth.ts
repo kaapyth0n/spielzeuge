@@ -1,9 +1,10 @@
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import type { NightStage, NightMood } from './night-stage'
 import { Lamplight, invitation } from './sleeve-light'
 import { tape, save } from './profile'
 import { contacts } from './story'
 import { strolls } from './port-walks'
+import { crewVoices } from './walk-phrase'
 import { nights } from './sleeve-stories'
 import { duet, grievance, repaired, peace } from './sleeve-bonds'
 import { Ticket, ticketButton } from './sleeve-ticket'
@@ -18,8 +19,8 @@ import './sleeve.css'
 
 const s = tape.sleeve
 const who = (i: number) => contacts[i][0][lang]
-const car = () => t('Вагон 07', 'Wagen 07', 'Car 07')
-const mixTitle = () => t('Микшер', 'Mixer', 'Mixer')
+const car = () => t(...translations('menu-car'))
+const mixTitle = () => t(...translations('lounge-mixer'))
 const dial = () => t('На связи', 'Auf Empfang', 'On call')
 const label = (i: number) => ['A', 'B', 'A + B'][i - 1]
 const fee = (i: number) => [50, 200, 125][i - 1]
@@ -47,13 +48,7 @@ export function album() {
   return `<section class="night-select">
   <small>89.9 / 00:07　✦　${listens.filter((_, i) => s.found & (1 << i)).length} / 12</small>
   <h1>${car()}</h1>
-  ${phrase(
-    t(
-      'Последний экспресс. Собери звуки Авроры и сделай кассету вдвоём. Кого позовём за столик?',
-      'Letzter Express. Sammelt die Klänge von Aurora und nehmt zusammen ein Tape auf. Wen lädst du ein?',
-      'Last express. Collect the sounds of Aurora and make a tape together. Who gets the window seat?'
-    )
-  )}
+  ${phrase(t(...translations('lounge-album')))}
   <section class="nt-cast">${nights
     .map((n, id) => {
       const q = s.scenes[id],
@@ -122,6 +117,9 @@ export class NightBooth {
   }
   get quiet() {
     return this.mixing || !!this.ticket
+  }
+  get speaker() {
+    return crewVoices[this.id]
   }
   get requesting() {
     return this.mixing && this.request
@@ -437,6 +435,7 @@ export class NightBooth {
       if (!part?.isConnected) return
       this.words = part.textContent || ''
       say(this.words, 0, {
+        speaker: this.speaker,
         onStart: () => part.classList.add('nt-current'),
         onEnd: () => {
           part.classList.remove('nt-current')
@@ -528,11 +527,11 @@ export class NightBooth {
         onEnd: () => {
           if (!status?.isConnected || this.introduction()) return
           this.words = words
-          say(words)
+          say(words, 0, { speaker: this.speaker })
         },
       })
     } else if (!this.requesting && !this.introduction())
-      say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words)
+      say(this.ticket?.spoken || (this.info ? this.info + '. ' : '') + words, 0, { speaker: this.speaker })
   }
   action(act: string, i: number) {
     if (act === 'seeChoices') {

@@ -22,6 +22,7 @@ import { watchRing } from './ring-log'
 import { styleName, styleHint } from './ring-style'
 import { pawLoadout } from './ginger-link'
 import { kitAction, kitPanel, mountKit } from './kit-ui'
+import { upgradeReceipt } from './kit-copy'
 import { unpack } from './kit'
 import '@fontsource/russo-one/latin-400.css'
 import '@fontsource/russo-one/cyrillic-400.css'
@@ -31,8 +32,9 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import './dock.css'
 import { airBooth } from './air-booth'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { prepareDialogue } from './voice-track'
+import { roomReading } from './voice-numbers'
 import { Midnight, courses } from './race-cup'
 import {
   finishTrick,
@@ -182,10 +184,10 @@ const stage = $('#stage')
 const feed = new Feed()
 const driveCam = () =>
   [
-    t('Погоня', 'Verfolgung', 'Chase'),
-    t('Низкая камера', 'Tiefe Kamera', 'Low chase'),
-    t('Из салона', 'Cockpit', 'Cockpit'),
-    t('С капота', 'Motorhaube', 'Hood'),
+    t(...translations('control-chase')),
+    t(...translations('control-low')),
+    t(...translations('control-cockpit')),
+    t(...translations('control-hood')),
   ][feed.driving]
 try {
   feed.driving = (Number(localStorage.getItem('dead-air.cockpit')) | 0) & 3
@@ -252,11 +254,11 @@ function toggleTeam() {
     mode = team()
   const text = city
     ? mode
-      ? t('Красная вода', 'Rote Flut', 'Red tide') + ' · ' + limit(count()) + t(' с', ' s', ' s')
-      : t('Ночной рейс · 174 с', 'Nachtfahrt · 174 s', 'Night service · 174 s')
+      ? t(...translations('brief-tide')) + ' · ' + limit(count()) + t(' с', ' s', ' s')
+      : t(...translations('brief-night'))
     : mode
-    ? t('Эстафета 89.9', 'Staffel 89.9', 'Relay 89.9')
-    : t('Каждый за себя', 'Jeder für sich', 'Free for all')
+      ? t(...translations('brief-relay'))
+      : t(...translations('brief-free'))
   if (online() && !canSelect(wire.room!)) return `<span class="team-tag">${text}</span>`
   return btn(
     'relay',
@@ -422,8 +424,8 @@ function story() {
     </article>
     <aside class="station">${castLabel(tape.hero)}
     ${group()}<div class="tabs">
-    ${btn('people', icon('heart') + t('Свидания', 'Dates', 'Dates'))}
-    ${btn('mods', icon('disc') + t('Прокачка', 'Upgrades', 'Upgrades'))}
+    ${btn('people', icon('heart') + t(...translations('control-dates')))}
+    ${btn('mods', icon('disc') + t(...translations('control-mods')))}
     </div>
     ${btn(
       'quest',
@@ -436,11 +438,7 @@ function tuning() {
   const freq = tape.chapter === 0 ? '899' : tape.chapter === 3 ? '742' : '107'
   solved = dial.join('') === freq
   const hint = dialHint(tape.chapter)
-  const status = t(
-    'Сигнал чистый. Координаты получены.',
-    'Klarer Empfang. Koordinaten erhalten.',
-    'Signal clear. Coordinates received.'
-  )
+  const status = t(...translations('control-coordinates'))
   return `<section class="panel middle arc-radio">${kicker('FM / 0' + (tape.chapter + 1))}${title(
     t('Радиоперехват', 'Funkempfang', 'Radio intercept')
   )}
@@ -483,8 +481,8 @@ function affinity(id: number, label = false) {
 function dates() {
   return `<section class="panel roster">${kicker(
     '89.9 / ' + t('После полуночи', 'Nach Mitternacht', 'After midnight')
-  )}${title(t('Свидания', 'Dates', 'Dates'))}
-    ${btn('crate', icon('cassette') + t('Вагон 07', 'Wagen 07', 'Car 07'), 'nt-roster')}
+  )}${title(t(...translations('control-dates')))}
+    ${btn('crate', icon('cassette') + t(...translations('menu-car')), 'nt-roster')}
     <div class="people">${contacts
       .map((c, i) =>
         btn('date' + i, `${portrait(i)}${session === 'field' ? dateBadge(i) : ''}<strong>${who(i)}, ${c[2]}</strong>${c[1][lang]}<b>${affinity(i)}</b>`)
@@ -514,7 +512,7 @@ function mods() {
       `Frame · drone damage −3, recovery +${recharge}/s`
     ),
   ]
-  return `<section class="panel middle">${group()}${title(t('Прокачка', 'Upgrades', 'Upgrades'))}
+  return `<section class="panel middle">${group()}${title(t(...translations('control-mods')))}
     ${kitPanel(harbour().courier.stars)}
     ${
       session === 'field' && canPinDiner()
@@ -558,14 +556,14 @@ function finale() {
   const absent = tape.sleeve.scenes.findIndex((q) => q.trust === 1)
   return `<section class="panel ending arc-ending">
     ${tapeLabel()}${kicker((i < 0 ? lastCall.time : '06:00') + ' / 89.9 FM')}${title(
-    i < 0
-      ? t('Куда направить ток?', 'Wohin mit dem Strom?', 'Where should the power go?')
-      : [
-          t('Перекличка', 'Appell', 'Roll call'),
-          t('А капелла', 'A cappella', 'A cappella'),
-          t('Домой', 'Nach Hause', 'Home'),
-        ][i]
-  )}
+      i < 0
+        ? t(...translations('booth-where'))
+        : [
+            t('Перекличка', 'Appell', 'Roll call'),
+            t('А капелла', 'A cappella', 'A cappella'),
+            t('Домой', 'Nach Hause', 'Home'),
+          ][i]
+    )}
     ${
       i < 0
         ? `<div class="choices">${btn(
@@ -627,7 +625,7 @@ function finale() {
 function arcade() {
   return `<section class="panel arcade">
     <article class="air-local">
-    ${kicker(t('Локально', 'Lokal', 'Local') + ' / ' + t('Игроки', 'Spieler', 'Players'))}
+    ${kicker(t('Локально', 'Lokal', 'Local') + ' / ' + t(...translations('control-players')))}
     <div class="air-bank">
     ${airBooth({ lang, count: players, selected, hero: isRing() ? fighter : driverId(), names: [0, 1, 2].map(who) })}
     <div class="tabs">${[1, 2, 3].map((n) => btn('count' + n, n + 'P', active(n === players))).join('')}</div>
@@ -642,14 +640,12 @@ function arcade() {
 }
 function clubPick() {
   const { best, archive } = drivingCoast() ? feed.coast : feed.sunset
-  const label = trial()
-    ? t('Клубная трасса', 'Clubstrecke', 'Club circuit')
-    : t('Свободный заезд · ◀◀ ×1', 'Freie Fahrt · ◀◀ ×1', 'Free race · ◀◀ ×1')
+  const label = trial() ? t(...translations('brief-club')) : t(...translations('brief-practice'))
   const pace = best
     ? ' ◇ ' + stamp(best.time)
     : archive
-    ? ' · ' + t('Архив', 'Archiv', 'Archive') + ' ' + stamp(archive.time)
-    : ''
+      ? ' · ' + t(...translations('brief-archive')) + ' ' + stamp(archive.time)
+      : ''
   return btn('course', label + (trial() ? pace : '') + ' ↻', 'club-switch')
 }
 function card(button: string, n: number) {
@@ -689,7 +685,7 @@ function card(button: string, n: number) {
 }
 function join() {
   return `<section class="panel middle">${kicker(t('Игра по сети', 'Online-Spiel', 'Online game') + '　/　2–3P')}
-  ${title(t('Комната', 'Raum', 'Room'))}
+  ${title(t(...translations('booth-online')))}
   ${
     joining
       ? hint(t('Подключение…', 'Verbindung…', 'Connecting…'))
@@ -877,7 +873,7 @@ function playing() {
   )}</div>
     ${
       paused
-        ? `<div class="overlay"><div class="panel middle">${title(t('Пауза', 'Pause', 'Pause'))}${help()}${controls(
+        ? `<div class="overlay"><div class="panel middle">${title(t(...translations('control-pause')))}${help()}${controls(
             count()
           )}
     ${dockRadio ? dockHelp(tape) : ''}
@@ -1020,14 +1016,14 @@ function results() {
       race
         ? flagLabel(race)
         : score.champion !== undefined && score.scores.length > 1
-        ? t(
-            'Победа P' + (1 + score.champion),
-            'P' + (1 + score.champion) + ' gewinnt',
-            'P' + (1 + score.champion) + ' wins'
-          )
-        : win
-        ? t('Победа', 'Gewonnen', 'Victory')
-        : t('Сбой сигнала', 'Signalverlust', 'Signal lost')
+          ? t(
+              'Победа P' + (1 + score.champion),
+              'P' + (1 + score.champion) + ' gewinnt',
+              'P' + (1 + score.champion) + ' wins'
+            )
+          : win
+            ? t(...translations('control-won'))
+            : t(...translations('control-lost'))
     }</h1>
     ${report()}${race ? finalTimes(race) : ''}
     ${race?.dock ? dockResult(race, tape, canPinBus()) : ''}
@@ -1060,7 +1056,7 @@ function results() {
         ? callMenu(score.returned, roofPick, offerCall, service())
         : ''
     }
-    ${score.transmission ? `<p class="return-call" data-reception><b>89.9</b> ${score.transmission[lang]}</p>` : ''}
+    ${score.transmission ? `<p class="return-call"><b>89.9</b> <span data-reception>${score.transmission[lang]}</span></p>` : ''}
     ${
       selected === 'surge' && win && !online()
         ? btn('world', icon('radio') + t('Проездной · в порт', 'Fahrkarte · Hafen', 'Bus pass · Port'))
@@ -1115,11 +1111,7 @@ function results() {
         : pla('launch', t('Ещё раз', 'Noch mal', 'Replay')) +
           btn('arcade', t('Другая игра', 'Spiel wechseln', 'Change game'))
     }
-    ${
-      film.available
-        ? btn('reel', icon('cassette') + t('Повтор и фотосъёмка', 'Wiederholung & Fotos', 'Replay and photo mode'))
-        : ''
-    }
+    ${film.available ? btn('reel', icon('cassette') + t(...translations('replay-camera'))) : ''}
     ${film.available ? film.lesson() : ''}
     ${race && freeDrive() && !win ? btn('retrace', t('Эту же трассу', 'Gleiche Strecke', 'Same course')) : ''}
     ${bout.button()}
@@ -1172,7 +1164,7 @@ function bar() {
         )
       )
     }
-    const title = t('Камера', 'Kamera', 'Camera') + ' · V / RB · ' + driveCam()
+    const title = t(...translations('replay-proof')) + ' · V / RB · ' + driveCam()
     $('#bar .utilities').insertAdjacentHTML(
       'beforebegin',
       btn(
@@ -1397,7 +1389,11 @@ function showScreen(next: Screen, words: string) {
   warmScenes(next)
   if (screen === 'prologue') return
   if (screen === 'carriage' && lounge.introduction()) return
-  say(words || (screen === 'world' ? portWords : '') || $('[data-voice]')?.innerText || $('h1')?.innerText || '')
+  say(
+    words || (screen === 'world' ? portWords : '') || $('[data-voice]')?.innerText || $('h1')?.innerText || '',
+    0,
+    screen === 'carriage' ? { speaker: lounge.speaker } : undefined
+  )
 }
 const sceneContext = () => (inCup ? 'cup' : session)
 function launch(seed = Math.floor(Math.random() * 1e8)) {
@@ -1762,13 +1758,13 @@ function publish() {
 function connect(joinCode?: string) {
   if (joining) return
   if (joinCode !== undefined && joinCode.length !== 5) {
-    onlineError = line('Код из пяти знаков', 'Fünf Zeichen eingeben', 'Enter five characters')
+    onlineError = line(...translations('ending-room-length'))
     go('online')
     return
   }
   joining = true
   onlineError = undefined
-  go('online', t('Подключение', 'Verbinden', 'Connecting'))
+  go('online', t(...translations('booth-connect')))
   wire.open(
     selected,
     joinCode ?? '',
@@ -1788,7 +1784,7 @@ function connect(joinCode?: string) {
               '. ' +
               r.count +
               ' ' +
-              t('в комнате', 'im Raum', 'in room') +
+              t(...translations('booth-room')) +
               (r.team ? '. ' + subtitle() : '')
       )
     },
@@ -1803,20 +1799,12 @@ function connect(joinCode?: string) {
       joining = false
       onlineError =
         reason === 4006
-          ? line(
-              'Матч уже идёт. Попробуй ещё раз после финиша.',
-              'Eine Runde läuft. Versuch es nach dem Spiel noch einmal.',
-              'A match is in progress. Try again after this round.'
-            )
+          ? line(...translations('booth-progress'))
           : reason === 4002
-          ? line('Комната недоступна или заполнена.', 'Raum voll oder nicht verfügbar.', 'Room full or unavailable.')
-          : reason === 4001
-          ? line('Ведущий вышел.', 'Host hat den Raum verlassen.', 'The host left.')
-          : line(
-              'Нет связи. Проверь интернет.',
-              'Verbindung fehlgeschlagen. Prüfe das Netz.',
-              'Connection lost. Check your network.'
-            )
+            ? line(...translations('booth-lost'))
+            : reason === 4001
+              ? line(...translations('booth-exit'))
+              : line(...translations('booth-offline'))
       go('online')
     },
     (desk) => {
@@ -1829,7 +1817,7 @@ function pause() {
   paused = !paused
   clearKeys()
   render()
-  say(paused ? t('Пауза', 'Pause', 'Pause') : track()[0][lang])
+  say(paused ? t(...translations('control-pause')) : track()[0][lang])
 }
 function back() {
   if (bout.active) {
@@ -1839,7 +1827,7 @@ function back() {
   if (film.active) {
     film.stop()
     render()
-    say(t('Результат', 'Ergebnis', 'Results'))
+    say(t(...translations('control-results')))
     return
   }
   if (screen === 'prologue') return go('home', 'Dead Air')
@@ -1876,7 +1864,7 @@ function back() {
   if (screen === 'room' || (screen === 'play' && online()) || (screen === 'result' && online())) {
     wire.close()
     joining = false
-    go('online', t('Выход', 'Verlassen', 'Left room'))
+    go('online', t(...translations('booth-left')))
     return
   }
   if (screen === 'online') {
@@ -2012,7 +2000,7 @@ function action(el: HTMLElement) {
       ) {
         feed.quiet()
         fx('sling')
-        say(t('Перемотка', 'Rücklauf', 'Rewind'))
+        say(t(...translations('control-rewind')))
       }
       return
     case 'drivercam':
@@ -2050,14 +2038,18 @@ function action(el: HTMLElement) {
         return say($('.roof-answer')?.innerText || score.transmission?.[lang] || '')
       if (screen === 'play' && (game?.roof || game?.convoy) && $('.roof-cc')?.textContent && !paused) return
       if (screen === 'carriage' && lounge.introduction()) return
-      say($('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang])
+      say(
+        $('[data-reception]')?.innerText || $('[data-voice]')?.innerText || LANG_LABEL[lang],
+        0,
+        screen === 'carriage' ? { speaker: lounge.speaker } : undefined
+      )
       break
     case 'mute':
       mute()
       prepareMatch()
       bar()
       if (screen === 'prologue' && !stereo) return opening.resume()
-      say(t('Звук включён', 'Ton an', 'Sound on'))
+      say(t(...translations('control-sound')))
       break
     case 'full':
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
@@ -2068,13 +2060,7 @@ function action(el: HTMLElement) {
       if (stereo) hideStereo()
       else {
         showStereo()
-        say(
-          t(
-            'Студия. Музыка, эффекты и голос.',
-            'Studio. Musik, Effekte und Stimme.',
-            'Studio. Music, effects and voice.'
-          )
-        )
+        say(t(...translations('control-mixer')))
       }
       break
     case 'stop':
@@ -2092,14 +2078,7 @@ function action(el: HTMLElement) {
       if (locateRecord(i)) {
         session = 'field'
         go('world', listens[i].name[lang] + ' · ' + listens[i].where[lang])
-      } else
-        say(
-          t(
-            'Заверши вылазку и выйди на улицу.',
-            'Beende den Einsatz und geh nach draußen.',
-            'Finish the outing and head outside.'
-          )
-        )
+      } else say(t(...translations('control-outing')))
       break
     case 'intercept': {
       const path = el.dataset.route
@@ -2137,7 +2116,7 @@ function action(el: HTMLElement) {
         fromBus = false
       }
       session = 'local'
-      go('arcade', t('Аркада', 'Arcade', 'Arcade'))
+      go('arcade', t(...translations('menu-arcade')))
       break
     case 'online':
       session = 'net'
@@ -2181,7 +2160,7 @@ function action(el: HTMLElement) {
     }
     case 'undoVote':
       wire.send({ kind: 'request', mode: null })
-      say(t('Заявка снята', 'Wunsch zurückgezogen', 'Request withdrawn'))
+      say(t(...translations('party-cancel')))
       break
     case 'pickVote': {
       const req = wire.room?.desk?.requests[i]
@@ -2203,10 +2182,10 @@ function action(el: HTMLElement) {
       break
     case 'copy': {
       const url = location.origin + location.pathname + '?room=' + wire.room!.code
-      const done = t('Скопировано', 'Kopiert', 'Copied')
+      const done = t(...translations('booth-copied'))
       const fallback = () => {
         el.textContent = url
-        say(wire.room?.code || '')
+        if (el.isConnected && wire.room) say(wire.room.code, 0, { clips: roomReading(wire.room.code) })
       }
       if (!navigator.clipboard) fallback()
       else
@@ -2272,7 +2251,7 @@ function action(el: HTMLElement) {
       practiceNotice(true)
       break
     case 'leaveGym':
-      go('arcade', t('Аркада', 'Arcade', 'Arcade'))
+      go('arcade', t(...translations('menu-arcade')))
       break
     case 'relay':
       if (online()) wire.send({ kind: 'mode', mode: selected, team: !team(), breakwater: drivingCoast() })
@@ -2293,7 +2272,7 @@ function action(el: HTMLElement) {
       if (players !== i) show.reset()
       players = i
       render()
-      say(t('Игроки', 'Spieler', 'Players') + ' ' + players)
+      say(t(...translations('control-players')) + ' ' + players)
       break
     case 'mode':
       selected = modes[i]
@@ -2319,7 +2298,7 @@ function action(el: HTMLElement) {
         tape.unlocked = tape.chapter + 1
         tape.cash += 50
         save()
-        const signal = line('Сигнал принят', 'Signal empfangen', 'Signal received')
+        const signal = line(...translations('control-signal'))
         const tuned = () => go('story', signal[lang])
         if (tape.chapter === 0) passage(portScene('dial', signal), tuned)
         else tuned()
@@ -2436,9 +2415,7 @@ function action(el: HTMLElement) {
         fx('coin')
         save()
         render()
-        const level = tape.gear[i]
-        const part = [t('Мотор', 'Motor', 'Engine'), t('Импульс', 'Puls', 'Pulse'), t('Каркас', 'Rahmen', 'Frame')][i]
-        say(part + t('. Уровень ', '. Stufe ', '. Level ') + level + t('. Осталось ', '. Rest ', '. Balance ') + tape.cash)
+        say(upgradeReceipt(i, tape.gear[i], tape.cash, lang))
       }
       break
     }

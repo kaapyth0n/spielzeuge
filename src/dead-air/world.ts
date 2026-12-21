@@ -38,7 +38,7 @@ import {
   readyForSeat,
   signalBase,
 } from './port-script'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { prepareDialogue, pendingLine, timeLeft } from './voice-track'
 import { speaking } from './scene-line'
 import {
@@ -103,7 +103,7 @@ import {
 import './port-strike.css'
 import { memoryPhoto } from './port-machine'
 import { pressDesk, leaveDesk } from './port-airwaves-ui'
-import { changeRoom, labels, furniture } from './port-indoors'
+import { admission, changeRoom, labels, furniture } from './port-indoors'
 import { propsFor } from './port-theatre'
 import { isRoomId } from './room-plan'
 import { floorGuide, roomObjective } from './port-room-map'
@@ -111,7 +111,7 @@ import { readout, dial, handBook, recPanel } from './port-receiver'
 import { listen, radioToggle, tune, radioObjective, selectSignal } from './port-probe'
 import type { Take } from './port-stage'
 import { inviteWalk, rendezvous, WalkScene } from './port-walks'
-import { walkLine, walkRiff } from './walk-phrase'
+import { crewVoices, walkLine, walkRiff } from './walk-phrase'
 import { askQuestion, questionFor } from './date-question'
 import { contacts, line } from './story'
 import { portScene, rollCall, roomShots } from './cut-list'
@@ -131,7 +131,7 @@ import { cabSound, endCabSound, meetingSound } from './cab-audio'
 import { waterTip, subwayLabel } from './port-underground'
 import './world.css'
 import './port-story.css'
-import { $, activate, btn, fx, lang, say, t, portrait, sound } from './ui'
+import { $, activate, btn, fx, lang, say, t, portrait, sound, voiceBusy } from './ui'
 import { tape, save } from './profile'
 import { dist, district, names, sites, clamp, tone, pt } from './port'
 import { stations } from './port'
@@ -242,7 +242,7 @@ function logLight() {
   if (b.dataset.log === lang + Number(unread)) return
   b.dataset.log = lang + Number(unread)
   b.classList.toggle('pr-unheard', unread)
-  b.setAttribute('aria-label', guide() + (unread ? t('. Новый звонок', '. Neuer Anruf', '. New call') : ''))
+  b.setAttribute('aria-label', guide() + (unread ? t(...translations('city-call')) : ''))
 }
 function ack(id: number) {
   if (!(p.inbox & (1 << id))) return
@@ -266,6 +266,7 @@ function air() {
   // Nika can call while we are still at the bus. A player who left the
   // route or started another conversation owns the channel immediately.
   if (answerAt) {
+    const answering = box.dataset.cue === 'nika-answer' + lang
     if (
       !canRoute(game) ||
       scene ||
@@ -276,13 +277,16 @@ function air() {
       p.target !== 7 ||
       p.radio.vera ||
       investigation(p)?.site !== 7 ||
-      now >= answerAt + 6.5
+      (now >= answerAt + 6.5 && (!answering || !speaking('nika-answer', now - answerAt, 6.5)))
     )
       answerAt = 0
-    else if (now >= answerAt && ready && !speaking('cue-lada', now - answerAt + 6) && expires <= now) {
+    else if (now >= answerAt && ready && (answering || !voiceBusy()) && expires <= now) {
       gossip.reset()
       box.hidden = false
-      if (box.dataset.cue !== 'nika-answer' + lang) {
+      if (!answering) {
+        // A slow first download can keep Lada on air past the scheduled
+        // reply. Give Nika her full speaking time from this frame.
+        answerAt = now
         box.dataset.cue = 'nika-answer' + lang
         const words = script['nika-answer'][lang]
         box.innerHTML =
@@ -327,10 +331,9 @@ function air() {
       transmission.id < 7 !== p.below)
   )
     transmission = undefined
-  // A slow first download may still be pending when the first call is
-  // due. Keep both the captions and the call on the same side of the ID.
-  if (!transmission && !p.inbox && speaking('check', now)) return
-  if (!transmission && now >= nextCue && (now > 1.3 || p.inbox)) {
+  // A cold station ID, a notice or an answer already in flight owns
+  // the channel. Check the player's position again once it clears.
+  if (!transmission && now >= nextCue && (now > 1.3 || p.inbox) && !voiceBusy()) {
     const cue = eventFor(game)
     nextCue = now + (cue ? 19 : 0.6)
     if (cue) {
@@ -387,16 +390,24 @@ const game = new Tide(readPort(), tape, (n) => {
   notice = n
   expires = game.p.clock + (n.message === script['cue-lada'] ? 5.9 : n.message === script['lada-lead'] ? 4.6 : 3.45)
   fx(n.fx)
-  if (!speakingOrder(game)) say(n.message[lang])
+  if (!speakingOrder(game)) sayNotice(n.message)
 })
 const p = game.p
+function sayNotice(line: Notice['message'], phone = false) {
+  say(line[lang], 0, {
+    channel: phone ? 'phone' : 'clear',
+    onStart: (duration) => {
+      if (notice?.message === line) expires = Math.max(expires, p.clock + duration + 0.12)
+    },
+  })
+}
 // Keep the driver's instructions readable after the modal disappears,
 // even with speech off. A patrol warning can still take precedence.
 function streetReply(line: Notice['message'], phone = false) {
   notice = { message: line, fx: 'select' }
   expires = p.clock + 5
   refresh()
-  say(line[lang], 0, phone ? { channel: 'phone' } : undefined)
+  sayNotice(line, phone)
 }
 // A replay is a memory. Never replace a live escort or a player's waypoint.
 export function firstArrival() {
@@ -617,28 +628,28 @@ function button(act: string, key: string, label: string, attrs = '') {
     act === 'interact' ? '<i class="pr-meter" aria-hidden="true" hidden></i>' : ''
   }</button>`
 }
-const foot = () => t('Идти', 'Gehen', 'Move')
-const guide = () => t('Журнал', 'Logbuch', 'Log')
-const pulse = () => t('Импульс', 'Puls', 'Pulse')
-const sprint = () => t('Рывок', 'Sprint', 'Sprint')
+const foot = () => t(...translations('city-go'))
+const guide = () => t(...translations('map-journal'))
+const pulse = () => t(...translations('booth-pulse'))
+const sprint = () => t(...translations('city-dash'))
 const mount = () =>
   p.out >= 0
     ? game.waiting
-      ? t('Пойдём', 'Weiter', 'Come along')
-      : t('Подожди', 'Warte', 'Wait')
+      ? t(...translations('city-come'))
+      : t(...translations('lounge-wait'))
     : p.escort < 0
       ? p.ride
         ? walkLabel()
         : bikeLabel()
       : game.waiting
-        ? t('За мной', 'Folgen', 'Follow')
-        : t('Стойте', 'Anhalten', 'Halt group')
-const go = () => t('Исследуй порт', 'Hafen erkunden', 'Explore the port')
+        ? t(...translations('city-follow'))
+        : t(...translations('city-wait'))
+const go = () => t(...translations('map-explore'))
 export function portMarkup() {
   return `<section id="port" aria-label="${go()}">
  <div id="pr-display"></div>
  <canvas id="pr-glass"></canvas><div id="pr-hit"></div>
- <div id="pr-loading">89.9 / ${t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')}</div>
+ <div id="pr-loading">89.9 / ${t(...translations('menu-port'))}</div>
  <div class="pr-hud">
  ${mouseButton()}
  <div class="pr-head">
@@ -682,7 +693,7 @@ export function portMarkup() {
 function message() {
   if (scene === 'neighbour') return speaker.name + '. ' + speaker.frame().words
   if (scene === 'photo') return photoName() + '. ' + photoHelp()
-  if (remote) return t('Рыжий · поймай трёх мышей', 'Kater · Fang drei Mäuse', 'Ginger · Catch three mice')
+  if (remote) return t(...translations('cat-mice'))
   if (scene === 'map') return p.room ? sites[p.room].name[lang] : mapTitle(game)
   if (scene) return $('#pr-dialog [data-voice]')?.innerText || ''
   if (p.room) return sites[p.room].name[lang]
@@ -857,13 +868,8 @@ function expressLinks() {
           .join('')}</div>`
       : ''
   return (
-    (tape.express
-      ? `<small>${t(
-          'Проездной · у выходов метро',
-          'Fahrkarte · Metroausgänge',
-          'Bus pass · metro exits'
-        )}</small>${link}`
-      : '') + btn('lastbus', '07　/　' + t('Последний рейс', 'Letzte Fahrt', 'Last service') + ' · 1–3P', 'coop')
+    (tape.express ? `<small>${t(...translations('city-pass'))}</small>${link}` : '') +
+    btn('lastbus', '07　/　' + t(...translations('track-surge')) + ' · 1–3P', 'coop')
   )
 }
 function mapHtml() {
@@ -874,15 +880,11 @@ function mapHtml() {
  <canvas id="pr-big" width="804" height="700"></canvas>
  ${marker(p)}
  <div class="pr-tabs">${btn('pguide', guide())}${btn('mods', heroLabel())}${btn(
-    'people',
-    t('Команда', 'Crew', 'Crew')
-  )}</div>
+   'people',
+   t(...translations('sos-crew'))
+ )}</div>
  </div><div class="pr-sites"><h3 data-voice>${mapTitle(game)}</h3>
- ${
-   p.out >= 0 || p.escort >= 0 || p.job >= 0 || p.train >= 0
-     ? btn('pcancel', t('Прервать задание', 'Auftrag abbrechen', 'Abort job'))
-     : ''
- }
+ ${p.out >= 0 || p.escort >= 0 || p.job >= 0 || p.train >= 0 ? btn('pcancel', t(...translations('job-abort'))) : ''}
  ${arrived(p) && (!p.berth || (p.berth === 1 && p.escort >= 0)) ? btn('path8', berth.name[lang], 'hot') : ''}
  ${expressLinks()}
  ${localList(game)}
@@ -1060,8 +1062,8 @@ function modal(next: Page, speak = true, after = 0) {
       speaker.shot(take)
       el.querySelector('.pr-sheet')?.setAttribute('aria-label', speaker.name)
     }
-    if (take && scene === 'talk' && site === 0 && el.querySelector('[data-script="-3"]')) {
-      take.rider = 0
+    if (take && scene === 'talk' && el.querySelector('[data-script="-3"]')) {
+      take.rider = site
       take.shot = 'close'
     }
     if (take && scene === 'rider') {
@@ -1073,11 +1075,7 @@ function modal(next: Page, speak = true, after = 0) {
       const photo = document.createElement('img')
       photo.src = '/dead-air/art/reunion.webp'
       photo.className = 'pr-souvenir pr-harbour'
-      photo.alt = t(
-        'Ника и Вера обнимаются под красным зонтом.',
-        'Nika und Vera umarmen sich unter dem roten Schirm.',
-        'Nika and Vera embrace beneath the red umbrella.'
-      )
+      photo.alt = t(...translations('city-hug'))
       el.prepend(photo)
     }
     if (take?.object === 'picture' && !(p.keepsakes & 1)) el.prepend(memoryPhoto())
@@ -1090,7 +1088,9 @@ function modal(next: Page, speak = true, after = 0) {
     say(
       message(),
       scene === 'neighbour' ? speaker.delay : after,
-      scene === 'payphone'
+      scene === 'inspect'
+        ? { speaker: crewVoices[things.person()] }
+        : scene === 'payphone'
         ? { channel: operator === 3 ? 'clear' : 'phone' }
         : scene === 'talk' && site >= 14 && site <= 16
         ? { channel: 'phone' }
@@ -1126,8 +1126,8 @@ function interact() {
       const at = undertow(game).at
       checkpoint()
       say(afterValve(p, at), 0.32)
-    } else if (action === 'start') say(t('На свет.', 'Bei Licht.', 'Tap on the flash.'))
-    else if (action === 'early') say(t('Чуть позже.', 'Etwas später.', 'A little later.'))
+    } else if (action === 'start') say(t(...translations('harbour-flash')))
+    else if (action === 'early') say(t(...translations('harbour-later')))
     refresh()
     return
   }
@@ -1597,8 +1597,8 @@ function perform(raw: string, label: string, onAir = false) {
       return
     case 'catgift':
       if (scene !== 'tail') return
-      claim(i)
       modal('', false)
+      claim(i)
       refresh()
       return
     case 'sky':
@@ -1637,12 +1637,12 @@ function perform(raw: string, label: string, onAir = false) {
         modal('', false)
         refresh()
         if (receipt.type === 'accepted') game.inform({ message: routeHints[receipt.id], fx: 'coin' })
-        else say(t('Письмо возвращено', 'Brief zurückgegeben', 'Letter returned'))
+        else say(t(...translations('job-letter')))
       }
       return
     case 'trackscore':
-      switchScore(i)
       modal('', false)
+      switchScore(i)
       refresh()
       return
     case 'sample':
@@ -1682,10 +1682,9 @@ function perform(raw: string, label: string, onAir = false) {
       }
       return
     case 'crewcall':
-      helpCrew(game)
       if (scene) modal('', false)
-      else checkpoint()
-      return
+      helpCrew(game)
+      break
     case 'path':
       if (i === 8 && arrived(p)) p.course = 9
       else if (i === 7) p.course = 0
@@ -1741,25 +1740,23 @@ function perform(raw: string, label: string, onAir = false) {
       else listen(game, act === 'ping')
       break
     case 'inside':
-      if (isRoomId(site) && changeRoom(game, site)) {
-        pitch = 0
-        modal('', false)
-        refresh()
-      }
-      return
+      if (!isRoomId(site) || !admission(game, site)) return
+      pitch = 0
+      modal('', false)
+      changeRoom(game, site)
+      break
     case 'outside':
-      if (p.room && changeRoom(game, 0)) {
-        pitch = 0
-        modal('', false)
-        refresh()
-      }
-      return
+      if (!p.room) return
+      pitch = 0
+      modal('', false)
+      changeRoom(game, 0)
+      break
     case 'pick':
       if (scene === 'inspect' && things.choose(i)) modal('inspect')
       return
     case 'closeport':
       modal('', false)
-      say(p.room ? t('Отойти', 'Zurücktreten', 'Step back') : closeLabel())
+      say(p.room ? t(...translations('visit-step')) : closeLabel())
       return
     case 'map':
       if (game.battle.active) {
@@ -1859,9 +1856,9 @@ function perform(raw: string, label: string, onAir = false) {
       game.deposit(site)
       break
     case 'supply':
-      game.switch(site)
       modal('', false)
-      return
+      game.switch(site)
+      break
     case 'keep':
       game.discover(site)
       modal('', false)
@@ -1882,14 +1879,14 @@ function perform(raw: string, label: string, onAir = false) {
       say(label)
       return
     case 'stairs':
-      game.cross(site)
       pitch = 0
       modal('', false)
-      return
+      game.cross(site)
+      break
     case 'train':
-      game.dispatch(i)
       modal('', false)
-      return
+      game.dispatch(i)
+      break
     case 'cast': {
       const door = scene === 'talk' && site === 7
       const desk = scene === 'inspect' && p.room === 7 && furniture(game)?.id === 'mixer'
@@ -2202,7 +2199,7 @@ export function runPort(elapsed: number) {
     checkpoint()
     resetInput()
     if (boarded !== p.saved) safeArrival()
-    else passage({ ...portScene('wing', line('Небесная почта', 'Luftpost', 'Sky mail')), actor: tape.hero })
+    else passage({ ...portScene('wing', line(...translations('city-mail'))), actor: tape.hero })
     if (playingScene()) return
   }
   if (advanceGrate(game) === 'answer') {
@@ -2347,14 +2344,10 @@ function refresh() {
   let tip = go() + (touch ? '' : ' · M')
   if (!p.saved && p.clock < 20)
     tip = touch
-      ? t(
-          'Внизу слева стик · справа обзор',
-          'Unten links laufen · rechts umsehen',
-          'Lower left to move · right to look'
-        )
+      ? t(...translations('map-stick'))
       : thumbs?.mouse.available()
-        ? t('WASD · G меняет режим мыши', 'WASD · G wechselt den Mausmodus', 'WASD · G toggles mouse look')
-        : t('WASD · тяни мышью для обзора', 'WASD · ziehen für Kamera', 'WASD · drag to look')
+        ? t(...translations('map-mouse'))
+        : t(...translations('map-drag'))
   if (p.out >= 0)
     tip =
       (tape.sleeve.scenes[p.out].heart === 2 ? '♥ ' : '◇ ') +
@@ -2365,32 +2358,21 @@ function refresh() {
       (game.waiting ? '　Ⅱ' : '')
   else if (p.escort >= 0)
     tip =
-      (game.waiting ? t('Группа ждёт', 'Gruppe wartet', 'Group waiting') : t('Группа', 'Gruppe', 'Group')) +
+      (game.waiting ? t(...translations('map-wait')) : t(...translations('map-group'))) +
       ' · ' +
       Math.ceil(game.range) +
       ' m'
-  else if (rescued(p) >= 25 && p.ending < 0)
-    tip = t('Эфир доступен · Студия', 'Sendebereit · Studio', 'Ready to broadcast · Studio')
-  else if (p.ending === 2) tip = t('Порт свободен', 'Hafen frei', 'Port free')
+  else if (rescued(p) >= 25 && p.ending < 0) tip = t(...translations('map-ready'))
+  else if (p.ending === 2) tip = t(...translations('map-free'))
   else if (p.ending >= 0 && p.saved === 7)
-    tip =
-      echoCount(game) < 3
-        ? t('Найди три голоса', 'Finde drei Stimmen', 'Find three voices')
-        : t('Хор · Студия', 'Chor · Studio', 'Choir · Studio')
+    tip = echoCount(game) < 3 ? t(...translations('map-trio')) : t(...translations('map-chorus'))
   else if (p.saved) tip = savedLabel() + ' ' + rescued(p) + '/42　·　' + guide() + (touch ? '' : ' H')
   if (p.ride && p.job < 0)
-    tip = matchMedia('(pointer:coarse)').matches
-      ? t('В стороны — руль · вниз — тормоз', 'Seitwärts lenken · unten bremsen', 'Steer sideways · down to brake')
-      : t(
-          '← → руль · ↓ тормоз · Shift турбо',
-          '← → lenken · ↓ Bremse · Shift Turbo',
-          '← → steer · ↓ brake · Shift boost'
-        )
+    tip = matchMedia('(pointer:coarse)').matches ? t(...translations('map-steer')) : t(...translations('map-keyboard'))
   if (p.ride && bit(p.cleared, 8)) {
-    if (game.overdrive) tip = t('ВЕГА  /  ФОРСАЖ', 'VEGA  /  SCHUB', 'VEGA  /  BOOST')
-    else if (game.bank >= 0.24) tip = t('Выпрями руль!', 'Geradeaus lenken!', 'Straighten up!')
-    else if (p.job < 0 && !game.sprint)
-      tip = t('Вега · поворот с турбо', 'Vega · mit Turbo abbiegen', 'Vega · boost through a turn')
+    if (game.overdrive) tip = t(...translations('map-boost'))
+    else if (game.bank >= 0.24) tip = t(...translations('map-straight'))
+    else if (p.job < 0 && !game.sprint) tip = t(...translations('map-turn'))
   }
   if (p.below)
     tip =
@@ -2403,17 +2385,14 @@ function refresh() {
   if (p.room) {
     set(
       '#pr-hint',
-      matchMedia('(pointer:coarse)').matches
-        ? t('План на радаре', 'Plan im Radar', 'Tap radar for plan')
-        : t('Осмотр · E', 'Untersuchen · E', 'Examine · E')
+      matchMedia('(pointer:coarse)').matches ? t(...translations('map-radar')) : t(...translations('map-inspect'))
     )
     tip =
       p.room === 9 && !p.radio.relay && !(p.radio.clues & 32)
         ? labels.ticket[lang]
         : roomObjective(game)[lang]
   }
-  if (clearToSignal() && dist(p, sites[15]) <= 9)
-    tip = t('Дай импульс у маяка', 'Puls am Turm auslösen', 'Pulse by the lighthouse') + (touch ? '' : ' · Space')
+  if (clearToSignal() && dist(p, sites[15]) <= 9) tip = t(...translations('map-signal')) + (touch ? '' : ' · Space')
   const task = taskHint(p)
   if (task && canRoute(game) && !p.ride && !p.course && (p.saved || p.clock > 10 || p.x !== 0 || p.z !== 58)) tip = task
   set('.ws-chapter', chapterLabel(p))
@@ -2449,16 +2428,16 @@ function refresh() {
   else if (near >= 0 && hasPassenger)
     set('.pr-use span', sites[near].name[lang].split(' • ').pop() + ' · ' + passenger(person))
   else if (near >= 0) set('.pr-use span', signature(p, near) || sites[near].name[lang])
-  else if (pet) set('.pr-use span', t('Рыжий', 'Kater', 'Ginger'))
+  else if (pet) set('.pr-use span', t(...translations('city-ginger')))
   else if (grate) set('.pr-use span', grate)
-  else if (trace >= 0) set('.pr-use span', t('Эхо', 'Echo', 'Echo') + ' · ' + sites[trace + 28].name[lang])
+  else if (trace >= 0) set('.pr-use span', t(...translations('city-echo')) + ' · ' + sites[trace + 28].name[lang])
   else if (row >= 0) set('.pr-use span', passenger(row))
   else if (guest) set('.pr-use span', people[guest.id].name[lang])
   set('[data-port=mount] span', p.room ? labels.door[lang] : mount())
   const cooling = !p.room && game.cooldown > 0.01
   set(
     '[data-port=pulse] span',
-    p.room ? t('Эфир', 'Funk', 'Radio') : cooling ? game.cooldown.toFixed(1) + ' s' : pulse()
+    p.room ? t(...translations('city-air')) : cooling ? game.cooldown.toFixed(1) + ' s' : pulse()
   )
   const pulseButton = $('[data-port=pulse]')
   pulseButton.hidden = false
@@ -2487,15 +2466,15 @@ function refresh() {
     : expires > p.clock && notice
       ? notice.message[lang]
       : game.inWater && game.swell > 0.58
-        ? t('К платформе!', 'Zum Bahnsteig!', 'Reach a platform!')
+        ? t(...translations('city-platform'))
         : hint
           ? hint[lang]
           : !game.waiting && p.escort >= 0 && game.range > 9
-            ? t('Сбавь ход, дай группе догнать', 'Lass die Gruppe aufholen', 'Slow down so the group can catch up')
+            ? t(...translations('city-slow'))
             : !game.waiting && p.out >= 0 && game.range > 7
-              ? t('Подожди немного', 'Warte kurz', 'Wait a moment')
+              ? t(...translations('city-hold'))
               : !game.waiting && game.range > 13
-                ? t('Подожди группу', 'Warte auf die Gruppe', 'Wait for the group')
+                ? t(...translations('city-crew'))
                 : ''
   const lada = passengers(game).members[0]
   const tap = p.clock - lada.signal

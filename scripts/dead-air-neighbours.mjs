@@ -1,3 +1,4 @@
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
@@ -27,6 +28,7 @@ async function check(base, lang, id, width, height, flat, missing = false) {
   page.on('response', (r) => {
     if (r.url().includes('rider-') && r.status() >= 400) errors.push(r.url())
   })
+  if (!missing) await page.addInitScript(audioProbe)
   await page.addInitScript(
     ({ flat, missing }) => {
       const frames = []
@@ -47,29 +49,6 @@ async function check(base, lang, id, width, height, flat, missing = false) {
       if (missing)
         for (const prop of ['localStorage', 'AudioContext', 'speechSynthesis', 'webkitAudioContext'])
           Object.defineProperty(window, prop, { value: undefined })
-      else {
-        window.spoken = []
-        Object.defineProperty(window, 'speechSynthesis', {
-          value: Object.assign(new EventTarget(), {
-            speak(u) {
-              window.spoken.push([u.lang, u.text])
-            },
-            cancel() {},
-            resume() {},
-            getVoices() {
-              return []
-            },
-          }),
-        })
-        Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-          value: class extends EventTarget {
-            constructor(text) {
-              super()
-              this.text = text
-            }
-          },
-        })
-      }
     },
     { flat, missing }
   )
@@ -161,9 +140,7 @@ async function check(base, lang, id, width, height, flat, missing = false) {
       first = await words.innerText()
     if (!missing) {
       assert.equal((await get()).street, 1 << (2 * id))
-      const voice = await page.evaluate(() => window.spoken.at(-1))
-      assert.equal(voice[0].slice(0, 2), lang)
-      assert.ok(voice[1].includes(first))
+      await expectRecording(page, lang, ['asya', 'lev', 'taya', 'marek'][id] + '-hello')
     }
     await action('lang')
     assert.notEqual(await words.innerText(), first)
@@ -208,6 +185,16 @@ async function check(base, lang, id, width, height, flat, missing = false) {
     await action('converse0')
     if (!missing) assert.equal((await get()).street, (3 - (id % 2)) << (2 * id))
     if (flat && id === 3) {
+      // The port runs on the test clock but dialogue plays in real time.
+      // Let both people finish before advancing to the next street corner.
+      const finish = async (before) => {
+        await expectRecording(page, lang, undefined, before)
+        await page.waitForFunction(
+          (index) => window.recordings.slice(index).every((r) => r.ended && !r.stopped),
+          before,
+          { polling: 40, timeout: 18000 }
+        )
+      }
       const seed = async (patch) => {
         if (await page.locator('.pr-sheet').count()) await action('closeport')
         await action('back')
@@ -215,11 +202,13 @@ async function check(base, lang, id, width, height, flat, missing = false) {
         await page.evaluate(([k, o]) => localStorage.setItem(k, JSON.stringify(o)), [key, patch])
         await page.reload()
         await ask()
+        await finish(0)
       }
       const radio = page.locator('#pr-air')
       const latest = async () => {
         const seen = []
         for (let i = 0; i < 42; i++) {
+          const before = await page.evaluate(() => window.recordings.length)
           await pass(10)
           if (!(await radio.isVisible())) continue
           const phrase = await radio.locator('span').innerText()
@@ -229,6 +218,7 @@ async function check(base, lang, id, width, height, flat, missing = false) {
             seen.push(phrase)
             if (process.env.SHOTS) await page.waitForTimeout(280)
             await snap('pair-' + seen.length)
+            await finish(before)
           }
         }
         return seen

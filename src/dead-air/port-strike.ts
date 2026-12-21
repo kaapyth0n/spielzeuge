@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { loftLink } from './loft-ui'
 import { arrived, berth } from './port-reunion'
 import { packs } from './quay'
@@ -9,10 +10,10 @@ import { optional } from './port-path'
 
 export const codes: Record<string, string> = { KeyJ: 'attack', KeyK: 'heavy', KeyL: 'guard', KeyC: 'jump' }
 const buttons = () => [
-  ['jump', 'C', t('Прыжок', 'Sprung', 'Jump')],
-  ['attack', 'J', t('Удар', 'Schlag', 'Strike')],
-  ['heavy', 'K', t('Силовой', 'Stark', 'Heavy')],
-  ['guard', 'L', t('Защита', 'Deckung', 'Guard')],
+  ['jump', 'C', t(...translations('yard-c'))],
+  ['attack', 'J', t(...translations('yard-j'))],
+  ['heavy', 'K', t(...translations('yard-k'))],
+  ['guard', 'L', t(...translations('yard-l'))],
 ]
 export function shortcuts() {
   const controls = buttons()
@@ -70,7 +71,11 @@ export function attachMoves(root: HTMLElement) {
     if (target && e.detail === 0) {
       activate()
       pending.add(target.dataset.skill!)
-      say(target.innerText)
+      // Some layouts put the key and its caption on the same line. Read
+      // them as separate words even if the rendered text is “CJump”.
+      const key = target.querySelector('kbd')
+      const label = target.querySelector('span')?.innerText || target.innerText
+      say(key?.getClientRects().length ? key.innerText + ' ' + label : label)
     }
   })
 }
@@ -128,11 +133,7 @@ export function fieldBook(g: Tide) {
   return `<article class="pr-rules pr-book">
  <h2>${fieldLabel()}</h2>
  ${arrived(p) ? btn('path8', berth.name[lang], 'hot') : ''}
- <p data-voice>${t(
-   'Три банды держат передатчики Смотрителя. Если они замолчат, с машиной можно будет встретиться у западного причала.',
-   'Drei Banden bewachen die Sender des Wächters. Verstummen sie, stellt sich die Maschine am Westkai.',
-   'Three gangs hold the Warden’s transmitters. Silence them to face the machine on the western quay.'
- )}</p>
+ <p data-voice>${t(...translations('pontoon-gangs'))}</p>
  ${
    can
      ? ''
@@ -272,15 +273,10 @@ export function streetStatus(g: Tide, set: (s: string, x: string) => void) {
   // Passing a gang on the way to a shelter must not steal the selected route.
   if (close && !b.active && (p.course === b.near + 1 || b.provoked > 0)) {
     set('#pr-hint', packs[b.near].name[lang])
-    set(
-      '#pr-tip',
-      b.provoked > 0
-        ? t('Отступи или дерись', 'Zurück oder kämpfen', 'Withdraw or fight')
-        : t('Вызов · удар или силовой', 'Herausfordern · Schlag', 'Strike to challenge')
-    )
+    set('#pr-tip', b.provoked > 0 ? t(...translations('near-fight')) : t(...translations('near-challenge')))
   } else if (jump) {
     set('#pr-hint', gaps[water].name[lang] + '  ' + (bit(p.ferries, water) ? '✓' : countBits(l.crossed) + '/3'))
-    set('#pr-tip', t('Прыгай по понтонам', 'Über Pontons springen', 'Jump across the pontoons'))
+    set('#pr-tip', t(...translations('near-pontoons')))
   } else if (goal) {
     // Keep the compass route length until the receiver takes over.
     if (listenHere) set('#pr-hint', goal.name[lang])

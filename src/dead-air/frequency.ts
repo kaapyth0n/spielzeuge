@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import './frequency.css'
 import { tone, bus, play } from './synth'
 import { rng } from './engine'
@@ -16,14 +17,14 @@ const key = 'dead-air.cover'
 const preference = matchMedia('(prefers-reduced-motion: reduce)')
 const coarse = () => matchMedia('(pointer:coarse)').matches
 const choose = () => t('Выбрать героя', 'Figur wählen', 'Choose character')
-const station = () => t('Перехваты', 'Funksprüche', 'Intercepts')
+const station = () => t(...translations('menu-intercepts'))
 const prologue = () => t('Пролог', 'Prolog', 'Prologue')
-const port = () => t('Порт Аврора', 'Hafen Aurora', 'Port Aurora')
+const port = () => t(...translations('menu-port'))
 const last = () => t('Последний рейс', 'Letzte Fahrt', 'Last bus')
 const labels = () => [
-  t('Быстрее на байке', 'Mehr Tempo auf dem Bike', 'Faster on the bike'),
-  t('Защита от патруля', 'Schutz vor Patrouillen', 'Armour against patrols'),
-  t('Шире радиус импульса', 'Größerer Pulsradius', 'Wider pulse radius'),
+  t(...translations('menu-bike')),
+  t(...translations('menu-patrol')),
+  t(...translations('menu-pulse')),
 ]
 const member = (i: number) => contacts[i][0][lang]
 function arrow(action: string, right: boolean, text: string) {
@@ -36,8 +37,7 @@ function face() {
  <strong>${member(id)}</strong><small>${contacts[id][1][lang]} · ${labels()[id]}</small></span>
  ${arrow('heroRight', true, choose() + ' →')}</div>`
 }
-const coverLabel = (live: boolean) =>
-  live ? t('Обложка', 'Cover', 'Cover art') : t('Сцена 3D', '3D-Szene', '3D scene')
+const coverLabel = (live: boolean) => (live ? t(...translations('menu-cover')) : t(...translations('menu-stage')))
 const legends = () => [
   firstArrival()
     ? t('История · Место у окна', 'Geschichte · Am Fenster', 'Story · Window seat')
@@ -72,10 +72,10 @@ function menu() {
      : item('world', 'radio', port(), t('Дальше', 'Weiter', 'Resume'), 0)
  }
  ${item('signals', 'cassette', station(), '05', 1)}
- ${item('arcade', 'pad', t('Аркада', 'Arcade', 'Arcade'), '1–3P', 2)}
- ${item('online', 'net', t('По сети', 'Online', 'Online'), '2–3P', 3)}
- ${item('crate', 'heart', t('Вагон 07', 'Wagen 07', 'Car 07'), '00:07', 4)}
- ${item('story', 'disc', t('Архив', 'Archiv', 'Archive'), two(Math.min(tape.chapter + 1, 8)) + ' / 08', 5)}
+ ${item('arcade', 'pad', t(...translations('menu-arcade')), '1–3P', 2)}
+ ${item('online', 'net', t(...translations('menu-online')), '2–3P', 3)}
+ ${item('crate', 'heart', t(...translations('menu-car')), '00:07', 4)}
+ ${item('story', 'disc', t(...translations('menu-archive')), two(Math.min(tape.chapter + 1, 8)) + ' / 08', 5)}
  </nav>
  <div class="fq-caption"><span></span><i>${legends()[0]}</i></div></div>`
 }
@@ -88,97 +88,42 @@ function intercepts() {
     {
       clip: 'air',
       act: 'sky',
-      title: t('Высотная почта', 'Dachpost', 'Sky mail'),
-      line: t(
-        '«Если видишь моё бельё на антенне, ты уже почти дома. Письмо сухое?»',
-        '„Siehst du meine Wäsche an der Antenne? Dann bist du fast da. Ist der Brief trocken?“',
-        '“See my laundry on the antenna? You’re almost home. Is the letter dry?”'
-      ),
-      hint: touch
-        ? t(
-            'Прыгни в восходящем потоке. Ищи почтальона на крыше.',
-            'Spring im Aufwind. Such die Post auf dem Dach.',
-            'Jump in an updraft. Find a courier on the roof.'
-          )
-        : t(
-            'Нажми C в потоке для взлёта, Shift для пикирования. На крыше начни разговор с E.',
-            'C im Aufwind zum Abflug, Shift zum Sturzflug. Sprich auf dem Dach mit den Leuten (E).',
-            'Press C in an updraft. Dive with Shift. Press E to talk on the roof.'
-          ),
+      title: t(...translations('letter-mail')),
+      line: t(...translations('intercept-roof')),
+      hint: touch ? t(...translations('intercept-fly')) : t(...translations('intercept-glide')),
     },
     {
       clip: 'wire',
       act: 'trace',
       title: t('Голос Веры', 'Veras Stimme', 'Vera’s voice'),
-      line: t(
-        '«Ника, сколько меня не было? Ты всё ещё оставляешь свет на кухне?»',
-        '„Nika, wie lange war ich weg? Lässt du noch immer das Küchenlicht an?“',
-        '“Nika, how long have I been gone? Do you still leave the kitchen light on?”'
-      ),
+      line: t(...translations('intercept-vera')),
       hint: (!p.radio.vera ? (touch ? 'FM　' : 'T · FM　') : '') + radioObjective(p.radio)[lang],
     },
     {
       clip: 'quay',
       act: gang === undefined ? 'gym' : 'path' + gang,
       title: gang === undefined ? t('После боя', 'Nach dem Kampf', 'After the fight') : packs[gang].name[lang],
-      line:
-        gang === undefined
-          ? t(
-              '«На рынке снова торгуют цветами. Забегай в зал, покажу пару бросков».',
-              '„Am Markt gibt es wieder Blumen. Komm ins Dojo, ich zeig dir ein paar Würfe.“',
-              '“The market sells flowers again. Come to the dojo, I’ll teach you a few throws.”'
-            )
-          : t(
-              '«Мы ставим на тебя весь ужин. Если спросят, денежек у нас нет».',
-              '„Wir wetten unser Abendessen auf dich. Falls jemand fragt, Geld haben wir keins.“',
-              '“We’re betting our whole dinner on you. If anybody asks, we’re flat broke.”'
-            ),
+      line: gang === undefined ? t(...translations('intercept-market')) : t(...translations('intercept-bet')),
       hint:
         gang === undefined
-          ? t('Пройди девять уроков в зале.', 'Neun Lektionen im Dojo.', 'Try nine lessons in the dojo.')
+          ? t(...translations('intercept-gym'))
           : touch
-          ? t(
-              'Подойди пешком. Уходи в сторону, пока враг замахивается.',
-              'Geh zu Fuß hin. Weich beim Ausholen aus.',
-              'Approach on foot. Sidestep as they wind up.'
-            )
-          : t(
-              'Подойди пешком. Бей с J или K. На замахе противника уходи в сторону с L.',
-              'Geh zu Fuß hin. J oder K zum Angriff, beim Ausholen mit L ausweichen.',
-              'Approach on foot. Attack with J or K. Dodge with L as they wind up.'
-            ),
+            ? t(...translations('intercept-dodge'))
+            : t(...translations('intercept-fight')),
     },
     {
       clip: 'sea',
       act: 'path' + (4 + lane),
       title: gaps[lane].name[lang],
-      line: t(
-        '«Три понтона. На первом живёт чайка. Она точно знает, когда надо прыгать».',
-        '„Drei Pontons. Auf dem ersten wohnt eine Möwe. Sie weiß genau, wann man abspringt.“',
-        '“Three pontoons. A gull lives on the first one. She knows exactly when to jump.”'
-      ),
-      hint:
-        (touch ? '' : 'C　') +
-        t(
-          'Коснись всех трёх платформ по пути на другой берег. Красная палуба скоро уйдёт под воду.',
-          'Lande auf allen drei Plattformen. Ein rotes Deck geht gleich unter.',
-          'Land on all three platforms on your way across. A red deck is about to sink.'
-        ),
+      line: t(...translations('intercept-gull')),
+      hint: (touch ? '' : 'C　') + t(...translations('intercept-float')),
     },
     {
       clip: 'bus',
       act: 'evacuate',
       title: last(),
-      line: t(
-        '«Я обещал дождаться последнего. Подайте ток на подстанции, и я сдержу слово».',
-        '„Ich warte auf den Letzten. Gebt mir nur Strom an den Stationen.“',
-        '“I promised to wait for the last one. Power the stations and I’ll keep my word.”'
-      ),
-      hint: t(
-        'Спаси семьи и успей на автобус 07. Можно одному, вдвоём или втроём.',
-        'Rettet die Familien und erreicht Bus 07. Lokal für 1–3.',
-        'Get families aboard bus 07 and make it back in time. Play solo or with up to two friends locally.'
-      ),
+      line: t(...translations('intercept-last')),
+      hint: t(...translations('intercept-boarding')),
     },
   ]
 }
@@ -190,17 +135,11 @@ function programme(i: number) {
   const go = tied
     ? t('Вернуться в город', 'Zurück in die Stadt', 'Return to town')
     : current.act === 'gym'
-    ? t('В зал', 'Ins Dojo', 'Enter dojo')
-    : current.act === 'evacuate'
-    ? t('Собрать команду', 'Team zusammenstellen', 'Choose crew')
-    : t('Проложить путь', 'Route setzen', 'Set route')
-  const caption = tied
-    ? t(
-        'Сначала вернись на улицу и заверши текущее дело.',
-        'Geh auf die Straße und beende zuerst deinen Auftrag.',
-        'Head outside and finish your current activity first.'
-      )
-    : current.hint
+      ? t('В зал', 'Ins Dojo', 'Enter dojo')
+      : current.act === 'evacuate'
+        ? t('Собрать команду', 'Team zusammenstellen', 'Choose crew')
+        : t('Проложить путь', 'Route setzen', 'Set route')
+  const caption = tied ? t(...translations('intercept-return')) : current.hint
   const path = '/dead-air/broadcast/' + current.clip
   return `<div class="fq-programme">
  <div class="fq-tape">${btn('offAir', icon('back') + station())}<b>${two(i + 1)} / 05</b></div>

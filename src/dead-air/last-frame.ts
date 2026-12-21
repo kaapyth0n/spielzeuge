@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Game, Mode } from './engine'
 import { $, btn, icon, lang, say, t } from './ui'
 import type { Race } from './races'
@@ -64,7 +65,7 @@ export class LastFrame {
   }
   markup(stats: string) {
     if (!this.photo || !this.mode) return stats
-    const label = t('Сохранить кадр', 'Bild speichern', 'Save frame')
+    const label = t(...translations('photo-save'))
     return `<article class="last-frame">
      <figure>
        <div class="frame-print">
@@ -75,15 +76,15 @@ export class LastFrame {
            'Decisive moment'
          )} · ${(this.coast ? seawall[0] : tracks[this.mode][0])[lang]}"></div>
          <figcaption>${btn('snapshot', icon('cassette') + label, '', 'title="PNG"')}${
-      this.proof
-        ? btn(
-            'onLine',
-            this.showing ? t('Камера', 'Kamera', 'Camera') : t('На линии', 'Ziellinie', 'On the line'),
-            'stripe-tab',
-            'aria-pressed="' + this.showing + '"'
-          )
-        : ''
-    }<i aria-hidden="true">89<span>·</span>9</i></figcaption>
+           this.proof
+             ? btn(
+                 'onLine',
+                 this.showing ? t(...translations('replay-proof')) : t('На линии', 'Ziellinie', 'On the line'),
+                 'stripe-tab',
+                 'aria-pressed="' + this.showing + '"'
+               )
+             : ''
+         }<i aria-hidden="true">89<span>·</span>9</i></figcaption>
        </div>
      </figure>
      ${stats}
@@ -105,7 +106,7 @@ export class LastFrame {
   switchPhoto() {
     if (!this.proof) return
     this.showing = !this.showing
-    say(this.showing ? this.proof.note : t('Камера', 'Kamera', 'Camera'))
+    say(this.showing ? this.proof.note : t(...translations('replay-proof')))
   }
   save() {
     if (!this.photo) return
@@ -120,7 +121,7 @@ export class LastFrame {
         this.time.replaceAll(':', '-') +
         '.png'
       link.click()
-      say(t('Снимок', 'Momentaufnahme', 'Snapshot'))
+      say(t(...translations('replay-photo')))
     } catch {
       say(t('Кадр недоступен', 'Foto nicht verfügbar', 'Photo unavailable'))
     }

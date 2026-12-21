@@ -1,11 +1,11 @@
 import './kit.css'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { bikePrint } from './kit-print'
 import { tape, save } from './profile'
 import { btn, fx, lang, say, t } from './ui'
 import { pack, unpack, type Socket } from './kit'
 import { capacity, driftMin } from './kit-control'
-import { cards, presets, sockets, charging } from './kit-copy'
+import { cards, presets, sockets, charging, kitName, kitPlan, kitSummary } from './kit-copy'
 import type { Tide } from './tide'
 
 let open = false,
@@ -28,27 +28,9 @@ function glyph(symbol: string) {
   )
 }
 const title = () => t('Сборка для города', 'Stadtausrüstung', 'City loadout')
-const name = (code: number) =>
-  presets.find((p) => p.code === code)?.name[lang] ?? t('Своя схема', 'Eigene Wahl', 'Custom')
+const name = (code: number) => kitName(code)[lang]
 const only = () =>
   t('Только в городе · смена бесплатна', 'Nur in der Stadt · kostenloser Umbau', 'City only · free to switch')
-function lead(code: number) {
-  return (
-    presets.find((p) => p.code === code)?.plan[lang] ||
-    t(
-      'Совмести три модуля под свой маршрут.',
-      'Wähle die Module passend zu deiner Route.',
-      'Mix modules to suit your route.'
-    )
-  )
-}
-function voice(code: number) {
-  return [
-    name(code),
-    ...unpack(code).map((slot, i) => sockets[i][lang] + ' ' + cards[i][slot].name[lang]),
-    lead(code),
-  ].join('. ')
-}
 const pressed = (on: boolean) => 'aria-pressed="' + on + '"'
 let focusAxis = -1
 const advice = [
@@ -89,7 +71,7 @@ function fullPanel(stars: number) {
   const entry = focusAxis < 0 ? undefined : cards[focusAxis][layout[focusAxis]]
   const index = presets.findIndex((p) => p.code === draft)
   const tip = entry ? hands[focusAxis][layout[focusAxis]] : advice[index]
-  const detail = entry ? entry.action[lang] : lead(draft)
+  const detail = entry ? entry.action[lang] : kitPlan(draft)[lang]
   const cost = entry?.price?.[lang]
   const subtitle = entry ? sockets[focusAxis][lang] + ' ／ ' + entry.name[lang] : name(draft)
   return `<div id="kit-board">
@@ -166,13 +148,15 @@ export function kitPanel(stars = 0) {
 export function kitAction(i: number, render: () => void) {
   if (!document.getElementById('kit-rig')) return
   let note = ''
+  let reading: ReturnType<typeof kitSummary> | undefined
   let focus = i
   if (i === 0 || i === 2) {
     open = i === 0 && !open
     draft = tape.kit
     focus = 0
     focusAxis = -1
-    note = open ? script['run-bench'][lang] : voice(draft)
+    if (open) note = script['run-bench'][lang]
+    else reading = kitSummary(draft, lang)
   } else if (!open) return
   else if (i === 1) {
     if (draft === tape.kit) return
@@ -200,7 +184,7 @@ export function kitAction(i: number, render: () => void) {
   next?.focus({ preventScroll: true })
   if (!open) next?.scrollIntoView({ block: 'nearest' })
   else document.getElementById('stage')?.scrollTo(0, 0)
-  say(note)
+  say(reading?.text ?? note, 0, reading)
 }
 
 // Reuse the two controls. The rider can see the exit cue while a decoy
@@ -245,7 +229,7 @@ function updateThrust(g: Tide, active: boolean) {
     button.classList.add('kit-riding')
   }
   if (el.textContent !== mode) el.textContent = mode
-  const label = t('Рывок', 'Sprint', 'Sprint') + ' · ' + mode
+  const label = t(...translations('city-dash')) + ' · ' + mode
   if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label)
   const tone = exit || k.launch ? 'go' : 'load'
   if (el.dataset.tone !== tone) el.dataset.tone = tone

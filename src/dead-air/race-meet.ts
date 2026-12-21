@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { btn, icon, lang, t } from './ui'
 import { courses, type Midnight } from './race-cup'
 import { roster } from './race-sport'
@@ -9,47 +10,17 @@ import { nameOf, paint, finishGap } from './race-photo'
 import { ahead } from './race-flag'
 import './race-meet.css'
 
-export const leagueName = () => t('Ночная лига', 'Nachtliga', 'Midnight league')
-export const finishTrick = () =>
-  t(
-    'Последние 165 м · поймай след, отпусти A и снова нажми для рывка. Нужен заряд 14+.',
-    'Letzte 165 m · im Windschatten A loslassen und erneut drücken. Ab 14 Ladung.',
-    'Last 165 m · draft, release A and tap again to sprint. Requires 14 charge.'
-  )
-const player = () => t('Ты', 'Du', 'You')
+export const leagueName = () => t(...translations('champ-league'))
+export const finishTrick = () => t(...translations('champ-stretch'))
+const player = () => t(...translations('champ-you'))
 const mods = [
-  [
-    line('Катапульта', 'Katapult', 'Catapult'),
-    line(
-      'Дай турбо с места. Первые полсекунды байк ускоряется вдвое резче.',
-      'Turbo aus dem Stand. In der ersten halben Sekunde beschleunigt das Bike doppelt so stark.',
-      'Boost from a standstill. The bike accelerates twice as hard for half a second.'
-    ),
-  ],
-  [
-    line('Динамо', 'Dynamo', 'Dynamo'),
-    line(
-      'Тормози на скорости, чтобы вернуть выносливость.',
-      'Bremse bei hohem Tempo, um Ausdauer zu gewinnen.',
-      'Brake at speed to recover stamina.'
-    ),
-  ],
-  [
-    line('Тихий ход', 'Freilauf', 'Freewheel'),
-    line(
-      'После секунды на прямой байк тратит вдвое меньше выносливости на турбо.',
-      'Nach einer Sekunde auf der Geraden kostet der Turbo halb so viel Ausdauer.',
-      'After a second in a straight line, boost costs half as much stamina.'
-    ),
-  ],
+  [line(...translations('champ-catapult')), line(...translations('champ-launch'))],
+  [line(...translations('champ-dynamo')), line(...translations('champ-brake'))],
+  [line(...translations('champ-quiet')), line(...translations('champ-conserve'))],
 ]
 const radio = [
   [
-    line(
-      'Слышишь, как палуба поёт? Отец тут сварщиком был. По этому звуку я узнавал, что он дома.',
-      'Hörst du das Deck singen? Mein Vater war Schweißer hier. An dem Klang wusste ich, dass er da war.',
-      'Hear the deck sing? Dad used to weld here. That sound meant he was home.'
-    ),
+    line(...translations('champ-kai-radio')),
     line(
       'На рассвете ставлю последний пролёт. Приезжай. Первым по мосту должен проехать твой байк.',
       'Bei Tagesanbruch montiere ich das letzte Stück. Komm vorbei. Dein Bike soll als Erstes über die Brücke.',
@@ -62,11 +33,7 @@ const radio = [
     ),
   ],
   [
-    line(
-      'Я раньше водила седьмой. Где сейчас финиш, там моя первая остановка.',
-      'Ich fuhr früher die Sieben. Das Ziel war meine erste Haltestelle.',
-      'I used to drive the Seven. Your finish line was my first stop.'
-    ),
+    line(...translations('champ-ruta-radio')),
     line(
       'Оставь мне запись заезда. Хочу показать сменщику, как ты вошёл в последний поворот.',
       'Lass mir die Aufnahme. Mein Kollege soll mal sehen, wie du die letzte Kurve genommen hast.',
@@ -79,11 +46,7 @@ const radio = [
     ),
   ],
   [
-    line(
-      'Рацию я не выключаю. На этой частоте сестра учила меня считать от десяти до нуля.',
-      'Mein Funkgerät bleibt an. Auf dieser Frequenz hat meine Schwester mir den Countdown beigebracht.',
-      'I leave my radio on. This is the frequency where my sister taught me to count down from ten.'
-    ),
+    line(...translations('champ-zero-radio')),
     line(
       'Всю гонку слышала в эфире два мотора. Давно так спокойно не было. Оставь себе приёмник.',
       'Zwei Motoren im Funk, das ganze Rennen lang. So ruhig war ich lange nicht mehr. Behalt den Empfänger.',
@@ -102,7 +65,7 @@ export function answer(c: Midnight) {
   const say = (l: Lang) => roster[p].name[l] + ' · ' + radio[p][won ? 1 : 2][l] + (won ? '  ◆ ' + mods[p][0][l] : '')
   return line(say('ru'), say('de'), say('en'))
 }
-export const fitName = (k: number) => (k < 0 ? t('Заводская настройка', 'Serie', 'Stock') : mods[k][0][lang])
+export const fitName = (k: number) => (k < 0 ? t(...translations('champ-stock')) : mods[k][0][lang])
 export const fitHelp = (k: number) => (k < 0 ? '' : mods[k][1][lang])
 const mainGrid = (c: Midnight) =>
   `<div class="grid-board">${c.table
@@ -116,9 +79,7 @@ const mainGrid = (c: Midnight) =>
     .join('')}</div>`
 export function cupRound(c: Midnight) {
   return `<div class="cup-round">${leagueName()}　${c.round}/3　${
-    c.challengeWon
-      ? t('Дуэль за тобой', 'Duell gewonnen', 'Duel won') + (c.last?.read ? ' +1' : '')
-      : t('Дуэль проиграна', 'Duell verloren', 'Duel lost')
+    c.challengeWon ? t(...translations('champ-duel')) + (c.last?.read ? ' +1' : '') : t(...translations('champ-lost'))
   }${mainGrid(c)}</div>`
 }
 const spaces = (n: number) => String(n).padStart(2, '0')
@@ -129,11 +90,11 @@ export function cupView(c: Midnight) {
   const rival = roster[selected]
   const head = finished
     ? c.champion
-      ? t('Кубок твой', 'Dein Pokal', 'You take the cup')
+      ? t(...translations('champ-gold'))
       : t('Кубок у ', 'Pokal für ', 'Cup goes to ') + rival.name[lang]
     : leagueName()
   const menu = finished ? t('Ещё сезон', 'Neue Saison', 'New season') : t('На старт', 'Zum Start', 'Race')
-  const duel = t('Дуэль', 'Duell', 'Duel')
+  const duel = t(...translations('slot-duel'))
   const cue = t('Кого обойдёшь?', 'Wen überholst du?', 'Who will you beat?')
   return `<section class="night-cup" style="--metal:${rival.color}">
   <div class="cup-sign"><div><small>${t('Сезон', 'Saison', 'Season')} ${spaces(c.season)}　/　${
@@ -237,16 +198,16 @@ export function cupView(c: Midnight) {
 }
 export function flagLabel(r: Race) {
   const first = [...r.cars].sort(ahead)[0]
-  if (!first.arrived) return t('Время вышло', 'Zeit abgelaufen', 'Time up')
+  if (!first.arrived) return t(...translations('champ-timeout'))
   if (r.cars.filter((p) => p.human).length === 1 && first.rival) {
     const seat = r.cars[0]
     return seat.place <= 3 && seat.arrived !== undefined
-      ? t('На подиуме', 'Podium', 'On the podium') + ' · #' + seat.place
-      : t('Вне тройки', 'Kein Podium', 'Off the podium')
+      ? t(...translations('champ-podium')) + ' · #' + seat.place
+      : t(...translations('champ-miss'))
   }
   const names = r.cars.filter((p) => p.place === 1).map((p) => nameOf(p, lang))
   return (
-    (names.length > 1 ? t('Ничья', 'Gleichstand', 'Tie') : t('Победитель', 'Sieger', 'Winner')) +
+    (names.length > 1 ? t(...translations('champ-tie')) : t(...translations('champ-winner'))) +
     ' · ' +
     names.join(' / ')
   )

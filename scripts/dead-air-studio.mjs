@@ -1,5 +1,6 @@
 // Capture the signal entering the real browser destination. System speakers and
 // installed voice quality are outside this test. No test hooks in the game.
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
@@ -31,10 +32,10 @@ async function check(lang, w, h, scenario) {
     if (/suno\.com/.test(req.url())) errors.push('External playback: ' + req.url())
   })
   if (scenario === 'offline') await page.route('**/dead-air/music/*', (r) => r.abort())
+  await page.addInitScript(audioProbe, { monitorOutput: false })
   await page.addInitScript(() => {
     window.streams = []
     window.contexts = []
-    window.utterances = []
     const values = new Float32Array(2048)
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (node, ...args) {
@@ -59,18 +60,6 @@ async function check(lang, w, h, scenario) {
       return 10 * Math.log10(values.reduce((acc, y) => acc + y * y, 0) / values.length + 1e-14)
     }
     window.active = () => streams.filter((el) => el.getAttribute('src') && !el.paused)
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: Object.assign(new EventTarget(), {
-        getVoices: () => [],
-        cancel() {},
-        resume() {},
-        speak(u) {
-          if (u.text.trim()) utterances.push([u.lang, u.volume, u.text])
-          u.dispatchEvent(new Event('start'))
-          setTimeout(() => u.dispatchEvent(new Event('end')), 120)
-        },
-      }),
-    })
   })
   const act = (id) => page.locator(`[data-action="${id}"]:visible`).first().click()
   const pick = (id) => page.locator(`[data-pick="${id}"]`).click()
@@ -152,19 +141,20 @@ async function check(lang, w, h, scenario) {
       await page.evaluate(() => [active()[0].currentTime.toFixed(1), db().toFixed(1)])
     )
     await range('[data-fader=speech]', 37)
-    await page.waitForFunction(() => Math.abs(utterances.at(-1)?.[1] - 0.37) < 0.001)
+    await expectRecording(page, lang, 'number-37')
+    await page.waitForFunction(() => Math.abs(recordings.at(-1)?.volume - 0.37) < 0.001)
     await range('[data-fader=effects]', 0)
     await range('[data-fader=score]', 0)
     await page.waitForFunction(() => active().length === 0 && db() < -94)
     await range('[data-fader=score]', 72)
     await ready('salt')
     await range('[data-fader=speech]', 0)
-    const silent = await page.evaluate(() => utterances.length)
+    const silent = await page.evaluate(() => recordings.length + nativeLines.length)
     await pick('synth')
     await page.waitForFunction(() => active().length === 0 && db() > -65)
     await pick('redline')
     await ready('redline')
-    assert.equal(await page.evaluate(() => utterances.length), silent)
+    assert.equal(await page.evaluate(() => recordings.length + nativeLines.length), silent)
     await range('.sp-seek', 178.5)
     await page.waitForFunction(
       () => active().length === 1 && active()[0].currentTime < 35 && active()[0].currentTime > 17
@@ -214,7 +204,7 @@ async function check(lang, w, h, scenario) {
     console.log(
       await page.evaluate(() => ({
         html: document.querySelector('#player')?.innerText?.slice(0, 200),
-        voice: window.utterances?.slice(-2),
+        voice: window.recordings?.slice(-3),
         ctx: window.contexts?.map((c) => c.state),
         db: window.db?.(),
         sources: window.streams?.map((e) => [e.src.slice(-20), e.currentTime, e.paused, e.readyState]),

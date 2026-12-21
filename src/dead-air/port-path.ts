@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { airRoute, signalBase } from './port-script'
 import { neighbours } from './street-life'
 import { people } from './street-voices'
@@ -26,16 +27,13 @@ export function optional(g: Tide) {
   ) {
     const who = people[g.visiting]
     const q = neighbours(g)[g.visiting]
-    return { x: q.x, z: q.z, name: who.name, skill: p.ride ? line('Слезь с байка', 'Steig ab', 'Dismount') : who.trade }
+    return { x: q.x, z: q.z, name: who.name, skill: p.ride ? line(...translations('map-dismount')) : who.trade }
   }
   if (!p.course || p.below || p.room || p.out >= 0 || p.job >= 0 || g.battle.active) return
   if (p.course === 9 && arrived(p) && (p.escort < 0 || p.berth === 1))
     return {
       ...berth,
-      skill:
-        p.escort < 0
-          ? line('Ищи красный зонт', 'Suche den roten Schirm', 'Look for a red umbrella')
-          : line('Третье убежище', 'Dritte Zuflucht', 'Third refuge'),
+      skill: p.escort < 0 ? line(...translations('map-red')) : line(...translations('map-three')),
     }
   if (p.escort >= 0) return
   if (p.course >= signalBase) return airRoute(p)
@@ -43,23 +41,23 @@ export function optional(g: Tide) {
   if (vent)
     return {
       ...vent,
-      name: line('Восходящий поток', 'Aufwind', 'Updraft'),
-      skill: p.ride ? line('Слезь с байка', 'Steig ab', 'Dismount') : line('Взлёт · C', 'Abheben · C', 'Take off · C'),
+      name: line(...translations('map-wind')),
+      skill: p.ride ? line(...translations('map-dismount')) : line(...translations('map-rise')),
     }
   if (p.course >= 10 && p.course < 10 + listens.length)
     return {
       ...listens[p.course - 10],
-      skill: line('Ищи дрон с кассетой', 'Drohne mit Kassette suchen', 'Find the drone carrying a tape'),
+      skill: line(...translations('map-tape')),
     }
   const i = p.course - 1
   const book = i < 4 ? packs[i] : gaps[i - 4]
   if (!book) return
   const z = i < 4 ? book.z : 9.78 * (g.leap.origin || Math.sign(p.z) || 1)
   const skill = !pontoon(p)
-    ? line('Подойди пешком', 'Zu Fuß hingehen', 'Approach on foot')
+    ? line(...translations('map-foot'))
     : i < 4
-    ? line('Вызов · J / K', 'Angreifen · J / K', 'Challenge · J / K')
-    : line('Прыжок · C', 'Sprung · C', 'Jump · C')
+      ? line(...translations('map-punch'))
+      : line(...translations('map-jump'))
   return { ...book, z, skill }
 }
 export const destination = (g: Tide) => optional(g) ?? sites[g.destination]

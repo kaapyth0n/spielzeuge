@@ -119,7 +119,14 @@ async function run(lang, width, height, job, mode = 'master') {
   const hit = async (name, action = 'action') => {
     const control = page.locator('[data-' + action + '="' + name + '"]:visible').first()
     if (touch) await control.tap()
-    else await control.click()
+    else {
+      // WASD engages mouse look. Release it before clicking the radar.
+      if (await page.evaluate(() => !!document.pointerLockElement)) {
+        await page.keyboard.press('Escape')
+        await page.waitForFunction(() => !document.pointerLockElement, null, { polling: 25 })
+      }
+      await control.click()
+    }
   }
   const shot = (label) =>
     process.env.SHOTS &&

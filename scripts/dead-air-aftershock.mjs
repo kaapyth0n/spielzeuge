@@ -6,10 +6,10 @@ import { escortPilot } from './dead-air-shoot-escort.mjs'
 
 const shoot = await practice()
 const pause = 144
-export function record(mode, count, choice = 0, seed = 899, boost = false) {
+export function record(mode, count, choice = 0, seed = 899, boost = false, convoy = false) {
   let tick = 0
   const log = []
-  const options = { count, hero: 0, power: 0, level: 0, seed, fx: (key) => log.push([tick, key]) }
+  const options = { count, hero: 0, power: 0, level: 0, seed, convoy, fx: (key) => log.push([tick, key]) }
   const g = shoot(mode, options)
   const masks = []
   let receipt,

@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { type Socket, readKit, unpack } from './kit'
 import { line } from './story'
 import { dist, pt, mix, turn, lineOfSight, type Point } from './port'
@@ -98,18 +99,7 @@ export class StreetKit {
     this.phase = this.phaseLength = night > 0.56 ? 4.5 : 2.5
     this.evade = 0.42
     g.inform({
-      message:
-        this.phase > 3
-          ? line(
-              'Ночная фаза. Четыре с половиной секунды.',
-              'Nachtphase. Viereinhalb Sekunden.',
-              'Night phase. Four and a half seconds.'
-            )
-          : line(
-              'Фаза на две с половиной секунды.',
-              'Phase für zweieinhalb Sekunden.',
-              'Phase for two and a half seconds.'
-            ),
+      message: this.phase > 3 ? line(...translations('kit-night')) : line(...translations('kit-phase')),
       fx: 'rush',
     })
     return false
@@ -121,13 +111,7 @@ export class StreetKit {
     if (this.pulse === 1) {
       this.mirror = timeMirror
       g.inform({
-        message: g.p.below
-          ? line(
-              'Экран держит волну. Держитесь вместе.',
-              'Schild hält die Welle ab. Bleibt zusammen.',
-              'Shield up against the surge. Stay together.'
-            )
-          : line('Зеркало поймает один удар.', 'Spiegel fängt einen Treffer ab.', 'Mirror will catch one hit.'),
+        message: g.p.below ? line(...translations('kit-screen')) : line(...translations('kit-mirror')),
         fx: 'boost',
       })
       return true
@@ -135,7 +119,7 @@ export class StreetKit {
     if (this.pulse === 2 && !g.p.below) {
       this.lure = { ...pt(g.p.x, g.p.z), left: timeLure, reward: false, visitors: 0 }
       g.inform({
-        message: line('Приманка включена. Уходи с места.', 'Köder aktiv. Weg von hier.', 'Decoy active. Move away.'),
+        message: line(...translations('kit-decoy')),
         fx: 'jump',
       })
       return true
@@ -163,11 +147,7 @@ export class StreetKit {
     this.mirror = 0
     this.add(1)
     g.inform({
-      message: line(
-        'Зеркало разбито. Удар отражён.',
-        'Spiegel zerbrochen. Treffer abgewehrt.',
-        'Mirror spent. Hit deflected.'
-      ),
+      message: line(...translations('kit-parry')),
       fx: 'clang',
     })
     return true
@@ -264,11 +244,7 @@ export class StreetKit {
       this.add(2)
       g.stamina = Math.min(100, g.stamina + 18)
       g.inform({
-        message: line(
-          'Рекуперация! Выход на тяге.',
-          'Energie zurück. Schub am Ausgang.',
-          'Energy recovered. Boost out.'
-        ),
+        message: line(...translations('kit-charge')),
         fx: 'rush',
       })
     }

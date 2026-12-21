@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Game, Setup } from './engine'
 import { Bout } from './ring-log'
 import { Rewind } from './ring-rewind'
@@ -12,7 +13,7 @@ const stamp = (tick: number) =>
   String(Math.floor(tick / 60) % 60).padStart(2, '0') +
   '.' +
   String(tick % 60).padStart(2, '0')
-const mode = () => t('Разбор боя', 'Kampfanalyse', 'Fight review')
+const mode = () => t(...translations('coach-review'))
 const digit = (i: number) => String(i).padStart(2, '0')
 const tag = (i: number, s: number) => (i < 0 ? '◇' : i < s ? 'P' + (i + 1) : 'CPU')
 const keysHeld = (mask: number) => ['←', '→', '↑', '↓', 'A', 'B'].filter((_, i) => mask & (1 << i)).join(' ') || '—'
@@ -164,7 +165,7 @@ export class FilmRoom {
    </section>`
   }
   private playLabel() {
-    return this.paused ? t('Продолжить', 'Abspielen', 'Play') : t('Пауза', 'Pause', 'Pause')
+    return this.paused ? t('Продолжить', 'Abspielen', 'Play') : t(...translations('coach-pause'))
   }
   suspend() {
     if (!this.active) return
@@ -187,13 +188,13 @@ export class FilmRoom {
     const s = this.show!
     const { then, now } = s.marks
     return (
-      t('Урон', 'Schaden', 'Damage') +
+      t(...translations('coach-hurt')) +
       ' ' +
       then.hit +
       ' → ' +
       now.hit +
       '　' +
-      t('Потери', 'Verlust', 'Taken') +
+      t(...translations('coach-damage')) +
       ' ' +
       then.lost +
       ' → ' +
@@ -289,7 +290,7 @@ export class FilmRoom {
     if (act === 'rvexit') {
       this.close()
       this.refresh()
-      say(t('Результат', 'Ergebnis', 'Results'))
+      say(t(...translations('control-results')))
       return true
     }
     if (act === 'rvplay') {
@@ -299,13 +300,13 @@ export class FilmRoom {
       if (this.live) releaseMenu()
       if (this.paused) {
         clearKeys()
-        say(t('Пауза', 'Pause', 'Pause'))
+        say(t(...translations('coach-pause')))
       } else hush()
     } else if (act === 'rvbranch') {
       if (s.retry()) {
         this.paused = false
         this.steady()
-        say(t('Тренировка', 'Training', 'Practice'))
+        say(t(...translations('coach-practice')))
       }
     } else if (act === 'rvback' || act === 'rvnext' || act === 'rvreturn') {
       const dir = act === 'rvback' ? -1 : act === 'rvnext' ? 1 : 0

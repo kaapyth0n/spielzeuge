@@ -1,11 +1,12 @@
+import { translations } from './voice-lines'
 import { line } from './story'
 import type { Point } from './port'
 
 export const packs = [
-  { x: -14, z: 49, name: line('Красный рынок', 'Roter Markt', 'Red Market') },
-  { x: 67, z: 19, name: line('Дети отлива', 'Kinder der Ebbe', 'Ebb Children') },
-  { x: -34, z: -49, name: line('Лунный суд', 'Mondgericht', 'Moon Court') },
-  { x: -22, z: 14, name: line('Смотритель', 'Der Wächter', 'The Warden') },
+  { x: -14, z: 49, name: line(...translations('map-market')) },
+  { x: 67, z: 19, name: line(...translations('map-tide')) },
+  { x: -34, z: -49, name: line(...translations('map-court')) },
+  { x: -22, z: 14, name: line(...translations('map-warden')) },
 ]
 export type QuayInput = {
   x: number

@@ -2,7 +2,7 @@ import { B, type Fx, type Lang, type Result } from './engine'
 import type { Runner } from './street-jump'
 import { clamp, words } from './street-art'
 import { results } from './street-cable'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { settle } from './street-jump-cast'
 
 export interface Arrival {
@@ -89,21 +89,11 @@ function headline(won: boolean, bands: number, lang: Lang) {
   const line = roofReply(won, bands)[lang]
   if (!won) return line
   const quote = words(lang, '«' + line + '» ', '„' + line + '“ ', '“' + line + '” ')
-  if (bands === 7)
-    return quote + words(lang, 'Уцелели все три записи.', 'Alle drei Bänder sind da.', 'All three tapes survived.')
-  if (!bands)
-    return (
-      quote +
-      words(
-        lang,
-        'На верхних мостках остались три записи.',
-        'Drei Bänder liegen noch auf den Stegen.',
-        'Three recordings are still on the catwalks.'
-      )
-    )
+  if (bands === 7) return quote + words(lang, ...translations('ending-complete'))
+  if (!bands) return quote + words(lang, ...translations('ending-catwalks'))
   return (
     quote +
-    words(lang, 'В эфире записи', 'Auf Sendung', 'On air') +
+    words(lang, ...translations('ending-on-air')) +
     ' ' +
     [1, 2, 3]
       .filter((id) => bands & (1 << (id - 1)))

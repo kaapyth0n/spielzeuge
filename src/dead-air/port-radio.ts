@@ -1,7 +1,7 @@
 import { waybills } from './courier-ui'
 import { marker, seatLabel, summary } from './port-chapter'
 import { canRoute, invite, readyForSeat } from './port-script'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { callIn, echoReturn } from './cab-meeting'
 import { departures, phone } from './cab-ui'
 import { diary, localPassengers, passengerButton, passengerName } from './port-signals'
@@ -21,75 +21,27 @@ import { contacts, tracks } from './story'
 import { bit, cells, countBits, rescued, type Tide } from './tide'
 
 export const voices = () => [
-  t(
-    'Три года мы отбивали ложкой по трубам. Одиннадцать человек. А сегодня кто-то постучал в ответ. Ты?',
-    'Drei Jahre haben wir mit Löffeln an die Rohre geklopft. Elf Menschen. Heute hat jemand geantwortet. Du?',
-    'Three years tapping spoons against the pipes. Eleven of us. Today someone tapped back. Was that you?'
-  ),
-  t(
-    'Шли титры. Свет погас. По ступеням пошла вода. С тех пор дважды в день мы играем тот фильм сами. Я там море.',
-    'Beim Abspann fiel das Licht aus. Wasser kam die Treppe hoch. Seitdem spielen wir den Film zweimal täglich selbst. Ich bin das Meer.',
-    'Credits rolled. Lights went out. Water came up the stairs. We act out the film twice a day now. I play the sea.'
-  ),
-  t(
-    'Наши койки из дверей. На каждой ручка со стороны подушки. Так легче заснуть. Словно есть куда выйти.',
-    'Wir schlafen auf Türen. Die Klinke neben dem Kissen. So schläft man besser. Als gäbe es einen Weg hinaus.',
-    'We sleep on doors. Handles next to our pillows. Makes it easier to sleep, like there’s a way out.'
-  ),
+  t(...translations('visit-spoons')),
+  t(...translations('visit-credits')),
+  t(...translations('visit-doors')),
   script.bus[lang],
-  t(
-    'Соль оставила ключ под ковриком. Если запитать второй приёмный пункт, северянам не придётся идти через канал.',
-    'Sol hat den Schlüssel unter die Matte gelegt. Mit Strom hier kann der Norden den Kanal meiden.',
-    'Sol left a key under the mat. Power this second refuge and the north won’t have to cross the canal.'
-  ),
-  t(
-    'Ручной привод с обеих сторон. Опусти пролёт, и путь к автобусу станет короче. На боковых мостах патрули.',
-    'Handbetrieb auf beiden Seiten. Senke die Brücke für eine Abkürzung zum Bus. Die äußeren Brücken werden bewacht.',
-    'Manual override on both banks. Lower the bridge for a shortcut to the bus. Patrols watch the outer crossings.'
-  ),
-  t(
-    'Эта штука три года скрывала их голоса. Переключи фазу, и она замедлит патрули во всём порту.',
-    'Drei Jahre verschluckte das Ding ihre Stimmen. Ein Phasenwechsel bremst die Patrouillen im ganzen Hafen.',
-    'This thing buried their voices for three years. Reverse the phase to slow patrols across the port.'
-  ),
+  t(...translations('visit-mat')),
+  t(...translations('visit-lever')),
+  t(...translations('visit-voices')),
   script['studio-door'][lang],
-  t(
-    'Видишь эти вмятины? Так я узнала, сколько здесь переулков. Бери байк. На нём тебя услышат издалека.',
-    'Siehst du die Dellen? So habe ich die Gassen gezählt. Nimm das Motorrad. Man hört es von Weitem.',
-    'See those dents? That’s how I counted the alleys. Take the bike. They’ll hear you coming.'
-  ),
+  t(...translations('visit-dents')),
   script['run-orders'][lang],
-  t(
-    'На крыше остался передатчик Руслана. На плёнке тридцать секунд до потопа.',
-    'Ruslans Sender liegt noch auf dem Dach. Dreißig Sekunden vor der Flut, auf Band.',
-    'Ruslan’s transmitter is still up on the roof. Thirty seconds before the flood, on tape.'
-  ),
-  t(
-    'Внутри гудит генератор. Снаружи написано «Списано за три дня до аварии».',
-    'Drinnen brummt ein Generator. Draußen steht „Drei Tage vor dem Unfall ausgemustert“.',
-    'A generator hums inside. The stencil reads “Decommissioned three days before the accident.”'
-  ),
+  t(...translations('visit-antenna')),
+  t(...translations('visit-generator')),
   '',
-  t(
-    'Звонница собирает эхо. Ищи три голоса там, где лужи не высыхают. Дай импульс в переулке за закусочной, у восточного берега и на северо-западном краю.',
-    'Der Turm sammelt Echos. Suche drei Stimmen. Sende einen Puls hinter dem Imbiss, am Ostufer und ganz im Nordwesten.',
-    'The bells collect echoes. Seek three voices. Pulse behind the diner, at the east shore and in the far northwest.'
-  ),
+  t(...translations('visit-bell')),
   script['fare-echo-lock'][lang],
   script['fare-echo-dock'][lang],
   script['fare-echo-chorus'][lang],
-  t(
-    'Аккумулятор сухой. Внутри конверт с твоим адресом.',
-    'Die Zelle ist trocken. Im Fach liegt ein Umschlag mit deiner Adresse.',
-    'A dry cell. Inside the case, an envelope with your address.'
-  ),
-  t(
-    'Билет на паром. Обратная сторона ещё тёплая от батареи.',
-    'Ein Fährticket. Die Rückseite ist noch warm von der Zelle.',
-    'A ferry ticket. The back is still warm from the cell.'
-  ),
+  t(...translations('visit-envelope')),
+  t(...translations('visit-ferry')),
 ]
-export const closeLabel = () => t('На улицу', 'Zur Straße', 'Back outside')
+export const closeLabel = () => t(...translations('visit-outside'))
 export const echoCount = (g: Tide) => countBits((g.p.found >> 14) & 7)
 export function info(g: Tide, id: number) {
   if (id >= 28) return contacts[id - 28][0][lang]
@@ -98,16 +50,16 @@ export function info(g: Tide, id: number) {
   if ([4, 5, 6, 12].includes(id))
     return g.active(id) ? t('Под током', 'Aktiv', 'Online') : t('Нужен ток', 'Ohne Strom', 'Offline')
   if (id === 7) return t('Эфир', 'Sendung', 'Broadcast')
-  if (id === 8) return t('Прокачка', 'Upgrades', 'Upgrades')
+  if (id === 8) return t(...translations('control-mods'))
   if (id === 9) return t('Доставка', 'Lieferung', 'Courier') + ' ' + countBits(g.p.packages) + '/3'
   if (id === 13) return echoCount(g) + '/3'
   if (id > 13) return bit(g.p.found, id) ? '✓' : '?'
   return sites[id].mode ? tracks[sites[id].mode!][1][lang] : ''
 }
 export const cellLabel = () => t('Батареи', 'Zellen', 'Cells')
-export const savedLabel = () => t('Спасено', 'Gerettet', 'Safe')
+export const savedLabel = () => t(...translations('map-saved'))
 export const mapLabel = () => t('Карта', 'Karte', 'Map')
-export const walkLabel = () => t('Пешком', 'Zu Fuß', 'On foot')
+export const walkLabel = () => t(...translations('harbour-foot'))
 export const bikeLabel = () => t('Байк', 'Bike', 'Bike')
 export const heroLabel = () => t('Герой', 'Figur', 'Character')
 export function stats(g: Tide) {
@@ -142,57 +94,16 @@ export function atSite(g: Tide, id: number) {
   const rescuedAlready = id < 3 && bit(p.saved, id)
   let words = voices()[here]
   if (id < 3) {
-    if (rescuedAlready)
-      words = t(
-        [
-          'На полу светлый круг. Здесь всегда стояла кружка Лады.',
-          'На сцене сохнет море, за кулисами ждёт ещё один закат.',
-          'У стены двери с подушками. Последнюю забрали с собой.',
-        ][id],
-        [
-          'Ein heller Kreis am Boden. Da stand immer Ladas Tasse.',
-          'Das Meer trocknet auf der Bühne. Hinter den Kulissen wartet der nächste Sonnenuntergang.',
-          'An der Wand stehen Türen mit Kissen. Die letzte haben sie mitgenommen.',
-        ][id],
-        [
-          'A pale ring on the floor. Lada always put her cup here.',
-          'The sea is drying on stage. Another sunset waits in the wings.',
-          'Doors with pillows stand against the wall. They took the last one along.',
-        ][id]
-      )
-    else if (p.escort === id)
-      words = t(
-        'Все в сборе. Веди нас к зелёному кресту.',
-        'Alle da. Bring uns zum grünen Kreuz.',
-        'All here. Lead us to the green cross.'
-      )
-    else if (!busy) {
-      words = [
-        script['lada-gate'][lang],
-        t(
-          'Майя просит подождать до конца сцены. Играют эвакуацию. Слушай, по-моему, они и правда идут к выходу.',
-          'Maya will noch die Szene zu Ende spielen. Sie proben die Evakuierung. Hör mal, ich glaub, sie gehen wirklich zum Ausgang.',
-          'Maya wants to finish the scene. They’re acting out an evacuation. Listen. I think they’re really heading for the exit.'
-        ),
-        t(
-          'Егор снял с петель все двери в доке. Идём тихо, ночная смена спит на них.',
-          'Egor hat alle Türen am Dock ausgehängt. Leise, die Nachtschicht schläft darauf.',
-          'Egor took every door off its hinges at the dock. Quiet now, the night shift is sleeping on them.'
-        ),
-      ][id]
+    if (rescuedAlready) {
+      const empty = ['empty-mug', 'empty-scene', 'empty-bed'] as const
+      words = t(...translations(empty[id]))
+    } else if (p.escort === id) {
+      const ready = ['visit-together', 'visit-together-maya', 'visit-together-egor'] as const
+      words = t(...translations(ready[id]))
+    } else if (!busy) {
+      words = [script['lada-gate'][lang], t(...translations('visit-play')), t(...translations('visit-hinges'))][id]
       if (id === 0 && p.sluice)
-        words =
-          p.sluice === 7
-            ? t(
-                'Лада узнала стук. «Они опять открыли шлюз? Тогда скажи им, нас тут одиннадцать. Мы идём».',
-                'Lada kennt das Klopfen. „Die Schleuse ist wieder offen? Sag ihnen, wir sind elf. Wir kommen.“',
-                'Lada knows that knock. “They opened the sluice again? Tell them there are eleven of us. We’re coming.”'
-              )
-            : t(
-                '«Это ты сверху? — слышно за дверью. — Я Лада. Нас одиннадцать. Пока ты стучишь, вода стоит».',
-                '„Bist du da oben?“, ruft es durch die Tür. „Ich bin Lada. Wir sind elf. Solange du klopfst, steigt das Wasser nicht.“',
-                '“Is that you up there?” A voice behind the door. “I’m Lada. Eleven of us here. While you knock, the water stays still.”'
-              )
+        words = p.sluice === 7 ? t(...translations('visit-again')) : t(...translations('visit-above'))
       option(
         'lead',
         t('Вывести группу', 'Gruppe führen', 'Lead group') + ' · ' + counts[id] + ' / 1 ϟ',
@@ -223,24 +134,14 @@ export function atSite(g: Tide, id: number) {
     if (p.escort >= 0) {
       const close = g.range <= 12 && dist(s, g.tail) < 10
       option('drop', t('Принять группу', 'Gruppe aufnehmen', 'Check in group') + ' +' + counts[p.escort], true, close)
-      if (!close)
-        option(
-          'rally',
-          t('Позвать и дождаться', 'Gruppe rufen und warten', 'Call group and wait') +
-            ' · ' +
-            Math.ceil(g.range) +
-            ' m',
-          true
-        )
+      if (!close) option('rally', t(...translations('harbour-rally')) + ' · ' + Math.ceil(g.range) + ' m', true)
     }
   }
   if ([4, 5, 6].includes(here)) {
     const free = here === 4 && g.crew.relations[3] === 3
-    if (free) choices += desc(t('Соль запитала клинику.', 'Sol versorgt die Klinik.', 'Sol powers the clinic.'))
-    else if (here === 6 && p.ending === 1)
-      choices += desc(t('В эфире белый шум.', 'Weißes Rauschen auf Sendung.', 'Broadcasting static.'))
-    else if (here === 5 && g.bridge && g.crossingBridge)
-      choices += desc(t('На мосту ещё люди.', 'Noch Menschen auf der Brücke.', 'People are still on the bridge.'))
+    if (free) choices += desc(t(...translations('visit-power')))
+    else if (here === 6 && p.ending === 1) choices += desc(t(...translations('visit-static')))
+    else if (here === 5 && g.bridge && g.crossingBridge) choices += desc(t(...translations('visit-bridge')))
     else
       option(
         'supply',
@@ -267,8 +168,8 @@ export function atSite(g: Tide, id: number) {
   }
   if (id === 8 && !busy)
     option('pitlane', '◈ ' + t('Боксы · Волнорез', 'Boxengasse · Wellenbrecher', 'Pit lane · Breakwater'))
-  if (id === 8 && !busy) option('midnight', '◆ ' + t('Ночная лига', 'Nachtliga', 'Midnight league'))
-  if (id === 8) option('mods', heroLabel() + ' / ' + t('Прокачка', 'Upgrades', 'Upgrades'), true)
+  if (id === 8 && !busy) option('midnight', '◆ ' + t(...translations('champ-league')))
+  if (id === 8) option('mods', heroLabel() + ' / ' + t(...translations('control-mods')), true)
   if (id === 9 && !busy) {
     const { guide, slips } = waybills(g)
     const fitting = btn('mods', '⚙ ' + t('Настроить байк', 'Bike einstellen', 'Tune bike'))
@@ -279,14 +180,14 @@ export function atSite(g: Tide, id: number) {
   }
   if (id === 13) {
     for (let i = 14; i < 17; i++) if (bit(p.found, i)) choices += desc('0' + (i - 13) + '　' + voices()[i])
-    option('rest', t('Дождаться заката', 'Auf den Sonnenuntergang warten', 'Wait for sunset'), false, !busy)
+    option('rest', t(...translations('visit-dusk')), false, !busy)
   }
   if (id >= 19) {
     const sub = undergroundPanel(g, id)
     words = sub.text
     choices = sub.choices
   } else if (id >= 14 && !bit(p.found, id))
-    option('keep', t('Забрать', 'Nehmen', 'Collect') + ' · ' + (id >= 17 ? '+1 ϟ' : '♫') + ' +40 ₡', true)
+    option('keep', t(...translations('harbour-take')) + ' · ' + (id >= 17 ? '+1 ϟ' : '♫') + ' +40 ₡', true)
   choices = callIn(g, id) + choices
   choices += echoReturn(g, id)
   choices += localPassengers(p, id)
@@ -316,18 +217,20 @@ export function atSite(g: Tide, id: number) {
             )
       )
   }
-  if (id === 0 && !rescuedAlready && !busy)
+  // The host introduces the shelter. On a return visit during a job or
+  // escort the passengers speak for themselves, even if the host is away.
+  if (id < 3 && !rescuedAlready && (id === 0 || busy))
     return `<article class="port-talk" data-script="-3"><div class="pr-script">
-      <header><div><small>${s.name[lang]}</small><h2>${passengerName(0)}</h2></div></header>
+      <header><div><small>${s.name[lang]}</small><h2>${passengerName(id)}</h2></div></header>
       <div data-voice>${words}</div></div><div class="pr-lines">${stats(g) + choices}${btn(
       'closeport',
       closeLabel()
     )}</div></article>`
-  if (s.actor !== undefined && s.actor !== g.crew.hero && s.actor !== p.out) {
+  if (!rescuedAlready && s.actor !== undefined && s.actor !== g.crew.hero && s.actor !== p.out) {
     return spoken(g, s.actor, s.name[lang], words, (intro ? '' : stats(g)) + choices, false, intro)
   }
   return `<article class="port-talk"><div class="pr-speaker">${
-    s.actor !== undefined ? portrait(s.actor) : `<i>${s.glyph}</i>`
+    !rescuedAlready && s.actor !== undefined ? portrait(s.actor) : `<i>${s.glyph}</i>`
   }<div><small>${info(g, id)}</small><h2>${s.name[lang]}</h2></div></div>${stats(
     g
   )}<div data-voice>${words}</div>${choices}${btn('closeport', closeLabel())}</article>`
@@ -349,10 +252,7 @@ function spoken(g: Tide, id: number, title: string, words: string, choices: stri
    <div data-voice>${words}</div>
    ${intro}
   </div>
-  <div class="pr-lines">${choices}${btn(
-    'closeport',
-    g.p.room ? t('Отойти', 'Zurücktreten', 'Step back') : closeLabel()
-  )}</div>
+  <div class="pr-lines">${choices}${btn('closeport', g.p.room ? t(...translations('visit-step')) : closeLabel())}</div>
  </article>`
 }
 export function lineCard(g: Tide, cue: Cue) {
@@ -372,45 +272,25 @@ export function briefing(g: Tide) {
   const situation = readyForSeat(p)
     ? summary(p)
     : p.escort >= 0 && g.waiting
-    ? passengerName(p.escort) +
-      ' · ' +
-      t('Мы ждём твоего сигнала.', 'Wir warten auf dein Zeichen.', 'Waiting for your signal.')
-    : p.escort >= 0
-    ? passengerName(p.escort) +
-      ' · ' +
-      t(
-        'Все идут за тобой. Ищи зелёный крест.',
-        'Alle folgen dir. Suche das grüne Kreuz.',
-        'Everyone’s following you. Look for a green cross.'
-      )
-    : p.saved &&
-      !(p.entered & 1) &&
-      !p.radio.bus &&
-      !p.radio.relay &&
-      p.ending < 0 &&
-      p.saved !== 7 &&
-      !(p.saved & (p.saved - 1))
-    ? p.landing
-      ? t(
-          'В перекличке одно имя звучит дважды. Во второй раз его произносит женщина. В студии Ника сохранила её голос.',
-          'Ein Name fällt beim Appell zweimal. Beim zweiten Mal spricht eine Frau. Nika hat ihre Stimme im Studio aufgenommen.',
-          'One name comes up twice at roll call. A woman says it the second time. Nika kept her voice on tape at the studio.'
-        )
-      : t(
-          'На месте у окна в автобусе табличка «Занято». Под ней мокрый билет. Ника просит послушать звонок в студии.',
-          'Am Fensterplatz im Bus steht „Besetzt“. Darunter liegt ein nasser Fahrschein. Nika will dir im Studio einen Anruf vorspielen.',
-          'A sign on the window seat says RESERVED. There’s a wet ticket underneath. Nika has a call for you to hear at the studio.'
-        )
-    : p.saved || p.entered & 1 || p.radio.bus || p.radio.relay
-    ? studioVoice(g)
-    : t(
-        'Укрытия выходят на связь по очереди. Из цеха отвечает Лада. Кого поведёшь к автобусу первым?',
-        'Die Schutzräume melden sich nacheinander. Lada funkt aus dem Werk. Wen bringst du zuerst zum Bus?',
-        'The shelters are checking in. Lada is calling from the works. Who will you take to the bus first?'
-      )
-  return `<article class="port-talk pr-diary"><h2>${t('Радиодневник', 'Funktagebuch', 'Radio log')}</h2>${stats(g)}
+      ? passengerName(p.escort) + ' · ' + t(...translations('visit-signal'))
+      : p.escort >= 0
+        ? passengerName(p.escort) + ' · ' + t(...translations('visit-cross'))
+        : p.saved &&
+            !(p.entered & 1) &&
+            !p.radio.bus &&
+            !p.radio.relay &&
+            p.ending < 0 &&
+            p.saved !== 7 &&
+            !(p.saved & (p.saved - 1))
+          ? p.landing
+            ? t(...translations('visit-roll'))
+            : t(...translations('visit-plaque'))
+          : p.saved || p.entered & 1 || p.radio.bus || p.radio.relay
+            ? studioVoice(g)
+            : t(...translations('visit-turns'))
+  return `<article class="port-talk pr-diary"><h2>${t(...translations('visit-log'))}</h2>${stats(g)}
  ${marker(p)}<p data-voice>${situation}</p>${diary(g)}${departures(g)}
- ${btn('howto', t('Памятка по городу', 'Stadthilfe', 'City guide'))}
+ ${btn('howto', t(...translations('visit-help')))}
  ${btn('field', fieldLabel())}
  ${btn('manual', t('FM · Записи Веры', 'FM · Veras Aufnahmen', 'FM · Vera’s recordings'))}
  ${btn('closeport', closeLabel(), 'hot')}</article>`
@@ -427,7 +307,7 @@ export function guideBook(g: Tide) {
     t('западный мост', 'Westbrücke', 'west bridge'),
     t('частый импульс', 'schnellerer Puls', 'faster pulse'),
   ]
-  return `<article class="port-talk"><h2 data-voice>${t('Памятка по городу', 'Stadthilfe', 'City guide')}</h2>
+  return `<article class="port-talk"><h2 data-voice>${t(...translations('visit-help'))}</h2>
   ${btn('pguide', t('В журнал', 'Zum Logbuch', 'Back to log'))}
  ${desc(
    t(
@@ -504,9 +384,9 @@ export function guideBook(g: Tide) {
  )}
  ${desc(
    t(
-     'В прологе и первых разговорах звучат голоса, созданные нейросетью. Остальные реплики читает устройство.',
-     'Im Prolog und in den ersten Gesprächen hörst du KI-Stimmen. Die übrigen Texte liest dein Gerät vor.',
-     'The prologue and early conversations use AI-generated voices. Your device reads the remaining lines.'
+     'Голоса героев и диктора созданы нейросетью. Если запись не загрузится, реплику может прочитать устройство.',
+     'Die Stimmen der Figuren und des Erzählers wurden mit KI erzeugt. Wenn eine Aufnahme nicht lädt, kann dein Gerät den Text vorlesen.',
+     'The character and narrator voices were generated with AI. If a recording fails to load, your device can read the line aloud.'
    )
  )}
  <small>♫　${echoCount(g)}/3　 ·　ϟ　${countBits(p.cleared)}/8</small>

@@ -9,7 +9,7 @@ export async function runAudio(page, fallback = false) {
     localStorage.setItem('dead-air.mute', '0')
     localStorage.setItem('dead-air.mix.1', JSON.stringify({ levels: { score: 0, effects: 0, speech: 100 } }))
   })
-  if (fallback) await page.route('**/dead-air/voices/*/run-*.mp3', (r) => r.abort())
+  if (fallback) await page.route('**/dead-air/voices/*/run-*.mp3*', (r) => r.abort())
 }
 
 export async function hearRun(page, lang, line, fallback = false) {

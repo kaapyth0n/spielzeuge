@@ -1,3 +1,4 @@
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
@@ -49,6 +50,7 @@ async function check(base, lang, width, height, flat, missing = false) {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(-300))
   })
+  if (!missing) await page.addInitScript(audioProbe)
   await page.addInitScript(
     ({ flat, missing }) => {
       const q = []
@@ -72,26 +74,6 @@ async function check(base, lang, width, height, flat, missing = false) {
       if (missing) {
         for (const prop of ['localStorage', 'AudioContext', 'speechSynthesis', 'webkitAudioContext'])
           Object.defineProperty(window, prop, { value: undefined })
-      } else {
-        window.voices = []
-        Object.defineProperty(window, 'speechSynthesis', {
-          value: Object.assign(new EventTarget(), {
-            speak: (u) => {
-              if (u.text.trim()) window.voices.push([u.lang, u.text])
-            },
-            getVoices: () => [],
-            cancel() {},
-            resume() {},
-          }),
-        })
-        Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-          value: class extends EventTarget {
-            constructor(text) {
-              super()
-              this.text = text
-            }
-          },
-        })
       }
     },
     { flat, missing }
@@ -172,7 +154,7 @@ async function check(base, lang, width, height, flat, missing = false) {
     await panel()
     await grab('letter')
     if (!missing) {
-      assert.ok((await page.evaluate(() => window.voices)).some(([l, t]) => l.slice(0, 2) === lang && t.length > 36))
+      await expectRecording(page, lang, 'letter-ink')
       await click('mute')
     }
     await click('carrymail')

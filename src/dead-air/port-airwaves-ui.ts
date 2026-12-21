@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { $, btn, t } from './ui'
 import { tape } from './profile'
 import type { Tide } from './tide'
@@ -42,9 +43,9 @@ let pick = -1,
 const beats = [0, 1, 2, 3, 4, 5, 6, 7]
 const button = (id: number, label: string, style = '', attrs = '') => btn('cast' + id, label, style, attrs)
 const back = () => button(9, t('К лентам', 'Zu den Bändern', 'Back to tapes'))
-const playLabel = () => t('Слушать', 'Abhören', 'Listen')
+const playLabel = () => t(...translations('mix-play'))
 const table = () => t('Свести эфир', 'Sendung mischen', 'Mix broadcast')
-const replay = () => t('Запись', 'Mitschnitt', 'Recording')
+const replay = () => t(...translations('mix-tape'))
 const whisper = () => t('Личная линия', 'Privatleitung', 'Private line')
 const topic = (i: number) => soundOf(i) + ' · ' + vocalist(i)
 const trial = () => t('Репетиция', 'Probe', 'Rehearsal')
@@ -92,7 +93,7 @@ function slotNumbers(r: Rehearsal, i: number) {
     .join(', ')
 }
 function beatsLabel() {
-  return t('Доли', 'Schläge', 'Beats')
+  return t(...translations('mix-beats'))
 }
 function strip(r: Rehearsal, i: number, interactive: boolean, reverse = false) {
   const fixed = i === 3
@@ -163,14 +164,10 @@ function warning(r: Rehearsal) {
     .join(', ')
   return bits
     ? t('Помехи на долях ', 'Störung bei Schlag ', 'Clashing beats ') + where + '.'
-    : t('Чисто. Ника поднимает большой палец.', 'Sauber. Nika hebt den Daumen.', 'Clear. Nika gives you a thumbs-up.')
+    : t(...translations('mix-clean'))
 }
 function mix(r: Rehearsal) {
-  const help = t(
-    'Сдвигай позывные стрелками. Один звук на столбец. Оставь ромбы пустыми для ответа.',
-    'Verschiebe die Rufzeichen mit den Pfeilen. Höchstens ein Ton pro Spalte. Die Rauten bleiben frei für die Antwort.',
-    'Shift the call signs with the arrows. One sound per column at most. Keep the diamonds clear for the reply.'
-  )
+  const help = t(...translations('mix-move'))
   const conflict = clash(r)
   return (
     voice(help) +
@@ -194,19 +191,7 @@ function mix(r: Rehearsal) {
 
 function route(r: Rehearsal) {
   return (
-    voice(
-      r.mode === 2
-        ? t(
-            'Кто даст остальным знак вступить? Я прибавлю громкость на его канале. За ремонт возьмутся все трое.',
-            'Wer gibt den Einsatz? Bei diesem Rufzeichen ziehe ich den Regler hoch. Bei der Reparatur helfen alle drei.',
-            'Who gives the cue? I’ll bring up their fader. All three will help with repairs.'
-          )
-        : t(
-            'У нас одна свободная линия. Кому её отдать? После эфира твой собеседник останется на связи и поможет с ремонтом.',
-            'Eine Leitung ist frei. Wer soll sie bekommen? Nach der Sendung bleibt diese Person dran und hilft bei der Reparatur.',
-            'There’s one free line. Who should get it? They’ll stay on after the broadcast to help with repairs.'
-          )
-    ) +
+    voice(r.mode === 2 ? t(...translations('mix-signal')) : t(...translations('mix-call'))) +
     members(r)
       .map((i) =>
         button(20 + i, '<strong>' + topic(i) + '</strong><span>' + repairLine(i) + '</span>', 'af-pick af-row' + i)
@@ -216,22 +201,8 @@ function route(r: Rehearsal) {
   )
 }
 function review(r: Rehearsal) {
-  const privacy =
-    r.mode === 0
-      ? t(
-          'В эфир выйдет только тот, кто сам согласился назвать своё имя.',
-          'Nur der freiwillig genannte Name geht auf Sendung.',
-          'Only the volunteer’s own name will go on air.'
-        )
-      : t('Список останется закрытым.', 'Die Liste bleibt unter Verschluss.', 'The list stays private.')
-  const rule =
-    r.mode === 2
-      ? t('Эта запись станет последней.', 'Diese Aufnahme ist die letzte.', 'This will be the final tape.')
-      : t(
-          'Эфир нельзя отменить. Позже можно дописать Хор.',
-          'Die Sendung ist endgültig. Den Chor kannst du später hinzufügen.',
-          'The broadcast is final. You can add the Choir later.'
-        )
+  const privacy = r.mode === 0 ? t(...translations('mix-name')) : t(...translations('mix-list'))
+  const rule = r.mode === 2 ? t(...translations('mix-last')) : t(...translations('mix-later'))
   return (
     '<strong class="af-speaker af-row' +
     pick +
@@ -269,10 +240,10 @@ function recording(r: Recording) {
   const speaker = personal
     ? whisper()
     : inAir
-    ? returnAddress(r)
-    : r.mode === 2
-    ? t('Гром', 'Grom', 'Grom')
-    : t('После эфира', 'Nach der Sendung', 'Off the air')
+      ? returnAddress(r)
+      : r.mode === 2
+        ? t(...translations('name-grom'))
+        : t('После эфира', 'Nach der Sendung', 'Off the air')
   const head = '<strong class="af-speaker af-row' + r.lead + '">' + speaker + '</strong>'
   const line = voice(inAir ? onAir(r) : personal ? privateLine(r) : witness(r))
   const sendBack = r.vera

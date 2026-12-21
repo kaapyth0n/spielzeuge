@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import type { Lang } from './engine'
 import type { Runner } from './surge-model'
 import { blocks, clearView, clamp, dist, roadsX, roadsZ, spans, type Point } from './port'
@@ -250,10 +251,10 @@ function objective(s: Shift, p: Runner, q: Point, lang: Lang) {
       ? l(lang, 'Посадка', 'Einsteigen', 'Board')
       : l(lang, 'Автобус 07', 'Bus 07', 'Bus 07')
     : person
-    ? l(lang, 'Помоги P', 'Hilf P', 'Help P') + (person.id + 1)
-    : station
-    ? 'ϟ ' + stationName[station.id][lang]
-    : l(lang, 'Группа', 'Gruppe', 'Group') + ' ×' + (s.groups.find((g) => g === q)?.size ?? 1)
+      ? l(lang, 'Помоги P', 'Hilf P', 'Help P') + (person.id + 1)
+      : station
+        ? 'ϟ ' + stationName[station.id][lang]
+        : l(lang, ...translations('map-group')) + ' ×' + (s.groups.find((g) => g === q)?.size ?? 1)
 }
 function task(s: Shift, p: Runner, lang: Lang) {
   const id = opportunity(s, p)

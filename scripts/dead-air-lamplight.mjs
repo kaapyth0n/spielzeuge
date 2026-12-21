@@ -1,3 +1,4 @@
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -25,7 +26,7 @@ const browser =
 const shots = process.env.SHOTS
 if (shots) await mkdir(shots, { recursive: true })
 const errors = []
-async function run(lang, width, height, flat = false) {
+async function run(lang, width, height, flat = false, fallback = false) {
   if (process.env.LANG_TEST && process.env.LANG_TEST !== lang) return
   const touch = width < 1000
   const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch })
@@ -58,7 +59,9 @@ async function run(lang, width, height, flat = false) {
       })
   }
   try {
-    await page.addInitScript((flat) => {
+    if (fallback) await page.route('**/dead-air/voices/*/*.mp3*', (route) => route.abort())
+    else if (!flat) await page.addInitScript(audioProbe)
+    await page.addInitScript(({ flat, fallback }) => {
       if (flat) {
         const normal = HTMLCanvasElement.prototype.getContext
         HTMLCanvasElement.prototype.getContext = function (name, ...args) {
@@ -76,7 +79,7 @@ async function run(lang, width, height, flat = false) {
               return undefined
             },
           })
-      } else {
+      } else if (fallback) {
         Object.defineProperty(window, 'speechSynthesis', {
           value: {
             addEventListener() {},
@@ -99,7 +102,7 @@ async function run(lang, width, height, flat = false) {
           },
         })
       }
-    }, flat)
+    }, { flat, fallback })
     await go()
     await button('crate').waitFor()
     assert.equal(await page.locator('html').getAttribute('lang'), lang)
@@ -135,8 +138,9 @@ async function run(lang, width, height, flat = false) {
       await click('asklight')
       const reply = page.locator('#car-story [data-voice]')
       await reply.waitFor()
-      if (!flat) {
-        assert.equal((await read()).sleeve.scenes[id].memory, 1)
+      if (!flat) assert.equal((await read()).sleeve.scenes[id].memory, 1)
+      if (fallback) {
+        await page.waitForFunction((text) => window.spoken?.[1] === text, await reply.innerText())
         const message = await page.evaluate(() => window.spoken)
         assert.equal(message[0].slice(0, 2), lang)
         assert.equal(message[1], await reply.innerText())
@@ -146,6 +150,9 @@ async function run(lang, width, height, flat = false) {
             node.dispatchEvent(new Event('error'))
           }
         })
+      } else if (!flat) {
+        const role = ['vega', 'ruslan', 'kira', 'sol', 'grom', 'nika'][id]
+        await expectRecording(page, lang, 'glint-' + role + '-a')
       }
       if (shots) {
         await page.waitForTimeout(1340)
@@ -209,6 +216,7 @@ try {
   await run('ru', 1440, 900)
   await run('de', 390, 844)
   await run('en', 844, 390)
+  await run('de', 844, 390, false, true)
   await run('en', 320, 640, true)
   assert.deepEqual(errors, [])
 } finally {

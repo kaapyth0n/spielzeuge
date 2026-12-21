@@ -1,4 +1,4 @@
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import type { Mode } from './engine'
 import type { Port, Tide } from './tide'
 import { sites } from './port'
@@ -67,7 +67,7 @@ export function board(g: Tide, at: number) {
   if (p.target === at) p.target = goal
   return goal
 }
-export const frequency = line('Ночное такси', 'Nachttaxi', 'Night cab')
+export const frequency = line(...translations('city-taxi'))
 export function receipt(mode: Mode, mask: number) {
   const n = callBits(mode, mask)
   const list = stops.flatMap((id, i) => (n & (73 << i) ? [sites[id].name] : []))
@@ -80,21 +80,21 @@ export function receipt(mode: Mode, mask: number) {
 }
 export const exchange = [
   {
-    caller: line('Тамара', 'Tamara', 'Tamara'),
+    caller: line(...translations('city-tamara')),
     question: script['cab-tamara-call'],
     clues: [script['roof-doors'], script['cab-tamara-drone'], script['cab-tamara-barge']],
     hint: script['cab-tamara-hint'],
     home: script['cab-tamara-home'],
   },
   {
-    caller: line('Раф', 'Raf', 'Raf'),
+    caller: line(...translations('city-raf')),
     question: script['cab-raf-call'],
     clues: [script['roof-stairs'], script['cab-raf-drone'], script['cab-raf-barge']],
     hint: script['cab-raf-hint'],
     home: script['cab-raf-home'],
   },
   {
-    caller: line('Юн', 'Yun', 'Yun'),
+    caller: line(...translations('city-yun')),
     question: script['cab-yun-call'],
     clues: [script['roof-rain'], script['cab-yun-drone'], script['cab-yun-barge']],
     hint: script['cab-yun-hint'],

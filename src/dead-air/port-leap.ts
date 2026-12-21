@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { blocks, clamp, obstacles, open, props } from './port'
 import { parking } from './port-parking'
 import { line } from './story'
@@ -7,9 +8,9 @@ import type { Tide, Port } from './tide'
 // The coordinates of the machinery and the collision surfaces are sampled
 // from one clock, including after a dropped frame or a pause.
 export const gaps = [
-  { x: 22, z: 0, name: line('Рыбный рынок', 'Fischmarkt', 'Fish market') },
-  { x: -65, z: 0, name: line('Старый паром', 'Alte Fähre', 'Old ferry') },
-  { x: 65, z: 0, name: line('Ледокол', 'Eisbrecher', 'Icebreaker') },
+  { x: 22, z: 0, name: line(...translations('pontoon-fish')) },
+  { x: -65, z: 0, name: line(...translations('pontoon-ferry')) },
+  { x: 65, z: 0, name: line(...translations('pontoon-ice')) },
 ]
 export type Deck = {
   id: number
@@ -137,11 +138,7 @@ export class Leap {
     g.grace = 2.2
     g.stamina = Math.max(0, g.stamina - 18)
     g.inform({
-      message: line(
-        'Спасательный трос вернул тебя на берег.',
-        'Die Rettungsleine bringt dich ans Ufer.',
-        'The safety line pulled you back to shore.'
-      ),
+      message: line(...translations('pontoon-cable')),
       fx: 'boom',
     })
   }
@@ -290,20 +287,12 @@ export class Leap {
             p.reserve++
             g.gain(140, 90)
             g.inform({
-              message: line(
-                'Все три генератора · +1 батарея, +90 ₡',
-                'Alle drei Generatoren · +1 Zelle, +90 ₡',
-                'All three generators · +1 cell, +90 ₡'
-              ),
+              message: line(...translations('pontoon-generators')),
               fx: 'coin',
             })
           } else if (!full && !(p.ferries & (1 << lane))) {
             g.inform({
-              message: line(
-                'Коснись всех трёх платформ за одну переправу.',
-                'Berühre alle drei Plattformen auf einer Überfahrt.',
-                'Touch all three platforms in one crossing.'
-              ),
+              message: line(...translations('pontoon-platforms')),
               fx: 'select',
             })
           }

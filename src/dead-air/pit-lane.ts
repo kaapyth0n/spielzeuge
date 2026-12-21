@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { $, btn, lang, t, icon, portrait, say, fx } from './ui'
 import { tracks, contacts, line } from './story'
 import { seawall, beamCue } from './breakwater-copy'
@@ -9,29 +10,13 @@ const rim = () => t('Боксы', 'Boxengasse', 'Pit lane')
 const roadName = (coast: boolean) => (coast ? seawall : tracks.drive)[0][lang]
 const pickName = (coast: boolean) => (coast ? roadName(true) : t('Закат', 'Abendrot', 'Sunset'))
 const film = line('Проведи, чтобы повернуть камеру', 'Zum Drehen wischen', 'Drag to orbit')
-const calls = [
-  line(
-    'Последняя передача поёт как хор. Хочу услышать её в тоннеле.',
-    'Im letzten Gang singt er wie ein Chor. Den will ich im Tunnel hören.',
-    'Top gear sounds like a choir. I want to hear it in the tunnel.'
-  ),
-  line(
-    'На торпеде след от кружки сына. Чуть не стёр, пока машину собирал.',
-    'Der Tassenrand auf dem Armaturenbrett ist von meinem Sohn. Beim Aufbau hätte ich ihn fast wegpoliert.',
-    'That mug ring on the dash is my boy’s. Nearly buffed it out when I rebuilt her.'
-  ),
-  line(
-    'В зеркале огни рынка. Там до сих пор держат для меня место.',
-    'Im Spiegel sehe ich die Lichter vom Markt. Dort halten sie mir immer noch einen Platz frei.',
-    'Market lights in the mirror. They still keep my seat for me.'
-  ),
-]
+const calls = [line(...translations('pit-choir')), line(...translations('pit-son')), line(...translations('pit-seat'))]
 const model = ['SOLA 64', 'RIGA GT', 'KITE 71']
 const spec = ['2.64', '2.53', '2.71']
 const wheelbase = () => t('База', 'Radstand', 'Wheelbase')
 const pilotName = (i: number) => contacts[i][0][lang]
-const prev = () => t('Повернуть влево', 'Nach links drehen', 'Rotate left')
-const next = () => t('Повернуть вправо', 'Nach rechts drehen', 'Rotate right')
+const prev = () => t(...translations('pit-left'))
+const next = () => t(...translations('pit-right'))
 const openPit = () =>
   '<svg width="20" height="15" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M1 17V6L12 1l11 5v11M4 17v-6h16v6M4 14h16M4 8h16"/></svg>' +
   rim()
@@ -197,7 +182,7 @@ export class PitLane {
   action(key: string, i: number) {
     if (key === 'zoom') {
       this.zoomTo(this.zoom > 0.49 ? 0 : 1)
-      say(this.zoom > 0.49 ? t('Крупный план', 'Nahaufnahme', 'Close-up') : t('Общий план', 'Totale', 'Wide shot'))
+      say(this.zoom > 0.49 ? t(...translations('pit-close')) : t(...translations('pit-wide')))
       return true
     }
     if (key === 'orbit') {

@@ -1,32 +1,28 @@
+import { translations } from './voice-lines'
 import { activate, fx, say, t } from './ui'
 import { clamp } from './port'
 import type { View } from './port-hud'
 import type { Tide } from './tide'
 import './port-photo.css'
 
-export const photoName = () => t('Снять кадр', 'Fotomodus', 'Photo mode')
-export const help = () =>
-  t(
-    'Коснись точки фокусировки. Потяни, чтобы повернуть камеру. Сведи два пальца или прокрути колесо, чтобы изменить расстояние.',
-    'Tippe zum Scharfstellen, ziehe zum Drehen. Zoome mit zwei Fingern oder dem Mausrad.',
-    'Tap to focus, drag to orbit. Pinch or scroll to zoom.'
-  )
+export const photoName = () => t(...translations('photo-open'))
+export const help = () => t(...translations('photo-help'))
 const stocks = () => [
-  t('Аврора', 'Aurora', 'Aurora'),
-  t('Ультрафиолет', 'Ultraviolett', 'Ultraviolet'),
-  t('Кармин', 'Karmin', 'Carmine'),
-  t('Лето 89', 'Sommer 89', 'Summer 89'),
+  t(...translations('photo-aurora')),
+  t(...translations('photo-ultraviolet')),
+  t(...translations('photo-scarlet')),
+  t(...translations('photo-summer')),
 ]
 const camera =
   '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4.3"/></svg>'
 export function photoLink() {
   return `<button type="button" class="pic-link" data-action="film" aria-keyshortcuts="P" title="${photoName()} · P">${camera} <span>${photoName()}</span> <kbd>P</kbd></button>`
 }
-const focusName = (on: boolean) => (on ? t('Портрет', 'Porträt', 'Portrait') : t('Панорама', 'Panorama', 'Panorama'))
-const capture = () => t('Сохранить кадр', 'Bild speichern', 'Save frame')
-const angle = () => t('Поворот камеры', 'Kamera drehen', 'Orbit camera')
+const focusName = (on: boolean) => (on ? t(...translations('photo-portrait')) : t(...translations('photo-wide')))
+const capture = () => t(...translations('photo-save'))
+const angle = () => t(...translations('photo-turn'))
 const framingName = (follow: boolean) =>
-  follow ? t('За героем', 'Verfolgung', 'Chase cam') : t('Вокруг героя', 'Umlauf', 'Orbit')
+  follow ? t(...translations('photo-chase')) : t(...translations('photo-orbit'))
 const chaseScene = (g: Tide) => g.leap.air || g.loft.active || !!g.p.ride || !!g.battle.active || !!g.battle.outcome
 function settings(chase = false) {
   return {
@@ -62,19 +58,19 @@ function frame(district: string) {
  <div class="pic-status" role="status" hidden></div>
  <div class="pic-board">
  <div class="pic-nudge">
- ${control('left', t('Повернуть влево', 'Nach links drehen', 'Orbit left'), '←')}
- ${control('closer', t('Приблизить', 'Näher', 'Zoom in'), '+')}
- ${control('farther', t('Отдалить', 'Weiter', 'Zoom out'), '−')}
- ${control('right', t('Повернуть вправо', 'Nach rechts drehen', 'Orbit right'), '→')}
- ${control('lower', t('Кадр ниже', 'Ausschnitt nach unten', 'Frame lower'), '↓')}
- ${control('higher', t('Кадр выше', 'Ausschnitt nach oben', 'Frame higher'), '↑')}
- ${control('reset', t('Вернуть ракурс', 'Winkel zurücksetzen', 'Reset view'), '↺')}
+ ${control('left', t(...translations('photo-left')), '←')}
+ ${control('closer', t(...translations('photo-in')), '+')}
+ ${control('farther', t(...translations('photo-out')), '−')}
+ ${control('right', t(...translations('photo-right')), '→')}
+ ${control('lower', t(...translations('photo-down')), '↓')}
+ ${control('higher', t(...translations('photo-up')), '↑')}
+ ${control('reset', t(...translations('photo-reset')), '↺')}
  </div>
  <div class="pic-film">
- ${control('stock', t('Сменить плёнку', 'Film wechseln', 'Change film'), stocks()[0])}
+ ${control('stock', t(...translations('photo-change')), stocks()[0])}
  ${control('focus', focusName(true))}
  ${control('shoot', capture(), camera + '<span>' + capture() + '</span>')}
- ${control('exit', t('Выйти из камеры', 'Kamera schließen', 'Close camera'), '×')}
+ ${control('exit', t(...translations('photo-leave')), '×')}
  </div>
  </div></div>`
 }
@@ -110,7 +106,7 @@ export function darkroom(
     dirty = true
     const name = stocks()[state.stock]
     button('stock').innerText = name
-    button('stock').ariaLabel = t('Плёнка', 'Film', 'Film') + ' · ' + name
+    button('stock').ariaLabel = t(...translations('photo-stock')) + ' · ' + name
     focusRing.hidden = !state.aim
     if (state.aim) {
       focusRing.style.left = state.aim.x * 100 + '%'
@@ -147,7 +143,7 @@ export function darkroom(
       dirty = false
       return image
     } catch {
-      if (!blocked) stop(t('Кадр недоступен', 'Foto nicht verfügbar', 'Photo unavailable'))
+      if (!blocked) stop(t(...translations('photo-unavailable')))
       blocked = true
       dirty = false
     } finally {
@@ -164,9 +160,9 @@ export function darkroom(
       link.download = 'DEAD-AIR-89-9-' + String(Math.round(game.p.clock * 60)) + '-' + (state.stock + 1) + '.png'
       link.click()
       fx('snap')
-      stop(t('Кадр готов', 'Aufnahme bereit', 'Shot ready') + ' · ' + canvas.width + ' × ' + canvas.height)
+      stop(t(...translations('photo-saved')) + ' · ' + canvas.width + ' × ' + canvas.height)
     } catch {
-      stop(t('Не удалось записать кадр', 'Bild konnte nicht gespeichert werden', 'Could not save frame'))
+      stop(t(...translations('photo-failed')))
     }
   }
   function action(id: string, element?: HTMLElement) {
@@ -192,7 +188,7 @@ export function darkroom(
         ? focusName(state.focus)
         : id === 'frame'
         ? framingName(state.chase)
-        : element?.ariaLabel || read.innerText
+        : element?.getAttribute('aria-label') || read.innerText
     )
   }
   scene.onclick = (e) => {
@@ -236,7 +232,7 @@ export function darkroom(
     update()
     activate()
     fx('select')
-    say(t('Фокус', 'Fokus', 'Focus'))
+    say(t(...translations('photo-focus')))
   }
   sensor.onlostpointercapture = (e) => {
     fingers.delete(e.pointerId)

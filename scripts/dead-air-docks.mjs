@@ -64,7 +64,7 @@ async function check(base, lang, width, height, mode = 'ride') {
   }
   try {
     if (!missing) await runAudio(page)
-    if (fallback) await page.route('**/dead-air/voices/*/dock-*.mp3', (r) => r.abort())
+    if (fallback) await page.route('**/dead-air/voices/*/dock-*.mp3*', (r) => r.abort())
     await page.addInitScript(
       ({ mode, ride }) => {
         if (mode === 'coach') {

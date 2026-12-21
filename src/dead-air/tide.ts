@@ -12,7 +12,7 @@ import {
 import { courierNotice } from './courier-copy'
 import { readAfterglow } from './cab-aftermath'
 import { complete } from './cab-lines'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { Companion } from './port-companion'
 import { walkLine, writeBeat } from './walk-phrase'
 import { byTrace } from './port-walk-spots'
@@ -287,6 +287,8 @@ export type DriverInput = {
   guard?: boolean
 }
 export class Tide {
+  // Only the two residents within earshot follow the playback clock.
+  conversation?: Point & { speaker: number }
   private courierKit = -1
   lastHandoff?: Handoff
   lastDelivery?: DeliveryResult
@@ -378,83 +380,32 @@ export class Tide {
     if (e.kind === 'start') {
       p.radio.on = false
       this.inform({
-        message:
-          e.pack === 3
-            ? line(
-                'Помехи Смотрителя заглушили местный дрон.',
-                'Der Wächter stört die Drohne am Kai.',
-                'The Warden is jamming the local drone.'
-              )
-            : packs[e.pack].name,
+        message: e.pack === 3 ? line(...translations('harbour-drone')) : packs[e.pack].name,
         fx: 'boost',
       })
     } else if (e.kind === 'rage') {
-      this.inform(
-        report(
-          'Двойной удар! Бей второй кулак. Две волны — два прыжка.',
-          'Doppelschlag! Triff die zweite Faust. Zweimal springen.',
-          'Double strike! Punish the second fist. Jump both waves.',
-          'boom'
-        )
-      )
+      this.inform(report(...translations('harbour-fist'), 'boom'))
     } else if (e.kind === 'rescued') {
       this.recover()
     } else if (e.kind === 'settled' && e.amount) {
-      this.inform(
-        report(
-          'Рыбаки вытащили тебя на берег. Сменишь тактику?',
-          'Die Fischer haben dich an Land gezogen. Andere Taktik?',
-          'The fishers pulled you ashore. Try another approach?',
-          'boom'
-        )
-      )
+      this.inform(report(...translations('harbour-fishers'), 'boom'))
     } else if (e.kind === 'flee') {
-      this.inform(report('Погоня сорвалась', 'Verfolger abgeschüttelt', 'You shook them off', 'select'))
+      this.inform(report(...translations('harbour-escape'), 'select'))
     } else if (e.kind === 'win') {
       if (p.course === 1 + e.pack) p.course = 0
       this.gain(e.pack === 3 ? 720 : 230, e.pack === 3 ? 410 : 140)
       if (e.pack === 3 && p.radio.vera) p.course = 9
     } else if (e.kind === 'settled') {
       if (e.pack === 3) {
-        this.inform(
-          report(
-            'Ника в эфире. Передатчик на дне. Смотритель снова чистит канал.',
-            'Hier ist Nika. Der Sender ist versunken. Der Wächter räumt den Kanal.',
-            'Nika on air. The jammer sank. The Warden is clearing the canal again.'
-          )
-        )
+        this.inform(report(...translations('harbour-broadcast')))
       } else if (p.victory === 7) {
-        this.inform(
-          report(
-            'Три передатчика молчат. Смотритель ждёт у канала.',
-            'Drei Sender sind still. Der Wächter wartet am Kanal.',
-            'Three transmitters are silent. The Warden awaits by the canal.'
-          )
-        )
+        this.inform(report(...translations('harbour-canal')))
       } else if (e.pack === 0) {
-        this.inform(
-          report(
-            'Просят передать с рынка. «Голубой огонь видим. Открываем лавки».',
-            'Eine Meldung vom Markt. „Wir sehen das blaue Licht. Die Stände öffnen wieder.“',
-            'Word from the market. “We see the blue light. Opening the stalls.”'
-          )
-        )
+        this.inform(report(...translations('harbour-market')))
       } else if (e.pack === 1) {
-        this.inform(
-          report(
-            'Рыбаки услышали друг друга. На восточном пирсе снова ловят их волну.',
-            'Die Fischer hören einander. Am Ostpier ist ihre Frequenz wieder frei.',
-            'The fishers can hear each other. Their channel is clear at the east pier.'
-          )
-        )
+        this.inform(report(...translations('harbour-pier')))
       } else {
-        this.inform(
-          report(
-            'Старая дамба на связи. На частоте суда теперь перекличка ночной смены.',
-            'Der alte Deich meldet sich. Auf der Frequenz des Gerichts ruft die Nachtschicht ihre Leute auf.',
-            'Old Levee calling. The night shift is taking roll on the Court’s frequency.'
-          )
-        )
+        this.inform(report(...translations('harbour-dam')))
       }
     }
   }
@@ -557,14 +508,7 @@ export class Tide {
     else if (p.below && p.escort < 0) p.target = this.circuit >= 2 ? 26 : p.x < 0 ? 23 : 24
     else if (p.target === i || (p.target >= 23 && !p.below)) p.target = this.goal()
     this.inform(
-      p.below
-        ? report(
-            'Прилив каждые 24 секунды. На платформах сухо.',
-            'Alle 24 Sekunden Flut. Die Bahnsteige bleiben trocken.',
-            'Surges every 24 seconds. Platforms stay dry.',
-            'select'
-          )
-        : report('Снова на воздухе', 'Wieder an der Luft', 'Back above ground', 'jump')
+      p.below ? report(...translations('harbour-surge'), 'select') : report(...translations('harbour-street'), 'jump')
     )
   }
   dispatch(id: number) {
@@ -573,19 +517,11 @@ export class Tide {
     if (id === 3) {
       p.drained = true
       this.gain(180, 120)
-      this.inform(
-        report(
-          'Тоннели осушены. Поезд остался на дне.',
-          'Tunnel trocken. Der Zug bleibt am Grund.',
-          'Tunnels drained. The train stays on the bottom.'
-        )
-      )
+      this.inform(report(...translations('harbour-drained')))
     } else if (!bit(p.saved, id)) {
       p.train = id
       p.crossing = trainWindow(p)
-      this.inform(
-        report('Успей к последнему вагону!', 'Erreiche den letzten Wagen!', 'Reach the last carriage!', 'boost')
-      )
+      this.inform(report(...translations('harbour-train'), 'boost'))
     }
   }
   private underground(dt: number) {
@@ -594,14 +530,7 @@ export class Tide {
       p.crossing -= dt
       if (p.crossing <= 0) {
         p.train = -1
-        this.inform(
-          report(
-            'Поезд ушёл. Вызови его повторно из центра.',
-            'Zug verpasst. Erneut in der Mitte rufen.',
-            'Train missed. Call it again at the hub.',
-            'hit'
-          )
-        )
+        this.inform(report(...translations('harbour-departed'), 'hit'))
       } else if (dist(p, sites[this.destination]) <= 3.3) {
         p.landing = landed(p, p.train, 3)
         p.saved |= 1 << p.train
@@ -609,13 +538,7 @@ export class Tide {
         p.trainUsed = true
         p.target = this.goal()
         this.gain(280, 150)
-        this.inform(
-          report(
-            'Пассажиры в безопасности. Рельсы под водой.',
-            'Fahrgäste in Sicherheit. Die Gleise sind überflutet.',
-            'Passengers safe. Tracks lost to the flood.'
-          )
-        )
+        this.inform(report(...translations('harbour-passengers')))
       }
     }
     if (this.inWater && this.swell > 0.58) {
@@ -633,14 +556,7 @@ export class Tide {
         p.integrity = 100
         p.x = sites[station].x
         p.z = sites[station].z
-        this.inform(
-          report(
-            'Волна смыла след. Возврат на платформу.',
-            'Welle zu stark. Zurück am Bahnsteig.',
-            'Lost in the surge. Back on the platform.',
-            'boom'
-          )
-        )
+        this.inform(report(...translations('harbour-traces'), 'boom'))
       }
     }
   }
@@ -739,8 +655,8 @@ export class Tide {
       }
       this.inform(
         this.waiting
-          ? report('Группа ждёт в укрытии.', 'Gruppe wartet in Deckung.', 'Group taking cover.', 'select')
-          : report('За мной!', 'Folgt mir!', 'Follow me!', 'select')
+          ? report(...translations('harbour-cover'), 'select')
+          : report(...translations('harbour-follow'), 'select')
       )
       return
     }
@@ -748,14 +664,7 @@ export class Tide {
     if (!this.p.ride) {
       const yaw = parkAngle(this, Math.PI - this.p.bearing)
       if (yaw === undefined) {
-        this.inform(
-          report(
-            'Здесь тесно. Выйди на дорогу.',
-            'Zu eng. Geh auf die Straße.',
-            'Too tight. Step into the street.',
-            'select'
-          )
-        )
+        this.inform(report(...translations('harbour-tight'), 'select'))
         return
       }
       this.p.yaw = yaw
@@ -768,8 +677,8 @@ export class Tide {
     this.braking = false
     this.inform(
       this.p.ride
-        ? report('Мотор запущен', 'Motor an', 'Engine online', 'boost')
-        : report('Пешком', 'Zu Fuß', 'On foot', 'select')
+        ? report(...translations('harbour-engine'), 'boost')
+        : report(...translations('harbour-foot'), 'select')
     )
   }
   switch(id: number) {
@@ -787,9 +696,7 @@ export class Tide {
     p.wired |= 1 << id
     p.power ^= 1 << id
     this.inform(
-      this.active(id)
-        ? report('Питание есть', 'Strom an', 'Power connected')
-        : report('Батарея снята', 'Zelle entnommen', 'Cell recovered', 'select')
+      this.active(id) ? report(...translations('harbour-power')) : report(...translations('harbour-cell'), 'select')
     )
     if (p.below && p.escort < 0 && this.active(id)) p.target = this.circuit >= 2 ? 26 : 25 === id ? 23 : 25
     else if (p.escort >= 0) p.target = this.goal()
@@ -810,14 +717,7 @@ export class Tide {
       this.inform({ message: script['lada-lead'], fx: 'select' })
       return
     }
-    this.inform(
-      report(
-        ['Лада', 'Майя', 'Егор'][id] + ' · Мы за тобой. Ищи зелёный крест.',
-        ['Lada', 'Maya', 'Egor'][id] + ' · Wir folgen dir. Zum grünen Kreuz.',
-        ['Lada', 'Maya', 'Egor'][id] + ' · Right behind you. Look for a green cross.',
-        'select'
-      )
-    )
+    this.inform(report(...translations(id === 1 ? 'escort-maya' : 'escort-egor'), 'select'))
   }
   deposit(id: number) {
     const p = this.p
@@ -844,25 +744,8 @@ export class Tide {
       this.inform({ message: script['cue-lada'], fx: 'coin' })
       return
     }
-    this.inform(
-      report(
-        [
-          'Лада · Все одиннадцать. Слышишь? Опять стучат.',
-          'Майя · Четырнадцать. Весь театр в сборе!',
-          'Егор · Семнадцать. Теперь можно спать.',
-        ][group],
-        [
-          'Lada · Alle elf. Hörst du? Es klopft wieder.',
-          'Maya · Vierzehn. Die ganze Truppe ist da!',
-          'Egor · Siebzehn. Endlich schlafen.',
-        ][group],
-        [
-          'Lada · All eleven. Hear that? More tapping.',
-          'Maya · Fourteen. The whole cast made it!',
-          'Egor · Seventeen. Now we can sleep.',
-        ][group]
-      )
-    )
+    const arrivals = ['harbour-lada', 'harbour-maya', 'harbour-egor'] as const
+    this.inform(report(...translations(arrivals[group])))
   }
   discover(id: number) {
     const p = this.p
@@ -1056,28 +939,14 @@ export class Tide {
       // The lamp responds from nine metres away. A taxi lead to the
       // same beacon still needs its recording picked up at the base.
       if (this.p.target === 15 && (!complete(this.p, 2) || bit(this.p.found, 15))) this.p.target = this.goal()
-      this.inform(
-        report(
-          'Кира · Оба огня! Мама вела по ним паром домой. Поиск +10 м.',
-          'Kira · Beide Lichter! So fand Mama mit der Fähre heim. Suche +10 m.',
-          'Kira · Both lights! Mum used those to steer the ferry home. Scan +10 m.',
-          'clear'
-        )
-      )
+      this.inform(report(...translations('harbour-lights'), 'clear'))
       return
     }
     const tideNo = Math.floor((this.p.clock + 12) / 24)
     if (this.p.below && this.p.sluice === 7 && this.swell > 0.58 && this.vented !== tideNo && this.inWater) {
       this.vented = tideNo
       this.airPocket = this.p.clock + 4.5
-      this.inform(
-        report(
-          'Шлюз держит воду · 4,5 с',
-          'Schleuse hält die Flut · 4,5 s',
-          'Sluice holding the water · 4.5 s',
-          'splash'
-        )
-      )
+      this.inform(report(...translations('harbour-lock'), 'splash'))
       return
     }
     if (this.kit.deploy(this)) return
@@ -1092,9 +961,7 @@ export class Tide {
         }
     this.p.jams += n
     this.inform(
-      n
-        ? report('Патруль оглушён', 'Patrouille betäubt', 'Patrol stunned', 'boost')
-        : report('Поиск эха', 'Echosuche', 'Echo scan', 'jump')
+      n ? report(...translations('harbour-stun'), 'boost') : report(...translations('harbour-search'), 'jump')
     )
   }
   tick(dt: number, input: DriverInput) {
@@ -1307,9 +1174,7 @@ export class Tide {
         parcelImpact(p)
       }
       this.inform(
-        p.job >= 0
-          ? report('Удар! −1,5 с', 'Aufprall! −1,5 s', 'Impact! −1.5 s', 'hit')
-          : report('Сбавь скорость', 'Tempo runter', 'Slow down', 'hit')
+        p.job >= 0 ? report(...translations('harbour-crash'), 'hit') : report(...translations('harbour-slow'), 'hit')
       )
     }
     this.kit.travel(this, this.speed * dt)
@@ -1396,18 +1261,8 @@ export class Tide {
       this.recover()
       this.inform(
         escort
-          ? report(
-              'Сигнал потерян. Группа вернулась в укрытие.',
-              'Signal weg. Gruppe wieder im Schutzraum.',
-              'Signal lost. Group back at the shelter.',
-              'boom'
-            )
-          : report(
-              'Связь потеряна. Возврат в безопасную зону.',
-              'Signal weg. Zurück im sicheren Gebiet.',
-              'Signal lost. Returned to safety.',
-              'boom'
-            )
+          ? report(...translations('harbour-shelter'), 'boom')
+          : report(...translations('harbour-recovery'), 'boom')
       )
     } else
       this.inform(

@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { underGlass } from './sleeve-details'
 import { tape, save } from './profile'
 import { contacts } from './story'
@@ -63,7 +64,7 @@ export function objectCard() {
       'Recording added to the mixer in Car 07.'
     )}</p>
     ${btn('sample', icon('disc') + t('Прослушать', 'Anhören', 'Listen'))}
-    ${btn('carriage' + id, t('Вагон 07', 'Wagen 07', 'Car 07') + ' · ' + contacts[id][0][lang], 'hot')}
+    ${btn('carriage' + id, t(...translations('menu-car')) + ' · ' + contacts[id][0][lang], 'hot')}
     ${btn('closeport', t('Остаться на улице', 'Hierbleiben', 'Stay outside'))}
    </article>`
 }
@@ -82,7 +83,7 @@ export function helpCrew(g: Tide) {
   } else {
     fx('select')
     const n = waitTime(g, s)
-    say(n > 0 ? t('Подожди', 'Warte', 'Wait') + ' ' + n : nights[id].help[lang])
+    say(n > 0 ? t(...translations('lounge-wait')) + ' ' + n : nights[id].help[lang])
   }
 }
 export function crewMap(g: Tide) {
@@ -101,7 +102,7 @@ export function crewMap(g: Tide) {
         )
       : ''
   }
-  ${btn('crate', icon('cassette') + t('Вагон 07', 'Wagen 07', 'Car 07') + '　' + num + '/12', 'pr-wave-log')}
+  ${btn('crate', icon('cassette') + t(...translations('menu-car')) + '　' + num + '/12', 'pr-wave-log')}
   ${
     g.p.course >= 10 && g.p.course < 22
       ? btn('untrack', t('Убрать маршрут к звуку', 'Tonroute löschen', 'Clear sound route'))
@@ -132,7 +133,7 @@ export function switchScore(id: number) {
   if (resume) {
     playing = id
   }
-  say((resume ? t('Кассета', 'Kassette', 'Tape') : t('Стоп', 'Stopp', 'Stop')) + ' · ' + songName(id))
+  say((resume ? t(...translations('lounge-tape')) : t(...translations('lounge-stop'))) + ' · ' + songName(id))
 }
 export function tapeTrack(g: Tide) {
   const q = score(playing)

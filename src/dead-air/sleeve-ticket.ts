@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { tape, save } from './profile'
 import { btn, fx, icon, lang, sound, t } from './ui'
 import { Disc } from './sleeve-audio'
@@ -85,35 +86,10 @@ export class Ticket {
   }
   private memory() {
     const n = tape.ticketStamps
-    if (this.wrong)
-      return n === 0
-        ? t(
-            'Погоди. Откуда в салоне пианино?',
-            'Moment. Wie ist das Klavier in den Bus gekommen?',
-            'Wait. How did the piano get on the bus?'
-          )
-        : t(
-            'До конечной ещё успеют сыграть одну песню.',
-            'Bis zur Endstation ist noch Zeit für ein Lied.',
-            'There’s still time for a song before the last stop.'
-          )
-    if (n === 0)
-      return t(
-        'Три мыши, три обрывка плёнки. Вот что Рыжий таскал из депо. С чего начался рейс?',
-        'Drei Mäuse, drei Tonbandschnipsel. Die bringt der Kater aus dem Depot mit. Wie fing die Fahrt an?',
-        'Three mice, three scraps of tape. So that’s what Ginger found at the depot. How did the run start?'
-      )
-    if (n === 1)
-      return t(
-        'Втащили вшестером. Она села играть прямо на ящик с инструментами. Дальше?',
-        'Sechs Leute brauchten wir dafür. Sie saß beim Spielen auf dem Werkzeugkasten. Und dann?',
-        'Took six of us to lift it. She sat on the toolbox to play. What came next?'
-      )
-    return t(
-      'Я выключил микрофон. Слушал, как люди за спиной подпевают. А потом?',
-      'Ich schaltete das Mikro aus. Hinter mir sangen sie mit. Und dann?',
-      'I switched off the mic. Behind me everyone was singing along. And then?'
-    )
+    if (this.wrong) return n === 0 ? t(...translations('punch-wrong')) : t(...translations('punch-last'))
+    if (n === 0) return t(...translations('punch-mice'))
+    if (n === 1) return t(...translations('punch-six'))
+    return t(...translations('punch-mic'))
   }
   draw() {
     const done = tape.ticketStamps === 3
@@ -132,22 +108,10 @@ export class Ticket {
     if (this.justSaved) {
       const text =
         tape.sleeve.scenes[1].trust === 1
-          ? t(
-              'За билет спасибо. А про то, что мы обещали друг другу, я помню. Давай договорим за столом.',
-              'Danke für den Fahrschein. Unser Versprechen hab ich nicht vergessen. Reden wir am Tisch weiter?',
-              'Thanks for the ticket. I haven’t forgotten our promise. Can we finish that conversation at the table?'
-            )
+          ? t(...translations('punch-thanks'))
           : tape.ticket43 === 1
-          ? t(
-              'На развороте Рыжий нажал лапой на сигнал. Теперь у нас и ударник свой.',
-              'In der Kurve drückte der Kater auf die Hupe. Jetzt haben wir sogar einen Schlagzeuger.',
-              'Ginger leaned on the horn as we turned. Guess we’ve got a drummer now.'
-            )
-          : t(
-              'Рыжий спит на моих коленях. Уже второй круг. Не буди, мне всё равно по пути.',
-              'Der Kater schläft auf meinem Schoß. Schon die zweite Runde. Lass ihn, ich muss eh da lang.',
-              'Ginger’s asleep on my lap. Second lap round. Let him sleep, I’m going that way anyway.'
-            )
+            ? t(...translations('punch-drummer'))
+            : t(...translations('punch-lap'))
       return (
         paper() +
         narration(text) +
@@ -160,17 +124,7 @@ export class Ticket {
         `<footer>${btn('repress', t('Другая сторона', 'Andere Seite', 'Other side'))}${release()}</footer>`
       )
     }
-    const words = tape.ticket43
-      ? t(
-          'Какую сторону поставим на рейсе сегодня?',
-          'Welche Seite spielen wir heute auf der Fahrt?',
-          'Which side shall we play on the run today?'
-        )
-      : t(
-          'Слышишь щелчок? Я держал руль обеими руками. Кто-то пробил сорок третий. Мне. Поставим им нашу запись?',
-          'Hörst du den Klick? Ich hatte beide Hände am Lenkrad. Jemand hat die Nummer 43 gelocht. Für mich. Was spielen wir ihnen vor?',
-          'Hear that click? Both my hands were on the wheel. Somebody punched number 43. For me. What should we play them?'
-        )
+    const words = tape.ticket43 ? t(...translations('punch-side')) : t(...translations('punch-for-me'))
     const sides = takes
       .map((title, i) =>
         btn(

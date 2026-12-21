@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { trainWindow, type Tide, type Port } from './tide'
 import { btn, lang, t } from './ui'
 import { line } from './story'
@@ -5,37 +6,18 @@ import { beat, undertow, nearGrate } from './undertow'
 import './underpass.css'
 
 const notes = [
-  line(
-    'На решётке отпечаталась ладонь. Снизу.',
-    'Ein Handabdruck am Gitter. Von unten.',
-    'A handprint on the grate. From underneath.'
-  ),
-  line(
-    'Под краской три буквы. НИК… И маленький месяц.',
-    'Unter dem Lack drei Buchstaben. NIK… und ein Halbmond.',
-    'Three letters under the paint. NIK… and a crescent.'
-  ),
+  line(...translations('sluice-print')),
+  line(...translations('sluice-letters')),
   line(
     'Из трубы шёпот. «Дыши. Я держу».',
     'Aus dem Rohr ein Flüstern. „Atme. Ich halte die Tür.“',
     'A whisper in the pipe. “Breathe. I’ve got it.”'
   ),
 ]
-export const echoTitle = () => t('Третий стук', 'Der dritte Schlag', 'The third knock')
+export const echoTitle = () => t(...translations('sluice-title'))
 function help(p: Port) {
-  if (p.sluice !== 7)
-    return t(
-      'От восточного дока до Цеха три решётки светятся изнутри. Постой на решётке или постучи. За ответ по вспышке поезд подождёт ещё секунду.',
-      'Vom Ostdock bis zum Werk leuchten drei Gitter. Bleib darauf stehen oder klopfe. Triffst du den Lichtblitz, wartet der Zug eine Sekunde länger.',
-      'Three grates glow on the way from East Dock to the Works. Stand on one or knock. Answer on the flash and the train waits an extra second.'
-    )
-  return p.drained
-    ? t('Вода ушла. А голос остался.', 'Das Wasser ist weg. Die Stimme bleibt.', 'The water is gone. The voice stayed.')
-    : t(
-        'Открылся шлюз. В метро во время прилива нажми «Импульс» в воде. У тебя и группы будет 4,5 секунды на переход. Один раз за прилив.',
-        'Die Schleuse ist offen. Im Wasser bei Flut in der Metro Puls drücken. Deine Gruppe und du haben 4,5 Sekunden zum Überqueren. Einmal pro Flut.',
-        'Sluice open. Use Pulse in the flooded metro during a surge to buy your group 4.5 seconds to cross. Once per surge.'
-      )
+  if (p.sluice !== 7) return t(...translations('sluice-grates'))
+  return p.drained ? t(...translations('sluice-dried')) : t(...translations('sluice-open'))
 }
 const found = (p: Port) => !!(p.found & (1 << 27))
 const finished = (p: Port) => found(p) && p.sluice === 7
@@ -46,11 +28,7 @@ const revealed = (p: Port) =>
         'Auf dem Ticket ein Schleusenplan. „Nika, als Kind konntest du nie die Luft anhalten. Ich zähle immer noch für dich. Eins, zwei…“ Der Rest ist verwaschen.',
         'A sluice diagram on the ticket. “Nika, you never could hold your breath as a kid. I still count for you. One, two…” The rest washed away.'
       )
-    : t(
-        'На схеме труб обведена южная касса в метро. Ближайший спуск за Цехом, на Рыбном ряду.',
-        'Auf dem Rohrplan ist der Südschalter eingekreist. Hinter dem Werk führt die Treppe am Fischmarkt zur Metro.',
-        'The pipes lead to the south ticket office in the metro. Take the Fish Market stairs just past the Works.'
-      )
+    : t(...translations('sluice-counter'))
 const markable = (p: Port) =>
   p.sluice === 7 && !found(p) && p.job < 0 && p.out < 0 && p.train < 0 && p.escort < 0 && !p.room
 export function grateBook(g: Tide) {
@@ -91,10 +69,7 @@ export function pointToTicketOffice(g: Tide) {
   return true
 }
 export function afterValve(p: Port, i: number) {
-  const hint =
-    p.sluice === 7
-      ? t('Шлюз открыт. Смотри журнал.', 'Schleuse offen. Sieh ins Logbuch.', 'Sluice open. Check the log.')
-      : notes[i][lang]
+  const hint = p.sluice === 7 ? t(...translations('sluice-journal')) : notes[i][lang]
   return hint + (p.synchrony & (1 << i) && !p.trainUsed && !p.drained ? '   ⑦ +1 s' : '')
 }
 export const contactVerb = (armed: boolean, go: boolean, retry: boolean) =>

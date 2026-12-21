@@ -1,20 +1,18 @@
 import { t, lang } from './ui'
 import { clue } from './port-probe-scan'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import type { Tide } from './tide'
 import { roll, type Recording } from './port-airwaves'
 
 export const titleOf = (mode: number) =>
-  [
-    t('Открытая частота', 'Offene Frequenz', 'Open frequency'),
-    t('Белый шум', 'Weißes Rauschen', 'White noise'),
-    t('Хор сорока двух', 'Chor der 42', 'Choir of forty-two'),
-  ][mode]
+  [t(...translations('broadcast-open')), t(...translations('broadcast-noise')), t(...translations('broadcast-choir'))][
+    mode
+  ]
 
 export const vocalist = (i: number) =>
-  [t('Лада', 'Lada', 'Lada'), t('Майя', 'Maya', 'Maya'), t('Егор', 'Egor', 'Egor')][i]
+  [t(...translations('bus-stop-lada')), t(...translations('bus-stop-maya')), t(...translations('bus-stop-egor'))][i]
 export const soundOf = (i: number) =>
-  [t('Эмаль', 'Emaille', 'Enamel'), t('Волна', 'Welle', 'Wave'), t('Поплавок', 'Schwimmer', 'Float')][i]
+  [t(...translations('broadcast-cup')), t(...translations('broadcast-wave')), t(...translations('broadcast-float'))][i]
 export const effect = (mode: number) =>
   [
     t(
@@ -67,23 +65,11 @@ export const repairLine = (i: number) =>
     ),
   ][i]
 export const pledged = (i: number) =>
-  [
-    script['fm-switch'][lang],
-    t(
-      'У меня цела линза проектора. Хочешь, рассею твой импульс на сорок два метра?',
-      'Die Projektorlinse ist heil. Soll ich deinen Puls auf 42 Meter auffächern?',
-      'The projector lens is intact. Want me to spread your scan over forty-two metres?'
-    ),
-    t(
-      'Протяну тросы вдоль берегов и в метро. Бежать можно без устали.',
-      'Ich spanne Zugseile am Kanal und in der Metro. Damit geht euch beim Sprinten nie die Luft aus.',
-      'I’ll rig tow lines on the banks and in the subway. Sprint without running out of breath.'
-    ),
-  ][i]
+  [script['fm-switch'][lang], t(...translations('broadcast-projector')), t(...translations('broadcast-ropes'))][i]
 const location = (r: Recording) =>
   [
     t('Автобус 07', 'Bus 07', 'Bus 07'),
-    t('Клиника', 'Klinik', 'Clinic'),
+    t(...translations('place-clinic')),
     t('Каюты', 'Kabinen', 'Cabins'),
     t('Последний вагон', 'Letzter Wagen', 'Last carriage'),
   ][(r.landing >> (r.lead * 2)) & 3]
@@ -97,21 +83,9 @@ export function returnAddress(r: Recording) {
 export function onAir(r: Recording) {
   if (r.legacy)
     return [
-      t(
-        'Архивный эфир. Родные узнали голоса. На остановке раздали варежки и термосы.',
-        'Alte Aufnahme. Angehörige erkannten Stimmen und verteilten Handschuhe und Tee an der Haltestelle.',
-        'Earlier broadcast. Families recognised voices. They handed out mittens and tea at the bus stop.'
-      ),
-      t(
-        'Архивный эфир. Имена закрыты шумом. В графе «пассажиры» Руслан нарисовал звёзды.',
-        'Alte Aufnahme. Rauschen verdeckt die Namen. Unter „Fahrgäste“ hat Ruslan Sterne gemalt.',
-        'Earlier broadcast. Static covers the names. Under “Passengers” Ruslan has drawn stars.'
-      ),
-      t(
-        'Архивный эфир. Слышен приказ из штаба затопить тоннель. Гром выходит в эфир и называет своё имя.',
-        'Alte Aufnahme. Die Zentrale befiehlt, den Tunnel zu fluten. Grom nennt seinen Namen im Radio.',
-        'Earlier broadcast. Headquarters orders the tunnel flooded. Grom gives his own name on air.'
-      ),
+      t(...translations('broadcast-old-name')),
+      t(...translations('broadcast-old-private')),
+      t(...translations('broadcast-old-choir')),
     ][r.mode]
   if (r.mode === 0)
     return [
@@ -143,25 +117,13 @@ export function onAir(r: Recording) {
         'Eine Papierwelle rollt ans Ufer. Aus dem Fenster über der Kasse segelt ein Blatt zurück. Ein einziges Wort. „Zugabe.“',
         'A paper wave breaks on the beach. A sheet sails back from the window above the box office. One word. “Encore.”'
       ),
-      t(
-        'Шум моря. Под ним постукивает поплавок. На окне школы загорается крохотный оранжевый огонь. Кто-то поднёс к стеклу такой же.',
-        'Meeresrauschen. Darunter klopft ein Schwimmer. Im Schulfenster glimmt ein orangefarbener Punkt. Jemand hält den zweiten ans Glas.',
-        'Sea noise. A float knocking underneath it. An orange light glows in the school window. Someone’s holding its twin to the glass.'
-      ),
+      t(...translations('broadcast-orange')),
     ][r.lead]
   return (
     [
-      t(
-        'Ложка замолкает на полтакта.',
-        'Der Löffel schweigt einen halben Takt.',
-        'The spoon goes quiet for half a bar.'
-      ),
-      t(
-        'Бумажное море на миг замирает.',
-        'Das Papiermeer steht einen Moment still.',
-        'The paper sea falls still for a moment.'
-      ),
-      t('Поплавок повис над водой.', 'Der Schwimmer hängt über dem Wasser.', 'The float hangs above the water.'),
+      t(...translations('broadcast-spoon')),
+      t(...translations('broadcast-paper')),
+      t(...translations('broadcast-water')),
     ][r.lead] +
     ' ' +
     t(
@@ -179,23 +141,8 @@ export function witness(r: Recording) {
       '„Ich bin Grom. Sie haben die Schleuse innen verriegelt. Ich sollte die Oberstadt retten und habe sie außen zugeschweißt. Vom Wasser höre ich zum ersten Mal.“ Das Mikro bleibt offen. Ein Drohnenmotor nach dem anderen verstummt.',
       '“I’m Grom. They bolted the gate from inside. I was told to save the upper city, so I welded it shut from outside. This is the first I’ve heard about flooding it.” He leaves the mic on. One by one the drone engines go quiet.'
     )
-  if (r.mode === 1)
-    return t(
-      'Вместо списка в приёмнике шуршит море. Водитель рисует на полях звёзды, по одной на каждого пассажира.',
-      'Im Empfänger rauscht das Meer. Der Fahrer zeichnet Sterne an den Rand, einen für jeden Fahrgast.',
-      'The receiver plays the sound of the sea. The driver draws stars in the margin, one for each passenger.'
-    )
-  return r.groups === 7
-    ? t(
-        'У автобуса спорят, кого обнять первым. Когда наконец договариваются, всех обнимают второй раз.',
-        'Am Bus streiten sie, wen sie zuerst umarmen sollen. Als sie sich einigen, sind schon alle zum zweiten Mal dran.',
-        'They argue over who gets the first hug. By the time they’ve settled it everyone’s had two.'
-      )
-    : t(
-        'К автобусу приходят родные. Никто не хочет уходить домой. Снимают с дверей ручки и вяжут носилки для последней группы.',
-        'Die Familien kommen zum Bus. Niemand will nach Hause. Sie montieren Türklinken ab und bauen Tragen für die letzte Gruppe.',
-        'Families gather by the bus. Nobody wants to go home. They take the handles off doors and lash stretchers together for the last group.'
-      )
+  if (r.mode === 1) return t(...translations('broadcast-stars'))
+  return r.groups === 7 ? t(...translations('broadcast-twice')) : t(...translations('broadcast-stretchers'))
 }
 
 export function privateLine(r: Recording) {
@@ -220,7 +167,7 @@ export function privateLine(r: Recording) {
     )
   if (r.berth === 2)
     return t(
-      'С маяка Вера повторяет последние ноты в обратном порядке. Ложка звякает о белую кружку. «Чайник ставишь ты».',
+      'С маяка Вера повторяет последние ноты в обратном порядке. Ложка звякнула о белую кружку. «Чайник ставишь ты».',
       'Am Sender spielt Vera die letzten Töne rückwärts. Ein Löffel klirrt an der weißen Tasse. „Du bist dran mit Teekochen.“',
       'At the beacon Vera plays the last phrase backwards. A spoon clinks against a white mug. “Your turn to make tea.”'
     )

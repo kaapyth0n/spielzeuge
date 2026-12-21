@@ -1,9 +1,9 @@
 import type { Port } from './tide'
 import { script } from './voice-lines'
 
-const names = ['vega', 'ruslan', 'kira', 'sol', 'grom', 'nika'] as const
+export const crewVoices = ['vega', 'ruslan', 'kira', 'sol', 'grom', 'nika'] as const
 export function walkLine(id: number, cue: 'go' | 'wait' | 'follow' | 'here' | 'echo' | 'a' | 'b' | 'mail' | 'post') {
-  return script[`walk-${names[id]}-${cue}` as const]
+  return script[`walk-${crewVoices[id]}-${cue}` as const]
 }
 
 // Five bits per person. A leading one stores the length even if all four

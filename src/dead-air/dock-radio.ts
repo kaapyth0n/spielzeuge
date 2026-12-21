@@ -1,7 +1,7 @@
 import { airOptions, approach, canMount, districtAt, flip, rail, under, type DockProgress } from './dock-run'
 import type { Race } from './races'
 import { $, btn, icon, lang, sound, say, t } from './ui'
-import { script, type TakeId } from './voice-lines'
+import { translations, script, type TakeId } from './voice-lines'
 import { speakerNames } from './speaker-names'
 import { tone } from './synth'
 import { B, D, L, R, U } from './engine'
@@ -38,7 +38,11 @@ export function lightPad(r: Race, pad: HTMLElement, slot = 0) {
 }
 
 const antenna = () => t('Антенны', 'Antennen', 'Antennas')
-const districts = () => [t('Затон', 'Bucht', 'Inlet'), t('Насосная', 'Pumpwerk', 'Pumps'), t('Депо', 'Depot', 'Depot')]
+const districts = () => [
+  t('Затон', 'Bucht', 'Inlet'),
+  t('Насосная', 'Pumpwerk', 'Pumps'),
+  t(...translations('high-depot')),
+]
 function lamps(saved: number, lit = 0, active = -1) {
   return `<span class="dock-lamps" role="group" aria-label="${antenna()}">${districts()
     .map((name, i) => {

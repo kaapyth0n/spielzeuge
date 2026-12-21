@@ -2,7 +2,7 @@ import { contacts, line } from './story'
 import { btn, lang, say, t, portrait } from './ui'
 import { bit, type Tide } from './tide'
 import { sites } from './port'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import { walkLine, walkNotes, walkCount } from './walk-phrase'
 import type { Take } from './port-stage'
 import { WalkSound } from './port-walk-sound'
@@ -70,78 +70,12 @@ const marks = [
   ['▷', '◁'],
 ]
 const traces = [
-  [
-    line(
-      'На соли проступили две цепочки следов. Море ещё не добралось до них.',
-      'Zwei Spuren im Salz. Das Meer hat sie noch nicht erreicht.',
-      'Two trails of footprints in the salt. The tide hasn’t reached them yet.'
-    ),
-    line(
-      'За стартовой чертой отпечатались чужие шины. Здесь уже гоняют.',
-      'Hinter der Startlinie sind frische Reifenspuren. Hier fährt schon jemand.',
-      'Fresh tyre tracks beyond the starting line. Someone’s been racing here.'
-    ),
-  ],
-  [
-    line(
-      'На билете два ряда дырочек. Если посмотреть на свет, они ложатся в ноты.',
-      'Zwei Lochreihen im Fahrschein. Gegen das Licht sehen sie aus wie Noten.',
-      'Two rows of holes in the ticket. Against the light they look like notes.'
-    ),
-    line(
-      'Звонок у входа. На ручке, как и в автобусе, блестит латунь.',
-      'Eine Klingel am Eingang. Der Messinggriff glänzt wie früher im Bus.',
-      'A doorbell. The brass handle shines like it used to on the bus.'
-    ),
-  ],
-  [
-    line(
-      'Две дорожки шагов на письме. В конце одна туфля наступает на другую.',
-      'Zwei Spuren auf dem Brief. Am Ende tritt ein Schuh auf den anderen.',
-      'Two trails of steps on the letter. The last one lands on the other shoe.'
-    ),
-    line(
-      'Под афишей пахнет мандаринами. Кто-то уже купил билет.',
-      'Unter dem Plakat duftet es nach Mandarinen. Die erste Karte ist verkauft.',
-      'The poster smells of tangerines. Someone’s already paid to get in.'
-    ),
-  ],
-  [
-    line(
-      'Два блика против течения. На том берегу всё ещё дежурят.',
-      'Zwei Lichtpunkte gegen die Strömung. Drüben hält noch jemand Wache.',
-      'Two sparks against the current. Someone’s still on watch across the water.'
-    ),
-    line(
-      'В фонаре свежий фитиль. До рассвета хватит.',
-      'Ein neuer Docht in der Laterne. Er reicht bis zum Morgen.',
-      'A fresh wick in the lantern. It’ll last until dawn.'
-    ),
-  ],
-  [
-    line(
-      'Сиденье тёплое. Цепи поскрипывают в такт.',
-      'Der Sitz ist warm. Die Ketten knarren im Takt.',
-      'The seat’s warm. The chains creak in time.'
-    ),
-    line(
-      'На камне две колеи. Прямо до двора, с одной царапиной на углу.',
-      'Zwei Spuren bis in den Hof. Nur ein Kratzer an der Ecke.',
-      'Two wheel tracks all the way to the yard. Just one scrape at the corner.'
-    ),
-  ],
-  [
-    line(
-      'Вода дрожит в такт пульсу. Если замереть, слышен второй удар.',
-      'Das Wasser pulsiert. Wer stillhält, hört einen zweiten Schlag.',
-      'The water pulses. Hold still and there’s a second heartbeat.'
-    ),
-    line(
-      'На перилах кассета. Сторона Б. Стрелка нарисована в обратную сторону.',
-      'Eine Kassette am Geländer. Seite B. Der Pfeil zeigt rückwärts.',
-      'A tape on the railing. Side B. The arrow points backwards.'
-    ),
-  ],
+  [line(...translations('traces-salt')), line(...translations('traces-tyres'))],
+  [line(...translations('traces-ticket')), line(...translations('traces-bell'))],
+  [line(...translations('traces-steps')), line(...translations('traces-poster'))],
+  [line(...translations('traces-lamp')), line(...translations('traces-beacon'))],
+  [line(...translations('traces-seat')), line(...translations('traces-rock'))],
+  [line(...translations('traces-pulse')), line(...translations('traces-tape'))],
 ]
 
 export function inviteWalk(game: Tide, id: number) {
@@ -168,7 +102,7 @@ export function rendezvous(g: Tide, id: number, revisit = false) {
   const name = contacts[id][0][lang]
   const place = sites[28 + id].name[lang]
   if (!done && !g.canAnswer(id))
-    return `<article class="port-talk"><h2>${name} · ${Math.ceil(g.range)} m</h2><div data-voice>${walkLine(id, g.waiting ? 'wait' : 'follow')[lang]}</div>${btn('rally', t('Позвать', 'Herbeirufen', 'Call over'), 'hot')}${leave()}</article>`
+    return `<article class="port-talk"><h2>${name} · ${Math.ceil(g.range)} m</h2><div data-voice>${walkLine(id, g.waiting ? 'wait' : 'follow')[lang]}</div>${btn('rally', t(...translations('traces-call')), 'hot')}${leave()}</article>`
   const words = revisit ? traces[id][branch][lang] : lines[done ? (branch ? 4 : 2) : 0][lang]
   const keys = actions[id]
     .map((s, i) => btn('phrase' + i, `<span aria-hidden="true">${marks[id][i]}</span> ${s[lang]}`, 'wk-note'))
@@ -188,7 +122,7 @@ export function rendezvous(g: Tide, id: number, revisit = false) {
       <div data-voice aria-live="polite">${words}</div>
     </section>
     <section class="wk-desk">
-      <div class="wk-staff"><small>${done ? (walkCount(p, id) ? t('Эхо → Вагон 07', 'Echo → Wagen 07', 'Echo → Car 07') : t('Эхо', 'Echo', 'Echo')) : t('Вместе', 'Zu zweit', 'Together')}</small><div>${dots(id, notes, done ? 4 : walkCount(p, id))}</div></div>
+      <div class="wk-staff"><small>${done ? (walkCount(p, id) ? t('Эхо → Вагон 07', 'Echo → Wagen 07', 'Echo → Car 07') : t(...translations('city-echo'))) : t('Вместе', 'Zu zweit', 'Together')}</small><div>${dots(id, notes, done ? 4 : walkCount(p, id))}</div></div>
       ${desk}
     </section>
     <section class="wk-answers">${controls}</section>

@@ -1,20 +1,22 @@
+import { translations } from './voice-lines'
 import { line, type Text } from './story'
-import { pack, type Layout } from './kit'
+import { pack, unpack, type Layout } from './kit'
+import type { Lang } from './engine'
+import type { linesWorkshop } from './voices/workshop'
 
 type Module = { name: Text; action: Text; price?: Text; symbol: string }
 const chip = (symbol: string, name: Text, action: Text, price?: Text): Module => ({ symbol, name, action, price })
-const base = line('Штатный', 'Serie', 'Stock')
 
 export const sockets = [
   line('Тяга', 'Antrieb', 'Drive'),
-  line('Импульс', 'Puls', 'Pulse'),
+  line(...translations('booth-pulse')),
   line('Накопитель', 'Speicher', 'Bank'),
 ]
 export const cards: Module[][] = [
   [
     chip(
       'stock',
-      base,
+      line('Штатная', 'Serie', 'Stock'),
       line(
         'Байк тормозит без газа. Группа идёт своим шагом.',
         'Das Motorrad bremst ohne Gas. Die Gruppe geht im eigenen Tempo.',
@@ -53,7 +55,7 @@ export const cards: Module[][] = [
   [
     chip(
       'stock',
-      base,
+      line('Штатный', 'Serie', 'Stock'),
       line(
         'Импульс оглушает патрули и бойцов поблизости, открывает люки Смотрителя.',
         'Der Puls betäubt Wachen und Kämpfer in der Nähe und öffnet die Luken des Wächters.',
@@ -92,7 +94,7 @@ export const cards: Module[][] = [
   [
     chip(
       'stock',
-      base,
+      line('Нет', 'Keiner', 'None'),
       line(
         'Без накопителя деления сгорают. Импульс готов после обычной перезарядки.',
         'Ohne Speicher verfallen Balken. Der Puls ist nach der normalen Ladezeit bereit.',
@@ -130,54 +132,52 @@ export const cards: Module[][] = [
   ],
 ]
 
-const preset = (layout: Layout, name: Text, plan: Text) => ({ code: pack(layout), name, plan })
+type WorkshopClip = (typeof linesWorkshop)[number]['id']
+function label(id: WorkshopClip) {
+  return { id, ...line(...translations(id)) }
+}
+
+// Keep the upgrade and level in one breath. Only the balance varies.
+const upgrades = [
+  ['upgrade-engine-1', 'upgrade-engine-2', 'upgrade-engine-3'],
+  ['upgrade-pulse-1', 'upgrade-pulse-2', 'upgrade-pulse-3'],
+  ['upgrade-chassis-1', 'upgrade-chassis-2', 'upgrade-chassis-3'],
+] as const
+export function upgradeReceipt(part: number, level: number, balance: number, lang: Lang) {
+  return label(upgrades[part][level - 1])[lang] + ' ' + balance + ' ₡'
+}
+
+const preset = (layout: Layout, name: WorkshopClip, plan: WorkshopClip) => ({
+  code: pack(layout),
+  name: label(name),
+  plan: label(plan),
+})
 export const presets = [
-  preset(
-    [0, 0, 0],
-    line('База', 'Serie', 'Stock'),
-    line(
-      'Обычные правила. Купленные улучшения сохраняются в любой сборке.',
-      'Normale Regeln. Gekaufte Upgrades gelten für alle Kombinationen.',
-      'Standard rules. Purchased upgrades stay active in every build.'
-    )
-  ),
-  preset(
-    [1, 2, 1],
-    line('Курьер', 'Kurier', 'Courier'),
-    line(
-      'Оставь приманку перед поворотом. Заряди дубль в заносе и смани погоню снова.',
-      'Köder vor der Kurve setzen. Im Drift nachladen und die Verfolger erneut ablenken.',
-      'Drop a decoy before the bend. Recharge in a drift and mislead the pursuit again.'
-    )
-  ),
-  preset(
-    [2, 1, 1],
-    line('Эскорт', 'Geleit', 'Escort'),
-    line(
-      'Подтяни группу на бегу. Повторным импульсом прикрой хвост на выходе из метро.',
-      'Die Gruppe im Sprint mitziehen. Am Ausgang mit dem zweiten Puls Nachzügler schützen.',
-      'Tow the group at a sprint. Use a second pulse to protect the stragglers leaving the metro.'
-    )
-  ),
-  preset(
-    [0, 2, 2],
-    line('Тень', 'Schatten', 'Shade'),
-    line(
-      'Оставь маяк у люка Смотрителя, дождись замаха и уйди в фазу. Старайся действовать ночью.',
-      'Köder an der Luke platzieren, den Schlag abwarten und in die Phase wechseln. Nutze die Nacht.',
-      'Plant the decoy by the Warden’s hatch. Wait for the windup, then phase away. Phase lasts longer at night.'
-    )
-  ),
-  preset(
-    [0, 1, 2],
-    line('Дуэль', 'Duell', 'Duel'),
-    line(
-      'Парируй первый удар вручную. Зеркало поймает второй. Перед третьим включи фазу.',
-      'Ersten Treffer parieren. Den zweiten fängt der Spiegel ab. Kurz vor dem dritten in die Phase wechseln.',
-      'Parry the first hit manually. Let the mirror catch the second. Phase just before the third.'
-    )
-  ),
+  preset([0, 0, 0], 'slot-base', 'slot-keep'),
+  preset([1, 2, 1], 'slot-courier', 'slot-jobs'),
+  preset([2, 1, 1], 'slot-escort', 'slot-crew'),
+  preset([0, 2, 2], 'slot-shade', 'slot-weak'),
+  preset([0, 1, 2], 'slot-duel', 'slot-parry'),
 ]
+const custom = label('slot-custom')
+const route = label('slot-route')
+export const kitName = (code: number) => presets.find((p) => p.code === code)?.name ?? custom
+export const kitPlan = (code: number) => presets.find((p) => p.code === code)?.plan ?? route
+
+export function kitSummary(code: number, lang: Lang) {
+  const [power, pulse, cell] = unpack(code)
+  // “Stock” in the workshop has its own reading, even when it shares its
+  // English and German captions with a championship tune.
+  const parts = [
+    kitName(code),
+    label(`slot-power-${power}`),
+    label(`slot-pulse-${pulse}`),
+    label(`slot-cell-${cell}`),
+    kitPlan(code),
+  ]
+  return { text: parts.map((p) => p[lang]).join('. '), clips: parts.map((p) => p.id) }
+}
+
 export const charging = line(
   'Одно деление за 24 м бега или турбо. Точное парирование даёт два. Второй импульс доступен, когда шкала золотая. После смены сборки или загрузки шкала пуста.',
   'Ein Balken pro 24 m Sprint oder Turbo. Perfekte Parade gibt zwei. Goldene Balken erlauben den zweiten Puls. Nach Umbau oder Neuladen ist der Speicher leer.',

@@ -1,31 +1,24 @@
+import { translations } from './voice-lines'
 import { type Pressing, initialPattern, playable, answerAfter, fitsPhrase, speed, collection } from './sleeve'
 import { type Song, Disc, masterTape } from './sleeve-audio'
 import { listens } from './sleeve-locations'
 import { tape } from './profile'
-import { walkLine } from './walk-phrase'
+import { crewVoices, walkLine } from './walk-phrase'
 import { fitsRequest, requests, requestedNotes } from './sleeve-bonds'
 import { $, t, lang, btn, icon, fx, say, sound } from './ui'
 
 const remembered = tape.sleeve
 const trackName = (i: number, id: number) =>
   [
-    t('Ритм', 'Beat', 'Beat'),
-    t('Бас', 'Bass', 'Bass'),
-    t('Синт', 'Synth', 'Synth'),
+    t(...translations('mix-rhythm')),
+    t(...translations('mix-bass')),
+    t(...translations('mix-synth')),
     listens[id * 2].name[lang],
     listens[id * 2 + 1].name[lang],
   ][i]
 const clue = (id: number, pattern: number[]) => {
   const n = answerAfter[id]
-  if (fitsPhrase(pattern, id))
-    return (
-      '✦　' +
-      t(
-        'Совпало. Запиши кассету для третьего финала.',
-        'Im Takt. Nimm das Band für den dritten Schluss auf.',
-        'In sync. Record the tape for the third ending.'
-      )
-    )
+  if (fitsPhrase(pattern, id)) return '✦　' + t(...translations('mix-matched'))
   const reason = [
     t('Два слога подряд', 'Zwei Silben direkt nacheinander', 'Two consecutive syllables'),
     t('Полтакта до звонка', 'Ein halber Takt bis zum Klingeln', 'Half a bar to the bell'),
@@ -70,7 +63,7 @@ export class TapeDesk {
     this.remember = []
   }
   private label() {
-    return this.active && !this.demo ? t('Стоп', 'Stopp', 'Stop') : t('Слушать', 'Anhören', 'Play')
+    return this.active && !this.demo ? t(...translations('lounge-stop')) : t('Слушать', 'Anhören', 'Play')
   }
   get active() {
     return this.disc.playing
@@ -91,24 +84,13 @@ export class TapeDesk {
   }
   guidance() {
     const { pattern, id } = this.song
-    if (!playable(pattern))
-      return t('Нужны хотя бы две дорожки.', 'Mindestens zwei Spuren.', 'Use at least two tracks.')
+    if (!playable(pattern)) return t(...translations('mix-minimum'))
     if (this.request) {
       const part = requests[id]
       if (this.ready)
         return t('Точно! Запишем на плёнку?', 'Genau! Nehmen wir das auf?', 'That’s it! Shall we put it on tape?')
-      if (this.demo && !this.score)
-        return t(
-          'Слушай синт. Следи за золотыми точками.',
-          'Hör auf den Synth. Achte auf die goldenen Punkte.',
-          'Listen for the synth. Watch for the gold dots.'
-        )
-      if (!this.score)
-        return (
-          part.cue[lang] +
-          ' ' +
-          t('Повтори пример на синте.', 'Spiel das Beispiel auf dem Synth nach.', 'Copy the demo on the synth.')
-        )
+      if (this.demo && !this.score) return t(...translations('mix-gold'))
+      if (!this.score) return part.cue[lang] + ' ' + t(...translations('mix-copy'))
       return (
         t('Синт. Оставь только шаги ', 'Synth. Nur diese Schritte anlassen ', 'Synth. Only play steps ') +
         part.hits.join(',\u00a0') +
@@ -117,24 +99,10 @@ export class TapeDesk {
     }
     const scene = remembered.scenes[id]
     if (scene.trust === 1 && collection(remembered, id) === 3) {
-      return pattern[3] && pattern[4]
-        ? t(
-            'Слышны обе ленты. Запиши их и поделись наушниками.',
-            'Beide Bänder sind zu hören. Nimm sie auf und teile die Kopfhörer.',
-            'Both tapes are audible. Record them and share the earphones.'
-          )
-        : t(
-            'Для примирения включи хотя бы по одной ноте на A и B.',
-            'Zum Versöhnen mindestens je eine Note auf A und B einschalten.',
-            'To make up, play at least one note each on A and B.'
-          )
+      return pattern[3] && pattern[4] ? t(...translations('mix-headphones')) : t(...translations('mix-both'))
     }
     if (collection(remembered, id) === 3 && !scene.cut) return clue(id, pattern)
-    return t(
-      'Светящиеся кнопки звучат. Выбери темп и нажми запись.',
-      'Leuchtende Tasten erklingen. Tempo wählen und aufnehmen.',
-      'Lit pads play. Pick a tempo and press record.'
-    )
+    return t(...translations('mix-lights'))
   }
   draw() {
     const { pattern, id, bpm } = this.song
@@ -151,7 +119,7 @@ export class TapeDesk {
          this.request
            ? btn(
                'guidebeat',
-               this.demo ? t('Стоп', 'Stopp', 'Stop') : t('Пример', 'Beispiel', 'Demo'),
+               this.demo ? t(...translations('lounge-stop')) : t(...translations('mix-example')),
                'mx-guide',
                'aria-pressed="' + this.demo + '"'
              )
@@ -190,7 +158,7 @@ export class TapeDesk {
            row === 2 && this.walk
              ? btn(
                  'walkriff',
-                 name + '<br>↝ ' + t('Эхо', 'Echo', 'Echo'),
+                 name + '<br>↝ ' + t(...translations('city-echo')),
                  'mx-walk',
                  'aria-label="' +
                    t(
@@ -298,7 +266,7 @@ export class TapeDesk {
       case 'shownotes':
         if (!this.request) return false
         this.score = !this.score
-        say(this.guidance())
+        say(this.guidance(), 0, { speaker: crewVoices[id] })
         break
       case 'guidebeat':
         if (!this.request) return false
@@ -307,7 +275,7 @@ export class TapeDesk {
           this.demo = true
           this.preview()
         }
-        say(this.active ? t('Пример', 'Beispiel', 'Demo') : t('Стоп', 'Stopp', 'Stop'))
+        say(this.active ? t(...translations('mix-example')) : t(...translations('lounge-stop')))
         break
       case 'spin':
         if (this.active && !this.demo) this.stop()
@@ -315,7 +283,7 @@ export class TapeDesk {
           this.demo = false
           this.preview()
         }
-        say(this.active ? t('Слушаем', 'Wiedergabe', 'Playing') : t('Стоп', 'Stopp', 'Stop'))
+        say(this.active ? t(...translations('mix-playing')) : t(...translations('lounge-stop')))
         break
       case 'tempo':
         this.song.bpm = (this.song.bpm + 1) % speed.length
@@ -330,10 +298,16 @@ export class TapeDesk {
         this.store()
         pattern[row] ^= 1 << col
         const on = !!(pattern[row] & (1 << col))
-        if (this.request && this.ready) say(this.guidance())
+        if (this.request && this.ready) say(this.guidance(), 0, { speaker: crewVoices[id] })
         else if (!this.active) {
           fx(on ? 'snap' : 'select')
-          say(trackName(row, id) + ' · ' + beat(col) + ' · ' + (on ? t('Да', 'An', 'On') : t('Нет', 'Aus', 'Off')))
+          say(
+            trackName(row, id) +
+              ' · ' +
+              beat(col) +
+              ' · ' +
+              (on ? t(...translations('mix-on')) : t(...translations('mix-off')))
+          )
         }
         break
       }
@@ -341,13 +315,13 @@ export class TapeDesk {
         const old = this.remember.pop()
         if (!old) return true
         pattern.splice(0, 5, ...old)
-        say(t('Шаг отменён', 'Schritt zurück', 'Undone'))
+        say(t(...translations('mix-undo')))
         break
       }
       case 'pattern':
         this.store()
         pattern.splice(0, 5, ...initialPattern[id].map((v, n) => (this.allowed(n) ? v : 0)))
-        say(t('Снова исходный рифф', 'Ursprüngliches Riff', 'Restored the original riff'))
+        say(t(...translations('mix-restore')))
         break
       case 'copywav':
         if (!this.working && playable(pattern)) void this.export()
@@ -362,7 +336,7 @@ export class TapeDesk {
     const token = ++this.exportId
     this.working = true
     this.restore()
-    say(t('Пишу кассету', 'Aufnahme läuft', 'Recording tape'))
+    say(t(...translations('mix-record')))
     let label = ''
     try {
       const data = await masterTape({ ...this.song, pattern: this.song.pattern.slice() })
@@ -373,9 +347,9 @@ export class TapeDesk {
       link.download = 'Dead-Air-07-' + (this.song.id + 1) + '.wav'
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 4000)
-      label = t('WAV готов', 'WAV fertig', 'WAV ready')
+      label = t(...translations('mix-ready'))
     } catch {
-      label = t('Экспорт недоступен', 'Export nicht verfügbar', 'Export unavailable')
+      label = t(...translations('mix-export'))
     } finally {
       if (token === this.exportId) {
         this.working = false

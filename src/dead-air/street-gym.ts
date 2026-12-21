@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { styleName, styleHint } from './ring-style'
 import { A, D, type Lang } from './engine'
 import type { Fighter } from './street-fight'
@@ -113,13 +114,8 @@ export class Dojo {
   help(lang: Lang) {
     if (this.good)
       return this.passed === (1 << drills.length) - 1
-        ? words(lang, 'Все десять приёмов освоены!', 'Alle zehn Techniken sitzen!', 'All ten techniques mastered!')
-        : words(
-            lang,
-            'Получилось! Повтори или перейди дальше.',
-            'Geschafft! Wiederhole oder geh weiter.',
-            'Got it! Repeat or move on.'
-          )
+        ? words(lang, ...translations('lesson-master'))
+        : words(lang, ...translations('lesson-success'))
     return drills[this.page][1][lang] + (this.page === 9 ? ' ' + styleHint(this.a.id, lang) : '')
   }
   before(field: Fighter[]) {

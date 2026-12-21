@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { sideA } from './night-band'
 import { Disc, masterTape } from './sleeve-audio'
 import { $, btn, icon, t, say, sound } from './ui'
@@ -28,7 +29,7 @@ class Single {
     return this.disc.playing
   }
   private label() {
-    return this.active ? t('Стоп', 'Stopp', 'Stop') : t('Сторона А', 'Seite A', 'Side A')
+    return this.active ? t(...translations('lounge-stop')) : t('Сторона А', 'Seite A', 'Side A')
   }
   buttons() {
     if (!this.codes) return ''
@@ -53,19 +54,19 @@ class Single {
   play() {
     if (this.active) {
       this.stop()
-      say(t('Стоп', 'Stopp', 'Stop'))
+      say(t(...translations('lounge-stop')))
       return
     }
     if (!this.codes) return
     if (!sound.musicOutput) {
-      say(t('Включи звук', 'Ton einschalten', 'Turn on sound'))
+      say(t(...translations('mix-unmute')))
       return
     }
     sound.music('off')
     this.disc.run(sideA(this.codes), sound.musicOutput)
     if (!this.active) sound.music('cruise')
     this.redraw()
-    say(t('Играет ваша кассета', 'Euer Band läuft', 'Playing your tape'))
+    say(t(...translations('mix-my-tape')))
   }
   stop() {
     this.serial++
@@ -81,7 +82,7 @@ class Single {
     const gen = ++this.serial
     this.exporting = true
     this.redraw()
-    say(t('Пишу кассету', 'Aufnahme läuft', 'Recording tape'))
+    say(t(...translations('mix-record')))
     try {
       const data = await masterTape(sideA(this.codes))
       if (gen !== this.serial) return
@@ -91,9 +92,9 @@ class Single {
       a.href = url
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 4000)
-      say(t('Запись готова', 'Aufnahme fertig', 'Recording ready'))
+      say(t(...translations('mix-done')))
     } catch {
-      if (gen === this.serial) say(t('Экспорт недоступен', 'Export nicht verfügbar', 'Export unavailable'))
+      if (gen === this.serial) say(t(...translations('mix-export')))
     } finally {
       if (gen === this.serial) {
         this.exporting = false

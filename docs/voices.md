@@ -57,7 +57,26 @@ npm run voices -- harbour --lang de --only return
 
 The output path is `public/<game>/voices/<lang>/<id>.mp3`. Each take is mono, 24 kHz, 96 kbps with speech levelled near −18 LUFS. Regenerate the relevant languages when text, casting or delivery changes. Check names, numbers, stress, missing or repeated words, pauses, volume and the character's tone against the scene. Listen with the music and effects playing too. Commit the script and approved MP3s together. A file check cannot detect an outdated performance.
 
-[DEAD AIR](dead-air/README.md) uses the same command. Its optional [session settings](../scripts/dead-air-voices.py) preserve the selected seeds, companion takes, voice designs and mix adjustments. For example, `npm run voices -- dead-air --only check --out tmp/radio-preview` renders the welcome in all three languages without overwriting the release. New games can use the defaults with no Python file of their own.
+[DEAD AIR](dead-air/README.md) uses the same command. Its [session settings](../scripts/dead-air-voices.py) preserve the selected seeds, voice designs, references and mix adjustments. For example, `npm run voices -- dead-air --only check --out tmp/radio-preview` renders the welcome in all three languages without overwriting the release. New games can use the defaults with no Python file of their own.
+
+For a recurring character, choose a clear synthetic performance from the same role and language. Set `reference` to that line ID in the game profile to condition Qwen3-TTS Base on its audio and pronunciation text. Use a longer, steady reading for numbers and short labels. Listen to the result next to whole sentences spoken by that character. For a shout or a whisper, audition a second reference from the same character in that situation.
+
+A full render makes the references first. When previewing one line, the renderer uses the approved reference from `public`. To audition a revised reference, include it and the lines that use it in the same `--only` list. When replacing a reference, regenerate and check its dependants too. Keep references within the game's synthetic cast. The renderer rejects a reference to another speaker or a circular chain.
+
+### Audition a whole pack
+
+Run `npm run voices:listen -- <game>` to build a local library under `tmp/voice-room/`. Open the file URL printed by the command. The library uses the same validated script as the renderer and reads local MP3s. It needs uv and the project's npm dependencies. No model weights or running server are required.
+
+Search by ID, character, caption or pronunciation hint, switch between the three languages, or listen to one role in sequence. The text switch shows the current script's recording hint when it differs from the caption. Click the ID to copy the language and ID. Bookmarks stay on this machine when the browser permits storage for local files. The waveform shows relative intensity within one clip. Use the actual mixer for level checks.
+
+```sh
+npm run voices -- dead-air --lang en --only lost --out tmp/preview-nika
+npm run voices:listen -- dead-air --compare tmp/preview-nika
+```
+
+In the comparison page choose English and the A/B filter. Switch between the packaged audio (A) and the trial (B) for the same line. A new hint describes the current script even while the old MP3 is playing. Rebuild the library after changing recordings. The page links to the original files and stays out of the web build. See the [audition and playback notes](../best-practices/dead-air.md) for examples.
+
+After changes to the library, run `npm run test:voice-room -- dead-air --compare tmp/preview-nika` with that preview folder, or omit `--compare` to check a complete pack on its own. This checks local loading and controls in Chromium and WebKit. Run `npm run test:voices` separately to test the game's audio output.
 
 ## Play a line
 
@@ -82,6 +101,7 @@ function onBell(lang: Lang, muted: boolean, caption: HTMLElement) {
 - Call `prime()` in the original tap or click. Passing the line object chooses the right recording even when two characters say the same words. `speak(text, lang)` also accepts plain text.
 - On mute, language change, hiding the page or leaving the scene, call `silence()` and cancel the game's own delayed callbacks. Check the current language and mute state when a delayed line fires. Call `destroy()` on teardown. Keep the visible mute button wired to the effects and music too.
 - Games with an existing Web Audio mixer can use [VoiceTrack](../src/voice-track.ts) directly. [DEAD AIR's adapter](../src/dead-air/voice-track.ts) connects it to the dialogue volume, radio filters and facial animation. Never gate progress on the end of playback.
+- For changing values, prefer a complete recorded phrase where possible. `VoiceTrack.play` also accepts an array of line IDs. It decodes the whole sequence first, schedules the clips on the audio clock and reports a single duration and completion. Stopping it cancels future clips as well. If a middle clip is unavailable, the caller can fall back once for the complete text.
 
 ## Check the result
 
@@ -89,12 +109,15 @@ function onBell(lang: Lang, muted: boolean, caption: HTMLElement) {
 npm run voices:check
 npm run test:voices
 ENGINE=webkit npm run test:voices
+uv run scripts/test-voices.py
 ```
 
-Append `-- harbour` to check a single game. The build checks declared packs for complete scripts, known roles and nonempty files. It does not install Python, load models or synthesize voices. The browser test decodes every clip, checks for a signal and samples actual playback and cancellation through the shared player with system voices unavailable.
+Append `-- harbour` to the npm checks to check a single game. The build checks declared packs for complete scripts, known roles and nonempty files. It does not install Python, load models or synthesize voices. The browser test decodes every clip, checks for a signal and samples actual playback and cancellation through the shared player with system voices unavailable. The Python tests check reference selection and render order without synthesizing audio.
 
 In the game, check RU, DE and EN on small portrait and landscape screens. Switch languages mid-sentence, rapidly repeat a tap, mute while loading and leave the page. Block one MP3 to exercise device speech, then disable audio entirely. Confirm that there is no overlap or stale speech. Automated Web Audio measurements cannot verify the phone's speakers.
 
+When replacing a recording under the same ID, update the voice pack revision in the game's `VoiceTrack` constructor. An older service worker can serve the previous recording on the first visit after deployment. Check a returning session as well as a cold start.
+
 ## Models
 
-The default is [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice). Selected DEAD AIR roles also use [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). The workflow uses synthetic voices and needs no recordings of players or family members.
+The default is [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice). DEAD AIR also uses [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) for original characters and [Base](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit) for subsequent performances. The workflow uses synthetic voices and needs no recordings of players or family members.

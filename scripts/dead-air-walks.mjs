@@ -141,7 +141,7 @@ async function run(id, width, height, lang, flat, answer, missing = false) {
       },
       { id, flat, key, site: sites[28 + id], answer }
     )
-    if (missing) await page.route('**/dead-air/voices/*/walk-*.mp3', (r) => r.abort())
+    if (missing) await page.route('**/dead-air/voices/*/walk-*.mp3*', (r) => r.abort())
     await page.goto(new URL('/dead-air/?lang=' + lang, base).href)
     await enter()
     const signals = [await spoken('here')]

@@ -80,18 +80,18 @@ async function run(mode, lang, width, height) {
   }
   try {
     if (mode === 'tune') {
-      await page.route('**/voices/ru/tune.mp3', async (route) => {
+      await page.route('**/voices/ru/tune.mp3*', async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 1750))
         await route.continue()
       })
     }
     if (mode === 'radio') {
-      await page.route('**/voices/ru/check.mp3', async (route) => {
+      await page.route('**/voices/ru/check.mp3*', async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 1850))
         await route.continue()
       })
     }
-    if (mode === 'fallback') await page.route('**/voices/ru/in-drive.mp3', (route) => route.abort())
+    if (mode === 'fallback') await page.route('**/voices/ru/in-drive.mp3*', (route) => route.abort())
     await page.goto(new URL('/dead-air/?lang=' + lang, url).href)
     if (mode === 'radio') {
       await tap('world')
@@ -118,10 +118,30 @@ async function run(mode, lang, width, height) {
       await finished('ticket')
       await page.locator('.fl[data-beat="hold"]').waitFor()
       await finished('sister')
+      // The audio clock can cross the end of the buffer while a busy
+      // renderer still has the ended callback queued. A frame should
+      // not release Vera's voice before the callback arrives.
+      await page.evaluate(() => {
+        const start = AudioBufferSourceNode.prototype.start
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (this.onended && document.querySelector('.fl[data-beat="window"]')) {
+            AudioBufferSourceNode.prototype.start = start
+            const finish = this.onended
+            this.onended = (event) => {
+              setTimeout(() => {
+                window.windowSeatEnded = true
+                finish.call(this, event)
+              }, 900)
+            }
+          }
+          return start.apply(this, args)
+        }
+      })
       await tap('flHold')
       await hear('window')
       await hear('glass')
       await finished('window')
+      assert.equal(await page.evaluate(() => window.windowSeatEnded), true, 'Window seat dialogue still pending')
       await tap('flKnock')
       await tap('flKnock')
       await page.locator('.fl[data-beat="flood"]').waitFor()

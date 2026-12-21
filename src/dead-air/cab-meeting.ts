@@ -4,7 +4,7 @@ import { sites } from './port'
 import { returnRow, afterChoice, aftermathAt, canPinEcho, echoFound, echoSites } from './cab-aftermath'
 import { drops, stops, canBoard, complete, signs } from './cab-lines'
 import { btn, lang, t } from './ui'
-import { script } from './voice-lines'
+import { translations, script } from './voice-lines'
 import './cab-meeting.css'
 
 const outward = [script['fare-ward'], script['fare-screen'], script['fare-quay']]
@@ -21,7 +21,7 @@ const back = [script['fare-backward'], script['fare-backstage'], script['fare-ba
 const invite = [script['fare-cup'], script['fare-reel'], script['fare-watch']]
 export const reach = 2.34
 export const passenger = (row: number) =>
-  [t('Хирург', 'Chirurgin', 'Surgeon'), t('Рита', 'Rita', 'Rita'), t('Докер', 'Hafenarbeiter', 'Dockworker')][row]
+  [t(...translations('near-surgeon')), t(...translations('near-rita')), t(...translations('near-worker'))][row]
 export function rideAnnouncement(site: number) {
   const i = drops.indexOf(site)
   return i >= 0 ? outward[i] : inbound[stops.indexOf(site)]
@@ -110,7 +110,7 @@ export function meeting(g: Tide, site: number, acted: number) {
   return `<article data-script="-4" class="tx-visit">
     <div><header><b>${signs[row]}　${passenger(row)}</b>　${sites[site].name[lang]}</header>
       <p data-voice>${text[lang]}</p></div>
-    <div class="tx-hands">${options}${btn('closeport', t('На улицу', 'Zur Straße', 'Back outside'))}</div>
+    <div class="tx-hands">${options}${btn('closeport', t(...translations('visit-outside')))}</div>
   </article>`
 }
 

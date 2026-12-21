@@ -144,6 +144,7 @@ export function propsFor(g: Tide) {
     interact,
     choose,
     script,
+    person: () => cue?.person ?? -1,
     card: () => (tapeSide === 'play' ? reel.markup() : cue ? lineCard(g, cue) : ''),
   }
 }

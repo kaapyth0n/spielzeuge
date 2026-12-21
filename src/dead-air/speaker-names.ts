@@ -1,3 +1,4 @@
+import { translations } from './voice-lines'
 import { lang, t } from './ui'
 import { contacts } from './story'
 import { exchange } from './cab-lines'
@@ -19,7 +20,7 @@ export const speakerNames = () => ({
   nika: contacts[5][0][lang],
   vera: t('Вера', 'Vera', 'Vera'),
   ruslan: contacts[1][0][lang],
-  lada: t('Лада', 'Lada', 'Lada'),
+  lada: t(...translations('bus-stop-lada')),
   warden: t('Смотритель', 'Wächter', 'Warden'),
   kira: contacts[2][0][lang],
   vega: contacts[0][0][lang],

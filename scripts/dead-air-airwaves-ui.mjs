@@ -1,3 +1,4 @@
+import { audioProbe, expectRecording } from './dead-air-audio-probe.mjs'
 import { createServer } from 'vite'
 import { chromium, webkit } from 'playwright-core'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -72,6 +73,7 @@ async function run(lang, width, height, mode, missing = false) {
     await click('interact', 'port')
   }
   try {
+    if (!missing) await p.addInitScript(audioProbe)
     await p.addInitScript(
       ({ mobile, missing }) => {
         if (mobile) {
@@ -80,31 +82,9 @@ async function run(lang, width, height, mode, missing = false) {
             return n === 'webgl2' ? null : native.call(this, n, ...other)
           }
         }
-        window.spoken = []
         if (missing) {
           for (const k of ['AudioContext', 'webkitAudioContext', 'speechSynthesis'])
             Object.defineProperty(window, k, { value: undefined })
-        } else {
-          Object.defineProperty(window, 'speechSynthesis', {
-            value: Object.assign(new EventTarget(), {
-              speak(u) {
-                if (u.text.trim()) window.spoken.push([u.lang, u.text])
-              },
-              cancel() {},
-              getVoices() {
-                return []
-              },
-              resume() {},
-            }),
-          })
-          Object.defineProperty(window, 'SpeechSynthesisUtterance', {
-            value: class extends EventTarget {
-              constructor(text) {
-                super()
-                this.text = text
-              }
-            },
-          })
         }
       },
       { mobile, missing }
@@ -133,13 +113,13 @@ async function run(lang, width, height, mode, missing = false) {
     assert((await read()).airwaves.draft)
     assert.equal((await read()).ending, -1)
     if (!missing) {
-      assert.equal((await p.evaluate(() => window.spoken.at(-1)))[0].slice(0, 2), lang)
+      await expectRecording(p, lang, 'mix-move')
       await click('mute')
-      const silent = await p.evaluate(() => window.spoken.length)
+      const silent = await p.evaluate(() => window.recordings.length + window.nativeLines.length)
       await action(5)
       await action(11)
       await p.waitForTimeout(140)
-      assert.equal(await p.evaluate(() => window.spoken.length), silent)
+      assert.equal(await p.evaluate(() => window.recordings.length + window.nativeLines.length), silent)
       await click('mute')
     } else await action(11)
     const stored = (await read()).airwaves.draft
