@@ -35,6 +35,7 @@
     "test:dead-air-dialogue": "node scripts/dead-air-dialogue.mjs",
     "test:dead-air-audio-return": "node scripts/dead-air-audio-return.mjs",
     "test:dead-air-readings": "node scripts/dead-air-readings.mjs",
+    "test:dead-air-voice-mix": "node scripts/dead-air-voice-mix.mjs",
     "test:dead-air-first-light": "node scripts/dead-air-first-light.mjs",
     "test:dead-air-thumb": "node scripts/dead-air-thumb-camera.mjs && node scripts/dead-air-thumb.mjs",
     "test:dead-air-port": "node scripts/dead-air-port.mjs && node scripts/dead-air-port-ui.mjs",

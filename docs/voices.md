@@ -118,6 +118,8 @@ In the game, check RU, DE and EN on small portrait and landscape screens. Switch
 
 When replacing a recording under the same ID, update the voice pack revision in the game's `VoiceTrack` constructor. An older service worker can serve the previous recording on the first visit after deployment. Check a returning session as well as a cold start.
 
+For DEAD AIR, run `npm run test:dead-air-voice-mix` to capture the first six lines with rain and music. Listen to the resulting WAV files in `tmp/voice-room/`. The [mix check](../best-practices/dead-air.md#слышен-ли-голос-за-музыкой) includes a deliberately clipped example and shows how to compare a recording from another game with its source MP3.
+
 ## Models
 
 The default is [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice). DEAD AIR also uses [VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) for original characters and [Base](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit) for subsequent performances. The workflow uses synthetic voices and needs no recordings of players or family members.
