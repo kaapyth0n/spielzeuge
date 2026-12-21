@@ -1,4 +1,5 @@
 import { Group, InstancedMesh, Mesh, Vector3 } from 'three'
+import { viewDistance } from './camera.ts'
 import { Kit, cherry, cream, gold, petrol, pi, pine, pink, plum, sides, snow } from './village-kit.ts'
 import { arcade, calendar, house, wedding } from './village-shops.ts'
 import { airship, lamp, portal, snowman, tree, treeSparks } from './village-festival.ts'
@@ -38,6 +39,14 @@ export const track = [
   [18, 18],
 ] as const
 export const limit = 44
+// Leave enough space to orbit a mounted pet after landing by the fence.
+export const viewLimit = limit + 6
+const forest = viewLimit + 3.35
+
+export function mountainRadius(angle: number, width: number) {
+  const component = Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)))
+  return Math.max(69, (viewLimit + width / 2 + 0.4) / component)
+}
 
 function navigation(solids: Solid[]) {
   function touches(s: Solid, x: number, z: number, r: number) {
@@ -47,7 +56,7 @@ function navigation(solids: Solid[]) {
   }
 
   function blocked(x: number, z: number, radius = 0.42) {
-    if (Math.abs(x) > limit || Math.abs(z) > limit) return true
+    if (Math.max(Math.abs(x), Math.abs(z)) + radius > limit) return true
     if (x + radius > 27 && x - radius < 34 && !bridges.some((b) => Math.abs(z - b) < 2 - radius)) return true
     return solids.some((s) => touches(s, x, z, radius))
   }
@@ -58,41 +67,7 @@ function navigation(solids: Solid[]) {
     return h
   }
 
-  // Clip the camera boom to the nearest solid along the target-to-eye ray.
-  function cameraDistance(target: Vector3, desired: Vector3) {
-    const dx = desired.x - target.x,
-      dy = desired.y - target.y,
-      dz = desired.z - target.z
-    const length = Math.hypot(dx, dy, dz)
-    let t = 1
-    for (const s of solids) {
-      if (Math.min(target.y, desired.y) > s.h || s.h < 0.8) continue
-      const x = target.x - s.x,
-        z = target.z - s.z
-      if (Math.abs(x) > s.w / 2 + Math.abs(dx) || Math.abs(z) > s.d / 2 + Math.abs(dz)) continue
-      const a = dx * dx + dz * dz
-      let hit = 0,
-        end = 1
-      if (s.round && a > 1e-8) {
-        const b = x * dx + z * dz
-        const disc = b * b - a * (x * x + z * z - (s.w * s.w) / 4)
-        if (disc < 0) continue
-        hit = (-b - Math.sqrt(disc)) / a
-        end = (-b + Math.sqrt(disc)) / a
-      } else {
-        const ax = (-s.w / 2 - x) / (dx || 1e-8),
-          bx = (s.w / 2 - x) / (dx || 1e-8)
-        const az = (-s.d / 2 - z) / (dz || 1e-8),
-          bz = (s.d / 2 - z) / (dz || 1e-8)
-        hit = Math.max(Math.min(ax, bx), Math.min(az, bz))
-        end = Math.min(Math.max(ax, bx), Math.max(az, bz))
-      }
-      if (dy < 0) hit = Math.max(hit, (s.h - target.y) / dy)
-      if (dy > 0) end = Math.min(end, (s.h - target.y) / dy)
-      if (hit >= 0 && hit <= end && hit < t) t = hit
-    }
-    return t === 1 ? length : Math.max(0, length * t - 0.23)
-  }
+  const cameraDistance = (target: Vector3, desired: Vector3) => viewDistance(solids, target, desired, viewLimit)
   return { blocked, cameraDistance, heightAt }
 }
 
@@ -234,8 +209,8 @@ export function createVillage(season: number) {
       }
       fir(-36, x + s * 2.74, 3.38 + random() * 4.3)
       for (const a of [-1, 0, 1]) {
-        fir(x + a * 3, 48 * s + random(), 5 + random() * 8, false)
-        fir(48 * s + random(), x + a * 3, 5 + random() * 8, false)
+        fir(x + a * 3, (forest + random()) * s, 5 + random() * 8, false)
+        fir((forest + random()) * s, x + a * 3, 5 + random() * 8, false)
       }
     }
   }
@@ -255,10 +230,11 @@ export function createVillage(season: number) {
 
   for (let i = 0; i < 39; i++) {
     const a = (pi * 2 * i) / 39
-    const x = Math.sin(a) * 69,
-      z = Math.cos(a) * 69
     const h = random() * 19 + 10,
       w = 17 + random() * 25
+    const radius = mountainRadius(a, w)
+    const x = Math.sin(a) * radius,
+      z = Math.cos(a) * radius
     k.shape('cone', i % 2 ? 0x839dd0 : 0x909cce, x, h * 0.5 - 2, z, w, h, w)
     k.shape('cone', snow, x, h * 0.803 - 2, z, w * 0.42, h * 0.404, w * 0.42)
     if (i % 3 === 0) {

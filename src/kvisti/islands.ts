@@ -1,4 +1,5 @@
-import { CanvasTexture, Group, MathUtils, Sprite, SpriteMaterial, SRGBColorSpace } from 'three'
+import { CanvasTexture, Group, MathUtils, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three'
+import { viewDistance, type Obstacle } from './camera.ts'
 import { Kit, cream, snow, gold, pink, plum, pi, sides, cherry, petrol, pine, discardScenery } from './village-kit.ts'
 
 const peach = 0xff9776,
@@ -257,9 +258,29 @@ export function island(area: 5 | 6) {
   const kit = new Kit(),
     glints = new Kit()
   const obstacles: number[][] = []
-  const group = (x: number, z: number, r: number, h: number, yaw: number, build: () => void) => {
-    if (r) obstacles.push([x, z, r, h])
-    kit.place(x, 0, z, yaw, build)
+  const props: { bounds: Obstacle[]; show: (visible: boolean) => void }[] = []
+  function group(
+    x: number,
+    z: number,
+    r: number,
+    h: number,
+    yaw: number,
+    build: () => void,
+    canopy?: [number, number],
+  ) {
+    const bounds: Obstacle[] = []
+    if (r) {
+      obstacles.push([x, z, r, h])
+      // A little extra space keeps the whole face clear of narrow poles.
+      bounds.push({ x, z, w: 2 * r + 1.28, d: 2 * r + 1.28, h, round: true })
+    }
+    if (canopy) {
+      const [width, base] = canopy
+      bounds.push({ x, z, w: width, d: width, h, base, round: true })
+    }
+    const show = kit.cutaway(() => kit.place(x, 0, z, yaw, build))
+    props.push({ show, bounds })
+    return bounds
   }
   // Bank, shallow ring and distant water.
   for (const [diameter, y, shade] of [
@@ -306,8 +327,12 @@ export function island(area: 5 | 6) {
   if (night) {
     moonGateAt(0, -11)
     function moonGateAt(x: number, z: number) {
-      group(x, z, 0, 0, 0, () => moonGate(kit))
-      for (const s of sides) obstacles.push([x + s * 2.7, z, 0.374, 6])
+      const gate = group(x, z, 0, 0, 0, () => moonGate(kit))
+      for (const s of sides) {
+        obstacles.push([x + s * 2.7, z, 0.374, 6])
+        gate.push({ x: x + s * 2.7, z, w: 1.42, d: 1.42, h: 6, round: true })
+      }
+      gate.push({ x, z, w: 6.2, d: 0.96, base: 4.12, h: 6, round: false })
     }
     moon?.add(root, 5.6, 13, -37, 17.4)
     for (let i = 0; i < 140; i++) {
@@ -316,7 +341,7 @@ export function island(area: 5 | 6) {
     }
     groves.forEach(([x, z], i) => {
       const h = 4.47 + (i % 3) * 0.57
-      group(x, z, 0.56, h + 1.337, i * 0.717, () => blossom(kit, h))
+      group(x, z, 0.56, h + 1.337, i * 0.717, () => blossom(kit, h), [7, h - 1.74])
     })
     for (let i = 0; i < 27; i++)
       kit.shape('drum', i % 2 ? 0xaba9ca : 0x847bae, sin(i * 0.431) * 0.741, 0.016, 12 - i * 0.994, 1.876, 0.033, 1.35)
@@ -331,11 +356,11 @@ export function island(area: 5 | 6) {
     group(-6, -6, 1.521, 9.8, 0.14, () => lighthouse(kit))
     palms.forEach(([x, z], i) => {
       const h = 3.429 + (i % 4) * 0.51
-      group(x, z, 0.513, h + 1.219, i * 0.93, () => palm(kit, h))
+      group(x, z, 0.513, h + 1.219, i * 0.93, () => palm(kit, h), [5.8, h - 0.53])
     })
-    parasols.forEach(([x, z], i) =>
-      group(x, z, 0.246, 3.5, i * 0.28, () => umbrella(kit, [cherry, sea, pink, iris][i])),
-    )
+    parasols.forEach(([x, z], i) => {
+      group(x, z, 0.246, 3.5, i * 0.28, () => umbrella(kit, [cherry, sea, pink, iris][i]), [4.6, 2.19])
+    })
     for (const s of sides)
       kit.place(21 * s, -0.83, -20, 1.983 * s, () => {
         kit.shape('ball', cherry, 0, 0, 0, 7, 1.631, 3.38)
@@ -366,6 +391,20 @@ export function island(area: 5 | 6) {
     }
     kit.shape('bead', night ? lemon : cherry, x, 0.29, z + 0.047, 0.357)
   }
+  const torso = new Vector3()
+  function clearView(target: Vector3, eye: Vector3) {
+    // Check both the head and the body so the view stays open when walking
+    // under an umbrella, even if the top edge of the frame clears the pole.
+    torso.copy(target)
+    torso.y -= 0.84
+    const high = target.distanceTo(eye),
+      low = torso.distanceTo(eye)
+    for (const prop of props) {
+      prop.show(
+        viewDistance(prop.bounds, target, eye) >= high - 0.01 && viewDistance(prop.bounds, torso, eye) >= low - 0.01,
+      )
+    }
+  }
   const seaSparkle = glints.finish()
   root.add(kit.finish(), seaSparkle)
   const items = places.map(([x, z]) => {
@@ -389,6 +428,25 @@ export function island(area: 5 | 6) {
         Math.max(h, MathUtils.clamp((r + (y > 4 ? 3.8 : 2.4) - Math.hypot(x - a, z - b)) * 1.081, 0, 1) * y),
       0,
     )
+  }
+  // Aim along the near side of a blocking prop until the prize has a clear
+  // approach. Allow enough space for both a walking child and a mounted pet.
+  function bearing(x: number, z: number, angle: number, distance: number) {
+    const dx = sin(angle),
+      dz = -cos(angle)
+    let nearest = distance - 1.32
+    let turn = 0
+    for (const [px, pz, radius] of obstacles) {
+      const along = (px - x) * dx + (pz - z) * dz
+      if (along <= 0 || along >= nearest) continue
+      const side = (pz - z) * dx - (px - x) * dz
+      const room = radius + 0.9
+      if (Math.abs(side) >= room) continue
+      nearest = along
+      const tangent = Math.asin(Math.min(1, room / Math.hypot(along, side)))
+      turn = (side < 0 ? 1 : -1) * (tangent - Math.atan2(Math.abs(side), along) + 0.04)
+    }
+    return angle + turn
   }
   function update(dt: number, x: number, y: number, z: number, yaw: number, moving: boolean) {
     // Freeze the moving targets as well as the deadline while a menu is open.
@@ -415,10 +473,11 @@ export function island(area: 5 | 6) {
       }
       if (d < best) {
         best = d
-        direction = Math.atan2(v.position.x - x, z - v.position.z) + yaw
+        direction = Math.atan2(v.position.x - x, z - v.position.z)
       }
     })
     if (count === total || (night && time >= 43)) finished = true
+    if (!finished) direction = bearing(x, z, direction, best) + yaw
     return { count, total, time, finished, direction }
   }
   return {
@@ -426,6 +485,7 @@ export function island(area: 5 | 6) {
     night,
     blocked,
     heightAt,
+    clearView,
     update,
     dispose() {
       halo?.dispose()

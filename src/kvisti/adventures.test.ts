@@ -172,6 +172,32 @@ describe('Islands, clouds and games', () => {
     expect(grove.update(43, 0, 0, 12, 0, true).finished).toBe(true)
     grove.dispose()
   })
+  it.each([5, 6] as const)('leads a walker or rider around obstacles on island %i', (area) => {
+    // Follow the arrow at different turn rates and firefly phases. There
+    // are no hard-coded waypoints or corrective turns in the test player.
+    for (const delay of [0, 1.3, 11.22])
+      for (const interval of [8, 16, 32])
+        for (const speed of [5.5, 9]) {
+          const map = island(area)
+          const radius = speed === 9 ? 0.75 : 0.39
+          let x = 0,
+            z = 12
+          const yaw = 1.8
+          let result = map.update(delay, x, 0, z, yaw, false)
+          for (let n = 0; !result.finished && n < 43 * 60; n += interval) {
+            const heading = result.direction - yaw
+            const dx = (speed * Math.sin(heading)) / 60,
+              dz = (-speed * Math.cos(heading)) / 60
+            for (let i = 0; i < interval && !result.finished; i++) {
+              if (!map.blocked(x + dx, z, radius)) x += dx
+              if (!map.blocked(x, z + dz, radius)) z += dz
+              result = map.update(1 / 60, x, 0, z, yaw, true)
+            }
+          }
+          map.dispose()
+          expect(result.count, [delay, interval, speed].join('/')).toBe(5)
+        }
+  })
   it('advances difficulty, carries the rider, melts unstable tiles and restores them on reset', () => {
     expect([0, 1, 2, 3].map((i) => platforms(i).length - 1)).toEqual([6, 9, 12, 16])
     const course = cloudPark(3)

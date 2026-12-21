@@ -429,7 +429,8 @@ export function world(
     player.root.visible = !room?.focus && !celebration
     player.pose(state, t, floor)
   }
-  function cameraUpdate() {
+  let reach = 0
+  function cameraUpdate(dt = 0) {
     const air = airborne()
     const extra = air ? (state.ride === 4 ? 2.45 : 5) : state.ride ? 2 : 0
     const pitch = clamp(cam.pitch + (park ? 0.22 : air ? 0.3 : state.ride ? 0.1 : 0), 0.02, 1.3)
@@ -439,8 +440,11 @@ export function world(
       .set(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
       .multiplyScalar(r)
       .add(axis)
-    const d = !village.root.visible || air ? r : clamp(village.cameraDistance(axis, desired), 1.2, r)
-    camera.position.lerpVectors(axis, desired, d / r)
+    const clear = village.root.visible ? clamp(village.cameraDistance(axis, desired), 1.2, r) : r
+    // Pull in before scenery covers the rider. Ease back out after passing it.
+    reach = !dt || !village.root.visible || clear <= reach ? clear : MathUtils.damp(reach, clear, 9, dt)
+    camera.position.lerpVectors(axis, desired, reach / r)
+    shore?.clearView(axis, camera.position)
     camera.lookAt(axis)
     room?.update(t, camera)
     camera.updateMatrixWorld()
@@ -860,7 +864,7 @@ export function world(
     if (celebration) {
       celebration.update(ui.paused() ? 0 : dt, camera)
       camera.updateMatrixWorld()
-    } else cameraUpdate()
+    } else cameraUpdate(dt)
     effects()
     renderer.render(scene, camera)
     locate()

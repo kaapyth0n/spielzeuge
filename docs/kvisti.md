@@ -15,7 +15,7 @@ Drag on the left to move, swipe across the scene to turn the camera and jump wit
 
 Tap **? → Take off** for an arrow and a spoken hint about the next step. It changes as the collection grows. The question mark also offers short lessons for changing the voice volume, inviting a friend, using the radio, decorating and other activities. Repeat a hint with ↻ or dismiss it with ×.
 
-1. Choose **Quests → Help the villagers → Tim** and accept his errand. Catch five fireflies in the Moon Garden. The countdown starts on movement. The pointer follows the closest target as you turn the camera.
+1. Choose **Quests → Help the villagers → Tim** and accept his errand. Catch five fireflies in the Moon Garden. The countdown starts on movement. The pointer follows the closest target as you turn the camera and guides you around obstacles on both islands.
 2. Tap Tim’s reward button for a baby moon owl. Fulfil its two wishes by putting it to bed at home and lighting the tree in the square.
 3. Choose **Ride** to walk with it, then **Take off** to fly. Press **Land** to settle on nearby clear ground and stay mounted. Choose **Walk** to dismount. Adult dragons, ice phoenixes, moon owls, pegasi, star rays and butterfly cats can fly.
 
@@ -67,7 +67,7 @@ FRIEND_ENGINE=webkit node scripts/kvisti-friends.mjs
 ENGINE=webkit FRIEND_ENGINE=chromium node scripts/kvisti-friends.mjs
 ```
 
-The gameplay test checks the catalog, three languages, actual voice signal and silence, growth, vehicles, wardrobe, games, saving and unavailable browser APIs. The course test uses two touch points and a keyboard for every cloud route, the race, both islands and the path to the first owl flight. The adventures test follows on-screen arrows, plays both indoor games and verifies saved changes. The room tests use clean profiles, private rooms and a synthetic microphone. The sound check measures the audio buses separately, including the private microphone test with and without a worklet. Only the source-level network check needs Vite.
+The gameplay test checks the catalog, three languages, actual voice signal and silence, growth, vehicles, wardrobe, games, saving and unavailable browser APIs. The course test uses two touch points and a keyboard for every cloud route, the race, both islands and the path to the first owl flight. It follows the visible compass without extra steering, lands by the forest and checks the view when looking back at the rider. The adventures test follows on-screen arrows, plays both indoor games and verifies saved changes. The room tests use clean profiles, private rooms and a synthetic microphone. The sound check measures the audio buses separately, including the private microphone test with and without a worklet. Only the source-level network check needs Vite.
 
 ```sh
 export BASE_URL=https://spielzeuge.kapitonov.su/

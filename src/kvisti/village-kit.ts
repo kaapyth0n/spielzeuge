@@ -98,9 +98,12 @@ const templates = {
 }
 type ShapeKey = keyof typeof templates
 const up = new Vector3(0, 1, 0)
+type Piece = { mesh: InstancedMesh; index: number; matrix: Matrix4 }
+const outOfView = new Matrix4().makeTranslation(0, -250, 0)
 
 export class Kit {
-  private parts = new Map<ShapeKey, { matrix: Matrix4; color: number }[]>()
+  private parts = new Map<ShapeKey, { matrix: Matrix4; color: number; tracked?: Piece[] }[]>()
+  private tracked?: Piece[]
   private basis = new Matrix4()
   private piece = new Object3D()
 
@@ -112,10 +115,29 @@ export class Kit {
     this.basis = before
   }
 
+  // Toggle a prop inside the shared batches, without cloning geometries or
+  // adding one draw call per tree. Update the matrices only on transitions.
+  cutaway(build: () => void) {
+    const pieces: Piece[] = []
+    const before = this.tracked
+    this.tracked = pieces
+    build()
+    this.tracked = before
+    let visible = true
+    return (show: boolean) => {
+      if (visible === show) return
+      visible = show
+      for (const { mesh, index, matrix } of pieces) {
+        mesh.setMatrixAt(index, show ? matrix : outOfView)
+        mesh.instanceMatrix.needsUpdate = true
+      }
+    }
+  }
+
   private add(key: ShapeKey, color: number) {
     this.piece.updateMatrix()
     if (!this.parts.has(key)) this.parts.set(key, [])
-    this.parts.get(key)!.push({ matrix: this.basis.clone().multiply(this.piece.matrix), color })
+    this.parts.get(key)!.push({ matrix: this.basis.clone().multiply(this.piece.matrix), color, tracked: this.tracked })
   }
 
   shape(key: ShapeKey, color: number, x: number, y: number, z: number, w: number, h = w, d = w, roll = 0, yaw = 0) {
@@ -172,6 +194,7 @@ export class Kit {
       const mesh = new InstancedMesh(geo, mat, parts.length)
       for (const [i, part] of parts.entries()) {
         mesh.setMatrixAt(i, part.matrix)
+        part.tracked?.push({ mesh, index: i, matrix: part.matrix })
         mesh.setColorAt(i, colors.setHex(part.color))
       }
       group.add(mesh)

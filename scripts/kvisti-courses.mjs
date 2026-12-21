@@ -186,17 +186,12 @@ async function islands({ page, mission, step, press }, fingers) {
     assert.equal((await save()).orders[i], 1)
     assert.match(await mission(), /0 \/ 5/)
     const seen = new Set()
-    let last = 0,
-      idle = 0
     for (let n = 0; n < 150; n++) {
       const count = Number((await mission()).match(/(\d+) \/ 5/)[1])
       seen.add(count)
       if (count === 5) break
-      idle = count > last ? 0 : idle + 1
-      last = count
-      const angle = await page.locator('#mission b').evaluate((el) => parseFloat(el.style.rotate))
-      // Follow the same arrow the child sees. Walk around trees and umbrellas.
-      const dir = angle + (idle > 11 && idle % 12 < 3 ? 1.18 : 0)
+      // Follow the visible arrow exactly. It must handle detours itself.
+      const dir = await page.locator('#mission b').evaluate((el) => parseFloat(el.style.rotate))
       await fingers.move(65 * Math.sin(dir), -65 * Math.cos(dir), false)
       await step(240)
       await fingers.release()
@@ -247,6 +242,42 @@ async function islands({ page, mission, step, press }, fingers) {
   assert.ok(await page.locator('#action [data-do="ride:4"]').isVisible())
   await press('ride:0')
   console.log('The flight lesson led to Tim, the baby owl, growth, takeoff and landing')
+
+  // Reproduce a flight straight to the north rail. The trees behind the
+  // fence used to fill the screen when turning back to face the rider.
+  await press('map')
+  await press('visit:spawn')
+  await press('ride:3')
+  await press('ride:4')
+  await page.keyboard.down('ArrowUp')
+  await step(5360)
+  await page.keyboard.up('ArrowUp')
+  await press('land')
+  await step(3456)
+  await page.keyboard.down('q')
+  await step(1168)
+  await page.keyboard.up('q')
+  await step(448)
+  assert.ok(await page.locator('#action [data-do="ride:4"]').isVisible())
+  const centre = await page.screenshot({ clip: { x: 125, y: 325, width: 140, height: 172 } })
+  const colours = await page.evaluate(async (png) => {
+    const photo = new Image()
+    photo.src = 'data:image/png;base64,' + png
+    await photo.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = 70
+    canvas.height = 86
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(photo, 0, 0, 70, 86)
+    const pixels = ctx.getImageData(0, 0, 70, 86).data
+    const palette = new Set()
+    for (let i = 0; i < pixels.length; i += 4)
+      palette.add((pixels[i] >> 5) * 64 + (pixels[i + 1] >> 5) * 8 + (pixels[i + 2] >> 5))
+    return palette.size
+  }, centre.toString('base64'))
+  await page.screenshot({ path: 'tmp/kvisti-north-fence.png' })
+  assert.ok(colours > 24, 'The rider is obscured at the north fence (' + colours + ' colours)')
+  console.log('The camera turns back towards town after landing by the forest', colours)
 }
 
 async function race({ page, enter, mission, step, victory }, fingers) {
