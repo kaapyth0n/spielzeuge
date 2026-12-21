@@ -135,7 +135,8 @@ import { $, activate, btn, fx, lang, say, t, portrait, sound, voiceBusy } from '
 import { tape, save } from './profile'
 import { dist, district, names, sites, clamp, tone, pt } from './port'
 import { stations } from './port'
-import { bit, cells, hour, PORT_SAVE, readPort, rescued, Tide, type Notice } from './tide'
+import { writeProgress } from './progress'
+import { bit, cells, fresh, hour, PORT_SAVE, readPort, rescued, Tide, type Notice } from './tide'
 import {
   atSite,
   bikeLabel,
@@ -380,7 +381,7 @@ const pressed = new Set<string>()
 let thumbs: ReturnType<typeof portTouch> | undefined
 let padButtons = 0
 let padMoving = false
-const game = new Tide(readPort(), tape, (n) => {
+function inform(n: Notice) {
   if (courierLine(game, n.message)) {
     fx(n.fx)
     expires = 0
@@ -391,8 +392,9 @@ const game = new Tide(readPort(), tape, (n) => {
   expires = game.p.clock + (n.message === script['cue-lada'] ? 5.9 : n.message === script['lada-lead'] ? 4.6 : 3.45)
   fx(n.fx)
   if (!speakingOrder(game)) sayNotice(n.message)
-})
-const p = game.p
+}
+let game = new Tide(readPort(), tape, inform)
+let p = game.p
 function sayNotice(line: Notice['message'], phone = false) {
   say(line[lang], 0, {
     channel: phone ? 'phone' : 'clear',
@@ -436,8 +438,24 @@ export const portStatus = () => ({
   radio: p.radio,
   saved: rescued(p),
 })
-const things = propsFor(game)
-const speaker = new StreetTalk(game)
+let things = propsFor(game)
+let speaker = new StreetTalk(game)
+
+// Only called from the title, after the old port and all its inputs have
+// unmounted. Keep the renderer, but replace every owner of city state.
+export function resetPort() {
+  game = new Tide(fresh(), tape, inform)
+  p = game.p
+  things = propsFor(game)
+  speaker = new StreetTalk(game)
+  gossip.reset()
+  scene = ''
+  near = site = presented = dossier = regroup = reply = operator = -1
+  transmission = notice = undefined
+  answerAt = nextCue = shown = previousFrame = expires = savedAt = display = 0
+  rider = picked = gesture = taxiTime = pitch = 0
+  reprise = false
+}
 let leave: (exit: Exit, i?: number) => void
 export function fitBike(tune: number, gold: boolean) {
   game.tune = tune
@@ -445,15 +463,12 @@ export function fitBike(tune: number, gold: boolean) {
 }
 export function checkpoint() {
   if (!enabled) return
-  try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(game.battleCheckpoint()))
-  } catch {
-    /* Session lives in memory */
-  }
+  writeProgress(PORT_SAVE, game.battleCheckpoint())
   save()
   savedAt = p.clock
 }
-export function quitPort() {
+export function quitPort(toMenu = false) {
+  if (toMenu && scene) modal('', false)
   walk?.dispose()
   walk = undefined
   things.reel.unmount()
@@ -496,9 +511,7 @@ export function locateRecord(i: number) {
   if (!planSound(game, i)) return false
   game.visiting = -1
   scene = ''
-  try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(p))
-  } catch {}
+  writeProgress(PORT_SAVE, p)
   return true
 }
 export const partner = () => game.p.out
@@ -564,9 +577,7 @@ export function rememberRoute(mode: Mode, mask: number) {
   if (prior !== p.dispatch) saveFares()
 }
 function saveFares() {
-  try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
-  } catch {}
+  writeProgress(PORT_SAVE, game.leap.saved(p))
 }
 export const harbour = () => p
 export function damRecord(best = 0, light = false) {
@@ -575,9 +586,7 @@ export function damRecord(best = 0, light = false) {
   p.rangeLights = next
   if (next) p.known |= 1 << 15
   p.damBest = Math.max(p.damBest, best)
-  try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
-  } catch {}
+  saveFares()
 }
 export function clearToSignal() {
   return (
@@ -601,16 +610,12 @@ export function markBeacon() {
 export function rememberHand() {
   if (p.lifted) return
   p.lifted = true
-  try {
-    localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
-  } catch {}
+  saveFares()
 }
 export function fieldWin() {
   if (site >= 0) {
     game.win(site)
-    try {
-      localStorage.setItem(PORT_SAVE, JSON.stringify(game.leap.saved(p)))
-    } catch {}
+    saveFares()
   }
 }
 export function resetInput(preserveVelocity = !!camera, keepKeys = false) {
@@ -2063,6 +2068,8 @@ function pad() {
         const buttons = Array.from(
           document.querySelectorAll<HTMLButtonElement>('.pr-sheet button:enabled:not(.pr-close)')
         ).filter((b) => b.getClientRects().length)
+        // Start opens the map. One step up from its first option reaches Home.
+        if (scene === 'map') buttons.push($<HTMLButtonElement>('#bar [data-action=mainMenu]'))
         const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
         if (now & 2) modal('')
         else if (now & 1) buttons[Math.max(idx, 0)]?.click()

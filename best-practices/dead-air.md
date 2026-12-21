@@ -9,6 +9,7 @@
 | Реплика обрывается, после обновления слышен старый голос, на iPad тишина | [Проверка по симптомам](#проверка-по-симптомам) |
 | Сделать музыку в Suno, попасть в ритм, собрать удар и проверить микс | [Музыка и эффекты](score-and-foley.md) |
 | Согласовать стик, второй палец, мышь и клавиатуру | [Движение и обзор](camera.md) |
+| Вернуться в меню и безопасно начать заново | [Выход и сброс сохранения](playtesting.md#выход-и-сброс-сохранения) |
 | Найти ассеты, выбрать движок, получить спрайты с модели | [Графика](graphics.md) |
 
 ## Локальная фонотека
@@ -96,6 +97,7 @@ ENGINE=webkit npm run test:voices
 npm run test:voice-room -- dead-air
 npm run test:dead-air-dialogue
 npm run test:dead-air-readings
+npm run test:dead-air-navigation
 ENGINE=webkit npm run test:dead-air-audio-return
 ```
 

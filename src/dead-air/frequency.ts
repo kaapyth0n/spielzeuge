@@ -2,7 +2,8 @@ import { translations } from './voice-lines'
 import './frequency.css'
 import { tone, bus, play } from './synth'
 import { rng } from './engine'
-import { $, btn, fx, icon, lang, say, t, activate, sound, portrait } from './ui'
+import { $, btn, fx, icon, lang, say, t, activate, sound, portrait, homeButton, newGameLabel } from './ui'
+import { hasProgress } from './progress'
 import { tape, save } from './profile'
 import { contacts } from './story'
 import { radioObjective } from './port-probe-scan'
@@ -243,15 +244,40 @@ export class Frequency {
     const caption = $('.fq-caption i')
     if (caption) caption.textContent = legends()[row]
   }
+  private newGame() {
+    if (!hasProgress() && firstArrival()) return
+    const name = newGameLabel()
+    const hint = t(
+      'Удалить сохранение и начать с пролога',
+      'Spielstand löschen und mit dem Prolog beginnen',
+      'Delete the save and start from the prologue'
+    )
+    $('#bar .utilities').insertAdjacentHTML(
+      'beforebegin',
+      btn('newGame', icon('restart') + name, 'fq-new', `title="${hint}" aria-label="${name}" aria-haspopup="dialog"`)
+    )
+  }
   tools() {
     if (this.index < 0) {
       const first = firstArrival()
       const name = first ? t('Сразу в порт', 'Direkt zum Hafen', 'Skip to port') : prologue()
+      const hint = first ? name : t(
+        'Повторить пролог, сохранив прогресс',
+        'Prolog wiederholen und Spielstand behalten',
+        'Replay the prologue and keep your progress'
+      )
       $('#bar .utilities').insertAdjacentHTML(
         'beforebegin',
-        btn(first ? 'world' : 'prologue', icon(first ? 'radio' : 'play') + name, 'fq-film', `title="${name}"`)
+        btn(
+          first ? 'world' : 'prologue',
+          icon(first ? 'radio' : 'play') +
+            (first ? `<span>${name}</span><span class="short-menu">${t('В порт', 'Hafen', 'Port')}</span>` : name),
+          'fq-film',
+          `title="${hint}" aria-label="${name}"`
+        )
       )
-    }
+      this.newGame()
+    } else $('#bar .utilities').insertAdjacentHTML('beforebegin', homeButton())
     if (this.unavailable) return
     const label = coverLabel(!!this.canvas)
     $('#footer .age').insertAdjacentHTML('beforebegin', btn('scenery', label, 'fq-mode', `title="${label}"`))
@@ -344,6 +370,7 @@ export class Frequency {
     if (i === partner()) i = (i + dir + 3) % 3
     tape.hero = i
     save()
+    if (!$('[data-action=newGame]')) this.newGame()
     const active = (document.activeElement as HTMLElement)?.dataset.action
     $('.fq-person').innerHTML = face()
     if (active === 'heroLeft' || active === 'heroRight')

@@ -1,7 +1,8 @@
 import type { Race } from './races'
+import { slots, writeProgress } from './progress'
 
 export const courses = ['side', 'top', 'drive'] as const
-export const cupSlot = 'dead-air.midnight.1'
+export const cupSlot = slots.cup
 type Leg = {
   course: number
   pick: number
@@ -37,8 +38,9 @@ export class Midnight {
   tune = -1
   course = 0
   pick = 0
-  constructor() {
+  constructor(restore = true) {
     this.run = Math.floor(Math.random() * 80000000) + 421
+    if (!restore) return
     try {
       const x = JSON.parse(localStorage.getItem(cupSlot) ?? 'null')
       if (
@@ -109,9 +111,7 @@ export class Midnight {
   }
   private store() {
     const { tune, run, legs, learned, wins, season, course, pick } = this
-    try {
-      localStorage.setItem(cupSlot, JSON.stringify({ tune, run, legs, learned, wins, season, course, pick }))
-    } catch {}
+    writeProgress(cupSlot, { tune, run, legs, learned, wins, season, course, pick })
   }
   fit(i: number) {
     if (i === -1 || (seat(i) && this.learned & (1 << i))) {

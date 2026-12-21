@@ -16,6 +16,9 @@ export function t(ru: string, de: string, en: string) {
 }
 const paths = {
   back: 'M20 12H4m7-7-7 7 7 7',
+  home: 'M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9',
+  menu: 'M3 5h18M3 12h18M3 19h18',
+  restart: 'M3 4v6h6M3 10a9 9 0 1 1 1 7',
   full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q6 7 0 14',
   muted: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
@@ -219,20 +222,33 @@ function updateLabel() {
 }
 sound.onChange = updateLabel
 
+const menuLabel = () => t('Меню', 'Menü', 'Menu')
+export const newGameLabel = () => t('Новая игра', 'Neues Spiel', 'New game')
+export function homeButton(action = 'mainMenu') {
+  const name = t(...translations('menu-home'))
+  return btn(
+    action,
+    icon('home') + `<span>${name}</span><span class="short-menu">${menuLabel()}</span>`,
+    'main-menu',
+    `aria-label="${name}" title="${name}"`
+  )
+}
 export function chrome(screen: string, scene: 'night' | 'battle' | 'cruise' | 'off', online: boolean, paused: boolean) {
   document.documentElement.lang = lang
   const playing = screen === 'play'
   const home = screen === 'home'
   const iconButton = (act: string, id: keyof typeof paths, name: string) =>
     btn(act, icon(id), 'tool', `title="${name}" aria-label="${name}"`)
+  const previous = t('Назад', 'Zurück', 'Back')
+  const menu = menuLabel() + ' · ' + t(...translations('control-pause'))
   const back = home
-    ? `<a href="/" class="back">${icon('back')} Spielzeuge</a>`
-    : btn(
-        'back',
-        icon('back') + (playing ? '' : t('Назад', 'Zurück', 'Back')),
-        'back',
-        `aria-label="${t('Назад', 'Zurück', 'Back')}"`
-      )
+    ? `<a href="/" class="back" aria-label="Spielzeuge">${icon('back')} Spielzeuge</a>`
+    : screen === 'prologue'
+    ? homeButton('back')
+    : playing && !online && !paused
+    ? btn('back', icon('menu') + '<span>' + menuLabel() + '</span>', 'pause-menu', `aria-label="${menu}" title="${menu}"`)
+    : btn('back', icon('back') + (playing ? '' : previous), 'back', `aria-label="${previous}" title="${previous}"`) +
+      (playing && !online ? '' : homeButton())
   $('#bar').innerHTML = `${back}
   ${
     playing && !online

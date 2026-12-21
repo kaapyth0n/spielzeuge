@@ -1,4 +1,5 @@
 import type { Driver, Race } from './races'
+import { slots, writeProgress } from './progress'
 
 export const club = 899031
 const interval = 5
@@ -81,12 +82,18 @@ export class Timelapse {
   best?: Tape
   // Keep the old moving-start tape intact. It can pace the first lap
   // but cannot veto a standing-start personal record on either road.
-  readonly archive?: Tape
-  private readonly key: string
+  archive?: Tape
+  private readonly key: typeof slots.sunset | typeof slots.breakwater
   constructor(breakwater = false) {
-    this.key = breakwater ? 'dead-air.breakwater.2' : 'dead-air.sunset.3'
-    this.archive = restore(breakwater ? 'dead-air.breakwater.1' : 'dead-air.sunset.2')
+    this.key = breakwater ? slots.breakwater : slots.sunset
+    this.archive = restore(breakwater ? slots.breakwaterArchive : slots.sunsetArchive)
     this.best = restore(this.key)
+  }
+  forget() {
+    this.best = this.archive = this.rival = undefined
+    this.take = []
+    this.headings = []
+    this.record = this.active = false
   }
   private take: Frame[] = []
   private headings: number[] = []
@@ -144,11 +151,7 @@ export class Timelapse {
     if (end && (!this.best || crossed < this.best.time)) {
       this.best = { time: crossed, frames: this.take.slice(), headings: this.headings.slice() }
       this.record = true
-      try {
-        localStorage.setItem(this.key, JSON.stringify(this.best))
-      } catch {
-        /* In-memory best remains available. */
-      }
+      writeProgress(this.key, this.best)
     }
   }
 }

@@ -2,11 +2,11 @@ import { translations } from './voice-lines'
 import { sideA } from './night-band'
 import { Disc, masterTape } from './sleeve-audio'
 import { $, btn, icon, t, say, sound } from './ui'
+import { slots, writeProgress } from './progress'
 
-const name = 'dead-air.89.9.side.1'
 function read(): number[] | undefined {
   try {
-    const v = JSON.parse(localStorage.getItem(name) || 'null')
+    const v = JSON.parse(localStorage.getItem(slots.song) || 'null')
     if (Array.isArray(v) && v.length === 3 && v.every((x) => Number.isInteger(x) && x >= 0 && x < 16384)) return v
   } catch {
     /* no disk needed */
@@ -19,11 +19,14 @@ class Single {
   private serial = 0
   save(codes: number[]) {
     this.codes = codes.slice()
-    try {
-      localStorage.setItem(name, JSON.stringify(codes))
-    } catch {
-      /* Available until the tab closes. */
-    }
+    writeProgress(slots.song, codes)
+  }
+  get recorded() {
+    return !!this.codes
+  }
+  forget() {
+    this.stop()
+    this.codes = undefined
   }
   get active() {
     return this.disc.playing

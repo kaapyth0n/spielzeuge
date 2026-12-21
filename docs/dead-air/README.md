@@ -14,7 +14,7 @@ The scene runs in Three.js. In the absence of WebGL2 or on a slow device it uses
 
 ## Voices and captions
 
-The three language packs use locally generated Qwen3-TTS recordings. Each contains 2,378 clips across 42 roles, including the narrator. Characters keep their own voices in the prologue, on the radio, on walks, in the carriage, at the workbench, during missions and in the endings. Menus, lessons, multiplayer and race commentary use the same local library. A shared line can have several performances, selected by the character speaking.
+The three language packs use locally generated Qwen3-TTS recordings. Each contains 2,386 clips across 42 roles, including the narrator. Characters keep their own voices in the prologue, on the radio, on walks, in the carriage, at the workbench, during missions and in the endings. Menus, lessons, multiplayer and race commentary use the same local library. A shared line can have several performances, selected by the character speaking.
 
 Whole sentences take priority. For a changing balance, distance, time, call sign or invitation code, the game assembles recorded phrases, numbers, units and letters. The entire sequence loads before playback. Muting, switching languages or leaving a scene also cancels the queued parts. The music follows the duration of the voice. If a recording or audio output is unavailable, the game can read the message using the device's voice. Captions and controls continue to work in silence. Playing requires no microphone, account or model download.
 
@@ -51,6 +51,14 @@ The game renders these short sequences in Three.js. Reduced motion holds the cam
 The port keeps your character, place, time of day and number of evacuees. Use left and right on the title to switch between Vega's faster bike, Ruslan's armour and Kira's extended pulse. The character walking with you stays in the city. Up and down select a channel, Enter opens it. On a controller use the D-pad and A, B to return. The cover control switches to the painted sleeve, even when WebGL is available.
 
 **Intercepts** carries five short films recorded from the game. Change the channel with the arrows. Set a route for the glider, the radio case, a street fight or a ferry, or recruit a team for the last bus. An active escort, job, date or journey takes priority over a new route. Reduced motion uses a still for each film. Clips are silent and self-hosted. The radio plays a different two-note signature on each frequency.
+
+## Returning to the title and starting over
+
+The house button returns to **Main menu** from the city, map, story screens and films. Back still closes the current panel or goes up one level. In a local match, press **Esc**, **Start** or the menu button, then choose **Main menu**. The other button takes you back to the arcade, port, league or archive. Leaving the city saves a checkpoint. An unfinished arcade round ends without a result. In an online room, confirm that you want to leave. The match continues while the question is open.
+
+On the title screen, **Prologue** replays the introduction without clearing the save. Once there is a save, **New game** opens a separate confirmation with Cancel selected. A controller can open it with X. Confirming starts at the bus ticket and clears the port, archive, relationships, equipment, racing series, scores and ghost laps in this browser profile. Tick the extra box to delete your Side A recording as well. Language, audio, display, camera settings and other games are untouched. If storage is unavailable, the game offers to start over for this tab only.
+
+Run `npm run test:dead-air-navigation` and repeat with `ENGINE=webkit`. The [browser checks](../../scripts/dead-air-navigation.mjs) use isolated saves. They cover touch targets, controller input, recorded warnings, rollback and a second tab closing after a reset. Run `npm run test:dead-air-room` with Vite and the relay running to check leaving a live match.
 
 ## Port Aurora
 

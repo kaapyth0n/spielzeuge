@@ -2,9 +2,10 @@ import { readDock } from './dock-run'
 import { emptySleeve, readSleeve } from './sleeve'
 import type { Mode } from './engine'
 import { readKit } from './kit'
-export const SAVE = 'dead-air.tape.1'
-export function restore() {
-  const initial = {
+import { slots, writeProgress } from './progress'
+export const SAVE = slots.profile
+function freshProfile() {
+  return {
     ...readDock(),
     sleeve: emptySleeve(),
     kit: 0,
@@ -27,6 +28,9 @@ export function restore() {
     best: {} as Partial<Record<Mode, number>>,
     ending: -1,
   }
+}
+export function restore() {
+  const initial = freshProfile()
   try {
     const data = JSON.parse(localStorage.getItem(SAVE) || 'null')
     if (!data) return initial
@@ -67,12 +71,14 @@ export function restore() {
   }
 }
 export const tape = restore()
-export const save = () => {
-  try {
-    localStorage.setItem(SAVE, JSON.stringify(tape))
-  } catch {
-    /* In-memory campaign */
-  }
+export const save = () => writeProgress(SAVE, tape)
+export function resetProfile() {
+  // The carriage and the field recorder keep references to the sleeve.
+  const next = freshProfile()
+  // Don't re-save obsolete fields carried over by restore() from older versions.
+  for (const key of Object.keys(tape)) if (!Object.hasOwn(next, key)) Reflect.deleteProperty(tape, key)
+  Object.assign(tape.sleeve, next.sleeve)
+  Object.assign(tape, next, { sleeve: tape.sleeve })
 }
 export const rank = () => 1 + Math.floor(tape.xp / 300)
 export const bonded = () => tape.relations.filter((x) => x === 3).length

@@ -102,6 +102,7 @@ export class MenuPad {
       dy = pressed & 8192 ? 1 : pressed & 4096 ? -1 : 0
     if (home) {
       if (dx || pressed & 48) return this.radio.turn(dx || (pressed & 16 ? -1 : 1))
+      if (pressed & 4) return $('[data-action=newGame]')?.click()
       if (pressed & 8) return $('[data-action=signals]')?.click()
       if (pressed & 513) return $(this.radio.selected)?.click()
       if (dy) {
@@ -116,6 +117,7 @@ export class MenuPad {
     if (!(pressed & 513) && !dx && !dy) return
     const root = screen === 'play' ? $('#stage .overlay') : $('#stage')
     const choices = [...root.querySelectorAll<Choice>('button,select,input[type="range"]')].filter(visible)
+    if (screen === 'prologue') choices.push($<HTMLButtonElement>('#bar .fl-skip'))
     if (!choices.length) return
     const primary = choices.find((el) => el.classList.contains('hot')) ?? choices[0]
     const focused = choices.find((el) => el === document.activeElement)

@@ -1,7 +1,7 @@
 import type { shoot } from './cut-frame'
 import { frequency, type SceneCue } from './cut-list'
 import { FilmSound } from './cut-foley'
-import { script } from './voice-lines'
+import { script, translations } from './voice-lines'
 import { prepareDialogue } from './voice-track'
 import { speaking } from './scene-line'
 import { clearKeys, releaseMenu } from './controls'
@@ -17,10 +17,12 @@ const skipLabel = () => t('Пропустить', 'Überspringen', 'Skip')
 
 type Screen = NonNullable<Awaited<ReturnType<typeof shoot>>>
 type Change = (language: boolean) => void
-let update: Change
-export const bindScenes = (callback: Change) => {
+let update: Change, home: () => void
+export const bindScenes = (callback: Change, onHome: () => void) => {
   update = callback
+  home = onHome
 }
+export const resetScenes = () => seen.clear()
 export const playingScene = () => live !== undefined
 
 // Fetch code while choosing a route. No GL context, geometry or speech is
@@ -95,7 +97,7 @@ class Passage {
       <div class="cut-optics" aria-hidden="true"></div>
       <div class="cut-top"><div id="cut-location"></div>
         <div class="cut-keys">
-          <button data-cut="language"></button><button data-cut="mute"></button>
+          <button data-cut="home"></button><button data-cut="language"></button><button data-cut="mute"></button>
           <button data-cut="pause"></button><button data-cut="skip"></button>
         </div></div>
       <div class="cut-dialogue" aria-live="polite" aria-atomic="true"></div>
@@ -166,6 +168,7 @@ class Passage {
       b.setAttribute('aria-label', name)
       b.innerHTML = content
     }
+    label('home', t(...translations('menu-home')), icon('home') + '<b>' + t(...translations('menu-home')) + '</b>')
     label('language', t('Язык', 'Sprache', 'Language') + ' · ' + lang.toUpperCase(), lang.toUpperCase())
     label(
       'mute',
@@ -197,6 +200,7 @@ class Passage {
   private press(key: string) {
     if (key === 'skip') return this.finish(true)
     if (key !== 'mute') activate()
+    if (key === 'home') return this.finish(true, home)
     this.suspend()
     if (key === 'pause') this.paused = !this.paused
     if (key === 'language') {
@@ -290,7 +294,7 @@ class Passage {
     }
     this.view = undefined
   }
-  private finish(skip: boolean) {
+  private finish(skip: boolean, after = this.end) {
     if (live !== this) return
     live = undefined
     this.sink.abort()
@@ -309,7 +313,7 @@ class Passage {
     this.release()
     releaseMenu()
     clearKeys()
-    this.end()
+    after()
     if (this.focus?.isConnected) this.focus.focus({ preventScroll: true })
   }
 }

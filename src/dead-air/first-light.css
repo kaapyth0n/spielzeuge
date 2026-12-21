@@ -155,11 +155,8 @@
   transform-origin: 0;
   pointer-events: none;
 }
-.fl-actions {
-  position: absolute;
-  top: 12px;
-  right: max(208px, calc(var(--pad) + 168px));
-  z-index: 3;
+#shell[data-screen='prologue'] #bar .utilities {
+  margin-left: 0;
 }
 .fl button {
   font: 600 clamp(12px, 1.05vw, 19px) / 1.25 var(--mono);
@@ -172,7 +169,10 @@
   letter-spacing: 0.025em;
   backdrop-filter: blur(10px);
 }
-.fl .fl-skip {
+#shell[data-screen='prologue'] #bar .fl-skip {
+  margin-left: auto;
+  white-space: nowrap;
+  letter-spacing: 0;
   border: none;
   background: none;
   backdrop-filter: none;
@@ -651,9 +651,6 @@
     --edge: 4vw;
     --font: clamp(15px, 2.6vw, 19px);
   }
-  .fl-actions {
-    right: 168px;
-  }
   #shell[data-screen='home'] .fq-film {
     padding: 0 8px;
     margin: 0;
@@ -718,16 +715,8 @@
     min-width: 37px;
     padding: 0 8px;
   }
-  #shell[data-screen='prologue'] #bar .back {
-    font-size: 0;
-    gap: 0;
-    min-width: 36px;
-  }
-  .fl-actions {
-    right: calc(var(--pad) + 144px);
-  }
-  .fl .fl-skip {
-    min-height: 38px;
+  #shell[data-screen='prologue'] #bar .fl-skip {
+    height: 38px;
     font-size: 11px;
     padding: 0 5px;
   }
@@ -849,9 +838,6 @@
   #shell[data-screen='prologue'] #bar {
     padding: 0;
     top: 5px;
-  }
-  .fl-actions {
-    top: 3px;
   }
   .fl-caption {
     top: 54px;

@@ -127,6 +127,9 @@ export class FirstLight {
         return this.beat
     }
   }
+  skipButton() {
+    return btn('flSkip', skip(this.fresh) + '<span aria-hidden="true">»</span>', 'fl-skip')
+  }
   markup() {
     return `<section class="fl" aria-label="${chapter()}">
     <div class="fl-view" aria-hidden="true"><div class="fl-still"></div></div>
@@ -134,9 +137,6 @@ export class FirstLight {
     <div class="fl-pane"></div>
     <div class="fl-caption"></div>
     <div class="fl-box"></div>
-    <div class="fl-actions">
-    ${btn('flSkip', skip(this.fresh) + '　»', 'fl-skip')}
-    </div>
     <div class="fl-meter" aria-hidden="true"></div>
    </section>`
   }

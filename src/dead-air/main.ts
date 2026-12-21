@@ -10,6 +10,7 @@ import {
   resumeScene,
   scenePad,
   sceneStep,
+  resetScenes,
   suspendScene,
   warmScenes,
 } from './cut-player'
@@ -54,7 +55,7 @@ const opening = new FirstLight((path) => {
   go('world')
   checkpoint()
 })
-const midnight = new Midnight()
+let midnight = new Midnight()
 let inCup = false,
   fromGarage = false
 fitBike(midnight.tune, midnight.wins > 0)
@@ -89,6 +90,7 @@ import {
   canPinBus,
   pinBus,
   quitPort,
+  resetPort,
   releasePortMouse,
   resetInput,
   runPort,
@@ -122,7 +124,8 @@ import { roofTapes } from './street-jump-radio'
 import { surge, reportShift, shiftManual, shiftHint } from './surge-game'
 import { relayHint } from './relay-race'
 import './surge.css'
-import { tape, rank, power, crewCount, save } from './profile'
+import { tape, rank, power, crewCount, save, resetProfile } from './profile'
+import { replacedSave, resetMarker } from './progress'
 import { Meeting, answerChime, dateBadge, stay } from './date-scene'
 const meeting = new Meeting()
 import { bondLabel } from './sleeve-bonds'
@@ -136,6 +139,7 @@ import {
   t,
   btn,
   chrome,
+  homeButton,
   lang,
   say,
   activate,
@@ -150,6 +154,7 @@ import {
 import { Frequency } from './frequency'
 import { MenuPad } from './menu-pad'
 import { studioPanel } from './studio-player'
+import { confirmation } from './navigation'
 
 type Screen =
   | 'prologue'
@@ -172,6 +177,7 @@ type Screen =
   | 'play'
   | 'result'
 let screen: Screen = 'home'
+let prompt: ReturnType<typeof confirmation> | undefined
 let session: 'field' | 'story' | 'local' | 'net' = 'local'
 let players = 1,
   selected: Mode = 'drive',
@@ -783,6 +789,17 @@ function updateMonitor(game: Game) {
   panel.classList.toggle('pier-alert', alert)
 }
 
+function pauseOptions() {
+  const previous = inCup
+    ? leagueName()
+    : session === 'field'
+    ? t(...translations('menu-port'))
+    : session === 'story'
+    ? t(...translations('menu-archive'))
+    : t(...translations('menu-arcade'))
+  return `<div class="pause-options">${pla('pause', t('Продолжить', 'Weiter', 'Resume'))}
+    ${btn('exit', icon('back') + previous)}${homeButton()}</div>`
+}
 function playing() {
   const canal = selected === 'top' && !team()
   const freeway = selected === 'drive' && !team() && !drivingCoast()
@@ -873,12 +890,12 @@ function playing() {
   )}</div>
     ${
       paused
-        ? `<div class="overlay"><div class="panel middle">${title(t(...translations('control-pause')))}${help()}${controls(
+        ? `<div class="overlay"><div class="panel middle">${title(t(...translations('control-pause')))}${pauseOptions()}${help()}${controls(
             count()
           )}
     ${dockRadio ? dockHelp(tape) : ''}
     ${isRing() ? movesHelp() : selected === 'surge' ? shiftManual(lang) : ''}
-    ${pla('pause', t('Продолжить', 'Weiter', 'Resume'))}${btn('exit', t('Выйти', 'Verlassen', 'Exit'))}</div></div>`
+    </div></div>`
         : ''
     }
   </div>`
@@ -1151,6 +1168,7 @@ function make(mode: Mode, setup: Setup) {
 function bar() {
   chrome(screen, screen === 'carriage' && lounge.quiet ? 'off' : scene(), online(), paused)
   if (screen === 'home') frequency.tools()
+  if (screen === 'prologue') $('#bar .utilities').insertAdjacentHTML('beforebegin', opening.skipButton())
   if (screen === 'play' && selected === 'drive') {
     if (game?.splice) {
       const label = t('Один раз вернуть время', 'Einmal zurückspulen', 'Rewind once') + ' · R / LB'
@@ -1318,10 +1336,8 @@ function depart(exit: Exit, i = 0) {
   }
   if (exit === 'crate') return go('crate')
   if (exit === 'carriage') return launchNight(i)
-  if (exit === 'home') {
-    session = 'local'
-    go('home', 'Dead Air')
-  } else if (exit === 'archive') {
+  if (exit === 'home') return mainMenu()
+  if (exit === 'archive') {
     session = 'story'
     go('story')
   } else if (exit === 'mods' || exit === 'people' || exit === 'date') {
@@ -1363,6 +1379,7 @@ function go(next: Screen, words: string | ReturnType<typeof line> = '') {
 }
 
 function showScreen(next: Screen, words: string) {
+  prompt?.close()
   hideStereo()
   if (screen === 'date' && next !== 'date') meeting.dispose()
   if (screen === 'pit' && next !== 'pit') pit.dispose()
@@ -1374,7 +1391,7 @@ function showScreen(next: Screen, words: string) {
   if (next !== 'result' && next !== 'play') bout.unload()
   if (next !== 'result' && next !== 'play') film.unload()
   if (screen === 'prologue' && next !== 'prologue') opening.dispose()
-  if (screen === 'world' && next !== 'world') quitPort()
+  if (screen === 'world' && next !== 'world') quitPort(next === 'home')
   if (next !== 'play') dockRadio = undefined
   if (screen === 'carriage' && next !== 'carriage') lounge.dispose()
   if (next !== 'play') {
@@ -1686,17 +1703,17 @@ function frame(now: number) {
     requestAnimationFrame(frame)
     return
   }
-  const blocked = !!stereo
+  const blocked = !!stereo || !!prompt
   menuPad.step(
     bout.live ? 'play' : screen,
     inGame() || bout.live,
     !!game?.dojo,
     back,
-    bout.live ? () => bout.suspend() : pause,
-    stereo?.pad,
+    bout.live ? () => bout.suspend() : online() ? requestHome : pause,
+    prompt?.pad ?? stereo?.pad,
     screen === 'arcade' && show.local !== undefined ? { count: players, seat: show.local % players } : undefined
   )
-  if ((blocked || stereo) && !online()) {
+  if ((blocked || stereo || prompt) && !online()) {
     requestAnimationFrame(frame)
     return
   }
@@ -1753,7 +1770,7 @@ function drawPreview(current: Game) {
   c.restore()
 }
 function publish() {
-  if (online() && inGame()) wire.input(stereo ? 0 : keys(1)[0])
+  if (online() && inGame()) wire.input(stereo || prompt ? 0 : keys(1)[0])
 }
 function connect(joinCode?: string) {
   if (joining) return
@@ -1812,6 +1829,55 @@ function connect(joinCode?: string) {
     }
   )
 }
+function mainMenu() {
+  wire.close()
+  joining = false
+  onlineError = undefined
+  const url = new URL(location.href)
+  if (url.searchParams.has('room')) {
+    url.searchParams.delete('room')
+    try {
+      history.replaceState(history.state, '', url)
+    } catch {
+      // Sandboxed embeds can refuse URL changes. The room is already closed.
+    }
+    code = ''
+  }
+  // Don't interrupt a live match when another tab starts over. Its next
+  // visit to the title must pick up the replacement save, though.
+  if (replacedSave()) return location.reload()
+  frequency.index = -1
+  session = 'local'
+  inCup = fromGarage = fromBus = pitFromField = false
+  go('home', t(...translations('menu-home')))
+}
+function requestHome() {
+  if (!online()) return mainMenu()
+  prompt = confirmation('leave', () => (prompt = undefined), mainMenu)
+  publish()
+}
+function startOver() {
+  resetProfile()
+  resetPort()
+  resetScenes()
+  midnight = new Midnight(false)
+  fitBike(midnight.tune, false)
+  feed.sunset.forget()
+  feed.coast.forget()
+  feed.lap = feed.sunset
+  session = 'local'
+  selected = 'drive'
+  players = 1
+  contact = fighter = bikePilot = pit.hero = 0
+  pit.coast = clubTrack = tideTrial = pair = redLine = solved = false
+  inCup = fromGarage = fromBus = pitFromField = false
+  reply = shiftReceipt = undefined
+  lastRace = undefined
+  dial = [7, 0, 1]
+  clue()
+  opening.open(tape.hero, true)
+  go('prologue')
+}
 function pause() {
   if (online() || screen !== 'play') return
   paused = !paused
@@ -1830,7 +1896,7 @@ function back() {
     say(t(...translations('control-results')))
     return
   }
-  if (screen === 'prologue') return go('home', 'Dead Air')
+  if (screen === 'prologue') return mainMenu()
   if (screen === 'pit') return go(pitFromField ? 'world' : 'arcade')
   if (screen === 'world') {
     portBack()
@@ -1884,7 +1950,7 @@ function back() {
   else if (screen === 'result' || screen === 'play') {
     if (screen === 'result' && session === 'local' && show.local !== undefined) show.advance()
     go(session === 'story' ? 'story' : 'arcade')
-  } else go('home', 'Dead Air')
+  } else mainMenu()
 }
 
 function practice() {
@@ -1904,6 +1970,11 @@ function action(el: HTMLElement) {
   if (act !== 'mute') activate()
   if (single.active && !['band', 'wav', 'saveSet', 'full', 'vote', 'undoVote'].includes(act)) single.stop()
   if (!['mute', 'lang', 'note', 'spin', 'hear'].includes(act)) fx('select')
+  if (act === 'mainMenu') return requestHome()
+  if (act === 'newGame' && screen === 'home') {
+    prompt = confirmation('restart', () => (prompt = undefined), startOver)
+    return
+  }
   if (screen === 'pit') {
     if (act === 'pitgo') return launch()
     if (pit.action(act, i)) return
@@ -2472,12 +2543,15 @@ function showStereo() {
   )
   publish()
 }
-bindScenes((language) => {
-  if (language) render()
-  else bar()
-})
+bindScenes(
+  (language) => {
+    if (language) render()
+    else bar()
+  },
+  mainMenu
+)
 shell.addEventListener('click', (event) => {
-  if (playingScene()) return
+  if (playingScene() || prompt) return
   const el = (event.target as Element).closest<HTMLElement>('[data-action]')
   if (el) action(el)
 })
@@ -2492,7 +2566,7 @@ shell.addEventListener('input', (event) => {
       .slice(0, 5)
 })
 window.addEventListener('keydown', (e) => {
-  if (stereo) return
+  if (stereo || prompt) return
   if (
     screen === 'arcade' &&
     show.local !== undefined &&
@@ -2548,7 +2622,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (bout.active) bout.key(e)
-  if (e.code === 'Escape') back()
+  if (e.code === 'Escape' && !e.repeat) back()
   if (e.code === 'Enter' && (e.target as HTMLElement)?.id === 'code') connect(code)
   if (screen === 'date' && !playingScene() && /^[1-9]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const choice = $<HTMLButtonElement>('.encounter [data-key="' + e.key + '"]')
@@ -2561,7 +2635,7 @@ window.addEventListener('keydown', (e) => {
   if (screen === 'home') frequency.key(e)
   if (screen === 'prologue') opening.key(e)
 })
-bindControls(() => !stereo && (inGame() || bout.live), publish)
+bindControls(() => !stereo && !prompt && (inGame() || bout.live), publish)
 // A return from another app can require a new user gesture on iPad.
 // Include canvas taps and keyboard input without starting a muted session.
 for (const event of ['touchend', 'click', 'keydown']) {
@@ -2595,6 +2669,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 window.addEventListener('pagehide', (event) => {
+  prompt?.close()
   suspendScene()
   single.stop()
   hideStereo()
@@ -2614,10 +2689,14 @@ window.addEventListener('pagehide', (event) => {
 })
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) {
+    if (replacedSave()) return location.reload()
     sound.recover()
     if (session === 'net') go('online')
     else render()
   }
+})
+window.addEventListener('storage', (event) => {
+  if (event.key === resetMarker && screen === 'home' && replacedSave()) location.reload()
 })
 if (code) screen = 'online'
 render()

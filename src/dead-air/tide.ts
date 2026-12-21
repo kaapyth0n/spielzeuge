@@ -51,11 +51,12 @@ import {
 } from './port'
 import { line, type Text } from './story'
 import type { Fx } from './engine'
+import { slots } from './progress'
 
 import { neighbours, readDaywalk } from './street-life'
 import { lightHere, remember, noticeWork, stationEffects, tidyStreet, clipsEquipment } from './street-work'
 export { patrol, reach, type Guard } from './port-patrol'
-export const PORT_SAVE = 'dead-air.port.1'
+export const PORT_SAVE = slots.port
 export const fresh = () => ({
   x: 0,
   z: 58,
