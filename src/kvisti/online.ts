@@ -1,12 +1,19 @@
 import './online.css'
+import { renderSVG } from 'uqr'
+import { exchangeDesk, type Trade } from './trade.ts'
+import type { Ceremony } from './wedding.ts'
 import type { Lang } from '../languages.ts'
 import type { Style } from './people.ts'
 import { lines, type Cue } from './voice-lines.ts'
+import type { microphone } from './microphone.ts'
 import { createRadio } from './online-radio.ts'
 import { roomText, stickers, stickerNames, moves } from './online-copy.ts'
 
 export type Pet = { kind: number; stage: number; wear: number; progress?: number }
 export type PeerState = {
+  area?: number
+  active?: number
+  home?: { owner: number; wall: number; layout: number[] }
   x: number
   y: number
   z: number
@@ -22,9 +29,19 @@ export type PeerState = {
 }
 export type Peer = PeerState & { id: number }
 
+export type WeddingInvite = { id: number; leader: number; accepted: boolean; count: number }
 type Options = {
+  narrator?: (cue: Cue) => void
+  mic?: ReturnType<typeof microphone>
+  inventory?: () => Pet[]
+  replace?: (picks: Pet[], sent: Pet[], received: Pet[]) => boolean
+  invite?: (invite?: WeddingInvite) => void
+  ceremony?: (plan: Ceremony) => void
+  lobby?: () => void
   lang: () => Lang
   muted: () => boolean
+  radioVolume?: () => number
+  onTalk?: () => void
   meet?: (friend: Peer) => void
   state: () => PeerState
   peers: (peers: Peer[]) => void
@@ -49,11 +66,13 @@ type Challenge = {
   picked: boolean
   winner?: number
   picks?: number[]
+  offers?: Trade['offers']
+  revision?: number
 }
 type Post = { id: number; cue?: Cue | number; photo?: string }
 const phrases = ['hi', 'come', 'play', 'wow', 'thanks', 'bye'] as const
 const tokens = ['🪨', '📄', '✂️']
-const pets = ['🐺', '🐱', '🐰', '🦊', '🐼', '🐉', '🦄', '🐦‍🔥']
+const pets = ['🐺', '🐱', '🐰', '🦊', '🐼', '🐉', '🦄', '🐦‍🔥', '🪷', '🦝', '🦌', '🦉', '🪽', '🦁', '🌠', '🦋']
 const icons = ['', '🍓', '🌊', '🌸', '🌞', '🍀', '🍇']
 const validCode = /^[A-HJ-NP-Z2-9]{8}$/
 const clean = (entry: string) => entry.toUpperCase().replace(/[-\s]/g, '')
@@ -61,6 +80,11 @@ const clean = (entry: string) => entry.toUpperCase().replace(/[-\s]/g, '')
 export function createOnline(options: Options) {
   const t = (key: Text) => roomText[key][options.lang()]
   const say = (key: Cue) => lines[key][options.lang()]
+  const desk = options.inventory && options.replace ? exchangeDesk(options.inventory, options.replace) : undefined
+  const narrate = (cue: Cue) => options.narrator?.(cue)
+  let showQR = false,
+    largeQR = false
+  let invitation: WeddingInvite | undefined
   let socket: WebSocket | undefined
   let pulse: number | undefined
   let deadline: number | undefined
@@ -122,7 +146,13 @@ export function createOnline(options: Options) {
   }
   const radio = createRadio(
     (bytes) => {
-      if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 48000 && !options.muted()) socket.send(bytes)
+      if (
+        socket?.readyState === WebSocket.OPEN &&
+        socket.bufferedAmount < 48000 &&
+        !options.muted() &&
+        !options.mic?.active()
+      )
+        socket.send(bytes)
     },
     () => {
       send({ type: 'radio', on: radio.enabled() })
@@ -130,7 +160,7 @@ export function createOnline(options: Options) {
     },
     () => {
       status('unavailable')
-      if (!panel) notify(me, t('unavailable'))
+      notify(me, t('unavailable'), 'micHelp')
     },
   )
   const release = () => radio.release()
@@ -140,11 +170,12 @@ export function createOnline(options: Options) {
     button.style.touchAction = 'none'
     button.onpointerdown = (e) => {
       // The other thumb may already be steering the character.
-      if (e.button !== 0 || radio.holding() || options.muted()) return
+      if (options.mic?.active() || e.button !== 0 || radio.holding() || options.muted()) return
       e.preventDefault()
       pointer = e.pointerId
       button.setPointerCapture(pointer)
       status()
+      options.onTalk?.()
       void radio.talk()
     }
     button.oncontextmenu = (e) => e.preventDefault()
@@ -158,9 +189,10 @@ export function createOnline(options: Options) {
         }
     button.onblur = release
     button.onkeydown = (e) => {
-      if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && !options.muted()) {
+      if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && !options.muted() && !options.mic?.active()) {
         e.preventDefault()
         e.stopPropagation()
+        options.onTalk?.()
         void radio.talk()
       }
     }
@@ -189,7 +221,9 @@ export function createOnline(options: Options) {
     history = []
     code = ''
     me = host = selected = removing = 0
-    challenge = preview = undefined
+    challenge = preview = invitation = undefined
+    showQR = largeQR = false
+    options.invite?.()
     unread = false
     listening = []
     tab = 'friends'
@@ -214,7 +248,7 @@ export function createOnline(options: Options) {
     draw()
     deadline = window.setTimeout(() => disconnect('disconnected'), 10000)
     ws.onopen = () => {
-      if (socket === ws) send({ type: 'join', code: request, state: options.state() })
+      if (socket === ws) send({ type: 'join', code: request, state: options.state(), version: desk ? 2 : 1 })
     }
     ws.onclose = (e) => {
       if (socket !== ws) return
@@ -225,7 +259,7 @@ export function createOnline(options: Options) {
     ws.onmessage = (event) => {
       if (socket !== ws) return
       if (event.data instanceof ArrayBuffer) {
-        if (!options.muted()) radio.play(event.data)
+        if (!options.muted() && !options.mic?.active()) radio.play(event.data, options.radioVolume?.())
         return
       }
       const m = JSON.parse(event.data)
@@ -233,6 +267,20 @@ export function createOnline(options: Options) {
         listening = m.listening
         const label = panel?.querySelector('.kr-listening')
         if (label) label.textContent = audience()
+        return
+      }
+      if (m.type === 'wedding') {
+        if (m.action === 'invite') {
+          const fresh = invitation?.id !== m.id
+          invitation = m
+          options.invite?.(m)
+          if (fresh && m.leader !== me) narrate('ribbon')
+        } else if (invitation && invitation.id === m.id) {
+          const invitedHere = invitation.accepted || invitation.leader === me
+          invitation = undefined
+          options.invite?.()
+          if (m.action === 'start' && invitedHere) options.ceremony?.(m.plan)
+        }
         return
       }
       if (m.type === 'state') {
@@ -249,6 +297,7 @@ export function createOnline(options: Options) {
         return
       }
       if (m.type === 'room') {
+        const fresh = !me
         if (!me) {
           window.clearTimeout(deadline)
           invited = false
@@ -281,6 +330,8 @@ export function createOnline(options: Options) {
         }
         options.peers([...friends.values()])
         draw()
+        options.lobby?.()
+        if (fresh && panel && !request) narrate('share')
         return
       }
       if (m.type === 'chat' || m.type === 'photo') {
@@ -293,14 +344,22 @@ export function createOnline(options: Options) {
         else panel?.querySelector('[data-net="chat"]')?.classList.add('kr-unread')
         return
       }
-      if (m.type === 'busy' || m.type === 'rare') return status(m.type)
+      if (m.type === 'busy' || m.type === 'rare' || m.type === 'update') {
+        if (!panel) notify(me, t(m.type))
+        return status(m.type)
+      }
       if (m.type === 'challenge') {
         const initial = challenge?.id !== m.id
         if (initial) {
           selected = m.ids.find((id: number) => id !== me)
           tab = 'friends'
           text = preview = undefined
-          if (m.ids[1] === me) notify(selected, t(m.mode), 'play')
+          if (m.ids[1] === me) notify(selected, t(m.mode), m.mode === 'trade' ? 'swap' : 'play')
+          else if (m.offers) narrate('swap')
+        }
+        if (m.offers && !desk?.received(m, me)) {
+          send({ type: 'cancel', id: m.id })
+          return
         }
         challenge = m
         draw()
@@ -313,10 +372,12 @@ export function createOnline(options: Options) {
         challenge = undefined
         text = 'canceled'
       } else if (m.type === 'swap') {
-        const ok = options.trade?.(challenge.pets[mine], other)
+        const ok = challenge.offers
+          ? m.revision === challenge.revision && desk?.commit(challenge as Trade, me)
+          : options.trade?.(challenge.pets[mine], other)
         text = ok ? 'exchanged' : 'canceled'
         challenge = undefined
-        notify(selected, t(text), ok ? 'thanks' : undefined)
+        notify(selected, t(text), ok ? 'swapped' : undefined)
       } else if (m.type === 'result') {
         challenge.winner = m.winner
         challenge.picks = m.picks
@@ -339,16 +400,57 @@ export function createOnline(options: Options) {
   }
   const picked = (on: boolean) => 'aria-pressed="' + on + '"'
   const primary = 'class="kr-primary"'
+  const inviteUrl = () => location.origin + location.pathname + '#friends=' + code
+  function links() {
+    if (!me || challenge || tab !== 'friends') return ''
+    const qr = showQR || !friends.size
+    const uri = inviteUrl()
+    return (
+      '<div class="kr-row">' +
+      button('sendlink', '↗ ' + t(typeof navigator.share === 'function' ? 'link' : 'share'), primary) +
+      (friends.size ? button('qr', qr ? t('close') : t('qr')) : '') +
+      '</div>' +
+      (qr
+        ? button(
+            'zoom',
+            renderSVG(uri, { border: 4 }) +
+              '<span><b>' +
+              t('scan') +
+              '</b><small>' +
+              t(largeQR ? 'smaller' : 'bigger') +
+              '</small></span>',
+            'class="kr-qr" aria-expanded="' + largeQR + '"',
+          )
+        : '')
+    )
+  }
   function lobby() {
     if (socket) return button('leave', t('cancel'))
+    if (invited && validCode.test(entry)) {
+      return (
+        '<b>✉️ ' +
+        t('greeting') +
+        '</b><strong class="kr-letter">' +
+        entry.slice(0, 4) +
+        ' ' +
+        entry.slice(4) +
+        '</strong><p>' +
+        t('private') +
+        '</p>' +
+        button('join', t('join') + ' →', primary) +
+        button('another', t('another'))
+      )
+    }
     return (
-      '<p>🔒 ' +
+      '<div class="kr-invite">' +
+      picture(options.state().style) +
+      '<b>＋</b>👋</div><p>🔒 ' +
       t('private') +
       '</p>' +
       button('create', '＋ ' + t('create'), primary) +
       '<label class="kr-code">' +
       t('invitation') +
-      '<input maxlength="10" inputmode="text" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABCD 2345"></label>' +
+      '<input maxlength="256" inputmode="text" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABCD 2345"></label>' +
       button('join', t('join'), validCode.test(entry) ? primary : 'disabled')
     )
   }
@@ -396,7 +498,8 @@ export function createOnline(options: Options) {
       '</b>' +
       (radio.enabled()
         ? button('hold', '🎙 ' + t('hold'), picked(false)) + button('off', t('off'))
-        : button('on', '🎙 ' + t('on'), primary))
+        : button('on', '🎙 ' + t('on'), primary)) +
+      (options.mic?.card() ?? '')
     )
   }
   function roster() {
@@ -420,7 +523,7 @@ export function createOnline(options: Options) {
         .join('') +
       '</div>'
     const other = friends.get(selected)
-    if (!other) return list + '<p>' + t('alone') + '</p>'
+    if (!other) return '<p>' + t('alone') + '</p>' + list
     if (removing === selected)
       return (
         list +
@@ -441,13 +544,16 @@ export function createOnline(options: Options) {
       (options.meet ? button('meet', '🗺️ ' + t('meet')) : '') +
       button('grid', '❌ ' + t('grid'), primary) +
       (canPlay && options.prize ? button('duel', '⚡ ' + t('duel')) : '') +
-      (canPlay && options.trade ? button('trade', '⇆ ' + t('trade') + ' · ' + petName(myState.pet)) : '') +
+      (canPlay && (desk || options.trade)
+        ? button('trade', '⇆ ' + t('trade') + (desk ? '' : ' · ' + petName(myState.pet)))
+        : '') +
       (host === me ? button('confirm', t('remove'), 'class="kr-quiet"') : '')
     )
   }
   function game(g: Challenge) {
     const done = g.winner !== undefined
     let body = '<b>' + t(g.mode) + ' · ' + name(g.ids.find((id) => id !== me)!) + '</b>'
+    if (g.offers && desk) return body + desk.view(g as Trade, me, t, name, picture, petName, button, say)
     if (g.mode !== 'grid') {
       body +=
         '<div class="kr-row">' +
@@ -538,13 +644,20 @@ export function createOnline(options: Options) {
     panel.innerHTML =
       (me ? header + '<div class="kr-row kr-tabs">' + tabs + '</div>' : '') +
       '<div class="kr-notice" role="status"></div>' +
+      links() +
       active
+    if (options.mic) {
+      if (panel.querySelector('.micCheck')) options.mic.draw()
+      else if (options.mic.active()) options.mic.stop()
+    }
     status(text)
     const input = panel.querySelector('input')
     if (input) {
       input.value = entry
       input.oninput = () => {
-        entry = clean(input.value)
+        const raw = input.value.trim()
+        entry = clean(raw.includes('#friends=') ? raw.split('#friends=').pop()! : raw)
+        if (validCode.test(entry)) input.value = entry.slice(0, 4) + ' ' + entry.slice(4)
         const join = panel!.querySelector<HTMLButtonElement>('[data-net="join"]')!
         join.disabled = !validCode.test(entry)
         join.classList.toggle('kr-primary', !join.disabled)
@@ -569,6 +682,26 @@ export function createOnline(options: Options) {
       if (other) options.meet?.(other)
       return
     }
+    if (key === 'qr') {
+      showQR = !showQR
+      largeQR = false
+      draw()
+      return
+    }
+    if (key === 'zoom') {
+      largeQR = !largeQR
+      draw()
+      const qr = panel?.querySelector<HTMLButtonElement>('.kr-qr')
+      qr?.focus({ preventScroll: true })
+      qr?.scrollIntoView({ block: 'center', behavior: 'instant' })
+      return
+    }
+    if (key === 'another') {
+      entry = ''
+      invited = false
+      draw()
+      return
+    }
     if (key === 'create') return connect('')
     if (key === 'join' && validCode.test(entry)) return connect(entry)
     if (key === 'leave') {
@@ -576,16 +709,30 @@ export function createOnline(options: Options) {
       invited = false
       return disconnect()
     }
-    if (key === 'share') {
+    if (key === 'share' || key === 'sendlink') {
+      const url = inviteUrl()
+      if (key === 'sendlink' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: document.title, url })
+          return
+        } catch (e) {
+          if ((e as Error).name === 'AbortError') return
+        }
+      }
       try {
-        await navigator.clipboard.writeText(location.origin + location.pathname + '#friends=' + code)
+        await navigator.clipboard.writeText(url)
         status('copied')
       } catch {
         status('manual')
       }
       return
     }
-    if (key === 'on' && !options.muted()) return radio.enable()
+    if (key === 'on' && !options.muted()) {
+      options.mic?.stop()
+      await radio.enable()
+      if (radio.enabled() && tab === 'radio' && panel) narrate('radio')
+      return
+    }
     if (key === 'off') return silence()
     if (key === 'sticker' || phrases.some((p) => p === key))
       return send({ type: 'chat', cue: key === 'sticker' ? Number(arg) : key })
@@ -616,20 +763,24 @@ export function createOnline(options: Options) {
       return send({ type: 'offer', to: selected, mode: key })
     } else if (key === 'done') challenge = undefined
     else if (challenge) {
+      if (challenge.offers && desk) return desk.click(key, Number(arg), challenge as Trade, me, send, narrate, draw)
       if (key === 'accept') send({ type: 'state', state: options.state() })
       return send({ type: key, id: challenge.id, move: Number(arg) })
     }
     draw()
   }
-  function close() {
+  function close(abandon = true) {
+    largeQR = false
+    options.mic?.stop()
+    if (abandon && challenge?.offers) send({ type: 'cancel', id: challenge.id })
     release()
     panel?.remove()
     panel = undefined
     preview = undefined
     removing = 0
   }
-  function render(element: HTMLElement, peerId?: number) {
-    close()
+  function render(element: HTMLElement, peerId?: number, openRoster = false) {
+    close(false)
     panel = document.createElement('div')
     panel.className = 'kv-room'
     panel.onclick = (e) => {
@@ -639,7 +790,7 @@ export function createOnline(options: Options) {
     if (peerId && friends.has(peerId)) {
       selected = peerId
       tab = 'friends'
-    } else if (challenge) tab = 'friends'
+    } else if (challenge || openRoster) tab = 'friends'
     else if (unread) tab = 'chat'
     if (tab === 'chat') unread = false
     element.append(panel)
@@ -658,9 +809,15 @@ export function createOnline(options: Options) {
     close,
     silence,
     destroy,
+    release,
     walkie: () => walkie,
     count: () => (me ? friends.size + 1 : 0),
     self: () => me,
     invited: () => invited,
+    wedding(action: 'invite' | 'cancel' | 'join' | 'decline' | 'start', partner?: number, guests?: number[]) {
+      if (!me) return
+      if (action === 'start') send({ type: 'state', state: options.state() })
+      send({ type: 'wedding', action, id: invitation?.id, partner, guests })
+    },
   }
 }

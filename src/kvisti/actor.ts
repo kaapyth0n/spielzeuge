@@ -42,11 +42,11 @@ export function avatar(style: Style, p: PetData | undefined, ride: number, local
   root.add(base, rider)
   rider.add(doll.root)
   if (wheels) rider.add(wheels.root)
-  if (ride) doll.root.position.set(0, ride === 3 ? 0.6 : 0.355, -0.08)
+  if (ride) doll.root.position.set(0, ride >= 3 ? 0.6 : 0.355, -0.08)
   if (friend) {
-    if (ride === 3) rider.add(friend)
+    if (ride >= 3) rider.add(friend)
     else root.add(friend, spot)
-    spot.visible = ride !== 3
+    spot.visible = ride < 3
   }
   let phase = 0
   function pose(state: PeerState, t: number, floor: number) {
@@ -54,13 +54,14 @@ export function avatar(style: Style, p: PetData | undefined, ride: number, local
     root.position.set(x, floor, z)
     rider.rotation.y = yaw
     rider.position.y = y - floor
-    const air = ride === 2
+    const air = ride === 2 || ride === 4
     if (air) rider.rotation.z = 0.045 * Math.sin(t * 2)
+    if (ride === 4) rider.position.y += 0.054 * Math.sin(t * 6.48 - 1.42)
     if (wheels) wheels.animate(t, speed)
     doll.animate(t, speed, jump, wave, !!ride, dance)
     if (!friend) return
-    pet?.animate(t, speed, jump, wave || dance)
-    if (ride === 3) return
+    pet?.animate(t, speed, jump, wave || dance, ride === 4)
+    if (ride >= 3) return
     const spread = (ride === 1 ? 1.7 : air ? 3 : 1.04) + (p?.stage === 2 ? 0.48 : 0)
     const fx = Math.cos(yaw) * spread - Math.sin(yaw) * 0.42,
       fz = -Math.sin(yaw) * spread - Math.cos(yaw) * 0.42

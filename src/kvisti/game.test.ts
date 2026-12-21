@@ -80,7 +80,7 @@ describe('Kvisti companions', () => {
       expect(g.pets).toHaveLength((i + 1) * 5)
     }
     expect(g.xp).toBe(150)
-    expect(new Set(g.pets.map((p) => p.kind))).toEqual(new Set(species.map((_, i) => i).filter((i) => i !== phoenix)))
+    expect(new Set(g.pets.map((p) => p.kind))).toEqual(new Set([0, 1, 2, 3, 4, 5, 6]))
     expect(g.pets.every((p) => p.stage === 0)).toBe(true)
   })
 })
@@ -203,6 +203,7 @@ describe('Kvisti save recovery', () => {
     expect(load()).toEqual({
       ...newGame(),
       style: { ...newGame().style, skin: 2 },
+      eggNumber: 1,
       pets: [{ kind: 3, stage: 2, wear: 1, progress: 0 }],
       quest: ['fish'],
       friends: [2],

@@ -119,7 +119,7 @@ export function controls(
     stop()
     keys.clear()
     look = undefined
-    input.jump = input.held = false
+    input.jump = input.held = input.down = false
     input.x = input.z = 0
   }
   window.addEventListener('blur', clear)

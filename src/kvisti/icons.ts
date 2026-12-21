@@ -1,4 +1,8 @@
 const drawings: Record<string, string> = {
+  fly: '<path fill="#8deafa" d="M24 37Q8 38 3 8L18 15Q24 17 24 23Q24 17 30 15L45 8Q40 38 24 37Z"/><path d="M7 21l8 3m26-3-8 3" fill="none"/><path d="M24 16l4 7 8 1-6 6 1 8-7-4-7 4 1-8-6-6 8-1z" fill="#ff98cc"/>',
+  land: '<path fill="#9adfff" d="M18 5h12v15h10L24 36 8 20h10Z"/><path d="M7 42h34"/>',
+  sound:
+    '<path fill="#9d7afb" d="M17 33V10L40 5V29H35V15L22 18V33Z"/><ellipse fill="#ff83bf" cx="14" cy="35" rx="8" ry="7"/><ellipse fill="#ffcb44" cx="32.5" cy="30" rx="8" ry="7"/>',
   map: '<path fill="#66dda0" d="M4 13 17 7 31 12 44 6v29l-13 6-14-5-13 6Z"/><path fill="#fff3a7" d="M17 7v29l14 5V12Z"/><path d="M6 33Q17 22 21 29t16-7" stroke="white" fill="none" stroke-dasharray="3 5"/><path fill="#ff5177" d="M40 13q0 6-10 15-10-10-10-15a10 10 0 1 1 20 0Z"/><circle fill="#fff" cx="30" cy="13" r="3.6" stroke="none"/>',
   wardrobe:
     '<path fill="#b093ff" d="M16 7Q24 20 32 7q8 1 13 11l-8 7-4-4v20H15V21l-4 4-8-7Q8 8 16 7Z"/><path fill="#fff" stroke="none" d="M24 33c-15-9-5-16 0-11 5-5 15 2 0 11Z"/>',
@@ -46,6 +50,31 @@ const signs: Record<string, string> = {
   light: '✨',
   heal: '🩹',
   sleep: '🌙',
+  leave: '🚪',
+  bath: '🛁',
+  soap: '🫧',
+  rinse: '🚿',
+  decorate: '🛋️',
+  sofa: '🛋️',
+  bookcase: '📚',
+  theatre: '🎭',
+  piano: '🎹',
+  aquarium: '🐠',
+  flowers: '🌷',
+  cake: '🍰',
+  telescope: '🔭',
+  disco: '🪩',
+  empty: '✕',
+  jobs: '⭐',
+  bay: '🏝️',
+  grove: '🏮',
+  lab: '⚗️',
+  parlour: '🍨',
+  studio: '🃏',
+  playhouse: '🎭',
+  pairs: '🃏',
+  scoop: '🍦',
+  machine: '⚗️',
 }
 export function icon(name: string) {
   if (drawings[name])

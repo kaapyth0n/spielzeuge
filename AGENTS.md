@@ -7,13 +7,17 @@
 - Verify all three languages and mobile layouts alongside gameplay. See README.md for the full project description and docs/ for individual game behavior.
 - The catalog (`index.html`) lists the games from newest to oldest: a new game's card goes first. A game's age is the date its page was first committed.
 
+## Shared game knowledge
+
+Consult the relevant pages of [Мастерская Spielzeuge](best-practices/README.md) when working on game controls, graphics, assets, music, voices, sound effects or WebKit. When a fix or production technique is verified and useful across games, keep a short reusable example there with a link to the implementation or test. Distinguish browser automation from a physical device check.
+
 ## Voice production for every game
 
 - For DEAD AIR and every other Spielzeuge game, use locally generated neural speech by default for new or revised character lines, narration and fixed action feedback. Keep a distinct, consistent voice for each character across Russian, German and English. Start with the lines players hear first.
 - Follow [the voice workflow](docs/voices.md). Keep captions, stable line IDs, speakers and translations together in `src/<game>/voice-lines.ts`. Render locally with `npm run voices -- <game>` (Qwen3-TTS) and commit approved MP3 files in `public/<game>/voices/{ru,de,en}/`. Re-render changed text and listen to each language for pronunciation, pacing and consistent volume.
 - Play the packaged recordings through `ToySpeech` or the shared `VoiceTrack` for games with their own mixer. Use system speech for dynamic text, legacy lines awaiting recording, or playback failure. Never require a hosted TTS service, model download or voice API key to play. Keep existing songs, sound effects and microphone controls separate.
 - Run `npm run test:voices` when changing voices and verify playback in the game on mobile layouts. Check the actual audio signal, mute, cancellation and fallback. A speech API call alone does not demonstrate audible output.
-- Use `npm run voices:listen -- <game>` for local auditions and `--compare <preview-folder>` for alternate takes. Keep reusable fixes and production techniques in [best-practices](best-practices/dead-air.md) with a reproducible example, a link to the code or test and the limits of the check.
+- Use `npm run voices:listen -- <game>` for local auditions and `--compare <preview-folder>` for alternate takes. See [production examples](best-practices/dead-air.md).
 
 ## Delivery workflow
 

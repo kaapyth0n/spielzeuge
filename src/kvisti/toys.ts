@@ -1,5 +1,5 @@
 import { Figure } from './people-mesh.ts'
-import { Kit, bulbs, gold, sides, snow } from './village-kit.ts'
+import { Kit, gold, sides, snow } from './village-kit.ts'
 
 export function vehicle(air: boolean) {
   const b = new Figure()
@@ -70,61 +70,6 @@ export function wrapped() {
   }
   b.oval(base, '#ffdd4a', 0, 1.021, 0, 0.244, 0.219, 0.274)
   b.star(base, '#fff8df', 0, 0.468, 0.513, 0.461)
-  return b.finish()
-}
-
-// The cloud course is a separate sky space. Distances leave room to land
-// and take off again even when holding forward on a small phone.
-export const islands = [
-  [90, 0, 0, 5],
-  [90, 0.48, -4.4, 3.3],
-  [90, 0.95, -8, 3.1],
-  [91.3, 1.34, -11.7, 3.4],
-  [92, 1.64, -15.5, 3.5],
-  [91, 2.1, -19.2, 3.3],
-  [90, 2.35, -23, 4.8],
-]
-export function cloudPark() {
-  const b = new Kit()
-  for (const [i, [x, y, z, size]] of islands.entries()) {
-    b.box([0x56debf, 0xff85be, 0x81b3ff, 0xffc645][i % 4], x, y - 0.35, z, size, 0.55, size)
-    b.box(snow, x, y - 0.08, z, size + 0.08, 0.16, size + 0.08)
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4
-      b.shape('ball', 0xfffaff, x + Math.cos(a) * size * 0.48, y - 0.78, z + Math.sin(a) * size * 0.48, 1.9, 1.44, 1.99)
-    }
-    if (i > 0 && i < 6) {
-      for (const s of sides) b.box(0x927aff, x + s * 0.2, y + 0.016, z, 0.59, 0.025, 0.165, 0) // landing stripes
-    }
-    if (i === 6 || i === 0) {
-      for (const s of sides) {
-        b.beam([x + s * 2, y, z], [x + s * 2, y + 2.8, z], 0.081, gold)
-        b.shape('heart', 0xff5d95, x + s * 2, y + 2.97, z, 0.83, 0.76, 0.26)
-      }
-      if (i) b.lights([x - 2, y + 2.8, z], [x + 2, y + 2.8, z], 0.3, 9)
-    }
-  }
-  for (let i = 0; i < 50; i++) {
-    const x = 90 + Math.cos(i * 7.1) * (15 + i * 0.58),
-      z = -12 + Math.sin(i * 7.1) * (20 + i * 0.58)
-    for (let n = 0; n < 3; n++) b.shape('ball', snow, x + n * 3, (i % 18) - 9 - (n % 2 ? 0 : 1.4), z, 7, 5, 7)
-    if (i % 3 === 0) b.shape('star', bulbs[i % 5], x, (i % 18) - 3, z, 3.4, 3.4, 0.8, i)
-  }
-  for (let n = 0; n < 5; n++)
-    for (let i = 0; i <= 28; i++) {
-      const a = (i / 28) * Math.PI,
-        r = 14 - n
-      b.box(
-        [0xff5990, 0xffb949, 0xffea65, 0x4eedbd, 0x699dfa][n],
-        90 + Math.cos(a) * r,
-        -2 + Math.sin(a) * r,
-        -31,
-        1.1,
-        1.72,
-        0.84,
-        a,
-      )
-    }
   return b.finish()
 }
 

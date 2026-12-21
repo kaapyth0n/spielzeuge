@@ -2,9 +2,11 @@
 
 A small catalog of calm toys for children. Web first, later on iPad.
 
+[Мастерская Spielzeuge](best-practices/README.md) · Управление, графика, ассеты, музыка в Suno, озвучка, эффекты, WebKit и игровые проверки.
+
 **Домик-книжка** is Matryona’s paper dollhouse. Turn four illustrated pages, put a toy in Mila’s hand, and raise Peaches the kitten. A broom, a mop, strawberry waffles and little bouquets earn coins for six usable gifts. [Play and checks](docs/domik.md).
 
-**Квисти Мир** is Veronika’s free 3D town. Hatch a wolf, ride across the square, fish at the bridge and invite up to five friends into the same world. [Gameplay and checks](docs/kvisti.md) · [Room server](server/kvisti/README.md).
+**Квисти Мир** is Veronika’s free 3D town. Raise a wolf, catch fireflies for a baby owl, fly above the rooftops and put on a puppet show at home. Invite up to five friends into the same world. [Gameplay and checks](docs/kvisti.md) · [Room server](server/kvisti/README.md).
 
 **DEAD AIR 89.9 · 16+** is a separate arcade game for older players. A solo pirate radio campaign ties eight action modes to dates, quests and upgrades. All eight modes support local play for one to three and online rooms for two to three. [Game, controls and server](docs/dead-air/README.md).
 

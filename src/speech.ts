@@ -12,6 +12,8 @@ export class ToySpeech {
   private synth?: SpeechSynthesis
   private track?: VoiceTrack
   private context?: AudioContext
+  private master?: GainNode
+  private level?: number
   private readonly takes: readonly VoiceLine[]
 
   constructor(pack?: { game: string; takes: readonly VoiceLine[] }) {
@@ -29,6 +31,13 @@ export class ToySpeech {
     }
   }
 
+  /** Optional live mixer for a game with its own speech fader. */
+  setLevel(level: number) {
+    this.level = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
+    if (this.master) this.master.gain.setTargetAtTime(this.level, this.master.context.currentTime, 0.014)
+    if (!this.level) this.silence()
+  }
+
   private output() {
     if (!this.track) return
     try {
@@ -36,7 +45,15 @@ export class ToySpeech {
         window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
       if (!Audio) return
       const ctx = (this.context ??= new Audio())
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+      if (ctx.state === 'suspended' || String(ctx.state) === 'interrupted') void ctx.resume().catch(() => {})
+      if (this.level !== undefined) {
+        if (!this.master) {
+          this.master = ctx.createGain()
+          this.master.gain.value = this.level
+          this.master.connect(ctx.destination)
+        }
+        return this.master
+      }
       return ctx.destination
     } catch {
       return undefined
@@ -65,7 +82,7 @@ export class ToySpeech {
     lang: Lang,
     volume = 1,
     speaking?: (active: boolean) => void,
-    timing?: (event: 'start' | 'boundary' | 'end' | 'error', charIndex: number) => void
+    timing?: (event: 'start' | 'boundary' | 'end' | 'error', charIndex: number) => void,
   ): void {
     const generation = ++this.generation
     const current = () => generation === this.generation
@@ -91,7 +108,7 @@ export class ToySpeech {
           utterance.lang = SPEECH_LOCALE[lang]
           utterance.rate = 0.86
           utterance.pitch = 1
-          utterance.volume = level
+          utterance.volume = level * (this.level ?? 1)
           const voice = this.pickVoice(lang)
           if (voice) utterance.voice = voice
           for (const kind of ['start', 'boundary', 'end', 'error'] as const) {
@@ -136,6 +153,8 @@ export class ToySpeech {
     } catch {
       // Already closed.
     }
+    this.master?.disconnect()
+    this.master = undefined
     this.context = undefined
   }
 

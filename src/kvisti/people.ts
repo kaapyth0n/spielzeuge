@@ -27,6 +27,16 @@ export const outfitColors = [
   '#64d8fa',
   '#f2eee0',
   '#9c335e',
+  '#8dd8ff',
+  '#ff9ecd',
+  '#372676',
+  '#eafaff',
+  '#cc9aff',
+  '#fff7a8',
+  '#164f70',
+  '#c6345d',
+  '#65d7c6',
+  '#fe895d',
 ] as const
 export const bottomColors = [
   '#394374',
@@ -37,11 +47,54 @@ export const bottomColors = [
   '#b076dc',
   '#71444d',
   '#f9faf7',
+  '#87c9fa',
+  '#fb7faf',
+  '#9172ec',
+  '#fff6f5',
 ] as const
 export const cuts = ['buns', 'crop', 'pony', 'waves', 'bob', 'curls', 'spikes', 'braids'] as const
-export const accessories = ['none', 'glasses', 'cap', 'crown', 'cat', 'bow'] as const
-export const faces = ['smile', 'joy', 'wink', 'star', 'cool', 'blush'] as const
+export const accessories = [
+  'none',
+  'glasses',
+  'cap',
+  'crown',
+  'cat',
+  'bow',
+  'phones',
+  'beats',
+  'daisies',
+  'planets',
+] as const
+export const faces = [
+  'smile',
+  'joy',
+  'wink',
+  'star',
+  'cool',
+  'blush',
+  'dream',
+  'sparkle',
+  'heart',
+  'different',
+  'freckles',
+  'flower',
+  'sleepy',
+  'wow',
+  'fairy',
+  'fierce',
+] as const
+export const irisColors = [
+  '#854642',
+  '#268ddd',
+  '#358c69',
+  '#9b55e3',
+  '#e65291',
+  '#d48625',
+  '#32c6c7',
+  '#334577',
+] as const
 export type Style = {
+  iris: number
   skin: number
   hair: number
   cut: number
@@ -64,6 +117,16 @@ const trim = [
   '#fff8fa',
   '#de4c63',
   '#efbe69',
+  '#499df6',
+  '#c41d6a',
+  '#f261a6',
+  '#2950b8',
+  '#9566db',
+  '#ff8854',
+  '#29d9cc',
+  '#fff6ad',
+  '#298dcb',
+  '#a73865',
 ]
 const milk = '#fff9ee',
   gold = '#ffcb36',
@@ -75,13 +138,14 @@ export function styleFor(seed: number): Style {
   const i = Math.abs(Math.floor(seed))
   const cycle = Math.floor(i / 8)
   return {
+    iris: (i * 5 + 1) % irisColors.length,
     skin: [0, 3, 1, 5, 2, 4, 1, 2, 4, 0, 2, 1][i % 12],
     hair: (i * 3 + cycle) % hairColors.length,
     cut: i % cuts.length,
-    outfit: (i * 5 + cycle) % outfitColors.length,
-    bottom: (i * 3 + cycle) % bottomColors.length,
-    accessory: [0, 2, 4, 1, 5, 3, 0, 0][(i + cycle) % 8],
-    face: [0, 1, 2, 0, 5, 3, 4, 0][(i + cycle) % 8],
+    outfit: i === 0 ? 12 : (i * 5 + cycle) % outfitColors.length,
+    bottom: i === 0 ? 11 : (i * 3 + cycle) % bottomColors.length,
+    accessory: i === 0 ? 6 : (i * 3 + cycle) % accessories.length,
+    face: i === 0 ? 6 : (i * 3 + cycle) % faces.length,
   }
 }
 
@@ -98,33 +162,108 @@ function features(model: Figure, head: Bone, style: Style) {
       for (let i = -1; i < 2; i++)
         model.box(head, '#ffe4df', s * 0.18 + 0.025 * i, 1.357, 0.299, 0.009, 0.023, 0.004, 0, -0.38)
     }
-    const x = s * 0.124
-    const blink = face === 'joy' || (face === 'wink' && s === 1)
+    const x = s * 0.129
+    const blink = face === 'joy' || face === 'sleepy' || ((face === 'wink' || face === 'sparkle') && s === 1)
     if (blink) {
-      for (const d of sides) model.box(head, ink, x + d * 0.019, 1.427, 0.297, 0.061, 0.022, 0.013, 0, -d * 0.63)
+      for (const d of sides)
+        model.box(
+          head,
+          ink,
+          x + d * 0.021,
+          1.431,
+          0.298,
+          0.06,
+          0.021,
+          0.013,
+          0,
+          (face === 'sleepy' ? 1 : -1) * d * 0.55,
+        )
+      if (face === 'sparkle') model.star(head, gold, x + 0.066, 1.456, 0.307, 0.045)
     } else {
-      model.oval(eyes, ink, x, 1.425, 0.295, 0.084, 0.111, 0.032)
-      if (face === 'star') {
-        model.star(eyes, gold, x, 1.43, 0.315, 0.069)
+      // Layer ink, jewel-tone irises, reflected light and the two catchlights
+      // on the blinking bone. A second colour is reserved for the odd-eyed face.
+      const iris = irisColors[((style.iris ?? 0) + (face === 'different' && s > 0 ? 3 : 0)) % irisColors.length]
+      const tall =
+        face === 'cool' ? 0.094 : face === 'dream' || face === 'sparkle' || face === 'different' ? 0.155 : 0.13
+      const irisWidth = face === 'cool' ? 0.102 : tall * 0.83
+      const lid = face === 'fierce' ? 0.36 : face === 'dream' ? -0.22 : 0
+      model.oval(eyes, ink, x, 1.426, 0.298, irisWidth + 0.018, tall + 0.015, 0.026, s * lid)
+      model.oval(eyes, iris, x, 1.418, 0.311, irisWidth - 0.004, tall - 0.022, 0.015, s * lid)
+      model.oval(eyes, tint(iris, 1.85), x, 1.425 - tall * 0.265, 0.319, irisWidth * 0.65, tall * 0.264, 0.008)
+      model.oval(eyes, ink, x, 1.436, 0.321, irisWidth * 0.71, tall * 0.67, 0.01)
+      if (face === 'star' || face === 'sparkle') model.star(eyes, gold, x, 1.439, 0.332, 0.083)
+      else if (face === 'heart') {
+        for (const d of sides) model.oval(eyes, rose, x + d * 0.014, 1.436, 0.33, 0.041, 0.067, 0.009, -d * 0.61)
       } else {
-        model.oval(eyes, milk, x - 0.012, 1.45, 0.311, 0.031, 0.031, 0.008)
-        model.oval(eyes, '#ebbfea', x + 0.012, 1.402, 0.311, 0.015, 0.015, 0.007)
+        model.oval(eyes, milk, x - 0.021, 1.45, 0.331, 0.033, 0.035, 0.008)
+        model.oval(eyes, '#fff9ff', x + 0.019, 1.405, 0.331, 0.016, 0.017, 0.007)
+        if (face !== 'cool') model.oval(eyes, '#b3faff', x + 0.022, 1.465, 0.332, 0.013, 0.013, 0.006)
+      }
+      if (!['cool', 'fierce', 'smile', 'wow'].includes(face)) {
+        for (let l = 0; l < 2; l++)
+          model.box(
+            eyes,
+            ink,
+            x + s * (irisWidth * 0.48 + 0.012),
+            1.451 + l * 0.021,
+            0.312,
+            0.045,
+            0.013,
+            0.009,
+            0,
+            s * (0.42 + 0.42 * l),
+          )
       }
     }
-    const brow = face === 'cool' ? s * 0.31 : -s * 0.13
-    model.box(head, tint(hairColors[style.hair], 0.52), x, 1.518, 0.294, 0.081, 0.016, 0.012, 0, brow)
+    if (face === 'freckles' || face === 'dream') {
+      for (let f = 0; f < 3; f++)
+        model.oval(
+          head,
+          face === 'dream' ? milk : '#b35b58',
+          s * (0.148 + f * 0.032),
+          1.355 + (f % 2) * 0.016,
+          0.301,
+          0.014,
+          0.014,
+          0.008,
+        )
+    }
+    if (face === 'flower' || face === 'fairy') {
+      for (let i = 0; i < 5; i++)
+        model.oval(
+          head,
+          face === 'fairy' ? '#86f9ff' : milk,
+          s * 0.211 + Math.cos(i * 1.257) * 0.028,
+          1.36 + Math.sin(i * 1.257) * 0.028,
+          0.304,
+          0.03,
+          0.03,
+          0.006,
+        )
+      model.oval(head, gold, s * 0.211, 1.36, 0.311, 0.033, 0.033, 0.006)
+    }
+    const brow = face === 'cool' || face === 'fierce' ? s * 0.31 : -s * 0.13
+    model.box(head, tint(hairColors[style.hair], 0.52), x, 1.529, 0.294, 0.081, 0.016, 0.012, 0, brow)
     if (accessories[style.accessory] === 'glasses') {
       const navy = '#40375c'
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI) / 6
-        model.box(head, navy, x + 0.101 * Math.cos(a), 1.423 + 0.101 * Math.sin(a), 0.324, 0.02, 0.059, 0.019, 0, a)
+        model.box(head, navy, x + 0.101 * Math.cos(a), 1.423 + 0.101 * Math.sin(a), 0.344, 0.02, 0.059, 0.019, 0, a)
       }
       model.box(head, navy, s * 0.282, 1.438, 0.302, 0.129, 0.023, 0.036, 0, 0, s * 0.43)
       model.box(head, navy, s * 0.326, 1.438, 0.178, 0.023, 0.024, 0.226)
     }
   }
   if (accessories[style.accessory] === 'glasses') model.box(head, ink, 0, 1.435, 0.326, 0.052, 0.017, 0.017)
-  if (face === 'joy' || face === 'star') {
+  if (face === 'wow' || face === 'sleepy') {
+    model.oval(head, ink, 0, 1.315, 0.296, 0.057, 0.068, 0.015)
+    model.oval(head, rose, 0, 1.302, 0.305, 0.038, 0.024, 0.008)
+  } else if (face === 'heart' || face === 'freckles') {
+    for (const s of sides) {
+      model.box(head, ink, s * 0.015, 1.323, 0.294, 0.046, 0.014, 0.014, 0, -s * 0.55)
+      model.box(head, ink, s * 0.046, 1.325, 0.294, 0.041, 0.014, 0.014, 0, s * 0.71)
+    }
+  } else if (face === 'joy' || face === 'star' || face === 'different' || face === 'sparkle') {
     model.oval(head, ink, 0, 1.328, 0.295, 0.116, 0.088, 0.017)
     model.oval(head, rose, 0, 1.311, 0.305, 0.074, 0.036, 0.007)
   } else {
@@ -260,6 +399,45 @@ function hairstyle(model: Figure, head: Bone, style: Style) {
       )
     model.oval(head, band, 0.197, 1.779, 0.369, 0.128, 0.125, 0.099)
   }
+  if (accessory === 'phones' || accessory === 'beats') {
+    const pad = accessory === 'phones' ? '#75ccff' : '#8151de'
+    const inset = accessory === 'phones' ? milk : '#ff92cd'
+    for (let i = -6; i <= 6; i++) {
+      const a = i * 0.243
+      model.box(head, pad, Math.sin(a) * 0.432, 1.476 + Math.cos(a) * 0.381, 0.045, 0.138, 0.068, 0.117, 0.026, -a)
+    }
+    for (const s of sides) {
+      model.box(head, ink, s * 0.409, 1.45, 0.043, 0.096, 0.295, 0.316, 0.044)
+      model.box(head, pad, s * 0.452, 1.458, 0.044, 0.124, 0.297, 0.326, 0.059)
+      model.oval(head, inset, s * 0.52, 1.467, 0.047, 0.049, 0.209, 0.204)
+      model.oval(head, pad, s * 0.544, 1.47, 0.05, 0.024, 0.146, 0.146)
+      model.box(head, gold, s * 0.552, 1.47, 0.05, 0.028, 0.081, 0.081, 0, 0, 0.785)
+      model.oval(head, inset, s * 0.452, 1.45, 0.195, 0.095, 0.135, 0.029)
+    }
+  } else if (accessory === 'daisies') {
+    for (let j = -2; j <= 2; j++) {
+      const x = j * 0.145,
+        y = 1.806 - Math.abs(j) * 0.048
+      for (let i = 0; i < 5; i++)
+        model.oval(
+          head,
+          j % 2 ? rose : milk,
+          x + 0.053 * Math.cos(i * 1.2566),
+          y + 0.053 * Math.sin(i * 1.2566),
+          0.312,
+          0.069,
+          0.069,
+          0.064,
+        )
+      model.oval(head, gold, x, y, 0.349, 0.067, 0.067, 0.044)
+    }
+  } else if (accessory === 'planets') {
+    for (const s of sides) {
+      model.box(head, '#895dff', s * 0.243, 1.906, 0.013, 0.027, 0.29, 0.03, 0, -s * 0.2)
+      model.star(head, s < 0 ? gold : '#75ecff', s * 0.27, 2.025, 0.028, 0.246)
+      model.star(head, milk, s * 0.27, 2.025, 0.062, 0.105)
+    }
+  }
   return tail
 }
 
@@ -270,6 +448,48 @@ function dress(model: Figure, spine: Bone, style: Style) {
   const pack = tint(lining, 0.82)
   model.box(spine, coat, 0, 0.86, 0, 0.484, 0.551, 0.348, 0.083)
   model.box(spine, tint(coat, 0.7), 0, 0.634, 0, 0.49, 0.086, 0.358, 0.039)
+  if (style.outfit >= 12) {
+    // Mix-and-match skirts, blouses, a sailor collar and a cloud messenger bag.
+    const n = style.outfit - 12
+    if (n === 0 || n === 4 || n === 8) {
+      for (const side of [-1, 0, 1]) {
+        model.oval(spine, lining, side * 0.084, 0.875 + (side ? 0 : 0.044), 0.184, 0.149, 0.143, 0.044)
+        model.oval(spine, milk, side * 0.084, 0.883 + (side ? 0 : 0.044), 0.202, 0.136, 0.132, 0.029)
+      }
+      for (const s of sides) {
+        model.oval(spine, ink, s * 0.044, 0.89, 0.222, 0.019, 0.027, 0.012)
+        model.oval(spine, rose, s * 0.076, 0.872, 0.222, 0.035, 0.016, 0.01)
+      }
+      model.box(spine, ink, 0, 0.873, 0.226, 0.03, 0.012, 0.008)
+      for (let j = -1; j < 2; j++)
+        model.star(spine, j === 0 ? gold : lining, j * 0.084, 0.748 - 0.022 * Number(j === 0), 0.191, 0.062)
+      model.box(spine, lining, 0, 1.084, 0, 0.526, 0.128, 0.455, 0.057)
+    } else if (n === 1 || n === 3 || n === 7) {
+      for (const s of sides) {
+        model.box(spine, milk, s * 0.096, 1.018, 0.179, 0.257, 0.152, 0.042, 0.016, s * 0.51)
+        model.box(spine, lining, s * 0.089, 0.969, 0.209, 0.159, 0.119, 0.078, 0.026, s * 0.24)
+        model.box(spine, lining, s * 0.047, 0.87, 0.196, 0.068, 0.19, 0.035, 0.011, s * 0.24)
+      }
+      model.oval(spine, gold, 0, 0.969, 0.248, 0.082, 0.084, 0.045)
+      for (let j = 0; j < 3; j++) model.oval(spine, gold, 0, 0.681 + 0.06 * j, 0.181, 0.036, 0.036, 0.023)
+    } else if (n === 2 || n === 6) {
+      for (let j = 0; j < 3; j++)
+        model.box(spine, [lining, milk, gold][j], 0, 0.815 + j * 0.06, 0.175, 0.479, 0.051, 0.035, 0.009, -0.32)
+      model.star(spine, milk, 0.127, 1.006, 0.189, 0.123)
+      model.box(spine, lining, 0, 1.089, 0, 0.524, 0.091, 0.384, 0.031)
+    } else {
+      for (const s of sides) {
+        model.box(spine, lining, s * 0.157, 0.914, 0.165, 0.062, 0.385, 0.042, 0.021)
+        model.oval(spine, gold, s * 0.156, 0.974, 0.204, 0.044, 0.044, 0.023)
+      }
+      model.box(spine, lining, 0, 0.792, 0.174, 0.385, 0.24, 0.051, 0.024)
+      model.star(spine, milk, 0, 0.809, 0.211, 0.157)
+    }
+    model.box(spine, lining, 0, 0.855, -0.215, 0.458, 0.439, 0.222, 0.098)
+    for (const s of [-1, 0, 1]) model.oval(spine, milk, s * 0.099, 0.916 + (s ? 0 : 0.058), -0.333, 0.179, 0.162, 0.065)
+    model.star(spine, gold, 0, 0.763, -0.338, 0.109)
+    return
+  }
   if (cut === 0) {
     for (const s of sides) model.box(spine, lining, s * 0.108, 0.916, 0.177, 0.267, 0.088, 0.019, 0, s * 0.37)
     model.box(spine, milk, 0, 0.841, 0.183, 0.022, 0.416, 0.021)
@@ -319,6 +539,25 @@ export function createPerson(style: Style) {
     lining = trim[style.outfit]
   dress(model, spine, style)
   model.box(hips, pants, 0, 0.579, 0, 0.442, 0.139, 0.306, 0.063)
+  if (style.bottom >= 8) {
+    for (let i = 0; i < 3; i++) {
+      model.box(
+        hips,
+        i === 1 ? milk : pants,
+        0,
+        0.618 - 0.073 * i,
+        0,
+        0.51 + i * 0.063,
+        0.116,
+        0.395 + i * 0.054,
+        0.048,
+      )
+    }
+    for (let i = -2; i <= 2; i++)
+      model.box(hips, tint(pants, 1.16), i * 0.105, 0.51, 0.236, 0.079, 0.13, 0.046, 0.022, i * 0.116)
+    model.box(hips, lining, 0, 0.64, 0, 0.514, 0.052, 0.408, 0.022)
+    model.star(hips, gold, 0.159, 0.637, 0.213, 0.096)
+  }
   const limbs = sides.map((s) => {
     const x = 0.344 * s,
       legX = 0.119 * s

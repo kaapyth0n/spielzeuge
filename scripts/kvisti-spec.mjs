@@ -64,7 +64,10 @@ async function scene(lang, width, height, title) {
     Object.defineProperty(window, 'speechSynthesis', {
       value: {
         speak: (u) => {
-          if (u.volume) window.spoken.push(u.text)
+          if (u.volume) {
+            window.spoken.push(u.text)
+            window.speechLevel = u.volume
+          }
         },
         cancel() {},
         getVoices: () => [],
@@ -88,8 +91,7 @@ async function scene(lang, width, height, title) {
   const game = () => page.evaluate(() => JSON.parse(localStorage.getItem('spielzeuge.kvisti.1')))
   try {
     await page.goto(new URL('/?lang=' + lang, base).href)
-    const link = page.locator('.catalog-grid a').first()
-    await page.waitForFunction((title) => document.querySelector('.catalog-grid a')?.innerText.includes(title), title)
+    const link = page.locator('.catalog-grid a.toy-card--kvisti').filter({ hasText: title })
     await link.tap()
     await page.waitForURL('**/kvisti/')
     await page.locator('#dock button').first().waitFor()
@@ -121,10 +123,17 @@ async function scene(lang, width, height, title) {
     await press('pull')
     assert.equal((await game()).pets[0].stage, 1)
     await go('home')
-    await press('wall:3')
-    await press('sleep')
+    await press('decorate', '#playbar')
+    await press('wall:3', '#playbar')
+    await press('place:1', '#playbar')
+    await press('resume', '#playbar')
+    await press('bath', '#playbar')
+    await press('soap', '#playbar')
+    await press('rinse', '#playbar')
+    await press('resume', '#playbar')
+    await press('sleep', '#playbar')
     await snapshot('bed')
-    await close()
+    await press('resume', '#playbar')
     await go('tree')
     await press('light')
     assert.equal((await game()).pets[0].stage, 2)
@@ -157,8 +166,9 @@ async function scene(lang, width, height, title) {
     await close()
     await dock('map')
     await press('visit:wedding')
+    await press('inviteGuest:7')
     await press('party')
-    await press('photo', '#right')
+    await press('photo', '#playbar')
     assert.ok(await page.locator('.photo').evaluate((image) => image.naturalWidth > 100))
     await close()
     await page.reload()
@@ -166,6 +176,7 @@ async function scene(lang, width, height, title) {
     const restored = await game()
     assert.equal(restored.style.cut, 2)
     assert.equal(restored.wall, 3)
+    assert.equal(restored.room[4], 1)
     assert.equal(restored.pets.length, 1)
     assert.equal(restored.pets[0].wear, 2)
     assert.equal(restored.pets[0].stage, 2)
@@ -174,6 +185,7 @@ async function scene(lang, width, height, title) {
     await dock('map')
     await page.waitForFunction(() => window.spoken.length > 0)
     assert.match(await page.evaluate(() => window.spoken.at(-1)), /карт|Karte|map/)
+    assert.equal(await page.evaluate(() => window.speechLevel), 0.48)
     await close()
     await page.waitForFunction(() => !window.signal())
     console.log(

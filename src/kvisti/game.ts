@@ -4,17 +4,20 @@ import {
   cuts,
   faces,
   hairColors,
+  irisColors,
   outfitColors,
   skinColors,
   styleFor,
   type Style,
 } from './people.ts'
+import { jobs, initialRoom, furniture, ordinaryKinds, walls } from './adventures.ts'
 import { petWear, species } from './pets.ts'
 
 export const looks = {
   cut: cuts,
   hair: hairColors,
   face: faces,
+  iris: irisColors,
   skin: skinColors,
   outfit: outfitColors,
   bottom: bottomColors,
@@ -42,6 +45,11 @@ export function newGame() {
     best: 0,
     lights: false,
     wall: 0,
+    room: [...initialRoom],
+    orders: jobs.map(() => 0),
+    cloudWins: [0, 0, 0, 0],
+    records: [0, 0, 0, 0],
+    eggNumber: 0,
     friends: [] as number[],
   }
 }
@@ -74,6 +82,16 @@ export function load(): Game {
     }
     if (index(data.active, g.pets.length)) g.active = data.active
     for (const k of ['daily', 'xp', 'trophy', 'wall'] as const) if (index(data[k], 1e9)) g[k] = data[k]
+    for (const [list, max] of [
+      ['room', furniture.length],
+      ['orders', 4],
+      ['cloudWins', 1000000],
+      ['records', 1000000],
+    ] as const) {
+      g[list] = g[list].map((v, i) => (index(data[list]?.[i], max) ? data[list][i] : v))
+    }
+    if (!index(g.wall, walls.length)) g.wall = 0
+    g.eggNumber = index(data.eggNumber, 1e9) ? data.eggNumber : g.pets.length
     if (data.best > 0 && Number.isFinite(data.best)) g.best = data.best
     g.lights = data.lights === true
     if (Array.isArray(data.quest)) g.quest = tasks.filter((t) => data.quest.includes(t))
@@ -101,7 +119,8 @@ export function care(g: Game, where: string) {
   g.xp += 10
   if (was !== p.stage) return p.stage === 1 ? 'hatch' : 'grown'
 }
-export function egg(g: Game, kind = g.pets.length % phoenix) {
+export function egg(g: Game, kind = ordinaryKinds[g.eggNumber % ordinaryKinds.length]) {
+  g.eggNumber++
   g.pets.push({ kind, stage: 0, wear: 0, progress: 0 })
 }
 export function claim(g: Game, d: Date) {

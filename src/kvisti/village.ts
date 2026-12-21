@@ -99,6 +99,7 @@ function navigation(solids: Solid[]) {
 export function createVillage(season: number) {
   const root = new Group()
   const k = new Kit()
+  const foregroundKit = new Kit()
   const solids: Solid[] = []
   const winter = season === 0
   let seed = 7501
@@ -144,7 +145,7 @@ export function createVillage(season: number) {
   lot(12.55, -6, -1, 2, true)
   k.place(11, 0, 7, -pi / 2, () => wedding(k))
   k.place(-6.83, 0, 11, pi / 2, () => arcade(k))
-  k.place(6.6, 0, 11, -pi / 2, () => calendar(k))
+  foregroundKit.place(6.6, 0, 11, -pi / 2, () => calendar(foregroundKit))
   k.place(0, 0, -13.1, 0, () => portal(k))
   block(-6.66, 11, 1.71, 1.99, 2.99)
   block(6.55, 11, 1.1, 3.54, 3.42)
@@ -154,14 +155,14 @@ export function createVillage(season: number) {
     lantern(s * 3.08, 3.08)
     lantern(s * 3.08, -3.08)
     lantern(s * 3.08, 9.91)
-    k.lights([3.08 * s, 4.72, 3.08], [3.08 * s, 4.72, 9.91], 0.76, 11)
+    foregroundKit.lights([3.08 * s, 4.72, 3.08], [3.08 * s, 4.72, 9.91], 0.76, 11)
     k.lights([3.08 * s, 4.72, -3.08], [3.08 * s, 4.72, 3.08], 0.54, 11)
     k.lights([3.08 * s, 4.72, -3.08], [10 * s, 5.42, -8.93], 0.45, 14)
     fir(s * 6.56, -10.59, 5.1)
     fir(s * 8.72, -12.53, 3.7)
     fir(s * 7.7, 2.9, 3.46)
     if (winter) {
-      k.place(s * 2.13, 0, 7.8, -0.61 * s, () => snowman(k, s < 0 ? pink : petrol))
+      foregroundKit.place(s * 2.13, 0, 7.8, -0.61 * s, () => snowman(foregroundKit, s < 0 ? pink : petrol))
       block(s * 2.13, 7.8, 1.2, 1.2, 2.2, true)
     }
     for (const z of [-14.14, 14.14]) {
@@ -270,7 +271,8 @@ export function createVillage(season: number) {
     water = glints.finish(),
     sparks = treeSparks(season)
   const scenery = new Group()
-  scenery.add(land, k.finish(), balloon, water, sparks)
+  const foreground = foregroundKit.finish()
+  scenery.add(land, foreground, k.finish(), balloon, water, sparks)
   root.add(scenery)
   sparks.visible = false
   let time = 0,
@@ -304,5 +306,5 @@ export function createVillage(season: number) {
     root.removeFromParent()
   }
   update(0)
-  return { root, ...navigation(solids), light, update, dispose }
+  return { root, foreground, ...navigation(solids), light, update, dispose }
 }

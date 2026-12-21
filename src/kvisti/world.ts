@@ -17,13 +17,18 @@ import {
   CanvasTexture,
   SRGBColorSpace,
 } from 'three'
+import { wedding, type Ceremony, type PartyMoment } from './wedding.ts'
+import { island } from './islands.ts'
+import { createRoom, doors, centre } from './rooms.ts'
+import { stations } from './room-art.ts'
+import { canFly } from './pets.ts'
 import { controls } from './controls.ts'
 import { avatar, illuminate, shadow } from './actor.ts'
 import { pet, seasonNow, type Game } from './game.ts'
 import { createPerson, styleFor } from './people.ts'
-import { cloudPark, gate, islands } from './toys.ts'
+import { gate } from './toys.ts'
+import { cloudPark } from './clouds.ts'
 import { createVillage, spots, pins, limit, track } from './village.ts'
-import { Kit } from './village-kit.ts'
 import type { Peer, PeerState } from './online.ts'
 
 type Place = keyof typeof spots
@@ -32,17 +37,32 @@ const dist = (a: { x: number; z: number }, b: readonly number[]) => Math.hypot(a
 const angle = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
 const clamp = MathUtils.clamp
 const winter = seasonNow() === 0
-function sky() {
+function sky(palette = ['#52bafa', '#a4e7ff', '#fff0dd'], dots = false) {
   const bg = document.createElement('canvas')
-  bg.width = 8
+  bg.width = dots ? 512 : 8
   bg.height = 512
   const ctx = bg.getContext('2d')!
   const grad = ctx.createLinearGradient(0, 0, 0, 512)
-  grad.addColorStop(0, '#52bafa')
-  grad.addColorStop(0.38, '#a4e7ff')
-  grad.addColorStop(0.7, '#fff0dd')
+  grad.addColorStop(0, palette[0])
+  grad.addColorStop(0.38, palette[1])
+  grad.addColorStop(0.7, palette[2])
   ctx.fillStyle = grad
-  ctx.fillRect(0, 0, 8, 512)
+  ctx.fillRect(0, 0, bg.width, 512)
+  if (dots) {
+    ctx.fillStyle = '#fff6'
+    for (let i = 0; i < 18; i++)
+      for (let j = 0; j < 20; j++) {
+        const left = i * 32 + (j % 2) * 16
+        const top = 30 * j + 9
+        ctx.beginPath()
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4,
+            r = k % 2 ? 1.44 : 4.71
+          ctx.lineTo(left + r * Math.cos(a), top + r * Math.sin(a))
+        }
+        ctx.fill()
+      }
+  }
   const texture = new CanvasTexture(bg)
   texture.colorSpace = SRGBColorSpace
   return texture
@@ -52,6 +72,10 @@ export function world(
   canvas: HTMLCanvasElement,
   g: Game,
   ui: {
+    landed: () => void
+    returned: () => void
+    party: (moment: PartyMoment) => void
+    trail: (count: number, total: number, time: number, finished: boolean, direction: number) => void
     paused: () => boolean
     action: (key: string) => void
     near: (key: string) => void
@@ -62,24 +86,29 @@ export function world(
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
   const scene = new Scene()
-  scene.background = sky()
+  const outdoors = sky(),
+    indoors = sky(['#ceadef', '#ffe2d6', '#f3bece'], true)
+  scene.background = outdoors
   scene.fog = new Fog(0xbdeaff, 32, 104)
   const camera = new PerspectiveCamera(55, 1, 0.075, 150)
   illuminate(scene)
   const village = createVillage(seasonNow())
-  const clouds = cloudPark(),
-    goal = gate()
-  const finish = new Kit()
-  finish.shape('star', 0xffc127, 0, 0, 0, 1.8, 1.8, 0.5)
-  const star = finish.finish()
-  star.position.set(90, 4, -23)
-  clouds.add(star)
-  goal.visible = clouds.visible = false
-  scene.add(village.root, clouds, goal)
-
+  let room: ReturnType<typeof createRoom> | undefined
+  let shore: ReturnType<typeof island> | undefined
+  const nightSky = sky(['#261e66', '#8055bd', '#ffa7c5'])
+  const daySky = sky(['#4dbeff', '#9befff', '#fff498'])
+  const courses: ReturnType<typeof cloudPark>[] = []
+  let clouds: ReturnType<typeof cloudPark> | undefined,
+    cloudLevel = 0,
+    standing = 0,
+    safeCloud = 0
+  const goal = gate()
+  goal.visible = false
+  scene.add(village.root, goal)
   const [x, z] = spots.spawn
   const state: PeerState = {
     x,
+    area: 0,
     y: 0,
     z,
     yaw: 0,
@@ -88,6 +117,7 @@ export function world(
     wave: true,
     dance: false,
     style: g.style,
+    active: g.active,
     total: g.pets.length,
     ride: 0,
     pet: pet(g) || { kind: 0, stage: 0, wear: 0 },
@@ -185,33 +215,36 @@ export function world(
     village.root.add(doll.root)
     return { doll, path, n, wait: i * 0.25, reverse: i % 2 === 1, excited: 0 }
   })
-  let partyGuest = -1
-  let partyUntil = 0
-  function ceremony(index: number) {
-    partyGuest = index
-    partyUntil = t + 13
-    dance = partyUntil
-    state.x = 10.4
-    state.z = 7.6
-    state.yaw = cam.yaw = -Math.PI / 2
-    cam.pitch = 0.15
-    cam.zoom = 0.83
-    cheer()
+  let celebration: ReturnType<typeof wedding> | undefined
+  function endParty() {
+    if (!celebration) return
+    celebration.dispose()
+    celebration = undefined
+    village.foreground.visible = true
+    for (const npc of npcs) npc.doll.root.visible = true
+    party = -10
+    pose()
+    cameraUpdate()
+  }
+  function ceremony(plan: Ceremony) {
+    teleport('wedding')
+    celebration = wedding(plan, (moment) => {
+      if (moment === 'end') endParty()
+      if (moment === 'confetti') {
+        cheer()
+        sparks.position.set(10.731, 1.591, 7)
+      }
+      ui.party(moment)
+    })
+    for (const npc of npcs) npc.doll.root.visible = false
+    village.foreground.visible = false
+    scene.add(celebration.root)
+    keys.clear()
   }
   function stroll(dt: number) {
     for (const [i, npc] of npcs.entries()) {
       const { doll, path } = npc,
         p = doll.root.position
-      if (i === partyGuest) {
-        if (t < partyUntil) {
-          p.set(10.4, 0.1, 6.4)
-          doll.root.rotation.y = -Math.PI / 2
-          doll.animate(t, 0, false, false, false, true)
-          continue
-        }
-        p.set(path[npc.n][0], 0, path[npc.n][1])
-        partyGuest = -1
-      }
       const d = Math.hypot(p.x - state.x, p.z - state.z)
       const point = path[npc.n]
       const dx = point[0] - p.x,
@@ -236,7 +269,25 @@ export function world(
 
   type Visitor = { target: Peer; model: ReturnType<typeof avatar>; value: PeerState; id: string }
   const guests = new Map<number, Visitor>()
-  function peers(list: Peer[]) {
+  let localId = 0
+  function peers(list: Peer[], self = 0) {
+    localId = self
+    const owner = state.home?.owner
+    if (room && owner) {
+      const host = list.find((p) => p.id === owner)
+      if (!host) {
+        leave()
+        ui.returned()
+      } else if (
+        host.home &&
+        !host.home.owner &&
+        JSON.stringify([host.home.layout, host.home.wall]) !== JSON.stringify([state.home!.layout, state.home!.wall])
+      ) {
+        state.home = { ...host.home, owner }
+        redecorate()
+        ui.returned()
+      }
+    }
     for (const [id, visitor] of guests)
       if (!list.some((p) => p.id === id)) {
         visitor.model.dispose()
@@ -257,7 +308,9 @@ export function world(
   }
   function visitors(dt: number) {
     for (const { model, target, value } of guests.values()) {
-      model.root.visible = park === target.x > 60
+      model.root.visible = !celebration && !room?.focus && state.area === (target.area ?? (target.x > 60 ? 1 : 0))
+      if (state.area === 7 && model.root.visible)
+        model.root.visible = (state.home?.owner || localId) === (target.home?.owner || target.id)
       if (!model.root.visible) continue
       const k = Math.hypot(target.x - value.x, target.z - value.z) > 4 ? 1 : 1 - Math.exp(-dt * 17)
       const { x, y, z, yaw } = value
@@ -303,7 +356,8 @@ export function world(
     sparks.position.set(state.x, state.y + 1, state.z)
   }
   function effects() {
-    if (winter) {
+    snow.visible = village.root.visible
+    if (winter && snow.visible) {
       const a = snowGeo.attributes.position
       for (let i = 0; i < a.count; i++) {
         const j = i * 3
@@ -326,51 +380,74 @@ export function world(
         s.rotation.set(age * 6 + i, age * 8, age * 5)
       })
   }
+  let landing: { x: number; z: number } | undefined
+  function land() {
+    if (state.ride !== 4 || landing) return
+    // Find a local clear spot even when the child taps land above a roof or river.
+    for (let d = 0; d < 14; d += 0.6)
+      for (let i = 0; i < 24; i++) {
+        const x = state.x + d * Math.cos(i * piStep),
+          z = state.z + d * Math.sin(i * piStep)
+        if (!(shore ?? village).blocked(x, z, 0.94)) {
+          landing = { x, z }
+          return
+        }
+      }
+    landing = { x: previousSafe[0], z: previousSafe[1] }
+  }
+  const piStep = Math.PI / 12
+  const airborne = () => state.ride === 2 || state.ride === 4
   function refresh(ride = state.ride) {
+    if (ride === 4 && !canFly(pet(g))) ride = 0
+    const wasAir = airborne()
+    if (ride !== 4) landing = undefined
     if (ride === 3 && pet(g)?.stage !== 2) ride = 0
-    if (park) ride = 0
+    if (park || room) ride = 0
     if (racing) ride = 1
     player.dispose()
     state.ride = ride
     state.style = g.style
     state.pet = pet(g) || { kind: 0, stage: 0, wear: 0 }
     state.total = g.pets.length
+    state.active = g.active
     player = avatar(g.style, pet(g), ride, true)
     scene.add(player.root)
-    if (ride !== 2 && !park && village.blocked(state.x, state.z)) {
+    if (!airborne() && !park && !room && (shore ?? village).blocked(state.x, state.z)) {
       state.x = previousSafe[0]
       state.z = previousSafe[1]
     }
-    if (!park) {
+    if (!park && (!wasAir || !airborne())) {
       state.y = vy = floor = 0
     }
-    if (ride === 2) flight = 9
+    if (airborne() && !wasAir) flight = ride === 2 ? 9 : 6
     pose()
   }
   function pose() {
     state.wave = t < wave
     state.dance = t < dance && !isMoving
-    state.jump = state.y > floor + 0.05 && state.ride !== 2
+    state.jump = state.y > floor + 0.05 && !airborne()
+    player.root.visible = !room?.focus && !celebration
     player.pose(state, t, floor)
   }
   function cameraUpdate() {
-    const air = state.ride === 2
-    const extra = air ? 5 : state.ride ? 2 : 0
+    const air = airborne()
+    const extra = air ? (state.ride === 4 ? 2.45 : 5) : state.ride ? 2 : 0
     const pitch = clamp(cam.pitch + (park ? 0.22 : air ? 0.3 : state.ride ? 0.1 : 0), 0.02, 1.3)
-    const r = (6.25 + extra) * cam.zoom
+    const r = (room ? Math.max(6, 5.25 / camera.aspect) : 6.25 + extra) * cam.zoom
     axis.set(state.x, (park ? floor + 1.48 : state.y * 0.59 + 2.03) + (air ? state.y * 0.41 : 0), state.z)
-    if (partyUntil > t && !isMoving) axis.z = 7
     desired
       .set(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
       .multiplyScalar(r)
       .add(axis)
-    const d = park || air ? r : clamp(village.cameraDistance(axis, desired), 1.2, r)
+    const d = !village.root.visible || air ? r : clamp(village.cameraDistance(axis, desired), 1.2, r)
     camera.position.lerpVectors(axis, desired, d / r)
     camera.lookAt(axis)
+    room?.update(t, camera)
     camera.updateMatrixWorld()
-    scene.fog!.color.copy(park ? pink : blue)
+    scene.fog!.color.copy(park ? pink : shore?.night ? violet : blue)
   }
-  const pink = new Color(0xffccfa),
+  const violet = new Color(0x9861cb),
+    pink = new Color(0xffccfa),
     blue = new Color(0xbdeaff)
 
   function project(x: number, y: number, z: number) {
@@ -381,13 +458,38 @@ export function world(
   const targets = new Map<string, readonly number[]>()
   function locate() {
     targets.clear()
+    if (celebration) return
     let closest = '',
       best = 3.15
     const target = (key: string, x: number, y: number, z: number, d: number) => {
       const xy = project(x, y, z)
       if (xy) targets.set(key, [...xy, d])
     }
-    if (!park && !racing && state.ride !== 2) {
+    if (room?.focus === 'decorate') {
+      stations.forEach(([x, z, yaw], i) => {
+        const front = centre(x, z, yaw, 0.436)
+        target('slot:' + i, front.x, 1.56, front.z, 0)
+      })
+    } else if (room && !room.focus) {
+      for (const pin of room.sites) {
+        const { key, x, z, y } = pin
+        const d = Math.hypot(x - state.x, z - state.z)
+        if (d < best) {
+          best = d
+          closest = key
+        }
+        if (key !== 'leave') target(key, x, y, z, d)
+      }
+    }
+    if (village.root.visible && !racing && !airborne()) {
+      doors.forEach(({ x, z }, i) => {
+        const d = Math.hypot(x - state.x, z - state.z)
+        if (d < best) {
+          best = d
+          closest = 'house:' + i
+        }
+        if (d < 12) target('house:' + i, x, 2.85, z, d)
+      })
       for (const [key, p] of Object.entries(spots)) {
         if (key === 'spawn') continue
         const d = dist(state, p)
@@ -418,7 +520,7 @@ export function world(
             model.root.position.z,
             Math.hypot(p.x - state.x, p.z - state.z),
           )
-    if (!racing && player.friend && state.ride !== 3) {
+    if (!racing && !room?.focus && player.friend && state.ride < 3) {
       const p = player.friend.getWorldPosition(axis)
       target('myPet', p.x, p.y + 0.67, p.z, 0)
     }
@@ -443,12 +545,29 @@ export function world(
     else if (Math.abs(x - innerWidth / 2) < innerHeight * 0.105 && y > innerHeight * 0.45 && y < innerHeight * 0.84)
       ui.action('emotes')
   }
-  function teleport(place: Place, mode?: 'race' | 'park') {
-    partyUntil = 0
+  function teleport(place: Place, mode?: 'race' | 'park', level = 0) {
+    endParty()
+    dance = 0
+    party = -10
+    room?.dispose()
+    shore?.dispose()
+    shore = undefined
+    room = undefined
+    scene.background = outdoors
     racing = mode === 'race'
     park = mode === 'park'
     village.root.visible = !park
-    clouds.visible = park
+    state.area = park ? level + 1 : 0
+    state.home = undefined
+    standing = safeCloud = 0
+    if (clouds) clouds.root.visible = false
+    if (park) {
+      cloudLevel = level
+      clouds = courses[level] ??= cloudPark(level)
+      if (!clouds.root.parent) scene.add(clouds.root)
+      clouds.root.visible = true
+      clouds.reset()
+    }
     goal.visible = racing
     checkpoint = timer = gateIndex = 0
     cam.pitch = 0.19
@@ -468,13 +587,95 @@ export function world(
     if (!park) previousSafe = [state.x, state.z]
     refresh(racing ? 1 : 0)
     if (racing) nextGate()
-    if (park) ui.progress(0, islands.length - 1, 0)
+    if (park) ui.progress(0, clouds!.tiles.length - 1, 0)
     cameraUpdate()
     locate()
   }
+  function travel(area: 5 | 6) {
+    teleport('spawn')
+    village.root.visible = false
+    shore = island(area)
+    scene.add(shore.root)
+    scene.background = shore.night ? nightSky : daySky
+    state.area = area
+    state.x = 0
+    state.z = 12
+    state.yaw = Math.PI
+    previousSafe = [state.x, state.z]
+    cam.yaw = 0
+    cam.pitch = 0.24
+    cameraUpdate()
+    locate()
+  }
+  function redecorate() {
+    const focused = room?.focus === 'decorate'
+    room?.dispose()
+    if (state.area === 7 && !state.home?.owner) state.home = { layout: g.room, wall: g.wall, owner: 0 }
+    room = createRoom(state.area!, state.home?.layout ?? g.room, state.home?.wall ?? g.wall)
+    if (room.blocked(state.x, state.z)) {
+      state.x = 0
+      state.z = 2.14
+    }
+    scene.add(room.root)
+    if (focused) room.inspect('decorate')
+  }
+  function enter(area: number, home?: PeerState['home']) {
+    teleport('home')
+    village.root.visible = false
+    state.area = area
+    state.home = home
+    scene.background = indoors
+    state.x = 0
+    state.z = 2.14
+    state.yaw = 0
+    cam.yaw = 0
+    cam.pitch = 0.382
+    cam.zoom = 1.22
+    redecorate()
+    cameraUpdate()
+    locate()
+  }
+  function faceItem(key: string) {
+    const pin = room?.sites.find((site) => site.key === key)
+    if (!pin) return
+    const front = centre(pin.x, pin.z, pin.yaw, 2.656)
+    if (!room!.blocked(front.x, front.z)) {
+      state.x = front.x
+      state.z = front.z
+      state.yaw = pin.yaw + Math.PI
+      cam.yaw = pin.yaw
+      cam.zoom = 1.1
+      cam.pitch = 0.24
+    }
+    cameraUpdate()
+    locate()
+  }
+  function leave() {
+    const outside = doors[(state.area ?? 0) - 8]
+    teleport('home')
+    if (!outside) return
+    const front = centre(outside.x, outside.z, outside.yaw, 1.81)
+    if (!village.blocked(front.x, front.z)) {
+      state.x = front.x
+      state.z = front.z
+      previousSafe = [state.x, state.z]
+      cam.yaw = state.yaw = outside.yaw
+      cameraUpdate()
+      locate()
+    }
+  }
   function meet(friend: Peer) {
+    if (friend.area && friend.area >= 7 && friend.area < 8 + doors.length) {
+      const owner = friend.home?.owner || friend.id
+      enter(friend.area, friend.area === 7 && friend.home && owner !== localId ? { ...friend.home, owner } : undefined)
+      return
+    }
+    if (friend.area === 5 || friend.area === 6) {
+      travel(friend.area)
+      return
+    }
     if (friend.x > 60) {
-      teleport('park', 'park')
+      teleport('park', 'park', Math.max(0, Math.min(3, (friend.area || 1) - 1)))
       return
     }
     // Always land on a path or open ground, even if a friend is flying.
@@ -504,6 +705,26 @@ export function world(
     ui.progress(gateIndex, track.length, timer)
   }
   function drive(dt: number) {
+    const terrain = shore ?? village
+    if (landing) {
+      const dx = landing.x - state.x,
+        dz = landing.z - state.z,
+        d = Math.hypot(dx, dz)
+      const part = d > 0.05 ? Math.min(1, (dt * 7) / d) : 1
+      state.x += dx * part
+      state.z += dz * part
+      state.speed = 0
+      if (d < 0.1) state.y = Math.max(0, state.y - dt * Math.min(11, 2 + 1.9 * state.y))
+      else state.y = Math.max(state.y, terrain.heightAt(state.x, state.z) + 0.68)
+      if (state.y <= 0 && d < 0.1) {
+        landing = undefined
+        keys.clear()
+        refresh(3)
+        ui.landed()
+      }
+      return
+    }
+    if (park) state.x += clouds!.update(dt, standing)
     const input = keys.read(dt)
     let { x, z } = input
     const length = Math.hypot(x, z)
@@ -512,12 +733,11 @@ export function world(
     if (isMoving) {
       wave = 0
       dance = 0
-      partyUntil = 0
     }
-    const air = state.ride === 2
+    const air = airborne()
     if (air) {
       flight = clamp(flight + dt * 9 * (Number(input.held) - Number(input.down)), 1.9, 20)
-      state.y = MathUtils.damp(state.y, Math.max(flight, village.heightAt(state.x, state.z) + 1.2), 4, dt)
+      state.y = MathUtils.damp(state.y, Math.max(flight, terrain.heightAt(state.x, state.z) + 1.2), 4, dt)
     }
     if (input.jump && !racing) jumpQueue = 0.14
     cam.jump = false
@@ -531,16 +751,20 @@ export function world(
     if (isMoving) {
       const yaw = Math.atan2(x, z) + cam.yaw
       state.yaw = angle(state.yaw, yaw, Math.min(1, 14 * dt))
-      const step = dt * power * (racing && input.held ? 17 : park ? 5.8 : [5.5, 12, 15, 9][state.ride])
+      const step = dt * power * (racing && input.held ? 17 : park ? 5.8 : [5.5, 12, 15, 9, 12.5][state.ride])
       x = state.x + Math.sin(yaw) * step
       z = state.z + Math.cos(yaw) * step
       if (park) {
         state.x = x
         state.z = z
+      } else if (room) {
+        if (!room.blocked(x, state.z)) state.x = x
+        if (!room.blocked(state.x, z)) state.z = z
       } else {
-        const radius = state.ride && !village.blocked(state.x, state.z, 0.75) ? 0.75 : 0.39
+        const radius = state.ride && !terrain.blocked(state.x, state.z, 0.75) ? 0.75 : 0.39
         const allowed = (a: number, b: number) =>
-          Math.max(Math.abs(a), Math.abs(b)) < limit && (air || !village.blocked(a, b, radius))
+          (shore ? Math.hypot(a, b) < 23 : Math.max(Math.abs(a), Math.abs(b)) < limit) &&
+          (air || !terrain.blocked(a, b, radius))
         if (allowed(x, state.z)) state.x = x
         if (allowed(state.x, z)) state.z = z
         if (!air) {
@@ -549,35 +773,48 @@ export function world(
         }
       }
     }
-    if (air) state.y = Math.max(state.y, village.heightAt(state.x, state.z) + 0.68)
+    if (air) state.y = Math.max(state.y, terrain.heightAt(state.x, state.z) + 0.68)
     if (!air) {
       const before = state.y
       vy -= 21 * dt
       state.y += vy * dt
       if (park) {
-        const i = islands.findIndex(
-          ([a, y, b, w]) => Math.max(Math.abs(state.x - a), Math.abs(state.z - b)) < w / 2 + 0.15 && before >= y - 0.01,
+        const tiles = clouds!.tiles
+        const i = tiles.findIndex(
+          ({ x, y, z, w, life }) =>
+            life > 0.03 &&
+            Math.max(Math.abs(state.x - x), Math.abs(state.z - z)) <
+              (w * (life > 0.42 ? 0.7 + life * 0.3 : life * 1.96)) / 2 + 0.15 &&
+            before >= y - 0.01,
         )
-        if (i >= 0 && state.y <= islands[i][1] && vy <= 0) {
-          state.y = floor = islands[i][1]
+        standing = -1
+        if (i >= 0 && state.y <= tiles[i].y && vy <= 0) {
+          standing = i
+          state.y = floor = tiles[i].y
           vy = 0
           if (i > checkpoint) {
             checkpoint = i
+            if (tiles[i].safe) safeCloud = i
             ui.sfx('ok')
-            ui.progress(i, islands.length - 1, 0)
-            if (i === islands.length - 1) {
+            ui.progress(i, tiles.length - 1, 0)
+            if (i === tiles.length - 1) {
+              const level = cloudLevel
               teleport('park')
-              ui.won('park', i)
+              ui.won('park', level)
             }
           }
         } else if (state.y < floor - 2.6) {
-          ;[state.x, state.y, state.z] = islands[checkpoint]
-          floor = state.y
-          vy = 0
+          clouds!.reset()
+          checkpoint = standing = safeCloud
+          const c = tiles[checkpoint]
+          state.x = c.x
+          state.z = c.z
+          state.y = floor = c.y
+          vy = jumpQueue = 0
           cam.yaw = 0
+          ui.progress(checkpoint, tiles.length - 1, 0)
           ui.sfx('back')
         }
-        star.rotation.y = t * 1.8
       } else if (state.y <= 0) state.y = vy = 0
     }
     if (racing) {
@@ -600,14 +837,30 @@ export function world(
     const dt = clamp((now - last) / 1000, 0, 0.05)
     last = now
     t += dt
-    if (!ui.paused()) drive(dt)
-    if (!park) {
-      stroll(dt)
+    if (!ui.paused() && !room?.focus && !celebration) {
+      drive(dt)
+      if (shore) {
+        const { count, total, time, finished, direction } = shore.update(
+          dt,
+          state.x,
+          state.y,
+          state.z,
+          cam.yaw,
+          isMoving,
+        )
+        ui.trail(count, total, time, finished, direction)
+      }
+    }
+    if (village.root.visible) {
+      if (!celebration) stroll(dt)
       village.update(t)
     }
     visitors(dt)
     pose()
-    cameraUpdate()
+    if (celebration) {
+      celebration.update(ui.paused() ? 0 : dt, camera)
+      camera.updateMatrixWorld()
+    } else cameraUpdate()
     effects()
     renderer.render(scene, camera)
     locate()
@@ -626,16 +879,35 @@ export function world(
   requestAnimationFrame(frame)
   return {
     state,
+    land,
     refresh,
     teleport,
     meet,
+    enter,
+    leave,
+    redecorate,
+    faceItem,
+    travel,
+    get shore() {
+      return shore
+    },
+    get room() {
+      return room
+    },
     peers,
     targets,
     cheer,
     photo,
     ceremony,
+    endParty,
+    get celebrating() {
+      return !!celebration
+    },
     pause: keys.clear,
     light: village.light,
+    get courseLevel() {
+      return cloudLevel
+    },
     get park() {
       return park
     },

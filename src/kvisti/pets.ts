@@ -1,8 +1,27 @@
 import type { Bone } from 'three'
 import { Figure, tint } from './people-mesh.ts'
 
-export const species = ['wolf', 'cat', 'bunny', 'fox', 'panda', 'dragon', 'unicorn', 'phoenix'] as const
+export const species = [
+  'wolf',
+  'cat',
+  'bunny',
+  'fox',
+  'panda',
+  'dragon',
+  'unicorn',
+  'phoenix',
+  'axolotl',
+  'redPanda',
+  'faun',
+  'owl',
+  'pegasus',
+  'sunlion',
+  'manta',
+  'fairycat',
+] as const
 export const petWear = ['none', 'scarf', 'crown', 'bow', 'hat'] as const
+export const hasWings = (kind: number) => [5, 7, 11, 12, 14, 15].includes(kind)
+export const canFly = (p?: { kind: number; stage: number }) => p?.stage === 2 && hasWings(p.kind)
 type Species = (typeof species)[number]
 type Wear = (typeof petWear)[number]
 const milk = '#fff6e6',
@@ -18,9 +37,34 @@ const palettes = {
   panda: ['#fff8f1', '#fffdfa', '#373251'],
   dragon: ['#17bd93', '#ffec9e', '#285c7a'],
   unicorn: ['#fffbff', '#ffd4ee', '#be70ff'],
+  axolotl: ['#ffacae', '#fff4e6', '#e94177'],
+  redPanda: ['#e8642b', '#fff7db', '#543039'],
+  faun: ['#d2895f', '#fff7df', '#754342'],
+  owl: ['#6844bc', '#fde5ff', '#341e69'],
+  pegasus: ['#c0f7ff', '#ffffff', '#5c85f5'],
+  sunlion: ['#ffcc42', '#fff2bc', '#eb542a'],
+  fairycat: ['#e8caff', '#fff7fa', '#7940b9'],
+  manta: ['#4976d5', '#9ff9ff', '#4e3099'],
   phoenix: ['#5ae3ff', '#effdff', '#464dc4'],
 }
-const ribbon = ['#e72d56', '#2575cd', '#ff568e', '#d2ff80', '#15afb3', '#f34f33', '#782bcb', '#1d77db']
+const ribbon = [
+  '#e72d56',
+  '#2575cd',
+  '#ff568e',
+  '#d2ff80',
+  '#15afb3',
+  '#f34f33',
+  '#782bcb',
+  '#1d77db',
+  '#aa3161',
+  '#ffd14e',
+  '#67ca86',
+  '#f5af2a',
+  '#4961de',
+  '#de3826',
+  '#ed91f5',
+  '#ff5492',
+]
 
 function dress(m: Figure, head: Bone, wear: Wear, kind: number) {
   const wool = ribbon[kind]
@@ -52,6 +96,87 @@ function ears(m: Figure, head: Bone, kind: Species) {
   return sides.map((s) => {
     const ear = m.joint(head, s * 0.279, 1.388, 0.721)
     switch (kind) {
+      case 'fairycat':
+        m.point(ear, dark, 0.312 * s, 1.485, 0.71, 0.362, 0.524, 0.271, -s * 0.297)
+        m.point(ear, pink, 0.312 * s, 1.466, 0.851, 0.219, 0.345, 0.149, -s * 0.315)
+        m.star(ear, gold, 0.428 * s, 1.479, 0.944, 0.161)
+        break
+      case 'axolotl':
+        for (let i = -1; i <= 1; i++) {
+          const a = i * 0.68
+          m.box(
+            ear,
+            dark,
+            s * (0.415 + 0.084 * Math.cos(a * 2)),
+            1.222 + Math.sin(a) * 0.335,
+            0.781,
+            0.324,
+            0.083,
+            0.094,
+            0.035,
+            a * s,
+          )
+          m.oval(
+            ear,
+            pink,
+            s * (0.565 + 0.079 * Math.cos(a * 2)),
+            1.222 + Math.sin(a) * 0.438,
+            0.781,
+            0.195,
+            0.133,
+            0.119,
+            a * s,
+          )
+          m.oval(
+            ear,
+            light,
+            s * (0.577 + 0.079 * Math.cos(a * 2)),
+            1.247 + Math.sin(a) * 0.438,
+            0.83,
+            0.088,
+            0.035,
+            0.024,
+            a * s,
+          )
+        }
+        break
+      case 'redPanda':
+        m.oval(ear, light, s * 0.335, 1.475, 0.773, 0.332, 0.365, 0.213, -s * 0.342)
+        m.oval(ear, dark, s * 0.35, 1.469, 0.845, 0.21, 0.208, 0.153)
+        break
+      case 'faun':
+        m.oval(ear, coat, 0.414 * s, 1.385, 0.728, 0.356, 0.169, 0.207, 0.527 * s)
+        m.oval(ear, light, 0.428 * s, 1.395, 0.791, 0.263, 0.093, 0.132, 0.52 * s)
+        m.box(ear, gold, 0.218 * s, 1.626, 0.672, 0.092, 0.567, 0.098, 0.039, -s * 0.276)
+        m.box(ear, gold, 0.336 * s, 1.664, 0.672, 0.089, 0.261, 0.091, 0.042, -s * 0.97)
+        m.oval(ear, '#8de6bd', 0.46 * s, 1.719, 0.672, 0.214, 0.114, 0.125, s * 0.499)
+        break
+      case 'owl':
+        m.point(ear, coat, 0.292 * s, 1.474, 0.919, 0.263, 0.328, 0.307, -s * 0.295)
+        m.point(ear, dark, 0.312 * s, 1.508, 1.012, 0.133, 0.22, 0.122, -s * 0.314)
+        break
+      case 'sunlion':
+        for (let l = 0; l <= 6; l++) {
+          const a = (l * Math.PI) / 6
+          m.oval(
+            ear,
+            l % 2 ? dark : '#ff8c35',
+            s * Math.sin(a) * 0.442,
+            1.155 + Math.cos(a) * 0.393,
+            0.728,
+            0.382,
+            0.398,
+            0.408,
+          )
+        }
+        m.oval(ear, coat, s * 0.335, 1.461, 0.855, 0.308, 0.342, 0.216)
+        m.oval(ear, pink, s * 0.335, 1.461, 0.922, 0.197, 0.238, 0.15)
+        break
+      case 'manta':
+        m.oval(ear, coat, 0.42 * s, 1.208, 0.698, 0.527, 0.198, 0.268, 0.55 * s)
+        m.oval(ear, light, 0.495 * s, 1.216, 0.717, 0.339, 0.089, 0.192, 0.55 * s)
+        m.star(ear, gold, 0.512 * s, 1.254, 0.81, 0.106)
+        break
       case 'bunny':
         m.box(ear, coat, 0.306 * s, 1.669, 0.722, 0.235, 0.789, 0.183, 0.088, -0.17 * s)
         m.box(ear, dark, 0.306 * s, 1.673, 0.81, 0.128, 0.571, 0.066, 0.032, -0.17 * s)
@@ -83,16 +208,27 @@ function muzzle(m: Figure, head: Bone, kind: Species) {
   m.box(head, coat, 0, 1.128, 0.807, 0.857, 0.703, 0.741, 0.183)
   for (const s of sides) {
     const x = 0.198 * s
-    if (kind === 'panda') {
+    if (kind === 'redPanda') {
+      m.oval(head, light, s * 0.258, 0.982, 1.136, 0.349, 0.221, 0.109, s * 0.529)
+      m.oval(head, light, s * 0.186, 1.326, 1.15, 0.151, 0.078, 0.063, s * -0.237)
+      m.oval(head, dark, s * 0.198, 1.126, 1.168, 0.111, 0.256, 0.063, s * 0.484)
+    } else if (kind === 'owl') {
+      m.oval(head, light, s * 0.189, 1.143, 1.161, 0.421, 0.479, 0.178)
+      m.oval(head, gold, s * 0.189, 1.156, 1.236, 0.237, 0.277, 0.072)
+    } else if (kind === 'panda') {
       m.oval(head, dark, 0.211 * s, 1.167, 1.166, 0.235, 0.313, 0.118, 0.389 * s)
     } else {
       m.oval(head, pink, 0.248 * s, 1.042, 1.171, 0.123, 0.064, 0.028)
+    }
+    if (kind === 'faun' || kind === 'manta') {
+      for (let j = 0; j < 3; j++)
+        m.oval(head, light, s * (0.093 + j * 0.084), 1.33 + 0.038 * (j % 2), 1.168, 0.055, 0.056, 0.055)
     }
     if (kind === 'fox' || kind === 'wolf') {
       m.box(head, light, 0.211 * s, 0.955, 1.014, 0.496, 0.219, 0.386, 0.09, 0.227 * s)
       m.box(head, dark, 0.19 * s, 1.301, 1.172, 0.114, 0.031, 0.021, 0, -0.169 * s)
     }
-    if (kind === 'cat') {
+    if (kind === 'cat' || kind === 'fairycat') {
       for (let i = 0; i < 2; i++)
         m.box(head, ink, 0.362 * s, 1.036 - 0.066 * i, 1.176, 0.208, 0.017, 0.015, 0, s * (0.11 - 0.264 * i))
     }
@@ -100,7 +236,7 @@ function muzzle(m: Figure, head: Bone, kind: Species) {
       m.box(head, dark, x, 1.229, 1.159, 0.253, 0.226, 0.092, 0.039, 0.716 * s)
       m.point(head, light, 0.343 * s, 1.236, 1.131, 0.154, 0.417, 0.121, -1.129 * s)
     }
-    const z = kind === 'panda' ? 1.23 : 1.191
+    const z = kind === 'owl' ? 1.271 : kind === 'panda' || kind === 'redPanda' ? 1.23 : 1.191
     m.oval(eyes, ink, x, 1.161, z, 0.136, 0.164, 0.059)
     m.oval(eyes, milk, x - 0.017, 1.196, z + 0.027, 0.048, 0.052, 0.017)
     m.oval(eyes, '#9fd8ff', x + 0.012, 1.122, z + 0.026, 0.035, 0.023, 0.017)
@@ -109,11 +245,14 @@ function muzzle(m: Figure, head: Bone, kind: Species) {
     for (let i = -1; i < 2; i++)
       m.box(head, dark, i * 0.112, 1.377 + 0.02 * Math.abs(i), 1.064, 0.076, 0.202, 0.203, 0.033, 0, -0.449)
   }
-  if (kind === 'phoenix') {
+  if (kind === 'axolotl' || kind === 'manta') {
+    for (const s of sides) m.box(head, ink, s * 0.05, 1.034, 1.187, 0.11, 0.022, 0.022, 0, s * 0.304)
+    m.oval(head, pink, 0, 1.012, 1.192, 0.076, 0.057, 0.024)
+  } else if (kind === 'phoenix' || kind === 'owl') {
     m.point(head, gold, 0, 1.054, 1.227, 0.204, 0.288, 0.203, 0, 1.895)
   } else {
-    const short = kind === 'cat' || kind === 'bunny'
-    const long = kind === 'dragon' || kind === 'unicorn'
+    const short = kind === 'cat' || kind === 'fairycat' || kind === 'bunny'
+    const long = kind === 'dragon' || kind === 'unicorn' || kind === 'pegasus'
     const snout = short ? 1.214 : long ? 1.356 : 1.298
     if (short) {
       for (const s of sides) m.oval(head, light, s * 0.066, 1.03, 1.174, 0.169, 0.146, 0.086)
@@ -131,9 +270,10 @@ function muzzle(m: Figure, head: Bone, kind: Species) {
 }
 
 function mane(m: Figure, head: Bone, kind: Species) {
-  if (kind === 'unicorn') {
-    const shades = ['#ff83b7', '#ae69ff', '#60dfff']
-    m.point(head, gold, 0, 1.584, 0.996, 0.174, 0.489, 0.156, 0, 0.372)
+  if (kind === 'pegasus' || kind === 'sunlion' || kind === 'owl') m.star(head, gold, 0, 1.328, 1.198, 0.175)
+  if (kind === 'unicorn' || kind === 'pegasus') {
+    const shades = kind === 'pegasus' ? ['#35cbfe', '#a180fe', '#ffadd6'] : ['#ff83b7', '#ae69ff', '#60dfff']
+    if (kind === 'unicorn') m.point(head, gold, 0, 1.584, 0.996, 0.174, 0.489, 0.156, 0, 0.372)
     for (let i = 0; i < 3; i++) {
       m.box(head, shades[i], (i - 1) * 0.163, 1.428, 0.826, 0.222, 0.164, 0.719, 0.078, 0.311, -0.096)
       m.box(head, shades[i], (i - 1) * 0.171, 1.219, 0.492, 0.234, 0.535, 0.19, 0.092, -0.086, 0.124)
@@ -148,7 +288,22 @@ function mane(m: Figure, head: Bone, kind: Species) {
 function tailFeathers(m: Figure, body: Bone, kind: Species) {
   const [coat, light, dark] = palettes[kind]
   const tail = m.joint(body, 0, 0.893, -0.618)
-  if (kind === 'phoenix' || kind === 'unicorn') {
+  if (kind === 'manta' || kind === 'axolotl') {
+    m.point(tail, coat, 0, 0.837, -1.053, 0.445, 1.52, 0.251, 0, -1.529)
+    for (const s of sides) m.oval(tail, light, s * 0.161, 0.872, -1.542, 0.21, 0.104, 0.64, 0, 0, -s * 0.724)
+  } else if (kind === 'redPanda' || kind === 'sunlion') {
+    for (let i = 0; i < 6; i++)
+      m.oval(
+        tail,
+        kind === 'sunlion' ? (i === 5 ? dark : coat) : i % 2 ? dark : coat,
+        0,
+        0.884 + i * i * 0.018,
+        -0.671 - i * 0.123,
+        kind === 'sunlion' && i < 5 ? 0.155 : 0.405,
+        0.338,
+        0.331,
+      )
+  } else if (kind === 'phoenix' || kind === 'unicorn' || kind === 'pegasus') {
     const ice = kind === 'phoenix'
     const shades = ice ? [light, coat, dark] : ['#fa73ac', '#af76ff', '#6ee5fc']
     for (let i = -2; i <= 2; i++) {
@@ -210,9 +365,70 @@ function tailFeathers(m: Figure, body: Bone, kind: Species) {
 }
 
 function wings(m: Figure, body: Bone, kind: Species) {
-  if (kind !== 'phoenix' && kind !== 'dragon') return []
+  const [coat, light] = palettes[kind]
+  if (kind === 'fairycat') {
+    return sides.map((s) => {
+      const wing = m.joint(body, s * 0.334, 0.917, 0.08)
+      // Two scalloped lobes, patterns on both sides of each wing.
+      for (let j = 0; j < 2; j++) {
+        const x = (j ? 0.818 : 1.021) * s,
+          z = j ? -0.549 : 0.085,
+          roll = (j ? 0.162 : 0.371) * s
+        const w = j ? 1.138 : 1.689
+        m.oval(wing, '#623a97', x, 1.132, z, w, 0.135, 0.921, roll)
+        m.oval(wing, j ? '#8ae2ff' : '#ff89c6', x, 1.132, z, w * 0.881, 0.161, 0.748, roll)
+        for (const d of sides) {
+          m.oval(
+            wing,
+            '#fff5b4',
+            x + s * 0.219,
+            1.132 + s * roll * 0.211 + 0.083 * d,
+            z,
+            j ? 0.236 : 0.435,
+            0.038,
+            0.317,
+            roll,
+          )
+          m.oval(wing, milk, x + s * 0.108, 1.132 + s * roll * 0.118 + 0.088 * d, z + 0.241, 0.114, 0.044, 0.114, roll)
+        }
+      }
+      return wing
+    })
+  }
+  if (kind === 'manta') {
+    return sides.map((s) => {
+      const fin = m.joint(body, s * 0.343, 0.897, 0.201)
+      for (let j = 0; j < 5; j++) {
+        m.box(
+          fin,
+          j === 4 ? light : coat,
+          s * (0.557 + j * 0.214),
+          0.827 + j * 0.028,
+          0.127 - j * 0.085,
+          0.475,
+          0.264 - j * 0.028,
+          1.246 - 0.196 * j,
+          0.087,
+          s * 0.159,
+          0,
+          s * 0.14,
+        )
+        m.oval(fin, light, s * (0.552 + j * 0.217), 0.969 + j * 0.017, 0.404 - j * 0.162, 0.135, 0.062, 0.17)
+      }
+      m.star(fin, gold, 0.807 * s, 0.998, 0.206, 0.161)
+      return fin
+    })
+  }
+  if (kind !== 'phoenix' && kind !== 'dragon' && kind !== 'pegasus' && kind !== 'owl') return []
   const ice = kind === 'phoenix'
-  const feathers = ice ? ['#6b44dc', '#2f74e5', '#55d6ff', '#cdffff'] : ['#205575', '#169091', '#2fd1af', '#9dffc6']
+  const feathers =
+    kind === 'pegasus'
+      ? ['#7c85ff', '#78cfff', '#c8ffff', '#fffafb']
+      : kind === 'owl'
+        ? ['#462e87', '#7950c7', '#a685f6', '#efc2ff']
+        : ice
+          ? ['#6b44dc', '#2f74e5', '#55d6ff', '#cdffff']
+          : ['#205575', '#169091', '#2fd1af', '#9dffc6']
   return sides.map((s) => {
     const wing = m.joint(body, s * 0.332, 0.891, 0.211)
     for (let i = 0; i < 4; i++) {
@@ -310,11 +526,20 @@ export function createPet(index: number, stage: number, clothing: number) {
   }
   const legs: { leg: Bone; direction: number }[] = []
   for (const s of sides) {
-    for (const front of kind === 'phoenix' ? [1] : sides) {
+    if (kind === 'faun' || kind === 'manta' || kind === 'owl')
+      for (let j = 0; j < 4; j++)
+        m.oval(body, light, s * 0.369, 0.851 + 0.079 * (j % 2), 0.2 - j * 0.156, 0.059, 0.096, 0.091)
+    if (kind === 'manta') continue
+    for (const front of kind === 'phoenix' || kind === 'owl' ? [1] : sides) {
       const x = 0.219 * s,
-        z = kind === 'phoenix' ? 0 : 0.406 * front
+        z = kind === 'phoenix' || kind === 'owl' ? 0 : 0.406 * front
       const leg = m.joint(body, x, 0.663, z)
-      const boot = kind === 'fox' || kind === 'panda' ? dark : light
+      const boot =
+        kind === 'owl'
+          ? gold
+          : kind === 'fox' || kind === 'panda' || kind === 'redPanda' || kind === 'faun'
+            ? dark
+            : light
       m.box(leg, kind === 'panda' ? dark : tint(coat, 0.91), x, 0.422, z, 0.271, 0.592, 0.288, 0.116)
       m.box(leg, boot, x, 0.139, z + 0.026, 0.283, 0.279, 0.321, 0.108)
       if (kind === 'unicorn' || kind === 'phoenix') m.box(leg, gold, x, 0.2, z, 0.298, 0.081, 0.322, 0.039)
@@ -330,21 +555,24 @@ export function createPet(index: number, stage: number, clothing: number) {
   }
   const height = body.position.y * body.scale.y
   body.position.y = height
-  function animate(time: number, speed: number, jumping = false, waving = false) {
+  function animate(time: number, speed: number, jumping = false, waving = false, flying = false) {
     speed = Math.min(1, speed)
-    const stride = Math.sin(time * 11.6 + index)
+    const stride = flying ? 0 : Math.sin(time * 11.6 + index)
     const breath = Math.sin(time * 2.894 + index)
     const happy = waving ? Math.abs(Math.sin(time * 6.1)) : 0
     body.position.y = height + body.scale.y * (0.056 * Math.abs(stride) * speed + 0.173 * happy)
-    body.rotation.x = jumping ? -0.099 : -0.131 * happy
+    if (kind === 'manta' || kind === 'owl') body.position.y += body.scale.y * (0.131 + 0.092 * breath)
+    body.rotation.x = flying ? 0.024 * breath : jumping ? -0.099 : -0.131 * happy
     head.rotation.set(0.052 * breath - 0.219 * happy, 0.149 * Math.sin(time * 1.822 + index), 0.076 * breath)
     eyes.scale.y = Math.min(1, 0.069 + 16 * Math.abs(Math.sin(time * 0.92 + index)))
     tail.rotation.y = Math.sin(time * (waving ? 14 : 6)) * (waving ? 0.779 : 0.378)
     tail.rotation.x = 0.069 * breath
-    for (const { leg, direction } of legs) leg.rotation.x = direction * (jumping ? 0.375 : stride * 0.487 * speed)
+    for (const { leg, direction } of legs)
+      leg.rotation.x = flying ? 0.82 : direction * (jumping ? 0.375 : stride * 0.487 * speed)
     for (let i = 0; i < 2; i++) {
       earPair[i].rotation.z = sides[i] * (0.049 * breath - 0.103 * happy)
-      if (wingPair[i]) wingPair[i].rotation.z = sides[i] * (0.277 + Math.sin(time * 6.48) * (jumping ? 0.701 : 0.215))
+      if (wingPair[i])
+        wingPair[i].rotation.z = sides[i] * (0.277 + Math.sin(time * 6.48) * (flying ? 0.84 : jumping ? 0.701 : 0.215))
     }
   }
   return { ...rig, animate }

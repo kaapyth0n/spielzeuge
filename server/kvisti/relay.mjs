@@ -1,5 +1,5 @@
 // Private groups only. Nothing written to disk, no lookup by name, no message history.
-// Positions, selected outfits and pets are the only game state held by the relay.
+// The relay retains only live player state, active challenges and invitations.
 import { createServer } from 'node:http'
 import { randomInt } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -36,6 +36,27 @@ function broadcast(room, data, except) {
   for (const ws of room.members) if (ws !== except) send(ws, data)
 }
 const listening = (room) => room.members.filter((p) => p.radio).map((p) => p.id)
+// Players who opened a previous build can finish a session safely. They
+// don't know the new species and wardrobe indices or the indoor maps.
+function visiblePeer(other, viewer) {
+  const p = other.state
+  if (viewer.modern) return p
+  const { style, pet, ride, area, x } = p
+  return {
+    ...p,
+    home: undefined,
+    x: area >= 5 ? 100 : x,
+    ride: ride === 4 ? 3 : ride,
+    style: {
+      ...style,
+      face: style.face % 6,
+      outfit: style.outfit % 12,
+      bottom: style.bottom % 8,
+      accessory: style.accessory % 6,
+    },
+    pet: pet.kind < 8 ? pet : { ...pet, kind: 0 },
+  }
+}
 function roster(room) {
   for (const ws of room.members)
     send(ws, {
@@ -43,7 +64,7 @@ function roster(room) {
       code: room.code,
       id: ws.id,
       host: room.members[0].id,
-      peers: room.members.filter((p) => p !== ws).map((p) => p.state),
+      peers: room.members.filter((p) => p !== ws).map((p) => visiblePeer(p, ws)),
       listening: listening(room),
     })
 }
@@ -60,6 +81,7 @@ function join(ws, msg) {
     if (room.members.length >= 6) return ws.close(4002)
   }
   ws.id = [1, 2, 3, 4, 5, 6].find((id) => !room.members.some((p) => p.id === id))
+  ws.modern = msg.version === 2
   ws.room = room
   ws.state = { ...state, id: ws.id }
   room.members.push(ws)
@@ -69,28 +91,53 @@ function leave(ws) {
   const room = ws.room
   if (!room) return
   if (ws.game) finish(ws.game, { type: 'cancel' })
+  if (room.wedding?.invited.has(ws)) {
+    if (room.wedding.host === ws) finishWedding(room)
+    else {
+      room.wedding.invited.delete(ws)
+      room.wedding.going.delete(ws)
+      updateWedding(room)
+    }
+  }
   room.members.splice(room.members.indexOf(ws), 1)
   ws.room = null
   if (!room.members.length) rooms.delete(room.code)
   else roster(room)
 }
 const index = (n, length) => Number.isInteger(n) && n >= 0 && n < length
-const styles = { skin: 6, hair: 10, cut: 8, face: 6, outfit: 12, bottom: 8, accessory: 6 }
+const styles = { skin: 6, hair: 10, cut: 8, face: 16, outfit: 22, bottom: 12, accessory: 10, iris: 8 }
 function avatar(s) {
-  if (!s?.pet || !s.style || !index(s.ride, 4)) return
+  if (!s?.pet || !s.style || !index(s.ride, 5)) return
   const { x, y, z, yaw, speed, ride, pet } = s
   if (![x, y, z, yaw, speed].every((n) => Number.isFinite(n) && Math.abs(n) <= 10000)) return
-  if (!index(pet.kind, 8) || !index(pet.stage, 3) || !index(pet.wear, 5)) return
+  if (!index(pet.kind, 16) || !index(pet.stage, 3) || !index(pet.wear, 5)) return
+  if (ride === 4 && (pet.stage !== 2 || ![5, 7, 11, 12, 14, 15].includes(pet.kind))) return
   const style = {}
   for (const [key, count] of Object.entries(styles)) {
+    if (key === 'iris' && s.style.iris === undefined) {
+      style.iris = 0
+      continue
+    }
     if (!index(s.style[key], count)) return
     style[key] = s.style[key]
   }
+  const home =
+    s.area === 7 &&
+    index(s.home?.owner, 7) &&
+    index(s.home?.wall, 6) &&
+    Array.isArray(s.home?.layout) &&
+    s.home.layout.length === 6 &&
+    s.home.layout.every((n) => index(n, 10))
+      ? { owner: s.home.owner, wall: s.home.wall, layout: s.home.layout }
+      : undefined
   return {
+    active: index(s.active, s.total) ? s.active : 0,
+    home,
     x,
     y,
     z,
     yaw,
+    area: index(s.area, 32) ? s.area : x > 60 ? 1 : 0,
     speed: Math.max(0, Math.min(1, speed)),
     style,
     ride,
@@ -115,6 +162,8 @@ function update(game) {
       board,
       turn,
       pets,
+      offers: game.offers,
+      revision: game.revision,
       ids: game.pair.map((p) => p.id),
       picked: game.picks.has(ws),
     })
@@ -134,20 +183,110 @@ function offer(ws, msg) {
   const pair = [ws, other]
   const pets = pair.map((p) => p.state.pet)
   if (msg.mode !== 'grid' && pair.some((p) => !p.state.total)) return send(ws, { type: 'busy' })
-  if (msg.mode !== 'grid' && pets.some((p) => p.kind === 7)) return send(ws, { type: 'rare' })
+  const editable = msg.mode === 'trade' && pair.every((p) => p.modern)
+  if (msg.mode !== 'grid' && !!ws.modern !== !!other.modern) return send(ws, { type: 'update' })
+  if (!editable && msg.mode !== 'grid' && pets.some((p) => p.kind === 7)) return send(ws, { type: 'rare' })
   const game = {
     id: ++ws.room.seq,
     mode: msg.mode,
     pair,
+    offers: editable
+      ? pair.map((p) => (p.state.pet.kind === 7 ? [] : [{ ...p.state.pet, slot: p.state.active }]))
+      : undefined,
+    revision: editable ? 0 : undefined,
     pets,
     accepted: false,
     board: Array(9).fill(0),
     turn: ws.id,
     picks: new Map(),
   }
-  game.timer = setTimeout(() => finish(game, { type: 'cancel' }), 60000)
+  game.timer = setTimeout(() => finish(game, { type: 'cancel' }), editable ? 180000 : 60000)
   ws.game = other.game = game
   update(game)
+}
+// Only send the actual offer. Collections and saves remain on each device.
+function validateOffer(items, state) {
+  if (!Array.isArray(items) || items.length > 3) return
+  const slots = new Set()
+  const clean = []
+  for (const entry of items) {
+    const { slot, kind, stage, wear, progress = 0 } = entry ?? {}
+    if (
+      !index(slot, state.total) ||
+      slots.has(slot) ||
+      kind === 7 ||
+      !index(kind, 16) ||
+      !index(stage, 3) ||
+      !index(wear, 5) ||
+      !index(progress, 4)
+    )
+      return
+    if (
+      slot === state.active &&
+      (kind !== state.pet.kind ||
+        stage !== state.pet.stage ||
+        wear !== state.pet.wear ||
+        progress !== state.pet.progress)
+    )
+      return
+    slots.add(slot)
+    clean.push({ slot, kind, stage, wear, progress })
+  }
+  return clean
+}
+function updateWedding(room) {
+  const { host, id, invited, going } = room.wedding
+  for (const p of invited)
+    send(p, { type: 'wedding', action: 'invite', id, leader: host.id, accepted: going.has(p), count: going.size })
+}
+function finishWedding(room, plan) {
+  const { host, id, invited, going, timer } = room.wedding
+  clearTimeout(timer)
+  room.wedding = null
+  for (const p of invited) {
+    if (plan && (going.has(p) || p === host)) send(p, { type: 'wedding', action: 'start', id, plan })
+    else send(p, { type: 'wedding', action: 'end', id })
+  }
+}
+function wedding(ws, msg) {
+  const room = ws.room
+  const party = room.wedding
+  if (msg.action === 'invite') {
+    if (party || Date.now() - ws.lastInvite < 5000 || ws.game) return send(ws, { type: 'busy' })
+    const invited = new Set(room.members.filter((p) => p.modern && !p.game))
+    if (invited.size < 2) return send(ws, { type: 'busy' })
+    ws.lastInvite = Date.now()
+    const timer = setTimeout(() => finishWedding(room), 90000)
+    room.wedding = { host: ws, id: ++room.seq, invited, going: new Set(), timer }
+    return updateWedding(room)
+  }
+  if (!party || msg.id !== party.id || !party.invited.has(ws)) return
+  if (ws === party.host) {
+    if (msg.action === 'cancel') return finishWedding(room)
+    if (msg.action !== 'start') return
+    const { partner, guests } = msg
+    if (
+      !index(partner, 16) ||
+      !Array.isArray(guests) ||
+      guests.length > 6 ||
+      new Set(guests).size !== guests.length ||
+      !guests.every((i) => index(i, 16) && i !== partner)
+    )
+      return
+    return finishWedding(room, {
+      host: ws.state.style,
+      partner,
+      guests,
+      friends: [...party.going].map((p) => p.state.style),
+    })
+  }
+  if (msg.action === 'join' && !ws.game) party.going.add(ws)
+  else if (msg.action === 'decline') {
+    party.going.delete(ws)
+    party.invited.delete(ws)
+    send(ws, { type: 'wedding', action: 'end', id: party.id })
+  } else return
+  updateWedding(room)
 }
 const triples = [
   [0, 1, 2],
@@ -165,10 +304,22 @@ function challenge(ws, msg) {
   if (msg.type === 'cancel') return finish(game, { type: 'cancel' })
   const [a, b] = game.pair
   if (game.mode === 'trade') {
+    if (game.offers) {
+      if (msg.revision !== game.revision) return update(game)
+      if (msg.type === 'edit') {
+        const items = validateOffer(msg.items, ws.state)
+        if (!items) return
+        game.offers[ws === a ? 0 : 1] = items
+        game.accepted = false
+        game.revision++
+        return update(game)
+      }
+      if (!game.offers.every((offer) => offer.length > 0)) return
+    }
     // The guest accepts the offer first. The initiator sees the exact pair
     // again and approves the permanent exchange as a separate final step.
     if (msg.type !== 'accept') return
-    if (game.accepted && ws === a) return finish(game, { type: 'swap' })
+    if (game.accepted && ws === a) return finish(game, { type: 'swap', offers: game.offers, revision: game.revision })
     if (ws !== b || game.accepted) return
     game.accepted = true
     return update(game)
@@ -208,7 +359,7 @@ sockets.on('connection', (ws) => {
   ws.alive = true
   ws.budget = 80
   ws.idle = 0
-  ws.lastPhoto = ws.lastChat = ws.lastOffer = 0
+  ws.lastInvite = ws.lastPhoto = ws.lastChat = ws.lastOffer = 0
   ws.on('pong', () => {
     ws.alive = true
   })
@@ -245,12 +396,17 @@ sockets.on('connection', (ws) => {
       if (
         ws.game &&
         ws.game.mode !== 'grid' &&
-        (!state.total || JSON.stringify(state.pet) !== JSON.stringify(ws.state.pet))
+        (!state.total ||
+          (ws.game.offers && (state.total !== ws.state.total || state.active !== ws.state.active)) ||
+          JSON.stringify(state.pet) !== JSON.stringify(ws.state.pet))
       ) {
         finish(ws.game, { type: 'cancel' })
       }
       ws.state = { ...state, id: ws.id }
-      broadcast(room, { type: 'state', peer: ws.state }, ws)
+      for (const viewer of room.members)
+        if (viewer !== ws) send(viewer, { type: 'state', peer: visiblePeer(ws, viewer) })
+    } else if (m.type === 'wedding' && ws.modern) {
+      wedding(ws, m)
     } else if (m.type === 'radio') {
       if (ws.radio === (m.on === true)) return
       ws.radio = m.on === true

@@ -180,3 +180,18 @@ export class Kit {
     return group
   }
 }
+
+// A room is rebuilt when its owner places a new piece. Only Kit-made
+// scenery goes here, never shared character meshes or their shadow material.
+export function discardScenery(root: Group) {
+  const materials = new Set<MeshBasicMaterial | MeshLambertMaterial>()
+  root.traverse((node) => {
+    if (node instanceof InstancedMesh) {
+      node.geometry.dispose()
+      materials.add(node.material)
+      node.dispose()
+    }
+  })
+  for (const material of materials) material.dispose()
+  root.removeFromParent()
+}

@@ -22,7 +22,7 @@ const state = {
   pet: { kind: 1, stage: 2, wear: 1 },
   style: { skin: 0, hair: 0, cut: 0, face: 0, outfit: 0, bottom: 0, accessory: 0 },
 }
-async function join(code = '') {
+async function join(code = '', version = 1) {
   const ws = new WebSocket('ws://127.0.0.1:' + port + '/kvisti/wire', { origin: 'https://test.local' })
   clients.push(ws)
   const messages = []
@@ -30,7 +30,7 @@ async function join(code = '') {
   ws.on('close', (status) => messages.push({ type: 'close', status }))
   await once(ws, 'open')
   const send = (msg) => ws.send(Buffer.isBuffer(msg) ? msg : JSON.stringify(msg))
-  send({ type: 'join', code, state })
+  send({ type: 'join', code, state, version })
   return {
     send,
     count: (type) => messages.filter((m) => m.type === type).length,
@@ -139,6 +139,98 @@ try {
   assert.equal((await a.next('swap')).id, trade)
   assert.equal(a.count('swap'), 0)
 
+  // New clients can edit selections and each revision needs fresh consent.
+  const owner = await join('', 2)
+  const room = (await owner.next('room')).code
+  const visitor = await join(room, 2)
+  await Promise.all([owner.next('room'), visitor.next('room')])
+  const fancy = {
+    ...state,
+    style: { ...state.style, accessory: 9, face: 15, iris: 7, outfit: 21, bottom: 11 },
+    ride: 4,
+    y: 19,
+    pet: { kind: 15, stage: 2, wear: 4 },
+  }
+  owner.send({ type: 'state', state: fancy })
+  const flying = (await visitor.next('state')).peer
+  assert.equal(flying.y, 19)
+  assert.equal(flying.ride, 4)
+  assert.deepEqual(flying.style, fancy.style)
+  const old = await join(room)
+  const compatible = (await old.next('room')).peers[0]
+  assert.ok(compatible.pet.kind < 8 && compatible.style.face < 6 && compatible.ride < 4)
+  old.close()
+  const home = { owner: 0, layout: [1, 2, 3, 4, 0, 9], wall: 4 }
+  owner.send({ type: 'state', state: { ...state, area: 7, home } })
+  assert.deepEqual((await visitor.next('state')).peer.home, home)
+  owner.send({ type: 'offer', to: 2, mode: 'trade' })
+  async function proposals() {
+    const first = await owner.next('challenge')
+    assert.deepEqual(first, await visitor.next('challenge'))
+    return first
+  }
+  const offer0 = await proposals()
+  const step = { id: offer0.id, revision: 0 }
+  const first = offer0.offers[0][0]
+  const second = { slot: 1, kind: 12, stage: 2, wear: 0, progress: 0 }
+  for (const items of [
+    [first, first],
+    [first, { ...second, kind: 7 }],
+    [{ ...second, slot: 2 }],
+    [{ ...first, stage: 1 }],
+    [first, second, second, second],
+  ]) {
+    owner.send({ type: 'edit', items, ...step })
+  }
+  owner.send({ type: 'edit', items: [first, second], ...step })
+  const offer1 = await proposals()
+  assert.equal(offer1.revision, 1)
+  assert.deepEqual(offer1.offers[0], [first, second])
+  visitor.send({ type: 'accept', ...step })
+  assert.equal((await proposals()).accepted, false)
+  visitor.send({ type: 'accept', ...step, revision: 1 })
+  assert.equal((await proposals()).accepted, true)
+  owner.send({ type: 'edit', items: [second], ...step, revision: 1 })
+  assert.equal((await proposals()).accepted, false)
+  owner.send({ type: 'accept', ...step, revision: 1 })
+  assert.equal((await proposals()).revision, 2)
+  visitor.send({ type: 'accept', ...step, revision: 2 })
+  assert.equal((await proposals()).accepted, true)
+  visitor.send({ type: 'cancel', ...step })
+  assert.equal((await owner.next('cancel')).id, offer0.id)
+  assert.equal(owner.count('swap'), 0)
+  assert.equal(visitor.count('swap'), 0)
+  await wait(510)
+  owner.send({ type: 'offer', to: 2, mode: 'trade' })
+  const final = await proposals()
+  const confirm = { type: 'accept', id: final.id, revision: 1 }
+  visitor.send({ type: 'edit', items: [first, second], id: final.id, revision: 0 })
+  const ready = await proposals()
+  visitor.send(confirm)
+  assert.equal((await proposals()).accepted, true)
+  owner.send(confirm)
+  for (const player of [owner, visitor]) assert.deepEqual((await player.next('swap')).offers, ready.offers)
+  const audience = await join(room, 2)
+  await audience.next('room')
+  owner.send({ type: 'wedding', action: 'invite' })
+  const invite = await owner.next('wedding')
+  const ticket = { type: 'wedding', id: invite.id }
+  assert.deepEqual(invite, await visitor.next('wedding'))
+  assert.deepEqual(invite, await audience.next('wedding'))
+  audience.send({ ...ticket, action: 'decline' })
+  assert.equal((await audience.next('wedding')).action, 'end')
+  await Promise.all([visitor.next('wedding'), owner.next('wedding')])
+  visitor.send({ ...ticket, action: 'join' })
+  assert.equal((await visitor.next('wedding')).accepted, true)
+  assert.equal((await owner.next('wedding')).count, 1)
+  owner.send({ ...ticket, action: 'start', partner: 2, guests: [0, 1, 3] })
+  const plan = await visitor.next('wedding')
+  assert.deepEqual(plan, await owner.next('wedding'))
+  assert.equal(plan.plan.friends.length, 1)
+  assert.deepEqual(plan.plan.guests, [0, 1, 3])
+  assert.equal(audience.count('wedding'), 0)
+  for (const client of [owner, audience, visitor]) client.close()
+  console.log('Kvisti · shared room, flight, editable trades, revisions, declined and accepted wedding invitations OK')
   const extras = []
   for (let i = 0; i < 4; i++) {
     extras.push(await join(code))

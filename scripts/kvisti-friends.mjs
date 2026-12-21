@@ -3,11 +3,16 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 
 const origin = new URL(process.env.BASE_URL || 'http://localhost:5173/').origin
 const route = new URL('/kvisti/', origin)
-const browser = await chromium.launch(existsSync(chromium.executablePath()) ? {} : { channel: 'chrome' })
+const launch = (engine) =>
+  engine === 'webkit'
+    ? webkit.launch()
+    : chromium.launch(existsSync(chromium.executablePath()) ? {} : { channel: 'chrome' })
+const browser = await launch(process.env.ENGINE)
+let guest = browser
 const errors = []
 const players = []
 const net = (page, action) => page.locator('[data-net="' + action + '"]')
@@ -17,7 +22,7 @@ const open = (page) => use(page, 'friends', '#dock')
 const close = (page) => page.locator('#close').click()
 
 async function player(lang, invitation = '') {
-  const page = await browser.newPage({
+  const page = await (invitation ? guest : browser).newPage({
     viewport: lang === 'ru' ? { width: 390, height: 844 } : { width: 980, height: 600 },
     isMobile: true,
     hasTouch: true,
@@ -40,6 +45,16 @@ async function player(lang, invitation = '') {
         },
       },
     })
+    // Count received frames even when the listener turns the walkie down to zero.
+    window.incoming = 0
+    window.WebSocket = class extends WebSocket {
+      constructor(...args) {
+        super(...args)
+        this.addEventListener('message', (e) => {
+          if (e.data instanceof ArrayBuffer && e.data.byteLength === 1602) window.incoming++
+        })
+      }
+    }
     // Measure rendered radio samples separately from speech and effects.
     // The test tone never reaches the system output.
     const connect = AudioNode.prototype.connect
@@ -58,11 +73,12 @@ async function player(lang, invitation = '') {
       return target
     }
     const samples = new Float32Array(2048)
-    window.radioSignal = () => {
-      if (!meter || meter.context.state !== 'running') return false
+    window.radioLevel = () => {
+      if (!meter || meter.context.state !== 'running') return 0
       meter.getFloatTimeDomainData(samples)
-      return samples.some((s) => Math.abs(s) > 0.01)
+      return samples.reduce((peak, s) => Math.max(peak, Math.abs(s)), 0)
     }
+    window.radioSignal = () => window.radioLevel() > 0.01
   })
   const response = await page.goto(route.href + '?lang=' + lang + invitation)
   assert.ok(response.ok())
@@ -98,6 +114,8 @@ try {
   await press(a, 'create')
   const code = (await net(a, 'share').innerText()).replace(/[^A-Z2-9]/g, '')
   assert.equal(code.length, 8)
+  if (process.env.FRIEND_ENGINE) guest = await launch(process.env.FRIEND_ENGINE)
+  console.log('Host', browser.browserType().name(), '· Guest', guest.browserType().name())
   const b = await player('de', '#friends=' + code)
   await press(b, 'join')
   await net(a, 'peer-2').waitFor()
@@ -131,7 +149,9 @@ try {
   await press(b, 'friends')
   await press(a, 'friends')
   await press(a, 'trade')
+  await press(b, 'review')
   await press(b, 'accept')
+  await press(a, 'review')
   await press(a, 'accept')
   await Promise.all([progress(a, 0), progress(b, 1)])
   console.log('Both players confirmed and received the exchanged pets')
@@ -149,6 +169,26 @@ try {
   await b.waitForFunction(() => window.radioSignal())
   await a.mouse.up()
   await a.waitForFunction(() => window.track.readyState === 'ended')
+  const volume = async (n) => {
+    await use(b, 'sound', '#settings')
+    await b.locator('#mix-radio').fill(String(n))
+    await close(b)
+  }
+  await volume(0)
+  await b.waitForFunction(() => !window.radioSignal())
+  const inactive = await b.evaluate(() => window.incoming)
+  await a.mouse.down()
+  await b.waitForFunction((n) => window.incoming >= n + 7, inactive)
+  assert.equal(await b.evaluate(() => window.radioLevel()), 0)
+  await a.mouse.up()
+  await a.waitForFunction(() => window.track.readyState === 'ended')
+  await volume(30)
+  await a.mouse.down()
+  await b.waitForFunction(() => window.radioLevel() > 0.08)
+  assert.ok(await b.evaluate(() => window.radioLevel() <= 0.201))
+  await a.mouse.up()
+  await a.waitForFunction(() => window.track.readyState === 'ended')
+  console.log('Radio packets arrive with the fader down, and the 30% setting limits the received tone')
   await use(b, 'mute', '#settings')
   await b.locator('#walkie').waitFor({ state: 'hidden' })
   assert.equal(await b.evaluate(() => window.radioSignal()), false)
@@ -167,5 +207,5 @@ try {
   console.error(errors)
   throw error
 } finally {
-  await browser.close()
+  await Promise.all([browser.close(), guest !== browser && guest.close()])
 }

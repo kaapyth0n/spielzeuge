@@ -17,8 +17,8 @@
     "test": "vitest run",
     "dev:kvisti": "node server/kvisti/relay.mjs",
     "test:domik": "node scripts/domik-spec.mjs",
-    "test:kvisti": "node scripts/kvisti-spec.mjs && node scripts/kvisti-courses.mjs",
-    "test:kvisti-online": "node server/kvisti/test.mjs && node scripts/kvisti-online-spec.mjs && node scripts/kvisti-friends.mjs",
+    "test:kvisti": "node scripts/kvisti-spec.mjs && node scripts/kvisti-courses.mjs && node scripts/kvisti-adventures.mjs",
+    "test:kvisti-online": "node server/kvisti/test.mjs && node scripts/kvisti-online-spec.mjs && node scripts/kvisti-friends.mjs && node scripts/kvisti-playdate.mjs && node scripts/kvisti-sound.mjs",
     "dev:radio": "node server/dead-air/relay.mjs",
     "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
     "test:dead-air-breakwater": "node scripts/dead-air-race-breakwater.mjs && node scripts/dead-air-race-breakwater-clearance.mjs && node scripts/dead-air-race-stripe.mjs && node scripts/dead-air-pit.mjs && node scripts/dead-air-seawall.mjs",
@@ -101,6 +101,7 @@
     "@fontsource/pangolin": "^5.3.0",
     "@fontsource/pt-serif": "^5.3.0",
     "@fontsource/russo-one": "^5.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "uqr": "^0.1.3"
   }
 }
