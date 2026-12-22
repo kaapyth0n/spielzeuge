@@ -161,7 +161,7 @@ const studio: Step[] = [
   { say: 'base-07', mood: 1 },
   { say: 'base-08', mood: 1 },
   { say: 'base-09', mood: 2, others: { nika: 2 } },
-  { say: 'base-10', mood: 5, others: { vega: 1 } },
+  { say: 'base-10', mood: 1, others: { vega: 1 } },
 ]
 const garage: Step[] = [
   {
@@ -224,11 +224,12 @@ async function base(save: Save) {
       x: 735,
       label: () => tr(ui.talk),
       act: async () => {
-        await scene(met ? [garage[0], { say: 'kira-05', mood: 4 }] : garage)
-        if (!met) {
-          await pickTape(save)
-          await scene([garage[0], { say: 'kira-05', mood: 4, others: { vega: 5 } }, { mood: { vega: 1 } }, { wait: 0.5 }])
-        }
+        await scene([
+          ...(met ? [garage[0]] : [...garage, { run: () => pickTape(save) }]),
+          { say: 'kira-05', mood: 4, others: { vega: 5 } },
+          { mood: { vega: 1 } },
+          { wait: 0.5 },
+        ])
         met = true
         spots[0].x = 700
         await fade(0, 0.4)
@@ -237,9 +238,10 @@ async function base(save: Save) {
     {
       id: 'bike',
       x: bikeAt,
-      label: () => tr(met ? ui.ride : ui.needKira),
+      // Nobody leaves without Kira's tape: at the bike she speaks up first.
+      label: () => tr(met ? ui.ride : ui.talk),
       act: async () => {
-        if (!met) return
+        if (!met) return void (await spots[0].act!())
         await mountBike()
         return 'ride'
       },
@@ -425,11 +427,11 @@ async function evening(save: Save) {
     {
       id: 'why',
       ask: [
-        { line: 'eve-a1', then: [{ mood: { vega: 5 } }, { say: 'eve-a1r', mood: 5 }] },
+        { line: 'eve-a1', then: [{ mood: { vega: 5 } }, { say: 'eve-a1r', mood: 1 }] },
         { line: 'eve-b1', then: [{ mood: { vega: 1 } }, { say: 'eve-b1r', mood: 2 }] },
       ],
     },
-    { art: 'cut-listen', from: [0.42, 0.72, 1.7], to: [0.5, 0.42, 1.04], time: 16, weather: 'lights' },
+    { art: 'cut-listen', from: [0.46, 0.62, 1.5], to: [0.5, 0.42, 1.04], time: 8, weather: 'lights' },
     { say: 'eve-02' },
     { say: 'eve-03' },
     { say: 'eve-04' },

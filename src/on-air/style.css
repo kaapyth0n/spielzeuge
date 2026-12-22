@@ -33,12 +33,13 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .riding #caption { bottom: auto; top: max(9vh, 58px); width: min(700px, 66vw); font-size: clamp(14px, 2.15vh, 22px); }
 
 #hint {
-  position: fixed; z-index: 11; left: 50%; top: 66%; transform: translate(-50%, 8px) skewX(-7deg); opacity: 0; transition: opacity 0.2s, transform 0.2s;
+  position: fixed; z-index: 11; left: 50%; bottom: 5vh; transform: translate(-50%, 8px) skewX(-7deg); opacity: 0; transition: opacity 0.2s, transform 0.2s;
   pointer-events: none; padding: 0.5em 1.1em; font: 700 clamp(17px, 2.9vh, 30px)/1.25 var(--wide); white-space: nowrap; max-width: 94vw;
   background: rgba(13, 5, 32, 0.84); border-left: 4px solid var(--cyan); text-align: center;
 }
 #hint.on { opacity: 1; transform: translate(-50%, 0) skewX(-7deg); }
 #hint kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; margin: 0 0.12em; font: 800 0.95em/1.45 var(--wide); color: #13062b; background: var(--cyan); text-align: center; }
+@media (pointer: coarse) { #hint { bottom: auto; top: 27vh; font-size: 17px; } }
 @media (max-width: 640px) { #hint { white-space: normal; width: 90vw; } }
 
 #card { z-index: 25; display: grid; place-content: center; text-align: center; opacity: 0; transition: opacity 0.3s; }

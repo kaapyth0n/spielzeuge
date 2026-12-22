@@ -11,7 +11,8 @@ const rows = [
 const solo: Record<string, number> = { Space: A, ShiftLeft: B, ShiftRight: B, Enter: SOLO, KeyE: SOLO }
 const held = new Set<string>()
 const touch = new Map<number, number>()
-// Short taps between two ticks must not get lost.
+// Short taps between two ticks must not get lost, whoever pressed them.
+const taps = new Set<string>()
 let tapped = 0
 let live = false
 // Buttons that were already down when the ride began, e.g. from a menu.
@@ -42,19 +43,23 @@ function padMask(p: Gamepad) {
     (on(3) || on(4) || on(5) ? SOLO : 0)
   )
 }
+// Tests may run the clock faster than life.
+export const pace = () => (import.meta.env.DEV && (window as unknown as { fast?: number }).fast) || 1
 export function readKeys(count: number) {
   // Lets the browser tests drive with the same bots as the rules check.
   const pilot = import.meta.env.DEV && (window as unknown as { pilot?: (n: number) => number[] }).pilot
   if (pilot) return pilot(count)
+  const down = (code: string) => held.has(code) || taps.has(code)
   const masks = Array.from({ length: count }, (_, i) =>
-    Object.entries(rows[i]).reduce((m, [code, bit]) => (held.has(code) ? m | bit : m), 0)
+    Object.entries(rows[i]).reduce((m, [code, bit]) => (down(code) ? m | bit : m), 0)
   )
   if (count === 1) {
-    for (const [code, bit] of Object.entries({ ...rows[1], ...solo })) if (held.has(code)) masks[0] |= bit
+    for (const [code, bit] of Object.entries({ ...rows[1], ...solo })) if (down(code)) masks[0] |= bit
   }
   for (const v of touch.values()) masks[0] |= v
   masks[0] |= tapped
   tapped = 0
+  taps.clear()
   const found = pads()
   // With fewer pads than people the first player keeps the keyboard.
   let i = Math.max(0, count - found.length)
@@ -65,6 +70,7 @@ export function playing(on: boolean) {
   live = on
   held.clear()
   touch.clear()
+  taps.clear()
   tapped = 0
   for (const p of pads()) stale.set(p.index, buttons(p))
   document.querySelector('#touch')?.classList.toggle('on', on)
@@ -77,7 +83,7 @@ export function bindControls(root: HTMLElement) {
     if (!live || e.metaKey || e.ctrlKey || e.altKey || !used.has(e.code)) return
     e.preventDefault()
     held.add(e.code)
-    if (!e.repeat) tapped |= rows[0][e.code] ?? 0
+    if (!e.repeat) taps.add(e.code)
   })
   window.addEventListener('keyup', (e) => held.delete(e.code))
   window.addEventListener('blur', () => held.clear())

@@ -3,7 +3,9 @@
 //   node scripts/on-air-rules.mjs [leg …]
 //
 // A careful rider has to win, and a rider who leans on one button has to
-// lose or at least pay for it. Prints one table row per leg, level and bot.
+// lose or at least pay for it. Enemies have to stay in the picture, too: a
+// fight against somebody behind the camera is no fight. Prints one table row
+// per leg, level and bot. `under` is the side-scrolling level.
 import { runnerImport } from 'vite'
 import { fileURLToPath } from 'node:url'
 
@@ -12,6 +14,7 @@ const load = async (name) =>
     .module
 const { Ride, SOLO, warning } = await load('ride.ts')
 const { legs } = await load('levels.ts')
+const { Side, beats } = await load('side.ts')
 const [L, R, A, B] = [1, 2, 16, 32]
 const wanted = process.argv.slice(2)
 
@@ -81,6 +84,11 @@ const bots = {
   nothing: () => () => 0,
 }
 let failed = 0
+// Roughly what the camera shows: 5.4 behind the rider, road half width 5.2.
+const inSight = (f, h) => {
+  const z = f.s - h.s + 5.4
+  return z > 1 && z < 60 && (Math.abs(f.x - h.x * 0.8) * 5.2) / z < 0.95
+}
 for (const [name, leg] of Object.entries(legs)) {
   if (name === 'pro-3' || (wanted.length && !wanted.includes(name))) continue
   for (const level of [0, 1, 2]) {
@@ -89,17 +97,90 @@ for (const [name, leg] of Object.entries(legs)) {
       const ride = new Ride(leg, { players: 1, level, tapes: ['graze'], gentle: name.startsWith('pro') })
       const play = make()
       const count = {}
+      let there = 0,
+        seen = 0
       while (!ride.result && ride.t < 60 * 420) {
         ride.tick([play(ride, ride.heroes[0])])
         for (const e of ride.drain()) count[e.type] = (count[e.type] ?? 0) + 1
+        const alive = ride.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave')
+        if (alive.length) there++
+        if (alive.some((f) => inSight(f, ride.heroes[0]))) seen++
       }
       const h = ride.heroes[0]
-      row.push(`${bot}: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s vol${h.volume | 0} hit${h.hurts} pf${h.perfects} k${h.kills} solo${count.solo ?? 0}`)
+      row.push(`${bot}: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s vol${h.volume | 0} hit${h.hurts} pf${h.perfects} k${h.kills} solo${count.solo ?? 0} seen${((100 * seen) / Math.max(1, there)) | 0}%`)
       if (bot === 'careful' && ride.result !== 'won') failed++
+      if (['careful', 'average'].includes(bot) && seen < there * 0.85) failed++
       if (leg.goal === 'boss' && !['careful', 'average', 'beginner'].includes(bot) && ride.result === 'won') failed++
     }
     console.log(`${name} L${level}\n  ` + row.join('\n  '))
   }
 }
+
+// Under the bridge every obstacle has its beat, so the bots only need eyes.
+function sideBot(sloppy) {
+  let seed = 3,
+    hold = 0
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const slips = new Map()
+  const slip = (o) => {
+    if (!slips.has(o)) slips.set(o, rand() < sloppy ? Math.round((rand() - 0.4) * 16) : 0)
+    return slips.get(o)
+  }
+  return (s) => {
+    let k = 0
+    if (hold > 0) {
+      hold--
+      k |= B
+    }
+    if (s.drive >= 100 && !s.solo) return SOLO
+    for (const o of s.items) {
+      if (!o.live || o.met || ['note', 'ramp', 'pipe'].includes(o.kind)) continue
+      const dx = s.place(o) - s.x
+      if (dx < 0) continue
+      if (o.kind === 'biker' || o.kind === 'drone') {
+        if (dx < 118 + slip(o) * 6) k |= A
+      } else {
+        const high = o.kind === 'cars'
+        const reach = (high ? 84 : o.kind === 'mine' ? 60 : 70) / 8.6 + (high ? 9 : 4)
+        if (s.ground && (o.x - s.x) / 8.6 < reach + slip(o)) {
+          k |= B
+          hold = high ? 16 : 4
+        }
+      }
+    }
+    const deck = s.ground && !hold && s.deckAt(s.x)
+    if (deck && deck.to - s.x < 30 + slip(deck) * 3 && !s.decks.some((q) => q !== deck && q.from - deck.to < 20 && q.from >= deck.to - 1)) {
+      k |= B
+      hold = 14
+    }
+    return k
+  }
+}
+const sideBots = {
+  careful: () => sideBot(0.05),
+  average: () => sideBot(0.45),
+  beginner: () => sideBot(0.8),
+  'hold A': () => () => A,
+  'mash A': () => (s) => (s.t % 8 < 4 ? A : 0),
+  'mash B': () => (s) => (s.t % 8 < 4 ? B : 0),
+  'mash A+B': () => (s) => (s.t % 10 < 5 ? A | B : 0),
+  nothing: () => () => 0,
+}
+if (!wanted.length || wanted.includes('under'))
+  for (const level of [0, 1, 2]) {
+    const row = []
+    for (const [bot, make] of Object.entries(sideBots)) {
+      const s = new Side(level)
+      const play = make()
+      while (!s.result) {
+        s.tick(play(s))
+        s.drain()
+      }
+      row.push(`${bot}: ${s.result} beat ${s.beat | 0}/${beats} ${(s.t / 60) | 0}s vol${s.volume | 0} hit${s.hurts} pf${s.perfects}`)
+      if (bot === 'careful' && s.result !== 'won') failed++
+      if (!['careful', 'average', 'beginner'].includes(bot) && s.result === 'won') failed++
+    }
+    console.log(`under L${level}\n  ` + row.join('\n  '))
+  }
 console.log(failed ? `${failed} problems` : 'ok')
 process.exitCode = failed ? 1 : 0

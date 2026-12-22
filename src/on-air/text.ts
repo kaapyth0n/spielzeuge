@@ -88,7 +88,6 @@ export const ui = {
   harbour: t('Порт Аврора', 'Port Aurora', 'Port Aurora'),
   lastNight: t('Последняя ночь музыки', 'Die letzte Nacht mit Musik', 'The last night of music'),
   climb: t('Подняться на крышу', 'Aufs Dach steigen', 'Climb to the roof'),
-  needKira: t('Сначала поговори с Кирой', 'Rede zuerst mit Kira', 'Talk to Kira first'),
   friends: t('С кем едем?', 'Mit wem fährst du?', 'Who is riding with you?'),
   road: t('Какая дорога?', 'Welche Strecke?', 'Which road?'),
   seats: t(

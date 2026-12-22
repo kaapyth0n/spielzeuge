@@ -559,6 +559,12 @@ export class Ride {
     else if (f.kind === 'drone') this.drone(f, h, dt)
     else if (f.kind === 'iskra') this.iskra(f, h, dt)
     else this.kai(f, h, dt)
+    // Whoever drops out of the picture is back at once. A fight against
+    // somebody behind the camera is no fight.
+    // A Solo slows everybody else down, so this counts in real ticks, and
+    // keeps the enemy in front of the wheel where the Solo can hit.
+    const lag = h.s + (h.solo ? 4 : -4) - f.s
+    if (lag > 0) f.s += Math.max(0, h.v + Math.min(1, 0.12 + lag * 0.05) - f.v * dt)
     if (f.kind !== 'drone') this.contact(f)
   }
 
@@ -585,7 +591,7 @@ export class Ride {
     if (f.phase === 'enter' || f.phase === 'cruise') {
       const queue = this.foes.filter((o) => o.kind === 'gang' && o.id < f.id && o.phase !== 'dead' && o.side === f.side)
       this.steerTo(f, beside, 0.02, dt)
-      this.follow(f, h.s + 0.6 - queue.length * 6, dt, 1.75, h)
+      this.follow(f, h.s + (queue.length ? 5 + queue.length * 6 : 0.6), dt, 1.75, h)
       const close = Math.abs(f.s - h.s) < 2 && Math.abs(f.x - beside) < 0.12
       if (close && f.age > 40 + f.wait && !h.air && this.free(h, f)) {
         this.go(f, 'tell')
@@ -754,15 +760,17 @@ export class Ride {
     const next = (phase: Phase) => this.go(f, phase)
     if (f.phase === 'stagger') {
       this.steerTo(f, f.x + 0.06 * Math.sin(f.age * 0.4), 0.01, dt)
-      this.follow(f, h.s + 5, dt, 1.12)
-      if (f.age > 130) next('cruise')
+      this.follow(f, h.s + 7, dt, 1.12)
+      // Driving past him without a hit wastes the opening.
+      if (f.age > 130 || f.s < h.s - 4) next('cruise')
       return
     }
     if (f.phase === 'enter' || f.phase === 'cruise') {
       const drums = f.pattern % 3 === 2 && f.stage > 0
       if (drums) {
-        // Rides ahead and turns the loudspeakers on us.
-        this.steerTo(f, 0, 0.014, dt)
+        // Rides ahead and turns the loudspeakers on us, off to one side: in
+        // the middle the rider in front of the camera would hide him.
+        this.steerTo(f, h.x > 0 ? -0.42 : 0.42, 0.014, dt)
         this.follow(f, h.s + 21, dt, 1.9, h)
         if (f.s - h.s > 17 && f.age > 50) {
           next('tell')
@@ -784,7 +792,7 @@ export class Ride {
     }
     if (f.aim === 9) {
       // One wave per beat of the drums, 121 to the minute.
-      this.steerTo(f, 0, 0.01, dt)
+      this.steerTo(f, h.x > 0 ? -0.42 : 0.42, 0.01, dt)
       this.follow(f, h.s + 21, dt, 1.9, h)
       const count = 3 + f.stage
       if (f.phase === 'tell' && f.age > 40) next('strike')

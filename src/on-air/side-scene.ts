@@ -1,4 +1,4 @@
-import { playing, readKeys, touchUi } from './controls'
+import { pace, playing, readKeys, touchUi } from './controls'
 import { picture } from './faces'
 import { beats, beatPx, beatTicks, checkpoints, Side, type Item, type SideEvent } from './side'
 import { choose, fade, hint, hud, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
@@ -314,7 +314,19 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       g.ellipse(x, road + 6, 74 - Math.min(40, s.y * 0.2), 7, 0, 0, 7)
       g.fill()
     }
-    lamp(x + 96, y - 56, 120, 'rgba(255,236,180,.75)', 0.75)
+    g.save()
+    g.globalCompositeOperation = 'lighter'
+    const beam = g.createLinearGradient(x + 84, 0, x + 430, 0)
+    beam.addColorStop(0, 'rgba(255,226,160,.42)')
+    beam.addColorStop(1, 'rgba(255,226,160,0)')
+    g.fillStyle = beam
+    g.beginPath()
+    g.moveTo(x + 84, y - 60)
+    g.lineTo(x + 430, y - 118)
+    g.lineTo(x + 430, y + 6)
+    g.fill()
+    g.restore()
+    lamp(x + 86, y - 58, 46, 'rgba(255,240,200,.9)', 0.8)
     lamp(x - 88, y - 60, 60, 'rgba(255,50,50,.9)', 0.8)
     if (s.solo) lamp(x, y - 60, 240, 'rgba(255,70,200,.75)', 0.6 + 0.3 * pulse)
     const frame = s.hit > 8 ? 5 : s.kick > 2 ? 4 : s.ground ? (s.solo ? 1 : 0) : s.vy > 1.5 ? 2 : s.vy < -4 ? 3 : 0
@@ -354,13 +366,31 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       g.fillRect(b.x - camera, road - b.y, b.size, b.size)
     }
     g.globalAlpha = 1
-    // Cables and struts right in front of the lens.
-    g.fillStyle = 'rgba(5,2,14,.9)'
-    for (let i = Math.floor((camera * 1.7) / 2300); ; i++) {
-      const fx = i * 2300 - camera * 1.7
-      if (fx > W + 200) break
-      g.fillRect(fx, -20, 74, 780)
+    // Railings and cables slide by right in front of the lens, below the road
+    // and above the heads: nothing may ever hide the bike or what it meets.
+    g.fillStyle = 'rgba(5,2,14,.92)'
+    for (let i = Math.floor((camera * 1.7 - 700) / 1400); ; i++) {
+      const fx = i * 1400 - camera * 1.7
+      if (fx > W + 100) break
+      g.beginPath()
+      g.moveTo(fx, 740)
+      g.lineTo(fx + 60, 692)
+      g.lineTo(fx + 520, 684)
+      g.lineTo(fx + 590, 740)
+      g.fill()
+      for (let p = 0; p < 6; p++) g.fillRect(fx + 90 + p * 80, 662, 7, 40)
+      g.fillRect(fx + 84, 660, 420, 5)
     }
+    g.strokeStyle = 'rgba(5,2,14,.92)'
+    g.lineWidth = 7
+    g.beginPath()
+    for (let i = Math.floor((camera * 1.5 - 900) / 900); ; i++) {
+      const fx = i * 900 - camera * 1.5
+      if (fx > W + 100) break
+      g.moveTo(fx, -10)
+      g.quadraticCurveTo(fx + 450, 66 + (i % 3) * 14, fx + 900, -10)
+    }
+    g.stroke()
     // Without music the picture loses its colour.
     const quiet = Math.max(0, 1 - s.volume / 55)
     if (quiet > 0.01) {
@@ -413,7 +443,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       before = now
       if (paused) return
       time += dt
-      debt = Math.min(6, debt + dt * 60)
+      debt = Math.min(6 * pace(), debt + dt * 60 * pace())
       // Stay with the song: a tick more or less now and then is invisible.
       const drift = sound.song === 'under' ? ((sound.phase() - (s.beat % 1) + 1.5) % 1) - 0.5 : 0
       debt += Math.max(-0.08, Math.min(0.08, drift)) * dt * 60 * 1.2

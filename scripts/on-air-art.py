@@ -6,7 +6,7 @@
 
     uv run scripts/on-air-art.py <folder with PNG sheets> [names...]
 
-ride-*, side-*, walk-*, mount-*, npc, deck, fx-*: every figure is cut out on
+ride-*, side-*, walk-*, mount-*, npc, crowd, deck, fx-*: every figure is cut out on
 its own (an arm or a chain may reach into the next cell), packed tightly and
 given an anchor: the point where the wheels or feet touch the ground.
 face-* with parts-*: six emotions plus eye and mouth patches for blinking and
@@ -24,9 +24,9 @@ from scipy import ndimage as nd
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/on-air/art"
 INDEX = ROOT / "src/on-air/atlas.json"
-GRID = {"walk-": (4, 2), "fx-": (4, 2)}
+GRID = {"walk-": (4, 2), "fx-": (4, 2), "crowd": (4, 2)}
 # Largest side of a frame in the game. Close-ups keep more pixels.
-SCALE = {"side-": 0.8, "walk-": 1.0, "npc": 1.0, "deck": 1.0, "ride-": 0.86, "fx-": 0.75, "mount-": 1.0}
+SCALE = {"side-": 0.8, "walk-": 1.0, "npc": 1.0, "crowd": 0.62, "deck": 1.0, "ride-": 0.86, "fx-": 0.75, "mount-": 1.0}
 
 
 # Where the eyes (below the brows) and the mouth sit in a 512 px portrait.

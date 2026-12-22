@@ -104,23 +104,26 @@ export class Drama {
     if (!inner) {
       this.skipping = false
       await Drama.prepare(steps)
-      skipper(() => {
-        this.skipping = true
-        sound.skip()
-      })
+      this.arm()
     }
     for (const s of steps) {
-      if ('run' in s) await s.run()
-      else if ('art' in s) await this.shot(s)
+      if ('run' in s) {
+        // May open a menu, and a menu is not something to skip.
+        skipper()
+        await s.run()
+        this.arm()
+      } else if ('art' in s) await this.shot(s)
       else if (!('say' in s) && 'mood' in s) {
         for (const [who, mood] of Object.entries(s.mood) as [Drawn, number][]) this.actors.get(who)?.face.feel(mood)
       } else if ('ask' in s) {
         this.skipping = false
+        skipper()
         const pick = await choose(
           s.ask.map((o, i) => ({ label: lines.get(o.line)![lang], value: String(i) })),
           { kind: 'talk' }
         )
         this.answers[s.id] = Number(pick)
+        this.arm()
         await this.play([{ say: s.ask[Number(pick)].line }, ...s.ask[Number(pick)].then], true)
       } else if (this.skipping) continue
       else if ('wait' in s) await wait(s.wait)
@@ -135,6 +138,13 @@ export class Drama {
       skipper()
       silence()
     }
+  }
+
+  private arm() {
+    skipper(() => {
+      this.skipping = true
+      sound.skip()
+    })
   }
 
   private async shot(s: Extract<Step, { art: string }>) {

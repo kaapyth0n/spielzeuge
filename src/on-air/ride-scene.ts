@@ -1,4 +1,4 @@
-import { playing, readKeys, touchUi } from './controls'
+import { pace, playing, readKeys, touchUi } from './controls'
 import { legs, type LegId, type RideLeg } from './levels'
 import { Ride, type RideEvent, type Tape } from './ride'
 import { createRideView, type RideView } from './ride-view'
@@ -171,7 +171,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       const dt = Math.min(0.1, (now - (before || now)) / 1000)
       before = now
       if (paused) return
-      debt = Math.min(6, debt + dt * 60)
+      debt = Math.min(6 * pace(), debt + dt * 60 * pace())
       let ticks = 0
       while (debt >= 1) {
         debt--

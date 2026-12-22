@@ -1,7 +1,7 @@
 import { playing, readKeys } from './controls'
 import { picture } from './faces'
 import { A, B, L, R } from './road/types'
-import { root, fade, hint, pauser, choose, reduced, stage, tr, wait, say } from './shell'
+import { fade, hint, pauser, choose, reduced, stage, tr, wait, say } from './shell'
 import { SOLO } from './ride'
 import { sound } from './sound'
 import { Sprite } from './sprites'
@@ -46,8 +46,9 @@ export async function block(options: BlockOptions): Promise<string> {
   const walk = new Sprite('walk-vega'),
     mount = new Sprite('mount-vega'),
     side = new Sprite('side-vega'),
-    npc = new Sprite('npc')
-  await Promise.all([walk.ready, mount.ready, side.ready, npc.ready])
+    npc = new Sprite('npc'),
+    neighbours = new Sprite('crowd')
+  await Promise.all([walk.ready, mount.ready, side.ready, npc.ready, neighbours.ready])
   stage.append(canvas, goal, button)
   const size = () => {
     const k = Math.min(2, devicePixelRatio || 1)
@@ -78,9 +79,13 @@ export async function block(options: BlockOptions): Promise<string> {
     button.hidden = true
     playing(false)
     sound.hit('select')
+    goal.hidden = true
+    pauser()
     const word = await spot.act()
     if (word) return leave(word)
     goal.textContent = options.goal()
+    goal.hidden = false
+    pauser(() => void menu())
     old = A | B | SOLO
     playing(true)
     busy = false
@@ -207,7 +212,7 @@ export async function block(options: BlockOptions): Promise<string> {
       lamp(1912, 660, 230, 'rgba(255,60,160,.4)', on * 0.8)
     }
     g.globalCompositeOperation = 'source-over'
-    if (options.awake) crowd(beat)
+    if (options.awake) crowd(1)
     // Reflection first.
     g.save()
     g.beginPath()
@@ -220,7 +225,7 @@ export async function block(options: BlockOptions): Promise<string> {
     g.restore()
     g.fillStyle = 'rgba(4,2,16,.5)'
     for (const [x, r] of [
-      [bikeAt, 78],
+      [ride.moving ? ride.x : bikeAt, 78],
       [735, 24],
       ...(ride.on ? [] : [[me.x, 26]]),
     ])
@@ -283,35 +288,26 @@ export async function block(options: BlockOptions): Promise<string> {
     g.ellipse(x, y, r, r * 0.13, 0, 0, 7)
     g.fill()
   }
-  // Neighbours keep time with their feet. Silhouettes against the windows.
-  function crowd(beat: number) {
-    for (const [i, x] of [1168, 1215, 1262, 1490, 1540, 1602, 1756, 1800, 2036, 2084].entries()) {
-      const up = i % 2 ? beat : 1 - beat
-      const y = 616 - up * 6,
-        s = 1 + (i % 3) * 0.05
-      g.fillStyle = ['#1c1140', '#241447', '#170d36'][i % 3]
-      g.save()
-      g.translate(x, y)
-      g.scale(s, s)
-      g.rotate((i % 2 ? 1 : -1) * (beat - 0.5) * 0.09)
-      g.beginPath()
-      g.arc(0, -104, 11, 0, 7)
-      g.fill()
-      g.beginPath()
-      g.roundRect(-15, -92, 30, 50, 10)
-      g.roundRect(-13, -50, 11, 50 + up * 6, 4)
-      g.roundRect(2, -50, 11, 50 + (up ? 0 : 6), 4)
-      g.fill()
-      g.lineWidth = 8
-      g.lineCap = 'round'
-      g.strokeStyle = g.fillStyle
-      g.beginPath()
-      g.moveTo(-13, -86)
-      g.lineTo(-24, -104 - up * 22)
-      g.moveTo(13, -86)
-      g.lineTo(25, -100 - (1 - up) * 24)
-      g.stroke()
-      g.restore()
+  // Neighbours change the leg on every beat of the drums.
+  const dancers = [
+    [1172, 0, 0],
+    [1262, 1, 0],
+    [1508, 2, 1],
+    [1602, 3, 1],
+    [1752, 1, 1],
+    [2066, 3, 0],
+  ]
+  let count = 0,
+    phase = 0
+  function crowd(up: number) {
+    const now = sound.phase()
+    if (up === 1 && now < phase - 0.3) count++
+    if (up === 1) phase = now
+    // A quick change of pose with a little hop, then a held picture.
+    const hop = reduced ? 0 : Math.max(0, 1 - now * 5) * 7
+    for (const [i, [x, who, flip]] of dancers.entries()) {
+      const pose = (count + i) % 2
+      neighbours.draw(g, who + pose * 4, x, floor - 34 - hop, 0.5, { flip: !!flip, up })
     }
   }
 
@@ -428,4 +424,3 @@ export async function block(options: BlockOptions): Promise<string> {
 }
 let mounting: () => Promise<void> = async () => {}
 export const mountBike = () => mounting()
-export { root }
