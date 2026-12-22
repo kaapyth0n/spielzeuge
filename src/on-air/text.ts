@@ -112,9 +112,9 @@ export const ui = {
   goalStudio: t('Кира ждёт у гаража', 'Kira wartet an der Garage', 'Kira is waiting at the garage'),
   goalRide: t('Мотоцикл у гаража. Пора ехать', 'Das Motorrad steht an der Garage. Los geht’s', 'The bike is by the garage. Time to go'),
   goalRoof: t('Ника зовёт на крышу', 'Nika ruft dich aufs Dach', 'Nika is calling you to the roof'),
-  time: t('Время', 'Zeit', 'Time'),
   perfects: t('Впритирку', 'Haarscharf', 'Close calls'),
-  hits: t('Пропущено ударов', 'Treffer kassiert', 'Hits taken'),
+  kills: t('Сбито', 'Abgeräumt', 'Knocked out'),
+  hits: t('Пропущено', 'Kassiert', 'Hits taken'),
   onward: t('Дальше', 'Weiter', 'Go on'),
   scenes: {
     prologue: t('Пролог. Последний эфир', 'Prolog. Die letzte Sendung', 'Prologue. The last broadcast'),

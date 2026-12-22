@@ -11,6 +11,8 @@
 html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--paper); font-family: var(--text); overscroll-behavior: none; }
 body { touch-action: none; user-select: none; -webkit-user-select: none; }
 #game, #stage, #hud, #fade, #bars, #menu, #card, #turn { position: fixed; inset: 0; }
+.silenced { position: absolute; inset: 0; background: url(/on-air/art/cut-silent.webp) center / cover; filter: saturate(0.35) brightness(0.8); animation: drift 14s ease-out both; }
+@keyframes drift { from { transform: scale(1.16); } to { transform: scale(1.02); } }
 #stage canvas, #hud canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #hud, #bars, #card { pointer-events: none; }
 #fade { background: var(--ink); opacity: 1; z-index: 30; }
@@ -69,6 +71,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #menu.title { align-content: end; justify-content: start; padding: 0 0 max(6vh, 28px) max(5.5vw, 26px); }
 #menu.title .list { width: min(360px, 78vw); }
 #menu.panel { place-content: center; background: rgba(6, 2, 18, 0.76); backdrop-filter: blur(6px); }
+#stage:has(.silenced) ~ #menu.panel { background: linear-gradient(90deg, rgba(6, 2, 18, 0.88), rgba(6, 2, 18, 0.5) 60%, rgba(6, 2, 18, 0.15)); backdrop-filter: none; place-content: center start; padding-left: max(8vw, 28px); }
+#stage:has(.board) ~ #menu.panel { background: none; backdrop-filter: none; place-content: end center; padding-bottom: max(5vh, 14px); }
+.board { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; gap: 2.4vw; padding: 7vh 4vw 0; background: linear-gradient(#1a0638, #05020d 78%); }
+.board > div { flex: 0 1 min(27vw, 46vh); color: #fff; text-align: center; font: 600 clamp(12px, 2vh, 19px)/1.35 var(--text); }
+.board i { display: block; aspect-ratio: 1; background: url(/on-air/art/crew.webp) var(--cell) / 300% 200%; border: 2px solid var(--who); transform: skewX(-4deg); opacity: 0.86; }
+.board .best i { opacity: 1; box-shadow: 0 0 40px -4px var(--who); outline: 4px solid var(--who); }
+.board strong { display: block; margin: 0.5em 0 0.1em; color: var(--who); font: 900 italic clamp(18px, 3.6vh, 34px)/1.1 var(--wide); }
+.board p { margin: 0; opacity: 0.9; }
 #menu.panel .list { width: min(560px, 86vw); }
 #menu.panel > div { max-height: 92vh; overflow: auto; padding: 4px 12px 4px 4px; }
 #menu.talk { align-content: end; justify-content: center; padding-bottom: max(6vh, 22px); }

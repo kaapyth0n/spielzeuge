@@ -1,8 +1,8 @@
-import { pace, playing, readKeys, touchUi } from './controls'
+import { pace, playing, readKeys } from './controls'
 import { picture } from './faces'
 import { beats, beatPx, beatTicks, checkpoints, Side, type Item, type SideEvent } from './side'
-import { choose, fade, hint, hud, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
-import { Quit, type RideResult } from './ride-scene'
+import { choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
+import { Quit, silenced, type RideResult } from './ride-scene'
 import { RideHud } from './ride-hud'
 import type { Ride } from './ride'
 import { songs, sound, type Fx } from './sound'
@@ -29,19 +29,7 @@ export async function sideScene(options: { level: 0 | 1 | 2; longSolo?: boolean;
     if (s.result === 'won') return { won: true, ...total }
     check = s.check
     if (s.result !== 'lost') continue
-    const answer = await choose(
-      [
-        { label: tr(ui.retry), value: 'again' },
-        ...(options.level ? [{ label: tr(ui.easier), value: 'easier' }] : []),
-        { label: tr(ui.menu), value: 'menu' },
-      ],
-      { kind: 'panel', title: tr(ui.silent), text: tr(ui.silentHint) }
-    )
-    if (answer === 'menu') throw new Quit()
-    if (answer === 'easier') {
-      options.level = Math.max(0, options.level - 1) as 0 | 1 | 2
-      options.onLevel?.(options.level)
-    }
+    await silenced(options)
   }
 }
 
@@ -115,7 +103,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
           bits.push({ x: e.x + Math.random() * 80 - 40, y: -120, vx: Math.random() * 10 - 2, vy: 8 + Math.random() * 15, age: 0, life: 50, size: 3 + Math.random() * 5, color: '#a9d8ff' })
       } else if (e.type === 'land') spray(e.x - 30, 4, 7, '#d9c9ff', 5)
       else if (e.type === 'perfect') {
-        flat.pop({ x: 0.34, y: 0.4 }, tr(ui.perfect), '#7df9ff')
+        flat.pop({ x: 0.36, y: 0.27 }, tr(ui.perfect), '#7df9ff')
         spray(e.x + 60, e.y + 50, 18, '#7df9ff', 9)
       } else if (e.type === 'solo') flat.blink(reduced ? 0 : 0.35)
       if (e.type === 'full') hint(tr(ui.soloHint), 5)
@@ -314,22 +302,24 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       g.ellipse(x, road + 6, 74 - Math.min(40, s.y * 0.2), 7, 0, 0, 7)
       g.fill()
     }
+    const frame = s.hit > 8 ? 5 : s.kick > 2 ? 4 : s.ground ? (s.solo ? 1 : 0) : s.vy > 1.5 ? 2 : s.vy < -4 ? 3 : 0
+    // Where the drawn lamps are when the bike goes up, comes down or rolls.
+    const [hx, hy, tx, ty, dip] = frame === 2 ? [89, 132, -30, 66, -70] : frame === 3 ? [26, 55, -96, 115, 90] : [86, 58, -88, 60, 0]
     g.save()
     g.globalCompositeOperation = 'lighter'
-    const beam = g.createLinearGradient(x + 84, 0, x + 430, 0)
+    const beam = g.createLinearGradient(x + hx, 0, x + hx + 346, 0)
     beam.addColorStop(0, 'rgba(255,226,160,.42)')
     beam.addColorStop(1, 'rgba(255,226,160,0)')
     g.fillStyle = beam
     g.beginPath()
-    g.moveTo(x + 84, y - 60)
-    g.lineTo(x + 430, y - 118)
-    g.lineTo(x + 430, y + 6)
+    g.moveTo(x + hx - 2, y - hy)
+    g.lineTo(x + hx + 346, y - hy - 60 + dip)
+    g.lineTo(x + hx + 346, y - hy + 64 + dip)
     g.fill()
     g.restore()
-    lamp(x + 86, y - 58, 46, 'rgba(255,240,200,.9)', 0.8)
-    lamp(x - 88, y - 60, 60, 'rgba(255,50,50,.9)', 0.8)
+    lamp(x + hx, y - hy, 46, 'rgba(255,240,200,.9)', 0.8)
+    lamp(x + tx, y - ty, 60, 'rgba(255,50,50,.9)', 0.8)
     if (s.solo) lamp(x, y - 60, 240, 'rgba(255,70,200,.75)', 0.6 + 0.3 * pulse)
-    const frame = s.hit > 8 ? 5 : s.kick > 2 ? 4 : s.ground ? (s.solo ? 1 : 0) : s.vy > 1.5 ? 2 : s.vy < -4 ? 3 : 0
     tilt += ((s.ground ? 0 : -s.vy * 0.006) - tilt) * 0.24
     const bob = s.ground ? Math.sin(time * 31) * 1.1 : 0
     if (!(s.safe && s.hurts && s.safe % 8 < 3)) {
@@ -481,4 +471,3 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   if (leave === 'menu') throw new Quit()
   return s
 }
-export { hud, touchUi }

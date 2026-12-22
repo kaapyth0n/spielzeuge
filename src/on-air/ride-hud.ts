@@ -28,6 +28,9 @@ export class RideHud {
     this.canvas.height = h
   }
   pop(mark: { x: number; y: number }, text: string, color: string) {
+    // A new word replaces the one still hanging in the same place.
+    const same = this.pops.findIndex((p) => Math.abs(p.x - mark.x) < 0.05 && Math.abs(p.y - mark.y) < 0.08)
+    if (same >= 0) this.pops.splice(same, 1)
     this.pops.push({ ...mark, text, color, age: 0 })
   }
   flash(hero: number) {

@@ -2,12 +2,12 @@ import './style.css'
 import { LANGS, LANG_LABEL } from '../languages'
 import { bindControls } from './controls'
 import { Drama } from './drama'
-import { bars, choose, fade, lang, pauser, root, setLang, silence, skipper, tr, wait } from './shell'
+import { bars, choose, fade, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
 import { forget, Quit, rideScene } from './ride-scene'
 import { sound } from './sound'
 import { fresh, loadSave, order, store, type Save, type SceneId } from './save'
 import { pickTape, play } from './story'
-import { ui } from './text'
+import { names, ui } from './text'
 import type { LegId } from './levels'
 
 bindControls(root)
@@ -64,11 +64,31 @@ async function friends() {
     longSolo: mine.longSolo,
     phases: road === 'kai' ? ['kai-two', 'kai-three'] : undefined,
   })
+  // Everybody gets a portrait and an own score.
+  const score = (o: { perfects: number; kills: number; hurts: number }) => o.perfects * 2 + o.kills * 3 - o.hurts
+  const riders = result.riders ?? []
+  const best = Math.max(...riders.map(score))
+  const board = document.createElement('div')
+  board.className = 'board'
+  for (const [i, o] of riders.entries()) {
+    const who = names[(['vega', 'ruslan', 'kira'] as const)[i]]
+    const card = document.createElement('div')
+    card.style.setProperty('--who', who.color)
+    card.style.setProperty('--cell', `${i * 50}% 0%`)
+    card.classList.toggle('best', score(o) === best)
+    card.innerHTML = '<i></i><strong></strong><p></p>'
+    card.children[1].textContent = tr(who)
+    card.children[2].textContent = `${tr(ui.perfects)} ${o.perfects} · ${tr(ui.kills)} ${o.kills} · ${tr(ui.hits)} ${o.hurts}`
+    board.append(card)
+  }
+  stage.append(board)
+  void fade(0, 0.5)
   await choose([{ label: tr(ui.onward), value: '' }], {
     kind: 'panel',
-    title: tr(ui.won),
-    text: `${tr(ui.time)} ${Math.floor(result.seconds / 60)}:${String(Math.floor(result.seconds % 60)).padStart(2, '0')} · ${tr(ui.perfects)} ${result.perfects} · ${tr(ui.hits)} ${result.hurts}`,
+    title: `${tr(ui.won)} · ${Math.floor(result.seconds / 60)}:${String(Math.floor(result.seconds % 60)).padStart(2, '0')}`,
   })
+  await fade(1, 0.25)
+  board.remove()
 }
 
 let title: Drama | undefined

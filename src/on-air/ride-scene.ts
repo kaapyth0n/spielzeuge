@@ -1,4 +1,5 @@
 import { pace, playing, readKeys, touchUi } from './controls'
+import { picture } from './faces'
 import { legs, type LegId, type RideLeg } from './levels'
 import { Ride, type RideEvent, type Tape } from './ride'
 import { createRideView, type RideView } from './ride-view'
@@ -27,6 +28,8 @@ export interface RideResult {
   seconds: number
   perfects: number
   hurts: number
+  // One entry per player, for the board after a ride with friends.
+  riders?: { perfects: number; kills: number; hurts: number }[]
 }
 export class Quit extends Error {}
 
@@ -35,24 +38,36 @@ const once = (id: string) => !seen.has(id) && !!seen.add(id)
 // A new story starts with a new pupil.
 export const forget = () => seen.clear()
 
+// The Signal has caught her. The city smiles until somebody tries again.
+export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>) {
+  const back = document.createElement('div')
+  back.className = 'silenced'
+  await picture('cut-silent').catch(() => undefined)
+  stage.append(back)
+  void fade(0, 1.2, '#cfe6ee')
+  const answer = await choose(
+    [
+      { label: tr(ui.retry), value: 'again' },
+      ...(options.level ? [{ label: tr(ui.easier), value: 'easier' }] : []),
+      { label: tr(ui.menu), value: 'menu' },
+    ],
+    { kind: 'panel', title: tr(ui.silent), text: tr(ui.silentHint) }
+  )
+  await fade(1, 0.25)
+  back.remove()
+  if (answer === 'menu') throw new Quit()
+  if (answer === 'easier') {
+    options.level = Math.max(0, options.level - 1) as 0 | 1 | 2
+    options.onLevel?.(options.level)
+  }
+}
+
 export async function rideScene(id: LegId, options: RideOptions, carry?: Ride['setup']['carry']) {
   const leg: RideLeg = legs[id]
   for (;;) {
     const out = await attempt(id, leg, options, carry)
     if (out.result.won) return out
-    const answer = await choose(
-      [
-        { label: tr(ui.retry), value: 'again' },
-        ...(options.level ? [{ label: tr(ui.easier), value: 'easier' }] : []),
-        { label: tr(ui.menu), value: 'menu' },
-      ],
-      { kind: 'panel', title: tr(ui.silent), text: tr(ui.silentHint) }
-    )
-    if (answer === 'menu') throw new Quit()
-    if (answer === 'easier') {
-      options.level = Math.max(0, options.level - 1) as 0 | 1 | 2
-      options.onLevel?.(options.level)
-    }
+    await silenced(options)
     // A second attempt starts with the music turned up.
     carry = carry?.map((c) => ({ ...c, volume: 100 }))
   }
@@ -243,6 +258,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
     seconds: ride.t / 60,
     perfects: h.reduce((n, o) => n + o.perfects, 0),
     hurts: h.reduce((n, o) => n + o.hurts, 0),
+    riders: h.map(({ perfects, kills, hurts }) => ({ perfects, kills, hurts })),
   }
   return {
     result,

@@ -4,7 +4,7 @@ import { card, choose, fade, say, tr, wait, bars } from './shell'
 import { rideScene, type RideOptions } from './ride-scene'
 import { sideScene } from './side-scene'
 import { sound } from './sound'
-import { ui } from './text'
+import { names, ui } from './text'
 import type { Tape } from './ride'
 import { order, store, type Save, type SceneId } from './save'
 
@@ -169,13 +169,12 @@ export async function pickTape(save: Save) {
 async function base(save: Save) {
   void sound.play('base', { night: 1, beat: 0 }, 2)
   await scene(studio)
-  let met = false,
-    drank = false
+  let met = false
   const spots: Spot[] = [
     {
       id: 'kira',
       x: 735,
-      label: () => tr(ui.talk),
+      label: () => tr(ui.talk) + ' · ' + tr(names.kira),
       act: async () => {
         await scene([
           ...(met ? [garage[0]] : [...garage, { run: () => pickTape(save) }]),
@@ -192,7 +191,7 @@ async function base(save: Save) {
       id: 'bike',
       x: bikeAt,
       // Nobody leaves without Kira's tape: at the bike she speaks up first.
-      label: () => tr(met ? ui.ride : ui.talk),
+      label: () => (met ? tr(ui.ride) : tr(ui.talk) + ' · ' + tr(names.kira)),
       act: async () => {
         if (!met) return void (await spots[0].act!())
         await mountBike()
@@ -202,11 +201,11 @@ async function base(save: Save) {
     {
       id: 'bar',
       x: 1378,
-      label: () => tr(ui.talk),
+      label: () => tr(ui.talk) + ' · ' + tr(names.ruslan),
       act: async () => {
-        if (drank) return
-        drank = true
         await scene(bar)
+        // One talk is enough: the bar closes behind her.
+        spots.splice(spots.findIndex((s) => s.id === 'bar'), 1)
         await fade(0, 0.4)
       },
     },
@@ -286,7 +285,7 @@ async function highway(save: Save) {
   await rideScene('iskra', options, two.carry)
   bars(true)
   await scene([
-    { art: 'cut-iskra', from: [0.6, 0.6, 1.36], to: [0.47, 0.42, 1.04], time: 10, weather: 'rain' },
+    { art: 'cut-iskra', from: [0.44, 0.2, 1.5], to: [0.47, 0.42, 1.04], time: 9, weather: 'rain' },
     { say: 'l1-10', radio: false },
     { wait: 0.5 },
   ])
@@ -331,7 +330,7 @@ async function kai(save: Save) {
   sound.hush(1.5)
   bars(true)
   await scene([
-    { art: 'cut-kai', from: [0.32, 0.62, 1.55], to: [0.5, 0.5, 1.04], time: 12, weather: 'dust' },
+    { art: 'cut-kai', from: [0.42, 0.44, 1.7], to: [0.5, 0.4, 1.04], time: 10, weather: 'dust' },
     { wait: 0.8 },
     { say: 'kai-05' },
     { say: 'kai-06' },
@@ -353,7 +352,7 @@ async function evening(save: Save) {
   await card(tr(ui.chapterOne), tr(ui.drumsBack), 2.6)
   sound.stems({ night: 1 }, 1.5)
   await scene([
-    { art: 'cut-drums', from: [0.2, 0.62, 1.7], to: [0.5, 0.5, 1.03], time: 9 },
+    { art: 'cut-drums', from: [0.76, 0.86, 2], to: [0.5, 0.5, 1.03], time: 8 },
     { wait: 1.2 },
     { say: 'city-01', radio: true },
     { wait: 1.6 },
@@ -395,8 +394,8 @@ async function evening(save: Save) {
         { line: 'eve-b2', then: [{ say: 'eve-b2r' }] },
       ],
     },
-    { ...night, from: [0.42, 0.44, 1.2], to: [0.5, 0.4, 1.1], time: 40, cast: [{ ...both[0], mood: 4 }, { ...both[1], mood: 4 }] },
-    { say: 'eve-05', mood: 4 },
+    { ...night, from: [0.42, 0.44, 1.2], to: [0.5, 0.4, 1.1], time: 40, cast: [{ ...both[0], mood: 4 }, { ...both[1], mood: 5 }] },
+    { say: 'eve-05', mood: 5 },
     { say: 'eve-06', mood: 4 },
     {
       id: 'dance',
@@ -408,7 +407,7 @@ async function evening(save: Save) {
             { say: 'eve-a3r', mood: 2 },
             { say: 'eve-a3v', mood: 5 },
             { run: () => sound.stems({ night: 1, beat: 0.8 }, 1.5) },
-            { art: 'cut-dance', from: [0.5, 0.66, 1.42], to: [0.5, 0.42, 1.03], time: 11, weather: 'lights' },
+            { art: 'cut-dance', from: [0.48, 0.3, 1.5], to: [0.5, 0.42, 1.03], time: 11, weather: 'lights' },
             { wait: 4.2 },
           ],
         },
@@ -435,7 +434,7 @@ async function evening(save: Save) {
     { art: 'cut-director', from: [0.2, 0.42, 1.6], to: [0.42, 0.46, 1.15], time: 8 },
     { wait: 1 },
     { say: 'end-01' },
-    { art: 'cut-director', from: [0.76, 0.6, 1.9], to: [0.74, 0.3, 1.55], time: 8, cut: true },
+    { art: 'cut-director', from: [0.78, 0.62, 2], to: [0.77, 0.2, 1.7], time: 3.6, cut: true },
     { say: 'end-02' },
     { wait: 1.6 },
   ])

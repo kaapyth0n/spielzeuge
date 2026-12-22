@@ -348,6 +348,45 @@ export const takes = [
     en: "Fine, dinner's on me. Go under the bridge, it's shorter. My mines are down there too. You're welcome!",
   },
 
+  // The second half of the highway.
+  {
+    id: 'l1-11',
+    speaker: 'kai',
+    direction: 'Teasing over the radio.',
+    ru: 'Полегче с моими парнями, Вега! Их цепи ещё в кредите.',
+    de: 'Sei nett zu meinen Jungs, Vega! Die Ketten sind noch nicht abbezahlt.',
+    en: "Go easy on my boys, Vega! Those chains aren't paid off yet.",
+  },
+  {
+    id: 'l1-12',
+    speaker: 'nika',
+    direction: 'Dry, then a smile.',
+    ru: 'Впереди колонна «Штиля». Водителей там нет, так что не стесняйся.',
+    de: 'Vor dir fährt ein Konvoi von STILL. Da sitzt niemand drin, also nur zu.',
+    en: 'STILL convoy ahead. There is nobody inside, so help yourself.',
+    spoken: {
+      de: 'Vor dir fährt ein Konvoi von „Still“. Da sitzt niemand drin, also nur zu.',
+      en: '"Still" convoy ahead. There is nobody inside, so help yourself.',
+    },
+  },
+  {
+    id: 'l1-13',
+    speaker: 'nika',
+    direction: 'Listening closely, quiet.',
+    ru: 'Я слышу барабан даже сквозь помехи. Ты близко.',
+    de: 'Ich höre die Trommel sogar durch das Rauschen. Du bist nah dran.',
+    en: 'I can hear the drum right through the static. You are close.',
+  },
+  { id: 'l1-14', speaker: 'vega', direction: 'Flirting, calm.', ru: 'Это моё сердце.', de: 'Das ist mein Herz.', en: 'That is my heart.' },
+  {
+    id: 'l1-15',
+    speaker: 'nika',
+    direction: 'Caught off guard, then warm.',
+    ru: 'Тогда береги его. Оно хорошо держит ритм.',
+    de: 'Dann pass gut darauf auf. Es hält den Takt.',
+    en: 'Then take care of it. It keeps good time.',
+  },
+
   // Level two, under the bridge.
   {
     id: 'l2-01',

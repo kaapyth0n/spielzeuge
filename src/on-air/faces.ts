@@ -33,6 +33,26 @@ export type Drawn = Exclude<Speaker, 'signal'>
 export const drawn = (who: Speaker): who is Drawn => who !== 'signal'
 export const loadFace = (who: Drawn) => Promise.all([picture('face-' + who), picture(`face-${who}-fx`)])
 
+// Broad shoulders reach the edge of the drawing. They sink into the dark
+// there, otherwise a straight cut shows over whoever sits next to them.
+let edge: HTMLCanvasElement | undefined
+function shoulders() {
+  if (edge) return edge
+  edge = document.createElement('canvas')
+  edge.width = edge.height = 512
+  const g = edge.getContext('2d')!
+  const mask = g.createImageData(512, 512)
+  for (let y = 0; y < 512; y++) {
+    const down = Math.max(0, Math.min(1, (y - 290) / 110))
+    for (let x = 0; x < 512; x++) {
+      const t = Math.min(1, (Math.min(x, 511 - x) + 1) / 84)
+      mask.data[(y * 512 + x) * 4 + 3] = 255 * (1 - down * (1 - t * t * (3 - 2 * t)))
+    }
+  }
+  g.putImageData(mask, 0, 0)
+  return edge
+}
+
 export class Face {
   readonly who: Drawn
   mood = 0
@@ -76,7 +96,8 @@ export class Face {
     // Twelve drawings a second, like the films this wants to be.
     this.hold -= dt
     if (this.hold <= 0) {
-      this.lips = mouth
+      // The wide "ah" belongs to laughter and anger. Quiet lines stay quiet.
+      this.lips = mouth === 2 && this.mood !== 2 && this.mood !== 3 ? (this.lips === 4 ? 1 : 4) : mouth
       this.hold = 1 / 12
     }
   }
@@ -122,6 +143,8 @@ export class Face {
       g.fillStyle = `rgba(9,4,28,${look.dim})`
       g.fillRect(0, 0, 512, 512)
     }
+    g.globalCompositeOperation = 'destination-in'
+    g.drawImage(shoulders(), 0, 0)
     out.save()
     out.globalAlpha *= look.alpha ?? 1
     out.translate(x, y)

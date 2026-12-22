@@ -50,7 +50,7 @@
 | [block.ts](../../src/on-air/block.ts) | Прогулка по кварталу и посадка на мотоцикл |
 | [drama.ts](../../src/on-air/drama.ts), [faces.ts](../../src/on-air/faces.ts) | Сцены с движением камеры. Лица моргают и шевелят губами под голос |
 | [sound.ts](../../src/on-air/sound.ts) | Песни по дорожкам, эффекты, голоса, приглушение громкостью |
-| [voice-lines.ts](../../src/on-air/voice-lines.ts) | 81 реплика на трёх языках с указаниями актёру |
+| [voice-lines.ts](../../src/on-air/voice-lines.ts) | 86 реплик на трёх языках с указаниями актёру |
 
 ## Рисунки
 
