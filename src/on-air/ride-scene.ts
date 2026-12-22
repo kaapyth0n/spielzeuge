@@ -32,6 +32,8 @@ export class Quit extends Error {}
 
 const seen = new Set<string>()
 const once = (id: string) => !seen.has(id) && !!seen.add(id)
+// A new story starts with a new pupil.
+export const forget = () => seen.clear()
 
 export async function rideScene(id: LegId, options: RideOptions, carry?: Ride['setup']['carry']) {
   const leg: RideLeg = legs[id]
@@ -99,7 +101,8 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
     restart = false
   let raf = 0,
     before = 0,
-    debt = 0
+    debt = 0,
+    slow = 0
   let solo = document.querySelector('#touch .solo')
 
   async function pause() {
@@ -137,7 +140,11 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       if (e.type === 'say') talk(e.id as LineId)
       else if (!['back', 'soloEnd'].includes(e.type) || players > 1 || e.type === 'soloEnd') sound.hit(e.type as Fx, pan)
       const line = options.first?.[e.type]
-      if (line && once(id + e.type)) talk(line)
+      // Coaching is heard once, a rival's remark once per ride.
+      if (line && once(line.startsWith('tut') ? line : id + e.type)) {
+        if (line === 'tut-dodge') slow = 1.9
+        talk(line)
+      }
       if (e.type === 'hurt') flat.flash(e.hero)
       if (e.type === 'perfect') {
         const m = (e.hero + 0.5) / players
@@ -171,7 +178,9 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       const dt = Math.min(0.1, (now - (before || now)) / 1000)
       before = now
       if (paused) return
-      debt = Math.min(6 * pace(), debt + dt * 60 * pace())
+      // The very first blow of the game comes in slow motion.
+      slow = Math.max(0, slow - dt)
+      debt = Math.min(6 * pace(), debt + dt * 60 * pace() * (slow ? 0.42 : 1))
       let ticks = 0
       while (debt >= 1) {
         debt--

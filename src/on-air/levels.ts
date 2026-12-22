@@ -31,8 +31,8 @@ export const legs = {
       { at: 800, do: 'notes', x: 0, n: 7 },
       say(980, 'pro-03'),
       { at: 1040, do: 'van', x: 0.1 },
-      say(1190, 'pro-04'),
-      say(1290, 'tut-boost'),
+      say(1110, 'pro-04'),
+      say(1440, 'tut-boost'),
       { at: 1640, do: 'notes', x: -0.4, to: 0.4, n: 8 },
       { at: 1760, do: 'wall', gap: 1 },
       { at: 1900, do: 'van', x: -0.3 },
@@ -51,7 +51,6 @@ export const legs = {
     beats: [
       { at: 60, do: 'notes', x: -0.3, to: 0.3, n: 8 },
       { at: 120, do: 'gang', side: -1 },
-      say(190, 'tut-dodge'),
       { at: 760, do: 'van', x: 0.2 },
       { at: 900, do: 'wall', gap: 1 },
       { at: 1080, do: 'drone' },

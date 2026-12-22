@@ -14,7 +14,7 @@ async function prologue(save: Save) {
   void sound.play('anthem', { drums: 1, bass: 1, synth: 0.85, guitar: 0, voice: 0 }, 1.2)
   await fade(1, 0.4)
   await card(tr(ui.harbour), tr(ui.lastNight), 2.2)
-  const options: RideOptions = { level: save.level, gentle: true, teach: true, first: { perfect: 'tut-perfect', full: 'tut-solo' } }
+  const options: RideOptions = { level: save.level, gentle: true, teach: true, first: { tell: 'tut-dodge', perfect: 'tut-perfect', full: 'tut-solo' } }
   const one = await rideScene('pro-1', options)
   sound.stems({ guitar: 1, voice: 0.55 }, 1.5)
   const two = await rideScene('pro-2', options, one.carry)

@@ -3,7 +3,7 @@ import { LANGS, LANG_LABEL } from '../languages'
 import { bindControls } from './controls'
 import { Drama } from './drama'
 import { bars, choose, fade, lang, pauser, root, setLang, silence, skipper, tr, wait } from './shell'
-import { Quit, rideScene } from './ride-scene'
+import { forget, Quit, rideScene } from './ride-scene'
 import { sound } from './sound'
 import { fresh, loadSave, order, store, type Save, type SceneId } from './save'
 import { pickTape, play } from './story'
@@ -156,6 +156,7 @@ async function menu() {
         if (!sure) continue
       }
       save = fresh(save?.level)
+      forget()
       store(save)
       await closeTitle()
       return play(save)
