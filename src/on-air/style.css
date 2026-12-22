@@ -33,6 +33,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #caption b { display: block; font: 800 0.72em/1.2 var(--wide); letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 0.2em; }
 #caption p { text-wrap: balance; text-shadow: 0 1px 0 #000, 0 0 12px rgba(0, 0, 0, 0.8); }
 .riding #caption { bottom: auto; top: max(9vh, 58px); width: min(700px, 66vw); font-size: clamp(14px, 2.15vh, 22px); }
+/* On an iPad or a Steam Deck the words go between the gauge and the portrait. */
+@media (orientation: landscape) and (max-aspect-ratio: 17/10) and (min-height: 501px) {
+  .riding:not(.many) #caption { left: 57.5vh; right: 29.5vh; width: auto; padding-inline: 1.6em; transform: none; }
+}
 
 #hint {
   position: fixed; z-index: 11; left: 50%; bottom: 5vh; transform: translate(-50%, 8px) skewX(-7deg); opacity: 0; transition: opacity 0.2s, transform 0.2s;
