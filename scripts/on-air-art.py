@@ -29,6 +29,18 @@ GRID = {"walk-": (4, 2), "fx-": (4, 2)}
 SCALE = {"side-": 0.8, "walk-": 1.0, "npc": 1.0, "deck": 1.0, "ride-": 0.86, "fx-": 0.75, "mount-": 1.0}
 
 
+# Where the eyes (below the brows) and the mouth sit in a 512 px portrait.
+PLACES = {
+    "nika": ((160, 188, 370, 242), (204, 266, 340, 354)),
+    "vega": ((160, 180, 365, 240), (202, 258, 326, 350)),
+    "kai": ((230, 158, 370, 216), (214, 232, 342, 326)),
+    "kira": ((186, 180, 360, 236), (216, 256, 344, 350)),
+    "ruslan": ((156, 150, 344, 200), (184, 238, 330, 330)),
+    "iskra": ((222, 160, 388, 226), (238, 232, 368, 324)),
+    "director": ((146, 168, 344, 222), (186, 250, 312, 340)),
+}
+
+
 def cutout(path):
     """Green screen to straight alpha. Turquoise hair has as much blue as
     green, so the key only looks at green above BOTH other channels."""
@@ -75,7 +87,8 @@ def pack(name, sheet, cols, rows, scale):
         solid = part[..., 3] > 0.6
         low = np.nonzero(solid[int(len(solid) * 0.93) :].any(axis=0))[0]
         foot = (low.min() + low.max()) / 2 if len(low) else (x1 - x0) / 2
-        frames.append((part, foot, (x0 + x1) / 2 - (k % cols + 0.5) * w / cols))
+        # Cell middle and floor, for figures that must not jump between frames.
+        frames.append((part, foot, (k % cols + 0.5) * w / cols - x0, (k // cols + 1) * h / rows - y1))
     # Shelf packing, tallest first.
     items = []
     for k, f in enumerate(frames):
@@ -83,14 +96,14 @@ def pack(name, sheet, cols, rows, scale):
             continue
         img = picture(f[0])
         size = max(1, round(img.width * scale)), max(1, round(img.height * scale))
-        items.append((k, img.resize(size, Image.LANCZOS), f[1] * scale))
+        items.append((k, img.resize(size, Image.LANCZOS), [round(float(v) * scale, 1) for v in f[1:]]))
     width = max(1024, max(i[1].width for i in items) + 4)
     x = y = shelf = 0
     where = {}
     for k, img, foot in sorted(items, key=lambda i: -i[1].height):
         if x + img.width + 4 > width:
             x, y, shelf = 0, y + shelf + 4, 0
-        where[k] = [x + 2, y + 2, img.width, img.height, round(foot, 1)]
+        where[k] = [x + 2, y + 2, img.width, img.height, *foot]
         x += img.width + 4
         shelf = max(shelf, img.height)
     atlas = Image.new("RGBA", (width, y + shelf + 4))
@@ -147,22 +160,16 @@ def face(name, folder):
     pc = [p[(k // 3) * H : (k // 3 + 1) * H, (k % 3) * W : (k % 3 + 1) * W] for k in range(6)]
     gb, gp = [grey(c) for c in cells], [grey(c) for c in pc]
     yy, xx = np.mgrid[0:H, 0:W]
-    inner = (cells[0][..., 3] > 0.9) & (yy > H * 0.12) & (yy < H * 0.86) & (xx > W * 0.18) & (xx < W * 0.82)
+    boxes = [(xx > x0) & (xx < x1) & (yy > y0) & (yy < y1) for x0, y0, x1, y1 in PLACES[name]]
+    face_only = (cells[0][..., 3] > 0.9) & (yy > 120) & (yy < 400) & (xx > 130) & (xx < 390)
+    quiet = face_only & ~nd.binary_dilation(boxes[0] | boxes[1], iterations=6)
     # First line up the six part cells with each other, then find what moves.
-    own = [shift_between(gp[2], gp[k], inner) for k in range(6)]
+    own = [shift_between(gp[2], gp[k], quiet) for k in range(6)]
     moved = [np.roll(pc[k], own[k][1:], (0, 1)) for k in range(6)]
     gm = [grey(c) for c in moved]
-    eyes = region(gm[1], gm[2], inner)
-    mouth = region(gm[3], gm[1] * 0 + gm[2], inner)
-    if eyes is None or mouth is None:
-        return info
-    ey, mx = nd.center_of_mass(eyes)[0], nd.center_of_mass(mouth)[0]
-    if ey > mx:
-        raise ValueError(f"{name}: eyes below the mouth")
-    split = (ey + mx) / 2
-    eyes &= yy < split
-    mouth &= yy > split
-    quiet = inner & ~nd.binary_dilation(eyes | mouth, iterations=8)
+    eyes = region(gm[1], np.median(np.stack(gm[2:]), axis=0), boxes[0])
+    # The whole mouth box: a grin underneath must not show beside small lips.
+    eyes, mouth = nd.binary_dilation(eyes, iterations=4) & boxes[0], boxes[1]
     offsets = [[int(v) for v in shift_between(gb[k], gm[2], quiet)[1:]] for k in range(6)]
 
     def patch(source, mask):
@@ -203,7 +210,12 @@ def main():
             continue
         if name.startswith("face-"):
             index[name] = face(name[5:], folder)
-        elif name.startswith(("bg-", "cut-")):
+        elif name == "logo":
+            img = picture(cutout(path))
+            img = img.crop(img.getbbox())
+            img.save(OUT / "logo.webp", quality=90, method=6)
+            index[name] = {"w": img.width, "h": img.height}
+        elif name.startswith(("bg-", "cut-", "cover")):
             img = Image.open(path).convert("RGB")
             img.save(OUT / f"{name}.webp", quality=86, method=6)
             index[name] = {"w": img.width, "h": img.height}

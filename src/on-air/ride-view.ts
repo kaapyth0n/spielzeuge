@@ -4,13 +4,13 @@ import { lens } from './road/lens'
 import { viaduct, roadFrame } from './road/viaduct'
 import { half } from './road/viaduct-course'
 import { fixtures } from './road/ramps'
-import type { Foe, Hero, Ride, RideEvent, Thing } from './ride'
+import { perfectWindow, warning, type Foe, type Hero, type Ride, type RideEvent, type Thing } from './ride'
 
 // A real 3D highway with hand-drawn riders on it. Every rider is a flat cel
 // that stands on the banked road and faces the camera; everything that glows
 // (lamps, sparks, waves, beams) is real light in the scene, so both end up in
 // the same bloom.
-type Sheet = { w: number; h: number; frames: ([number, number, number, number, number] | null)[] }
+type Sheet = { w: number; h: number; frames: (number[] | null)[] }
 const sheets = atlas as unknown as Record<string, Sheet>
 export const RIDERS = ['ride-vega', 'ride-ruslan', 'ride-kira'].map((n) => (sheets[n] ? n : 'ride-vega'))
 const tint = [0xffffff, 0xb9ffb0, 0xffe08a]
@@ -188,7 +188,9 @@ type Spark = { p: T.Vector3; v: T.Vector3; life: number; max: number; size: numb
 type Boom = { cel: Cel; s: number; x: number; h: number; v: number; age: number; size: number }
 type Ring = { s: number; x: number; v: number; age: number; color: number; size: number }
 
-export type Projection = { x: number; y: number; scale: number; visible: boolean }
+// A blow that is about to land, in the picture of one rider. `left` runs
+// from 1 to 0; `hot` marks the ticks in which a dodge is perfect.
+export type Mark = { x: number; y: number; size: number; left: number; hot: boolean }
 
 export async function createRideView(ride: Ride, options: { low?: boolean } = {}) {
   const maps = new Map(
@@ -509,7 +511,36 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     return speed
   }
 
-  const projected: Projection[] = []
+  const marks: Mark[][] = race.cars.map(() => [])
+  function mark(h: Hero, s: number, x: number, height: number, ticks: number, all: number, size: number) {
+    if (ticks < 0) return
+    spot(point, s, x, height).project(camera)
+    if (point.z > 1) return
+    marks[h.id].push({
+      x: Math.max(0.08, Math.min(0.92, point.x * 0.5 + 0.5)),
+      y: Math.max(0.12, Math.min(0.88, 0.5 - point.y * 0.5)),
+      size,
+      left: ticks / all,
+      hot: ticks <= perfectWindow,
+    })
+  }
+  function warn(h: Hero) {
+    marks[h.id].length = 0
+    if (h.down) return
+    const { level } = ride.setup
+    for (const f of ride.foes) {
+      if (f.phase !== 'tell' || f.kind === 'iskra' || (f.kind === 'kai' && f.aim === 9) || f.target !== h.id) continue
+      const all = warning(f, level)
+      if (f.kind === 'drone') mark(h, h.s + 3, f.aim, 0.9, all - f.age, all, 1)
+      else mark(h, f.s, f.x, f.kind === 'van' ? 1.5 : 1.1, all - f.age, all, f.kind === 'van' ? 1.25 : 1)
+    }
+    for (const o of ride.things) {
+      if (!o.live || o.s < h.s || (o.kind !== 'wave' && o.kind !== 'mine')) continue
+      if (o.kind === 'mine' && Math.abs(o.x - h.x) > 0.3) continue
+      const ticks = (o.s - h.s - (o.kind === 'wave' ? 0.6 : 1.1)) / Math.max(0.05, h.v - o.v)
+      if (ticks < 46) mark(h, h.s, h.x, 1, ticks, 46, 1.2)
+    }
+  }
   function resize(width: number, height: number) {
     renderer.setSize(width, height, false)
   }
@@ -520,7 +551,6 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     const w = canvas.width,
       h = canvas.height
     const n = ride.heroes.length
-    projected.length = 0
     ramps.update(ride.t)
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]
@@ -580,17 +610,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       grade.uniforms.mute.value = mute
       grade.uniforms.pulse.value = p.solo && !reduced ? 0.45 + 0.55 * look.beat : 0
       grade.expose(scene, camera, 0.52, p.boost ? 0.3 : 0, low, n, reduced ? 0 : speed * (p.solo ? 1.25 : 0.72))
-      // Timing rings are drawn on the flat layer above this picture.
-      if (n === 1 || p.id === 0)
-        for (const f of ride.foes) {
-          point.copy(spot(point, f.s, f.x, f.kind === 'drone' ? f.flight + 0.4 : f.kind === 'van' ? 1.4 : 1.05)).project(camera)
-          projected.push({
-            x: (point.x * 0.5 + 0.5) / n,
-            y: 0.5 - point.y * 0.5,
-            scale: 1 / Math.max(1, f.s - p.s + rig[p.id].back),
-            visible: point.z < 1 && Math.abs(point.x) < 1.1,
-          })
-        }
+      warn(p)
     }
     // Forget figures that left the road.
     if (cels.size > 40) {
@@ -608,7 +628,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   }
   return {
     canvas,
-    projected,
+    marks,
     react,
     draw,
     resize,

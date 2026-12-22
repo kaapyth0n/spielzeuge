@@ -1,0 +1,129 @@
+import { A, B, D, L, R, U } from './road/types'
+import { SOLO } from './ride'
+
+// Keyboard, touch and gamepads for up to three people on one screen.
+const rows = [
+  { ArrowLeft: L, ArrowRight: R, ArrowUp: U, ArrowDown: D, KeyZ: A, KeyX: B, KeyC: SOLO },
+  { KeyA: L, KeyD: R, KeyW: U, KeyS: D, KeyF: A, KeyG: B, KeyT: SOLO },
+  { KeyJ: L, KeyL: R, KeyI: U, KeyK: D, KeyO: A, KeyP: B, KeyU: SOLO },
+] as Record<string, number>[]
+// A single rider may use either hand and the big keys.
+const solo: Record<string, number> = { Space: A, ShiftLeft: B, ShiftRight: B, Enter: SOLO, KeyE: SOLO }
+const held = new Set<string>()
+const touch = new Map<number, number>()
+// Short taps between two ticks must not get lost.
+let tapped = 0
+let live = false
+// Buttons that were already down when the ride began, e.g. from a menu.
+const stale = new Map<number, number>()
+
+const buttons = (p: Gamepad) =>
+  p.buttons.slice(0, 16).reduce((bits, b, i) => (b.pressed ? bits | (1 << i) : bits), 0)
+export function pads(): Gamepad[] {
+  try {
+    return Array.from(navigator.getGamepads()).filter((p): p is Gamepad => !!p?.connected)
+  } catch {
+    return []
+  }
+}
+function padMask(p: Gamepad) {
+  const old = (stale.get(p.index) ?? 0) & buttons(p)
+  stale.set(p.index, old)
+  const down = buttons(p) & ~old
+  const on = (k: number) => !!(down & (1 << k))
+  const [x = 0, y = 0] = p.axes
+  return (
+    (on(14) || x < -0.35 ? L : 0) |
+    (on(15) || x > 0.35 ? R : 0) |
+    (on(12) || y < -0.45 ? U : 0) |
+    (on(13) || y > 0.45 ? D : 0) |
+    (on(0) || on(7) ? A : 0) |
+    (on(1) || on(2) || on(6) ? B : 0) |
+    (on(3) || on(4) || on(5) ? SOLO : 0)
+  )
+}
+export function readKeys(count: number) {
+  // Lets the browser tests drive with the same bots as the rules check.
+  const pilot = import.meta.env.DEV && (window as unknown as { pilot?: (n: number) => number[] }).pilot
+  if (pilot) return pilot(count)
+  const masks = Array.from({ length: count }, (_, i) =>
+    Object.entries(rows[i]).reduce((m, [code, bit]) => (held.has(code) ? m | bit : m), 0)
+  )
+  if (count === 1) {
+    for (const [code, bit] of Object.entries({ ...rows[1], ...solo })) if (held.has(code)) masks[0] |= bit
+  }
+  for (const v of touch.values()) masks[0] |= v
+  masks[0] |= tapped
+  tapped = 0
+  const found = pads()
+  // With fewer pads than people the first player keeps the keyboard.
+  let i = Math.max(0, count - found.length)
+  for (const p of found) if (i < count) masks[i++] |= padMask(p)
+  return masks
+}
+export function playing(on: boolean) {
+  live = on
+  held.clear()
+  touch.clear()
+  tapped = 0
+  for (const p of pads()) stale.set(p.index, buttons(p))
+  document.querySelector('#touch')?.classList.toggle('on', on)
+}
+export const touchUi = () => window.matchMedia('(pointer: coarse)').matches
+
+export function bindControls(root: HTMLElement) {
+  const used = new Set([...rows.flatMap((r) => Object.keys(r)), ...Object.keys(solo)])
+  window.addEventListener('keydown', (e) => {
+    if (!live || e.metaKey || e.ctrlKey || e.altKey || !used.has(e.code)) return
+    e.preventDefault()
+    held.add(e.code)
+    if (!e.repeat) tapped |= rows[0][e.code] ?? 0
+  })
+  window.addEventListener('keyup', (e) => held.delete(e.code))
+  window.addEventListener('blur', () => held.clear())
+
+  const panel = document.createElement('div')
+  panel.id = 'touch'
+  panel.innerHTML = `<div class="stick"><i></i></div><div class="pads">
+    <button data-bit="${SOLO}" class="solo" tabindex="-1">SOLO</button>
+    <button data-bit="${B}" class="b" tabindex="-1">B</button>
+    <button data-bit="${A}" class="a" tabindex="-1">A</button></div>`
+  root.append(panel)
+  const stick = panel.querySelector<HTMLElement>('.stick')!
+  const knob = stick.querySelector<HTMLElement>('i')!
+  const move = (e: PointerEvent) => {
+    const box = stick.getBoundingClientRect()
+    const dx = (e.clientX - box.left) / box.width - 0.5,
+      dy = (e.clientY - box.top) / box.height - 0.5
+    const k = Math.min(1, 0.42 / Math.max(0.01, Math.hypot(dx, dy)))
+    knob.style.transform = `translate(${dx * k * box.width}px,${dy * k * box.height}px)`
+    touch.set(e.pointerId, (dx < -0.13 ? L : dx > 0.13 ? R : 0) | (dy < -0.24 ? U : dy > 0.24 ? D : 0))
+  }
+  stick.addEventListener('pointerdown', (e) => {
+    e.preventDefault()
+    stick.setPointerCapture(e.pointerId)
+    move(e)
+  })
+  stick.addEventListener('pointermove', (e) => touch.has(e.pointerId) && move(e))
+  const lift = (e: PointerEvent) => {
+    touch.delete(e.pointerId)
+    knob.style.transform = ''
+  }
+  stick.addEventListener('pointerup', lift)
+  stick.addEventListener('pointercancel', lift)
+  for (const b of panel.querySelectorAll<HTMLElement>('[data-bit]')) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      b.classList.add('down')
+      touch.set(e.pointerId, Number(b.dataset.bit))
+      tapped |= Number(b.dataset.bit)
+    })
+    for (const type of ['pointerup', 'pointercancel'] as const)
+      b.addEventListener(type, (e) => {
+        b.classList.remove('down')
+        touch.delete(e.pointerId)
+      })
+  }
+  panel.addEventListener('contextmenu', (e) => e.preventDefault())
+}

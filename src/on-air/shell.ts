@@ -1,0 +1,214 @@
+import { loadLang, saveLang, type Lang } from '../languages'
+import { lines, type LineId, type Speaker } from './voice-lines'
+import { names, ui } from './text'
+import { pads, touchUi } from './controls'
+import { sound } from './sound'
+
+// The frame around the game: captions, choices, black screens, pause.
+export const root = document.querySelector<HTMLElement>('#game')!
+root.innerHTML = `<div id="stage"></div><div id="hud"></div><div id="bars"><i></i><i></i></div>
+<div id="caption" aria-live="polite"></div><div id="hint" aria-live="polite"></div><div id="card"></div><div id="menu"></div><div id="fade"></div>
+<nav id="corner"><button id="skip" hidden></button><button id="hold" hidden aria-label="Pause">❚❚</button><button id="mute"></button></nav>
+<div id="turn"><span></span></div>`
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
+export const stage = $('#stage')
+export const hud = $('#hud')
+export let lang: Lang = loadLang()
+export const tr = (t: Record<Lang, string>) => t[lang]
+const heard = new Set<() => void>()
+export const onLang = (f: () => void) => heard.add(f)
+export function setLang(next: Lang) {
+  lang = next
+  saveLang(next)
+  frame()
+  for (const f of heard) f()
+}
+export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+export const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000))
+
+function frame() {
+  document.documentElement.lang = lang
+  document.title = 'DEAD AIR · ' + tr(ui.subtitle)
+  $('#skip').textContent = tr(ui.skip) + ' ▸▸'
+  $('#mute').textContent = sound.muted ? '♪̸' : '♪'
+  $('#mute').classList.toggle('off', sound.muted)
+  $('#mute').setAttribute('aria-label', `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`)
+  $('#turn span').textContent = tr(ui.rotate)
+}
+$('#mute').addEventListener('click', () => {
+  sound.wake()
+  sound.toggle()
+  frame()
+})
+
+// --- captions -------------------------------------------------------------
+
+let captionTurn = 0
+export function caption(who?: Speaker, text = '') {
+  const el = $('#caption')
+  captionTurn++
+  el.classList.toggle('on', !!text)
+  if (!text) return
+  const name = document.createElement('b'),
+    p = document.createElement('p')
+  if (who) {
+    name.textContent = tr(names[who])
+    name.style.color = names[who].color
+    el.style.setProperty('--who', names[who].color)
+  }
+  p.textContent = text
+  el.replaceChildren(name, p)
+}
+let talking: LineId | undefined
+export const speaker = () => (talking ? (lines.get(talking)!.speaker as Speaker) : undefined)
+// One spoken line with its caption. A newer line replaces an older one.
+export async function say(id: LineId, radio = false) {
+  const line = lines.get(id)!
+  talking = id
+  caption(line.speaker as Speaker, line[lang])
+  const turn = captionTurn
+  await sound.say(id, lang, line[lang], radio)
+  if (turn !== captionTurn) return
+  talking = undefined
+  // Leave the words for a moment, unless the next line is already there.
+  await wait(0.22)
+  if (turn === captionTurn) caption()
+}
+export function silence() {
+  talking = undefined
+  sound.skip()
+  caption()
+}
+
+// --- black screens, bars, cards --------------------------------------------
+
+export async function fade(to: 0 | 1, seconds = 0.45, color = '#05020d') {
+  const el = $('#fade')
+  el.style.background = color
+  el.style.transition = `opacity ${seconds}s linear`
+  void el.offsetWidth
+  el.style.opacity = String(to)
+  el.style.pointerEvents = to ? 'auto' : 'none'
+  await wait(seconds)
+}
+export const bars = (on: boolean) => $('#bars').classList.toggle('on', on)
+export async function card(small: string, big: string, seconds = 2.3) {
+  const el = $('#card')
+  el.innerHTML = '<small></small><strong></strong>'
+  el.children[0].textContent = small
+  el.children[1].textContent = big
+  el.className = 'on'
+  await wait(seconds)
+  el.className = ''
+  await wait(0.35)
+}
+const key = (bit: 'A' | 'B' | 'S') => {
+  if (pads().length) return { A: 'A', B: 'B', S: 'Y' }[bit]
+  if (touchUi()) return { A: 'A', B: 'B', S: 'SOLO' }[bit]
+  return { A: 'Z', B: 'X', S: 'C' }[bit]
+}
+export const keys = (text: string) => text.replace(/\{([ABS])\}/g, (_, k: 'A' | 'B' | 'S') => key(k))
+let hintTimer = 0
+export function hint(text: string, seconds = 5) {
+  const el = $('#hint')
+  clearTimeout(hintTimer)
+  el.classList.toggle('on', !!text)
+  if (!text) return
+  el.replaceChildren(
+    ...text.split(/(\{[ABS]\})/).map((part) => {
+      const k = /^\{([ABS])\}$/.exec(part)
+      if (!k) return document.createTextNode(part)
+      const el = document.createElement('kbd')
+      el.textContent = key(k[1] as 'A' | 'B' | 'S')
+      return el
+    })
+  )
+  if (seconds) hintTimer = window.setTimeout(() => el.classList.remove('on'), seconds * 1000)
+}
+
+// --- buttons ---------------------------------------------------------------
+
+export type Item = { label: string; note?: string; value: string; kind?: string; off?: boolean }
+// Shows a list and waits for a click, a key or a gamepad button.
+export function choose(items: Item[], options: { title?: string; text?: string; kind?: string; cancel?: string } = {}) {
+  return new Promise<string>((done) => {
+    const menu = $('#menu')
+    menu.className = 'on ' + (options.kind ?? '')
+    const box = document.createElement('div')
+    if (options.title) box.append(Object.assign(document.createElement('h2'), { textContent: options.title }))
+    if (options.text) box.append(Object.assign(document.createElement('p'), { textContent: options.text }))
+    const list = document.createElement('div')
+    list.className = 'list'
+    for (const item of items) {
+      const b = document.createElement('button')
+      b.className = item.kind ?? ''
+      b.disabled = !!item.off
+      b.append(Object.assign(document.createElement('span'), { textContent: item.label }))
+      if (item.note) b.append(Object.assign(document.createElement('small'), { textContent: item.note }))
+      b.addEventListener('click', () => finish(item.value))
+      b.addEventListener('pointerenter', () => b.focus({ preventScroll: true }))
+      list.append(b)
+    }
+    box.append(list)
+    menu.replaceChildren(box)
+    const all = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    all[0]?.focus({ preventScroll: true })
+    let at = 0
+    const move = (d: number) => {
+      const i = all.indexOf(document.activeElement as HTMLButtonElement)
+      at = ((i < 0 ? at : i) + d + all.length) % all.length
+      all[at].focus()
+      sound.hit('move')
+    }
+    const press = (e: KeyboardEvent) => {
+      if (['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code)) move(1)
+      else if (['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code)) move(-1)
+      else if (['KeyZ', 'KeyF'].includes(e.code) && !e.repeat) (document.activeElement as HTMLElement)?.click?.()
+      else if (e.code === 'Escape' && options.cancel) finish(options.cancel)
+      else return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+    // Buttons held since the last scene must be released first.
+    let before = 0xffff
+    const poll = () => {
+      let now = 0
+      for (const p of pads()) {
+        const on = (i: number) => p.buttons[i]?.pressed
+        now |= (on(0) ? 1 : 0) | (on(1) ? 2 : 0) | (on(12) || p.axes[1] < -0.5 ? 4 : 0) | (on(13) || p.axes[1] > 0.5 ? 8 : 0)
+        now |= (on(14) || p.axes[0] < -0.5 ? 4 : 0) | (on(15) || p.axes[0] > 0.5 ? 8 : 0)
+      }
+      const fresh = now & ~before
+      before = now
+      if (fresh & 4) move(-1)
+      if (fresh & 8) move(1)
+      if (fresh & 1) (document.activeElement as HTMLElement)?.click?.()
+      else if (fresh & 2 && options.cancel) finish(options.cancel)
+    }
+    const timer = setInterval(poll, 33)
+    window.addEventListener('keydown', press, true)
+    function finish(value: string) {
+      sound.wake()
+      sound.hit(value === options.cancel ? 'back-out' : 'select')
+      clearInterval(timer)
+      window.removeEventListener('keydown', press, true)
+      menu.className = ''
+      menu.replaceChildren()
+      done(value)
+    }
+  })
+}
+export const menuOpen = () => $('#menu').classList.contains('on')
+
+// "Skip" jumps to the next decision, a tap only to the next line.
+export function skipper(run?: () => void) {
+  const b = $<HTMLButtonElement>('#skip')
+  b.hidden = !run
+  b.onclick = run ? (e) => (e.stopPropagation(), run()) : null
+}
+export function pauser(run?: () => void) {
+  const b = $<HTMLButtonElement>('#hold')
+  b.hidden = !run
+  b.onclick = run ?? null
+}
+frame()

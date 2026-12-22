@@ -1,27 +1,184 @@
-import { Ride, type Beat } from './ride'
-import { createRideView } from './ride-view'
+import './style.css'
+import { LANGS, LANG_LABEL } from '../languages'
+import { bindControls } from './controls'
+import { Drama } from './drama'
+import { bars, choose, fade, lang, pauser, root, setLang, silence, skipper, tr, wait } from './shell'
+import { Quit, rideScene } from './ride-scene'
+import { sound } from './sound'
+import { fresh, loadSave, order, pickTape, play, store, type Save, type SceneId } from './story'
+import { ui } from './text'
+import type { LegId } from './levels'
 
-const beats: Beat[] = [
-  { at: 60, do: 'notes', x: -0.4, to: 0.4, n: 10 },
-  { at: 160, do: 'gang', side: -1 },
-  { at: 420, do: 'wall', gap: 0 },
-  { at: 560, do: 'van', x: 0.3 },
-  { at: 900, do: 'drone' },
-  { at: 1100, do: 'gang', side: 1, n: 2 },
-  { at: 1400, do: 'mines', row: [-0.5, 0.1] },
-]
-const q = new URLSearchParams(location.search)
-const ride = new Ride(
-  { seed: Number(q.get('seed') ?? 3), length: 3300, goal: 'chase', beats },
-  { players: Number(q.get('n') ?? 1), level: 1, tapes: ['graze'] }
-)
-ride.race.mood = q.get('mood') === 'night' ? { dark: [1, 1], dawn: [0, 0], rain: [0.8, 0.8] } : { dark: [0, 0.4], dawn: [0, 0], rain: [0, 0.2] }
-const view = await createRideView(ride)
-document.querySelector('#game')!.append(view.canvas)
-Object.assign(document.body.style, { margin: '0', background: '#000' })
-view.canvas.style.cssText = 'width:100vw;height:100vh;display:block'
-view.resize(innerWidth, innerHeight)
-const lab = { ride, view, keys: [0, 0, 0], step(n: number) {
-  for (let i = 0; i < n; i++) { ride.tick(lab.keys); view.react(ride.drain()); view.draw(1, { mute: [0], beat: 0 }) }
-} }
-Object.assign(window, { lab })
+bindControls(root)
+let save: Save | undefined = loadSave()
+
+async function settings() {
+  for (;;) {
+    const level = save?.level ?? 1
+    const pick = await choose(
+      [
+        { label: `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`, value: 'sound' },
+        { label: `${tr(ui.language)}: ${LANG_LABEL[lang]}`, value: 'lang' },
+        { label: tr(ui.level), note: tr(ui.levels[level]), value: 'level' },
+        { label: tr(ui.back), value: 'back' },
+      ],
+      { kind: 'panel', title: tr(ui.settings), cancel: 'back' }
+    )
+    if (pick === 'back') return
+    if (pick === 'sound') document.querySelector<HTMLElement>('#mute')!.click()
+    if (pick === 'lang') setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length])
+    if (pick === 'level') {
+      save ??= fresh()
+      save.level = ((level + 1) % 3) as 0 | 1 | 2
+      store(save)
+    }
+  }
+}
+
+async function friends() {
+  const many = await choose(
+    [
+      { label: tr(ui.player[1]), value: '2' },
+      { label: tr(ui.player[2]), value: '3' },
+      { label: tr(ui.back), value: '' },
+    ],
+    { kind: 'panel', title: tr(ui.friends), text: tr(ui.seats), cancel: '' }
+  )
+  if (!many) return
+  const roads: LegId[] = ['kai-1', 'kai-2', 'iskra', 'kai']
+  const road = await choose(
+    [...roads.map((r, i) => ({ label: tr(ui.roads[i]), value: r })), { label: tr(ui.back), value: '' }],
+    { kind: 'panel', title: tr(ui.road), cancel: '' }
+  )
+  if (!road) return
+  const mine = save ?? fresh()
+  if (road !== 'kai') await pickTape(mine)
+  void sound.play(road === 'kai' ? 'kai' : 'chase')
+  await closeTitle()
+  const players = Number(many)
+  const { result } = await rideScene(road as LegId, {
+    players,
+    level: mine.level,
+    tapes: Array.from({ length: players }, () => mine.tape),
+    longSolo: mine.longSolo,
+    phases: road === 'kai' ? ['kai-two', 'kai-three'] : undefined,
+  })
+  await choose([{ label: tr(ui.onward), value: '' }], {
+    kind: 'panel',
+    title: tr(ui.won),
+    text: `${tr(ui.time)} ${Math.floor(result.seconds / 60)}:${String(Math.floor(result.seconds % 60)).padStart(2, '0')} · ${tr(ui.perfects)} ${result.perfects} · ${tr(ui.hits)} ${result.hurts}`,
+  })
+}
+
+let title: Drama | undefined
+async function openTitle() {
+  document.querySelector('#logo')?.remove()
+  title = new Drama()
+  void title.play([
+    { art: 'bg-title', from: [0.5, 0.5, 1.0], to: [0.56, 0.48, 1.05], time: 30, weather: 'dust' },
+  ])
+  const el = document.createElement('div')
+  el.id = 'logo'
+  el.innerHTML = '<img src="/on-air/art/logo.webp" alt="DEAD AIR"><p></p>'
+  el.querySelector('p')!.textContent = tr(ui.subtitle)
+  root.append(el)
+  const home = document.createElement('a')
+  home.id = 'homelink'
+  home.href = '/'
+  home.textContent = '← ' + tr(ui.home)
+  root.append(home)
+  await wait(0.15)
+  void fade(0, 0.8)
+}
+async function closeTitle() {
+  if (!title) return
+  document.querySelector('#homelink')?.remove()
+  await fade(1, 0.4)
+  title.close()
+  title = undefined
+  document.querySelector('#logo')?.remove()
+}
+const theme = () => {
+  sound.loudness(100)
+  void sound.play('base', { night: 1, beat: save?.drums ? 1 : 0 }, 1.5)
+}
+// Browsers allow music only after the first touch.
+const first = () => {
+  sound.wake()
+  if (title && !sound.song) theme()
+}
+window.addEventListener('pointerdown', first)
+window.addEventListener('keydown', first)
+
+async function menu() {
+  if (!title) await openTitle()
+  theme()
+  for (;;) {
+    document.querySelector('#logo p')!.textContent = tr(ui.subtitle)
+    document.querySelector('#homelink')!.textContent = '← ' + tr(ui.home)
+    const going = save && (save.at !== 'prologue' || save.finished)
+    const pick = await choose(
+      [
+        ...(going ? [{ label: tr(ui.resume), note: tr(ui.scenes[save!.at]), value: 'go' }] : []),
+        { label: tr(ui.start), value: 'new' },
+        ...(save && save.open.length > 1 ? [{ label: tr(ui.episodes), value: 'scenes' }] : []),
+        { label: tr(ui.together), value: 'friends' },
+        { label: tr(ui.settings), value: 'settings' },
+      ],
+      { kind: 'title' }
+    )
+    if (pick === 'settings') await settings()
+    else if (pick === 'friends') return friends()
+    else if (pick === 'go') {
+      await closeTitle()
+      return play(save!)
+    } else if (pick === 'scenes') {
+      const id = await choose(
+        [
+          ...order.filter((o) => save!.open.includes(o)).map((o) => ({ label: tr(ui.scenes[o]), value: o as string })),
+          { label: tr(ui.back), value: '' },
+        ],
+        { kind: 'panel', title: tr(ui.episodes), cancel: '' }
+      )
+      if (!id) continue
+      await closeTitle()
+      return play(save!, id as SceneId)
+    } else {
+      if (going) {
+        const sure = await choose(
+          [
+            { label: tr(ui.no), value: '' },
+            { label: tr(ui.yes), value: 'yes' },
+          ],
+          { kind: 'panel', title: tr(ui.sure), cancel: '' }
+        )
+        if (!sure) continue
+      }
+      save = fresh(save?.level)
+      store(save)
+      await closeTitle()
+      return play(save)
+    }
+  }
+}
+
+for (;;) {
+  try {
+    await menu()
+  } catch (e) {
+    if (!(e instanceof Quit)) {
+      console.error(e)
+      await wait(1)
+    }
+  }
+  // Whatever was running, the menu starts clean.
+  silence()
+  skipper()
+  pauser()
+  bars(false)
+  sound.motor(0, false, false)
+  sound.whisper(0)
+  sound.hush(0.4)
+  document.querySelectorAll('#stage > *, #hud > *').forEach((el) => el.remove())
+  await fade(1, 0.2)
+}

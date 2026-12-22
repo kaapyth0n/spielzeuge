@@ -1,0 +1,562 @@
+import { VoiceTrack } from '../voice-track'
+import type { Lang } from '../languages'
+import type { LineId } from './voice-lines'
+
+// Everything audible. The music is the health of the rider: `mute` 0 is the
+// full song, 1 is only the Signal. Songs made of stems can lose and regain
+// single tracks while they play.
+type Stem = 'drums' | 'bass' | 'synth' | 'guitar' | 'voice' | 'night' | 'beat'
+type Song = {
+  bpm: number
+  // Time of the first beat in the file.
+  first: number
+  stems?: Stem[]
+  file?: string
+  // Seconds of the seamless loop for stems.
+  loop?: [number, number]
+  gain: number
+}
+const bar121 = 240 / 121,
+  bar84 = 240 / 84
+export const songs = {
+  anthem: { bpm: 121, first: 0, stems: ['drums', 'bass', 'synth', 'guitar', 'voice'], loop: [bar121 * 4, bar121 * 20], gain: 0.92 },
+  base: { bpm: 84, first: 0, stems: ['night', 'beat'], loop: [bar84 * 4, bar84 * 20], gain: 0.7 },
+  chase: { bpm: 135.95, first: 0.265, file: '/dead-air/music/redline.mp3', gain: 0.62 },
+  under: { bpm: 106.22, first: 0.373, file: '/dead-air/music/platform.mp3', gain: 0.62 },
+  kai: { bpm: 101.43, first: 0.469, file: '/dead-air/music/salt.mp3', gain: 0.66 },
+} satisfies Record<string, Song>
+export type SongId = keyof typeof songs
+export type Fx =
+  | 'boost' | 'choke' | 'dodge' | 'perfect' | 'hurt' | 'kill' | 'ram' | 'clank' | 'tell' | 'strike' | 'shot'
+  | 'full' | 'solo' | 'soloEnd' | 'note' | 'smash' | 'jump' | 'land' | 'mine' | 'wave' | 'down' | 'back'
+  | 'touch' | 'phase' | 'select' | 'move' | 'back-out' | 'step' | 'door' | 'crash' | 'cut' | 'ignite' | 'tick'
+
+// Notes and hits stay in the key of the song that is playing.
+const scale = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84]
+const hz = (n: number) => 440 * 2 ** ((n - 69) / 12)
+const MUTED = 'on-air.mute'
+
+export class Sound {
+  ctx?: AudioContext
+  muted = false
+  private master!: GainNode
+  private music!: GainNode
+  private tone!: BiquadFilterNode
+  private fx!: GainNode
+  private speech!: GainNode
+  private meter!: AnalyserNode
+  private noise!: AudioBuffer
+  private signal?: { gain: GainNode; stop: () => void }
+  private now?: {
+    id: SongId
+    started: number
+    stems: Map<string, GainNode>
+    sources: AudioBufferSourceNode[]
+    media?: HTMLAudioElement
+    bus: GainNode
+  }
+  private engine?: { osc: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode; wind: GainNode }
+  private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>()
+  private readonly track = new VoiceTrack('on-air')
+  private readonly bytes = new Uint8Array(1024)
+  private readonly freq = new Uint8Array(512)
+  private step = 0
+  private level = 0
+  private duck = 1
+
+  constructor() {
+    try {
+      this.muted = localStorage.getItem(MUTED) === '1'
+    } catch {
+      // Private mode: the switch works for this visit.
+    }
+  }
+
+  // Must be called inside a click or key press.
+  wake() {
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') void this.ctx.resume()
+      return
+    }
+    const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!Context) return
+    const ctx = (this.ctx = new Context())
+    this.master = ctx.createGain()
+    this.master.gain.value = this.muted ? 0 : 1
+    const limit = ctx.createDynamicsCompressor()
+    limit.threshold.value = -9
+    limit.ratio.value = 9
+    limit.attack.value = 0.003
+    limit.release.value = 0.16
+    this.master.connect(limit).connect(ctx.destination)
+    this.tone = ctx.createBiquadFilter()
+    this.tone.type = 'lowpass'
+    this.tone.frequency.value = 20000
+    this.music = ctx.createGain()
+    this.music.connect(this.tone).connect(this.master)
+    this.fx = ctx.createGain()
+    this.fx.gain.value = 0.62
+    this.fx.connect(this.master)
+    this.speech = ctx.createGain()
+    this.speech.gain.value = 1.35
+    this.speech.connect(this.master)
+    this.meter = ctx.createAnalyser()
+    this.meter.fftSize = 1024
+    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+    const d = this.noise.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    void ctx.resume()
+  }
+  toggle(on = !this.muted) {
+    this.muted = on
+    try {
+      localStorage.setItem(MUTED, on ? '1' : '0')
+    } catch {
+      // See above.
+    }
+    if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.02)
+  }
+  suspend() {
+    this.now?.media?.pause()
+    void this.ctx?.suspend()
+  }
+  resume() {
+    void this.ctx?.resume()
+    if (this.now?.media) void this.now.media.play().catch(() => {})
+  }
+
+  // --- music --------------------------------------------------------------
+
+  private buffer(url: string) {
+    let b = this.buffers.get(url)
+    if (!b) {
+      b = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(url))))
+        .then((a) => this.ctx!.decodeAudioData(a))
+        .catch(() => {
+          this.buffers.delete(url)
+          return undefined
+        })
+      this.buffers.set(url, b)
+    }
+    return b
+  }
+  async prepare(id: SongId) {
+    const song: Song = songs[id]
+    if (this.ctx && song.stems) await Promise.all(song.stems.map((s) => this.buffer(`/on-air/music/${id}-${s}.mp3`)))
+  }
+  get song() {
+    return this.now?.id
+  }
+  async play(id: SongId, stems?: Partial<Record<Stem, number>>, fade = 0.5) {
+    if (!this.ctx) return
+    if (this.now?.id === id) {
+      if (stems) this.stems(stems)
+      return
+    }
+    this.hush(fade)
+    const ctx = this.ctx
+    const song: Song = songs[id]
+    const bus = ctx.createGain()
+    bus.gain.value = 0.0001
+    bus.connect(this.music)
+    const now = (this.now = { id, started: ctx.currentTime, stems: new Map<string, GainNode>(), sources: [], bus } as NonNullable<
+      Sound['now']
+    >)
+    if (song.file) {
+      const media = new Audio(song.file)
+      media.loop = true
+      media.crossOrigin = 'anonymous'
+      now.media = media
+      ctx.createMediaElementSource(media).connect(bus)
+      await media.play().catch(() => {})
+    } else {
+      const parts = await Promise.all(song.stems!.map(async (s) => [s, await this.buffer(`/on-air/music/${id}-${s}.mp3`)] as const))
+      if (this.now !== now) return
+      const at = ctx.currentTime + 0.05
+      now.started = at
+      for (const [name, buffer] of parts) {
+        if (!buffer) continue
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        source.loop = true
+        source.loopStart = song.loop![0]
+        source.loopEnd = song.loop![1]
+        const gain = ctx.createGain()
+        gain.gain.value = stems ? (stems[name] ?? 0) : 1
+        source.connect(gain).connect(bus)
+        source.start(at, song.loop![0])
+        now.stems.set(name, gain)
+        now.sources.push(source)
+      }
+    }
+    if (this.now === now) bus.gain.setTargetAtTime(song.gain, ctx.currentTime, Math.max(0.01, fade / 3))
+  }
+  stems(levels: Partial<Record<Stem, number>>, time = 0.4) {
+    if (!this.ctx || !this.now) return
+    for (const [name, gain] of this.now.stems) {
+      const v = levels[name as Stem]
+      if (v !== undefined) gain.gain.setTargetAtTime(v, this.ctx.currentTime, Math.max(0.005, time / 3))
+    }
+  }
+  hush(fade = 0.5) {
+    const old = this.now
+    this.now = undefined
+    if (!old || !this.ctx) return
+    old.bus.gain.cancelScheduledValues(this.ctx.currentTime)
+    old.bus.gain.setTargetAtTime(0, this.ctx.currentTime, Math.max(0.004, fade / 4))
+    setTimeout(() => {
+      for (const s of old.sources) s.stop()
+      old.media?.pause()
+      old.media?.removeAttribute('src')
+      old.bus.disconnect()
+    }, fade * 1000 + 120)
+  }
+  // Position inside the current beat, 0 right on it.
+  phase() {
+    if (!this.ctx || !this.now) return (performance.now() / 500) % 1
+    const song: Song = songs[this.now.id]
+    const t = this.now.media ? this.now.media.currentTime - song.first : this.ctx.currentTime - this.now.started
+    return (((t * song.bpm) / 60) % 1 + 1) % 1
+  }
+  // The rider's volume 0–100, the ears of the whole game.
+  loudness(volume: number, solo = false) {
+    if (!this.ctx) return
+    const quiet = Math.max(0, Math.min(1, 1 - volume / 100))
+    const t = this.ctx.currentTime
+    const deep = quiet < 0.25 ? 0 : (quiet - 0.25) / 0.75
+    this.tone.frequency.setTargetAtTime(20000 * (320 / 20000) ** (deep ** 0.8), t, 0.12)
+    this.music.gain.setTargetAtTime((solo ? 1.18 : 1) * this.duck * (1 - 0.62 * deep), t, 0.12)
+    this.whisper(deep > 0.05 ? deep : 0)
+  }
+
+  // The Signal: a perfectly smooth chord and somebody else's calm breath.
+  whisper(amount: number) {
+    if (!this.ctx) return
+    const ctx = this.ctx
+    if (!this.signal) {
+      if (!amount) return
+      const gain = ctx.createGain()
+      gain.gain.value = 0
+      gain.connect(this.master)
+      const osc = [196, 246.94, 293.66, 392.2].map((f, i) => {
+        const o = ctx.createOscillator()
+        o.frequency.value = f + i * 0.4
+        const g = ctx.createGain()
+        g.gain.value = 0.1
+        o.connect(g).connect(gain)
+        o.start()
+        return o
+      })
+      const hiss = ctx.createBufferSource()
+      hiss.buffer = this.noise
+      hiss.loop = true
+      const f = ctx.createBiquadFilter()
+      f.type = 'bandpass'
+      f.frequency.value = 2400
+      f.Q.value = 0.8
+      const breath = ctx.createGain()
+      breath.gain.value = 0.045
+      const lfo = ctx.createOscillator()
+      lfo.frequency.value = 0.24
+      const depth = ctx.createGain()
+      depth.gain.value = 0.036
+      lfo.connect(depth).connect(breath.gain)
+      hiss.connect(f).connect(breath).connect(gain)
+      hiss.start()
+      lfo.start()
+      this.signal = {
+        gain,
+        stop: () => {
+          for (const o of [...osc, lfo, hiss]) o.stop()
+          gain.disconnect()
+        },
+      }
+    }
+    this.signal.gain.gain.setTargetAtTime(amount * 0.42, ctx.currentTime, 0.25)
+    if (!amount) {
+      const old = this.signal
+      this.signal = undefined
+      setTimeout(() => old.stop(), 1600)
+    }
+  }
+
+  // --- voices -------------------------------------------------------------
+
+  ready(lang: Lang, ...ids: LineId[]) {
+    if (this.ctx) this.track.prepare(this.ctx, lang, ...ids)
+  }
+  // Resolves when the line is over. Without sound it lasts as long as the
+  // caption needs to be read.
+  say(id: LineId, lang: Lang, text: string, radio = false): Promise<void> {
+    return new Promise((done) => {
+      const silent = () => {
+        this.duck = 1
+        const timer = setTimeout(done, 900 + text.length * 55)
+        this.cancel = () => {
+          clearTimeout(timer)
+          done()
+        }
+      }
+      this.cancel()
+      let over = false
+      const finish = () => {
+        if (over) return
+        over = true
+        this.duck = 1
+        this.setDuck()
+        done()
+      }
+      if (!this.ctx || this.ctx.state !== 'running') return silent()
+      this.duck = 0.5
+      this.setDuck()
+      this.cancel = () => {
+        this.track.stop()
+        finish()
+      }
+      void this.track.play(id, lang, this.speech, {
+        fallback: () => {
+          over = true
+          this.setDuck()
+          silent()
+        },
+        loadTimeoutMs: 2500,
+        connect: (source, gain) => {
+          source.connect(this.meter)
+          if (!radio) return void source.connect(gain)
+          // A helmet radio: narrow, a little crushed, close to the ear.
+          const a = this.ctx!.createBiquadFilter()
+          a.type = 'highpass'
+          a.frequency.value = 380
+          const b = this.ctx!.createBiquadFilter()
+          b.type = 'peaking'
+          b.frequency.value = 1900
+          b.gain.value = 5
+          const c = this.ctx!.createBiquadFilter()
+          c.type = 'lowpass'
+          c.frequency.value = 4300
+          source.connect(a).connect(b).connect(c).connect(gain)
+        },
+        onEnd: finish,
+      })
+    })
+  }
+  private cancel: () => void = () => {}
+  // Cut the current line short, e.g. when the player presses on.
+  skip() {
+    this.cancel()
+    this.cancel = () => {}
+  }
+  private setDuck() {
+    if (this.ctx) this.music.gain.setTargetAtTime(this.duck, this.ctx.currentTime, 0.1)
+  }
+  // Mouth for the drawn faces: 0 closed, 1 slightly open, 2 "ah", 3 "oh", 4 "ee".
+  mouth() {
+    if (!this.ctx) return 0
+    this.meter.getByteTimeDomainData(this.bytes)
+    let sum = 0
+    for (const v of this.bytes) sum += (v - 128) ** 2
+    const loud = Math.sqrt(sum / this.bytes.length) / 128
+    this.level = Math.max(loud, this.level * 0.72)
+    if (this.level < 0.018) return 0
+    if (this.level < 0.05) return 1
+    this.meter.getByteFrequencyData(this.freq)
+    let lowest = 0,
+      top = 0
+    for (let i = 4; i < 18; i++) lowest += this.freq[i]
+    for (let i = 36; i < 78; i++) top += this.freq[i]
+    const bright = top / 42 / Math.max(1, lowest / 14)
+    if (bright > 0.72) return 4
+    return this.level > 0.12 || bright > 0.5 ? 2 : 3
+  }
+
+  // --- effects ------------------------------------------------------------
+
+  private out(gain: number, pan = 0) {
+    const g = this.ctx!.createGain()
+    g.gain.value = gain
+    if (pan && "createStereoPanner" in this.ctx!) {
+      const p = this.ctx!.createStereoPanner()
+      p.pan.value = Math.max(-1, Math.min(1, pan))
+      g.connect(p).connect(this.fx)
+    } else g.connect(this.fx)
+    return g
+  }
+  private osc(type: OscillatorType, from: number, to: number, time: number, gain: number, pan = 0, delay = 0) {
+    const ctx = this.ctx!
+    const t = ctx.currentTime + delay
+    const o = ctx.createOscillator()
+    o.type = type
+    o.frequency.setValueAtTime(from, t)
+    o.frequency.exponentialRampToValueAtTime(Math.max(10, to), t + time)
+    const g = this.out(0, pan)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0008, t + time)
+    o.connect(g)
+    o.start(t)
+    o.stop(t + time + 0.03)
+  }
+  private hiss(from: number, to: number, time: number, gain: number, q = 0.7, pan = 0, delay = 0, type: BiquadFilterType = 'bandpass') {
+    const ctx = this.ctx!
+    const t = ctx.currentTime + delay
+    const n = ctx.createBufferSource()
+    n.buffer = this.noise
+    n.loop = true
+    const f = ctx.createBiquadFilter()
+    f.type = type
+    f.Q.value = q
+    f.frequency.setValueAtTime(from, t)
+    f.frequency.exponentialRampToValueAtTime(to, t + time)
+    const g = this.out(0, pan)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008)
+    g.gain.exponentialRampToValueAtTime(0.0008, t + time)
+    n.connect(f).connect(g)
+    n.start(t, Math.random())
+    n.stop(t + time + 0.03)
+  }
+  private thud(gain: number, pan = 0) {
+    this.osc('sine', 150, 38, 0.34, gain, pan)
+    this.hiss(900, 120, 0.22, gain * 0.7, 0.6, pan, 0, 'lowpass')
+  }
+  hit(name: Fx, pan = 0, power = 1) {
+    if (!this.ctx || this.ctx.state !== 'running') return
+    const o = this.osc.bind(this),
+      n = this.hiss.bind(this)
+    if (name === 'boost') {
+      n(300, 3200, 0.55, 0.3, 0.8)
+      o('sawtooth', 70, 210, 0.5, 0.16)
+    } else if (name === 'choke') for (const d of [0, 0.12, 0.23]) n(600, 180, 0.09, 0.4, 2, 0, d)
+    else if (name === 'dodge') n(700, 3800, 0.2, 0.26, 1.2, pan)
+    else if (name === 'perfect') {
+      // The accent of every good move. A rising fifth from the song's scale.
+      this.step = (this.step + 1) % 4
+      const root = [69, 72, 74, 76][this.step]
+      for (const [i, k] of [0, 7, 12, 19].entries()) o('triangle', hz(root + k), hz(root + k), 0.62 - i * 0.07, 0.24, pan * 0.5, i * 0.022)
+      n(6200, 1400, 0.5, 0.2, 0.5, pan)
+      o('sine', 90, 42, 0.4, 0.5)
+    } else if (name === 'hurt') {
+      this.thud(0.95, pan)
+      n(2600, 500, 0.4, 0.42, 3)
+      for (const d of [0.05, 0.11, 0.2]) n(1800, 1700, 0.035, 0.42, 6, 0, d)
+    } else if (name === 'kill') {
+      this.thud(1, pan)
+      n(1600, 70, 0.9, 0.85, 0.4, pan, 0.02, 'lowpass')
+      for (let i = 0; i < 5; i++) o('square', 900 + Math.random() * 1900, 500, 0.09, 0.05, pan, 0.05 + Math.random() * 0.3)
+    } else if (name === 'smash' || name === 'crash') {
+      this.thud(name === 'crash' ? 1.2 : 0.8, pan)
+      n(3800, 260, name === 'crash' ? 1.6 : 0.5, 0.65, 0.5, pan)
+    } else if (name === 'ram' || name === 'touch') {
+      this.thud(0.75 * power, pan)
+      o('square', 340, 90, 0.13, 0.16, pan)
+    } else if (name === 'clank') for (const f of [830, 1240, 2090]) o('square', f, f * 0.96, 0.11, 0.06, pan)
+    else if (name === 'tell') {
+      // The warning is a sound first: two rising notes, always the same.
+      o('square', hz(76), hz(76), 0.075, 0.12, pan)
+      o('square', hz(83), hz(83), 0.12, 0.13, pan, 0.085)
+    } else if (name === 'strike') n(2200, 420, 0.17, 0.5, 1.4, pan)
+    else if (name === 'shot') {
+      o('sawtooth', 1900, 90, 0.26, 0.3, pan)
+      n(5200, 900, 0.22, 0.3, 0.8, pan)
+    } else if (name === 'full') for (const [i, k] of [0, 4, 5, 7].entries()) o('sawtooth', hz(scale[k]), hz(scale[k]), 0.24, 0.11, 0, i * 0.075)
+    else if (name === 'solo') {
+      n(200, 8200, 0.9, 0.42, 0.6)
+      for (const [i, k] of [57, 64, 69, 76, 81].entries()) o('sawtooth', hz(k) * 0.94, hz(k), 0.95, 0.12, (i - 2) * 0.3)
+      this.thud(1)
+    } else if (name === 'soloEnd') n(4200, 260, 0.6, 0.2, 0.7)
+    else if (name === 'note') {
+      this.step = (this.step + 1) % scale.length
+      o('triangle', hz(scale[this.step] + 12), hz(scale[this.step] + 12), 0.2, 0.12, pan)
+    } else if (name === 'jump') n(420, 2600, 0.7, 0.28, 0.9)
+    else if (name === 'land') this.thud(0.66)
+    else if (name === 'mine') o('square', 1250, 1250, 0.05, 0.1, pan)
+    else if (name === 'wave') {
+      this.osc('sine', 210, 44, 0.5, 1, 0)
+      n(1900, 200, 0.28, 0.6, 0.5)
+    } else if (name === 'down') {
+      o('sawtooth', 320, 34, 1.5, 0.3)
+      n(3000, 90, 1.4, 0.3, 0.6)
+    } else if (name === 'cut') {
+      // Tape running out: everything drops within half a second.
+      o('sawtooth', 420, 24, 0.6, 0.4)
+      n(7000, 160, 0.5, 0.4, 0.5)
+    } else if (name === 'phase') {
+      this.thud(1)
+      o('sawtooth', 110, 440, 0.7, 0.24)
+    } else if (name === 'back') o('triangle', 330, 660, 0.3, 0.2)
+    else if (name === 'select') {
+      o('square', hz(69), hz(69), 0.06, 0.09)
+      o('square', hz(76), hz(76), 0.13, 0.09, 0, 0.055)
+    } else if (name === 'move') o('square', hz(64), hz(64), 0.045, 0.05)
+    else if (name === 'back-out') o('square', hz(64), hz(57), 0.1, 0.07)
+    else if (name === 'tick') o('square', 1700, 1500, 0.02, 0.05)
+    else if (name === 'step') n(420 + Math.random() * 160, 160, 0.07, 0.17, 1.2, pan, 0, 'lowpass')
+    else if (name === 'door') {
+      this.thud(0.34)
+      n(1300, 500, 0.2, 0.12, 2)
+    } else if (name === 'ignite') {
+      for (let i = 0; i < 5; i++) o('sawtooth', 62, 48, 0.09, 0.26, 0, i * 0.115)
+      o('sawtooth', 50, 165, 0.9, 0.34, 0, 0.6)
+      n(240, 1100, 0.9, 0.36, 0.8, 0, 0.6)
+    }
+  }
+
+  // The motorcycle. One call per frame, silence stops it.
+  motor(speed: number, boost: boolean, on = true) {
+    if (!this.ctx) return
+    const ctx = this.ctx
+    if (!on) {
+      if (this.engine) {
+        const e = this.engine
+        this.engine = undefined
+        e.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
+        e.wind.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
+        setTimeout(() => {
+          for (const o of e.osc) o.stop()
+        }, 500)
+      }
+      return
+    }
+    if (!this.engine) {
+      const gain = ctx.createGain(),
+        filter = ctx.createBiquadFilter(),
+        wind = ctx.createGain()
+      gain.gain.value = 0
+      wind.gain.value = 0
+      filter.type = 'lowpass'
+      filter.Q.value = 2
+      const osc = [1, 1.498, 2.02].map((k, i) => {
+        const o = ctx.createOscillator()
+        o.type = i === 1 ? 'square' : 'sawtooth'
+        o.frequency.value = 50 * k
+        const g = ctx.createGain()
+        g.gain.value = [0.5, 0.17, 0.3][i]
+        o.connect(g).connect(filter)
+        o.start()
+        return o
+      })
+      filter.connect(gain).connect(this.fx)
+      const air = ctx.createBufferSource()
+      air.buffer = this.noise
+      air.loop = true
+      const f = ctx.createBiquadFilter()
+      f.type = 'bandpass'
+      f.frequency.value = 900
+      f.Q.value = 0.4
+      air.connect(f).connect(wind).connect(this.fx)
+      air.start()
+      this.engine = { osc: [...osc, air as unknown as OscillatorNode], gain, filter, wind }
+    }
+    const { osc, gain, filter, wind } = this.engine
+    const t = ctx.currentTime
+    // Five gears make the pitch climb and fall back.
+    const g = Math.min(4.99, Math.max(0, speed * 3.2))
+    const pitch = 46 + 9 * Math.floor(g) + 34 * (g % 1) + (boost ? 26 : 0)
+    for (const [i, k] of [1, 1.498, 2.02].entries()) osc[i].frequency.setTargetAtTime(pitch * k, t, 0.05)
+    filter.frequency.setTargetAtTime(330 + 700 * speed + (boost ? 900 : 0), t, 0.08)
+    gain.gain.setTargetAtTime(boost ? 0.17 : 0.1, t, 0.07)
+    wind.gain.setTargetAtTime(0.045 * speed * speed + (boost ? 0.05 : 0), t, 0.1)
+  }
+}
+export const sound = new Sound()

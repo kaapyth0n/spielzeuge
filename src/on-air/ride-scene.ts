@@ -1,0 +1,242 @@
+import { playing, readKeys, touchUi } from './controls'
+import { legs, type LegId, type RideLeg } from './levels'
+import { Ride, type RideEvent, type Tape } from './ride'
+import { createRideView, type RideView } from './ride-view'
+import { RideHud } from './ride-hud'
+import { choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
+import { sound, type Fx } from './sound'
+import { ui } from './text'
+import type { LineId } from './voice-lines'
+
+export interface RideOptions {
+  players?: number
+  level: 0 | 1 | 2
+  tapes?: Tape[]
+  longSolo?: boolean
+  gentle?: boolean
+  // Lines for the first time something happens.
+  first?: Partial<Record<RideEvent['type'], LineId>>
+  phases?: LineId[]
+  teach?: boolean
+  // Runs beside the ride. When it ends, the ride ends with it.
+  beside?: (ride: Ride) => Promise<void>
+  onLevel?: (level: 0 | 1 | 2) => void
+}
+export interface RideResult {
+  won: boolean
+  seconds: number
+  perfects: number
+  hurts: number
+}
+export class Quit extends Error {}
+
+const seen = new Set<string>()
+const once = (id: string) => !seen.has(id) && !!seen.add(id)
+
+export async function rideScene(id: LegId, options: RideOptions, carry?: Ride['setup']['carry']) {
+  const leg: RideLeg = legs[id]
+  for (;;) {
+    const out = await attempt(id, leg, options, carry)
+    if (out.result.won) return out
+    const answer = await choose(
+      [
+        { label: tr(ui.retry), value: 'again' },
+        ...(options.level ? [{ label: tr(ui.easier), value: 'easier' }] : []),
+        { label: tr(ui.menu), value: 'menu' },
+      ],
+      { kind: 'panel', title: tr(ui.silent), text: tr(ui.silentHint) }
+    )
+    if (answer === 'menu') throw new Quit()
+    if (answer === 'easier') {
+      options.level = Math.max(0, options.level - 1) as 0 | 1 | 2
+      options.onLevel?.(options.level)
+    }
+    // A second attempt starts with the music turned up.
+    carry = carry?.map((c) => ({ ...c, volume: 100 }))
+  }
+}
+
+async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ride['setup']['carry']) {
+  const players = options.players ?? 1
+  const ride = new Ride(leg, {
+    players,
+    level: options.level,
+    tapes: options.tapes ?? [],
+    longSolo: options.longSolo,
+    gentle: options.gentle,
+    carry,
+  })
+  ride.race.mood = leg.mood
+  void fade(1, 0.25)
+  const view: RideView = await createRideView(ride)
+  const flat = new RideHud(players)
+  stage.append(view.canvas)
+  root.classList.add('riding')
+  const size = () => {
+    const k = Math.min(devicePixelRatio || 1, innerWidth * innerHeight > 2_000_000 ? 1 : 1.5)
+    const w = Math.round(innerWidth * k),
+      h = Math.round(innerHeight * k)
+    view.resize(w, h)
+    flat.resize(Math.round(innerWidth * Math.min(2, devicePixelRatio || 1)), Math.round(innerHeight * Math.min(2, devicePixelRatio || 1)))
+  }
+  size()
+  window.addEventListener('resize', size)
+
+  // Radio lines wait for each other, at most two of them.
+  let chain = Promise.resolve(),
+    waiting = 0
+  const talk = (line: LineId) => {
+    if (waiting > 2) return
+    waiting++
+    chain = chain.then(async () => {
+      if (!over) await say(line, !line.startsWith('kai') && !['l1-06', 'l1-08'].includes(line))
+      waiting--
+    })
+  }
+  let over = false,
+    paused = false,
+    quit = false,
+    restart = false
+  let raf = 0,
+    before = 0,
+    debt = 0
+  let solo = document.querySelector('#touch .solo')
+
+  async function pause() {
+    if (paused || over) return
+    paused = true
+    playing(false)
+    sound.suspend()
+    const answer = await choose(
+      [
+        { label: tr(ui.carry), value: 'go' },
+        { label: tr(ui.again), value: 'again' },
+        { label: tr(ui.menu), value: 'menu' },
+      ],
+      { kind: 'panel', title: tr(ui.paused), cancel: 'go' }
+    )
+    sound.resume()
+    paused = false
+    playing(true)
+    if (answer === 'menu') quit = true
+    if (answer === 'again') restart = true
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.code === 'Escape' || e.code === 'KeyP') && (e.code === 'Escape' || players < 3)) void pause()
+  }
+  const onHide = () => document.hidden && void pause()
+  window.addEventListener('keydown', onKey)
+  document.addEventListener('visibilitychange', onHide)
+  pauser(() => void pause())
+
+  function react(events: RideEvent[]) {
+    view.react(events)
+    for (const e of events) {
+      const lead = ride.heroes[0]
+      const pan = Math.max(-1, Math.min(1, (e.x - lead.x) * 1.4))
+      if (e.type === 'say') talk(e.id as LineId)
+      else if (!['back', 'soloEnd'].includes(e.type) || players > 1 || e.type === 'soloEnd') sound.hit(e.type as Fx, pan)
+      const line = options.first?.[e.type]
+      if (line && once(id + e.type)) talk(line)
+      if (e.type === 'hurt') flat.flash(e.hero)
+      if (e.type === 'perfect') {
+        const m = (e.hero + 0.5) / players
+        flat.pop({ x: m, y: 0.42 }, tr(ui.perfect), '#7df9ff')
+      }
+      if (e.type === 'phase' && options.phases?.[e.power! - 1]) talk(options.phases[e.power! - 1])
+      if (e.type === 'solo') {
+        flat.blink(reduced ? 0 : 0.35)
+        hint('')
+      }
+      if (options.teach || id === 'iskra' || id === 'kai') {
+        if (e.type === 'tell' && e.id === 'drums' && once('wave')) hint(tr(ui.waveHint), 6)
+        else if (e.type === 'tell' && e.hero >= 0 && once('dodge')) hint(tr(ui.dodgeHint), 4)
+        else if (e.type === 'tell' && e.hero >= 0 && id === 'kai' && once('kai')) hint(tr(ui.kaiHint), 5)
+        else if (e.type === 'full' && once('solo')) hint(tr(ui.soloHint), 8)
+        else if (e.type === 'perfect' && id !== 'kai' && ride.foes.some((f) => f.phase === 'stagger') && once('ram')) hint(tr(ui.ramHint), 4)
+      }
+    }
+  }
+  if (id === 'pro-1') setTimeout(() => !over && hint(tr(touchUi() ? ui.steerTouch : ui.steerHint), 5), 1200)
+  if (id === 'iskra' && once('iskra')) setTimeout(() => !over && hint(tr(ui.touchHint), 7), 900)
+
+  let ended = false
+  const beside = options.beside?.(ride).then(() => {
+    ended = true
+  })
+  playing(true)
+  const finish = new Promise<'won' | 'lost' | 'quit' | 'again'>((done) => {
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop)
+      const dt = Math.min(0.1, (now - (before || now)) / 1000)
+      before = now
+      if (paused) return
+      debt = Math.min(6, debt + dt * 60)
+      let ticks = 0
+      while (debt >= 1) {
+        debt--
+        ticks++
+        ride.tick(readKeys(players))
+        react(ride.drain())
+      }
+      const alive = ride.heroes.filter((h) => !h.down)
+      const volume = alive.length ? Math.max(...alive.map((h) => h.volume)) : 0
+      const any = ride.heroes.some((h) => h.solo)
+      const first = ride.heroes[0]
+      if (!options.beside) sound.loudness(volume, any)
+      sound.motor(first.v, first.boost || !!first.solo)
+      solo ??= document.querySelector('#touch .solo')
+      solo?.classList.toggle('ready', first.drive >= 100)
+      const beat = (1 - sound.phase()) ** 3
+      const quiet = ride.heroes.map((h) => (options.beside ? Math.min(1, ride.t / 500) : Math.max(0, 1 - h.volume / 55) * 0.92))
+      view.draw(Math.max(ticks, dt * 60), { mute: quiet, beat })
+      flat.draw(ride, view.marks, dt, { bare: !!options.beside })
+      if (quit) done('quit')
+      else if (restart) done('again')
+      else if (ended) done('won')
+      else if (ride.result) done(ride.result)
+    }
+    raf = requestAnimationFrame(loop)
+  })
+  if (sound.song !== leg.song && !options.beside) void sound.play(leg.song as never)
+  await wait(0.12)
+  void fade(0, 0.5)
+  Object.assign(window, { ride, view })
+  const end = await finish
+  over = true
+  hint('')
+  playing(false)
+  pauser()
+  window.removeEventListener('keydown', onKey)
+  document.removeEventListener('visibilitychange', onHide)
+  sound.motor(0, false, false)
+  if (end === 'lost') {
+    silence()
+    if (options.first?.down) void say(options.first.down)
+    await fade(1, 1.4, '#cfe6ee')
+  } else {
+    await fade(1, options.beside ? 0.08 : 0.5, options.beside ? '#f4fbff' : '#05020d')
+    await chain.then(() => undefined)
+  }
+  if (end !== 'won') silence()
+  await beside
+  cancelAnimationFrame(raf)
+  window.removeEventListener('resize', size)
+  view.canvas.remove()
+  view.dispose()
+  flat.dispose()
+  root.classList.remove('riding')
+  if (end === 'quit') throw new Quit()
+  if (end === 'again') return attempt(id, leg, options, carry)
+  const h = ride.heroes
+  const result: RideResult = {
+    won: end === 'won',
+    seconds: ride.t / 60,
+    perfects: h.reduce((n, o) => n + o.perfects, 0),
+    hurts: h.reduce((n, o) => n + o.hurts, 0),
+  }
+  return {
+    result,
+    carry: h.map((o) => ({ volume: Math.max(55, o.volume), drive: Math.min(99, o.drive), gas: 100 })),
+  }
+}
