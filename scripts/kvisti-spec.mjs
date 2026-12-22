@@ -107,6 +107,26 @@ async function scene(lang, width, height, title) {
     await page.reload()
     await page.locator('[data-do="unmute"]').waitFor()
     await setting('unmute')
+    await dock('pets')
+    for (const [action, id] of [
+      ['pickWish', 'choose-wish'],
+      ['choose:wantMix', 'want-mix'],
+      ['wingLab', 'choose-wings'],
+    ]) {
+      await setting('mute')
+      await page.waitForFunction(() => !window.signal())
+      await setting('unmute')
+      await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith('/kvisti/voices/' + lang + '/' + id + '.mp3') && r.ok()),
+        press(action),
+      ])
+      await page.waitForFunction(() => window.signal())
+    }
+    await press('pets')
+    await press('pickWish')
+    await press('choose:hospital')
+    await close()
+    await page.waitForFunction(() => !window.signal())
     await go('hospital')
     await page.waitForFunction(() => window.signal())
     await setting('language')

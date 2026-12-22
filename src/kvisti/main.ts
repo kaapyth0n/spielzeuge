@@ -29,6 +29,9 @@ import {
   type Task,
 } from './game.ts'
 import { canFly, species } from './pets.ts'
+import { identical } from '../../server/kvisti/companion.ts'
+import { request, chooseWish, helpers, nextPlan, wishSpot, type Wish } from './wishes.ts'
+import { wishControl } from './wish-menu.ts'
 import { styleFor } from './people.ts'
 import { portrait } from './actor.ts'
 import { spots } from './village.ts'
@@ -93,7 +96,7 @@ function bindWake() {
   if (started || sound.muted) return
   started = true
   sound.wake()
-  if (!panel && !lastCue) speak(need(g) || 'welcome')
+  if (!panel && !lastCue) speak(pet(g) ? request(pet(g)) : 'welcome')
 }
 canvas.addEventListener('pointerdown', bindWake, { once: true })
 $('stick').addEventListener('pointerdown', bindWake, { once: true })
@@ -102,6 +105,11 @@ window.addEventListener('keydown', bindWake, { once: true })
 $('toast').onclick = () => speak(lastCue, $('toast').textContent || '')
 function setTask(task: Task) {
   if (!g.quest.includes(task)) g.quest.push(task)
+}
+function announceCare(result: ReturnType<typeof care>, normal: Cue) {
+  const cue = result && result !== 'heart' ? result : normal
+  const heart = result && result !== 'againLights' ? '💖 ' : ''
+  speak(cue, heart + lines[cue][lang])
 }
 function won(game: 'park' | 'race', score: number) {
   const passed = game === 'park' || score <= 35
@@ -118,10 +126,13 @@ function won(game: 'park' | 'race', score: number) {
     stage.cheer()
     sound.fx('win')
   }
+  const result = game === 'park' ? care(g, 'wantPark') : undefined
+  if (result === 'hatch' || result === 'grown') stage.refresh()
   save(g)
   hud()
-  const cue = ready ? 'returnJob' : passed ? 'win' : 'retry'
-  speak(cue, lines[cue][lang] + (game === 'race' ? ' ' + score.toFixed(1) + ' s' : ''))
+  if (game === 'park') return announceCare(result, ready ? 'returnJob' : 'win')
+  const cue = passed ? 'win' : 'retry'
+  speak(cue, lines[cue][lang] + ' ' + score.toFixed(1) + ' s')
 }
 let trailState = { count: 0, done: false }
 function trail(n: number, total: number, time: number, finished: boolean, direction: number) {
@@ -144,8 +155,8 @@ function trail(n: number, total: number, time: number, finished: boolean, direct
     const i = Number(night)
     g.records[i] = Math.min(g.records[i] || Infinity, Math.max(1, Math.round(time * 10)))
     const ready = reachGoal(g, night ? 'fireflies' : 'shells')
-    rewardPlay()
-    speak(ready ? 'returnJob' : 'win')
+    const result = rewardPlay(night ? undefined : 'wantShells')
+    announceCare(result, ready ? 'returnJob' : 'win')
   } else {
     hud()
     speak('retry')
@@ -243,16 +254,7 @@ const online = createOnline({
   },
   trade: (sent, received) => {
     const p = pet(g)
-    if (
-      !p ||
-      p.kind === 7 ||
-      received.kind === 7 ||
-      sent.kind !== p.kind ||
-      sent.stage !== p.stage ||
-      sent.wear !== p.wear ||
-      (p.progress || 0) !== (sent.progress || 0)
-    )
-      return false
+    if (!p || p.kind === 7 || received.kind === 7 || !identical(p, sent)) return false
     g.pets[g.active] = { ...received }
     update()
     return true
@@ -308,10 +310,12 @@ function con(key: string) {
 }
 function context() {
   const target = need(g)
+  const p = pet(g)
+  const shortcut = () => wishControl(p, lang, 'pill wish')
   let html: string
   if (stage.room) {
     const useful =
-      target !== 'tree' &&
+      wishSpot(target) !== 'tree' &&
       near &&
       near !== 'leave' &&
       near !== stage.room.activity &&
@@ -319,13 +323,13 @@ function context() {
       near !== 'bath'
     html = useful
       ? button(near, icon(siteName(near)) + tr(siteName(near)), 'pill wish')
-      : target && target !== 'home'
-        ? button('visit:' + target, icon(target) + tr(target), 'pill', lines[target][lang])
+      : target && !(stage.state.area === 7 && (target === 'home' || target === 'wantBath'))
+        ? shortcut()
         : ''
   } else if (stage.shore && trailState.done && !stage.state.ride)
     html =
       button(stage.shore.night ? 'travel:grove' : 'travel:bay', '↻ ' + tr('again'), 'pill wish') +
-      button('quest', icon('quest') + tr('quest'), 'pill')
+      (p && p.stage < 2 ? shortcut() : button('quest', icon('quest') + tr('quest'), 'pill'))
   else if (stage.racing || stage.park)
     html =
       (stage.park ? button('changeLevel', '★ ' + (stage.courseLevel + 1) + ' ⇄', 'pill wish', tr('levels')) : '') +
@@ -337,7 +341,7 @@ function context() {
   else if (near.startsWith('house:')) html = button(near, icon(siteName(near)) + tr(siteName(near)), 'pill wish')
   else if (pet(g)?.stage === 2) html = button('ride:3', icon('ride') + tr('ride'), 'pill wish')
   else if (stage.shore) html = button('visit:spawn', icon('home') + tr('spawn'), 'pill')
-  else if (target) html = button('visit:' + target, icon(target) + tr(target), 'pill wish', lines[target][lang])
+  else if (target) html = shortcut()
   else html = button('claimNow', icon('gift') + tr('today'), 'pill welcome')
   // Walking by another villager changes 'near' even while mounted.
   // Keep the pressed node alive until release if the action is unchanged.
@@ -439,7 +443,7 @@ $('down').onlostpointercapture = () => stage.descend(false)
 const marks = new Map<string, HTMLElement>()
 function markers() {
   const seen = new Set<string>()
-  const wanted = need(g)
+  const wanted = wishSpot(need(g))
   const candidates = [...stage.targets].sort((a, b) => a[1][2] - b[1][2])
   const placed: number[][] = []
   if (!panel)
@@ -520,6 +524,8 @@ const cues: Record<string, Cue> = {
   quest: 'quest',
   jobs: 'jobs',
   machine: 'machine',
+  pickWish: 'chooseWish',
+  wingLab: 'chooseWings',
   garage: 'garage',
   friends: 'friends',
   park: 'levels',
@@ -542,7 +548,14 @@ const cues: Record<string, Cue> = {
   wedding: 'guests',
   advent: 'calendar',
 }
-function open(key: string, cue: Cue | undefined = cues[key]) {
+function panelCue(key: string) {
+  if (key === 'tree' && need(g) === 'wantLights') return request(pet(g))
+  if (key === 'park' && need(g) === 'wantPark') return 'anyCloud'
+  if (key === 'newEggs') return a.giftCount === 1 ? 'daily' : 'prize'
+  if (key === 'npc') return a.topic
+  return cues[key]
+}
+function open(key: string, cue?: Cue) {
   mic.stop()
   online.release()
   clearTimeout(future)
@@ -564,7 +577,6 @@ function open(key: string, cue: Cue | undefined = cues[key]) {
   if (key === 'npc') {
     a.topic = residents[a.npc][0]
     if ((a.topic === 'doctor' && !pet(g)?.stage) || (a.topic === 'arena' && !pet(g))) a.topic = 'hi'
-    cue = a.topic
   }
   if (key === 'wedding') a.invitees = a.invitees.filter((n) => n !== a.npc)
   if (key === 'machine') {
@@ -585,7 +597,7 @@ function open(key: string, cue: Cue | undefined = cues[key]) {
   document.body.classList.add('inMenu')
   draw()
   $('close').focus({ preventScroll: true })
-  sound.speak(cue)
+  sound.speak(cue ?? panelCue(key))
 }
 function close() {
   mic.stop()
@@ -599,26 +611,41 @@ function close() {
   document.body.classList.remove('inMenu')
   lastFocus?.focus?.({ preventScroll: true })
   hud()
-  if (finished) speak(need(g))
+  if (finished) speak(request(pet(g)))
 }
-function finishCare(location: string, cue: Cue) {
-  const growth = care(g, location)
-  sound.fx(growth ? 'win' : location === 'home' ? 'sleep' : 'ok')
-  if (growth) {
+function finishCare(
+  location: 'home' | 'hospital' | 'tree' | 'fish' | 'wantBath' | 'wantMix',
+  cue: Cue,
+  donor?: number,
+) {
+  const result = care(g, location, donor)
+  const growth = result === 'hatch' || result === 'grown'
+  const wings = location === 'wantMix'
+  if (growth || wings) {
     close()
+    if (stage.room?.focus) stage.room.refreshPet(pet(g))
     stage.wave()
     stage.cheer()
   }
   update()
+  if (wings) inspect('machine')
+  sound.fx(growth || wings ? 'win' : location === 'home' ? 'sleep' : result === 'againLights' ? 'twinkle' : 'ok')
   draw()
-  speak(growth || cue)
+  announceCare(result, cue)
 }
-function rewardPlay() {
+function rewardPlay(activity?: 'wantShells' | 'wantScoop' | 'wantPairs') {
+  const result = activity && care(g, activity)
   setTask('games')
   g.xp += 15
   stage.cheer()
   sound.fx('win')
   update()
+  return result
+}
+function showGift(count: 1 | 5) {
+  a.giftCount = count
+  open('newEggs')
+  sound.fx('win')
 }
 function fish() {
   a.fish = 'wait'
@@ -670,7 +697,7 @@ function act(value: string) {
     saveLang(lang)
     hud()
     draw(true)
-    sound.speak(panel === 'npc' ? a.topic : panel ? cues[panel] : need(g) || 'welcome')
+    sound.speak(panel ? panelCue(panel) : p ? request(p) : 'welcome')
     return
   }
   if (key === 'close') return close()
@@ -725,8 +752,9 @@ function act(value: string) {
         close()
         update()
         stage.cheer()
+        if (!first) return showGift(1)
         sound.fx('win')
-        speak(first ? 'hospital' : 'daily')
+        speak(request(pet(g)))
       }
       return
     }
@@ -756,6 +784,36 @@ function act(value: string) {
       }
       return
     }
+    case 'pickWish':
+      if (p) open('pickWish')
+      return
+    case 'choose':
+      if (!p || panel !== 'pickWish') return
+      if (chooseWish(p, arg as Wish)) {
+        save(g)
+        hud()
+      }
+      return open('pets', request(p))
+    case 'bubbleBath':
+      if (!p) return open('gift')
+      close()
+      if (stage.state.area !== 7) stage.enter(7)
+      return act('bath')
+    case 'wingLab':
+      if (need(g) !== 'wantMix') return
+      a.helper = helpers.find((n) => n !== p.kind)!
+      return open('wingLab')
+    case 'helper':
+      if (panel !== 'wingLab' || !helpers.some((n) => n === i) || p.kind === i) return
+      a.helper = i
+      draw(true)
+      sound.fx('bubble')
+      sound.speak(i === 11 ? 'owlWings' : i === 12 ? 'skyWings' : 'rainbowWings')
+      return
+    case 'mixNow':
+      if (panel !== 'wingLab' || need(g) !== 'wantMix' || a.helper !== i) return
+      stage.enter(8)
+      return finishCare('wantMix', 'gotWings', i)
     case 'lab':
       stage.enter(8)
       hud()
@@ -800,15 +858,15 @@ function act(value: string) {
     case 'prize':
       if (reward(g)) {
         update()
-        open('pets', 'prize')
-        sound.fx('win')
+        showGift(5)
       }
       return
     case 'door':
       if (advent(g, new Date(), i)) {
         update()
+        if (i % 3 === 0) return showGift(1)
         sound.fx('win')
-        speak(i % 3 ? 'wow' : 'daily')
+        speak('wow')
         draw(true)
       }
       return
@@ -836,11 +894,16 @@ function act(value: string) {
       stage.wave()
       speak('look')
       return
+    case 'newPet':
+      if (panel !== 'newEggs' || i < g.pets.length - a.giftCount || !g.pets[i]) return
+      g.active = i
+      update(0)
+      return open('pets', request(pet(g)))
     case 'pet':
       g.active = i
       update(0)
-      draw(true)
-      sound.speak(need(g))
+      draw()
+      sound.speak(request(pet(g)))
       return
     case 'wear':
       p.wear = i
@@ -920,11 +983,11 @@ function act(value: string) {
       if (key === 'place') speak('place')
       return
     case 'resume': {
-      const slept = stage.room?.focus === 'sleep'
+      const finished = stage.room?.focus === 'sleep' || stage.room?.focus === 'machine' || stage.room?.key === 'rinse'
       const place = stage.room?.focus === 'decorate' ? furniture[g.room[a.slot]] + ':' + a.slot : ''
       inspect('')
       if (place) stage.faceItem(place)
-      if (slept) speak(need(g))
+      if (finished && p && p.stage !== 2) speak(request(p))
       return
     }
     case 'sleep':
@@ -939,13 +1002,12 @@ function act(value: string) {
       return
     case 'soap':
     case 'rinse':
-      if (stage.room?.focus !== 'bath' || stage.room.key === 'rinse') return
+      if (stage.room?.focus !== 'bath' || stage.room.key === 'rinse' || (key === 'rinse' && !stage.room.foam)) return
       stage.room.direct(key)
       sound.fx('bubble')
       if (key === 'rinse') {
         const ready = reachGoal(g, 'wash')
-        save(g)
-        speak(ready ? 'returnJob' : 'clean')
+        return finishCare('wantBath', ready ? 'returnJob' : 'clean')
       } else if (stage.room.foam === 1) speak('rinse')
       hud()
       return
@@ -1014,8 +1076,7 @@ function act(value: string) {
         }, 960)
       } else if (flip === 'win') {
         g.records[2] = Math.min(g.records[2] || Infinity, a.pairs.turns)
-        rewardPlay()
-        speak('win')
+        announceCare(rewardPlay('wantPairs'), 'win')
       } else if (flip === 'pair') sound.fx('ok')
       draw(true)
       return
@@ -1025,8 +1086,7 @@ function act(value: string) {
       if (!order) return
       if (order === 'win') {
         g.records[3] = Math.min(g.records[3] || Infinity, a.shop.mistakes + 1)
-        rewardPlay()
-        speak('win')
+        announceCare(rewardPlay('wantScoop'), 'win')
       } else sound.fx(order === 'served' ? 'ok' : order === 'miss' ? 'back' : 'bubble')
       draw(true)
       return
@@ -1051,7 +1111,7 @@ function act(value: string) {
         r = (i - other + 3) % 3
       a.round = [i, other, r]
       if (r === 1) {
-        g.pets.push({ kind: a.npc % 7, wear: 0, stage: 1, progress: 2 })
+        g.pets.push({ kind: a.npc % 7, wear: 0, stage: 1, progress: 2, plan: nextPlan() })
         rewardPlay()
       }
       draw()

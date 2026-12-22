@@ -1,4 +1,6 @@
 import type { Game, PetData } from './game.ts'
+import { identical } from '../../server/kvisti/companion.ts'
+import { nextPlan } from './wishes.ts'
 
 // Indices are persisted and sent to friends. Append new items without moving old ones.
 export const furniture = [
@@ -37,7 +39,10 @@ export function reachGoal(g: Game, goal: Goal) {
 export function finishJob(g: Game, i: number) {
   if (g.orders[i] !== 2) return false
   g.orders[i] = 3
-  g.pets.push({ kind: jobs[i].reward, wear: 0, stage: 1, progress: 2 })
+  // Tim's owl is the flying tutorial. Keep its two quick steps.
+  const baby: PetData = { kind: jobs[i].reward, wear: 0, stage: 1, progress: 2 }
+  if (jobs[i].goal !== 'fireflies') baby.plan = nextPlan()
+  g.pets.push(baby)
   g.active = g.pets.length - 1
   g.xp += 35
   return true
@@ -50,7 +55,13 @@ export function previewFusion(g: Game, picks: readonly PetData[]) {
   const possible = [12, 13, 14].filter((k) => !picks.some((p) => p.kind === k))
   // Three different machine pets unlock the hidden butterfly cat.
   if (!possible.length) possible.push(15)
-  return { kind: possible[sum % possible.length], stage: 2, wear: 0, progress: 0 }
+  return {
+    kind: possible[sum % possible.length],
+    stage: 2,
+    wear: 0,
+    progress: 0,
+    plan: nextPlan(undefined, sum * 37 + g.pets.length),
+  }
 }
 export function combine(g: Game, picks: readonly PetData[], expected: number) {
   const result = previewFusion(g, picks)
@@ -62,9 +73,6 @@ export function combine(g: Game, picks: readonly PetData[], expected: number) {
   return true
 }
 
-export function identical(a: PetData, b: PetData) {
-  return a.kind === b.kind && a.wear === b.wear && a.stage === b.stage && (a.progress || 0) === (b.progress || 0)
-}
 // Compare the exact selected objects, including two identical-looking pets in different slots.
 export function exchange(g: Game, picks: readonly PetData[], sent: readonly PetData[], received: readonly PetData[]) {
   if (

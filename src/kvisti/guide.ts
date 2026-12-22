@@ -1,6 +1,7 @@
 import type { Lang } from '../languages.ts'
 import { lines, type Cue } from './voice-lines.ts'
-import { wishes, type Game } from './game.ts'
+import type { Game } from './game.ts'
+import { wish, request, targets } from './wishes.ts'
 import { canFly, hasWings } from './pets.ts'
 import './guide.css'
 
@@ -23,8 +24,8 @@ export function flyingFriend(g: Game) {
   if (canFly(g.pets[g.active])) return g.active
   const adult = g.pets.findIndex(canFly)
   if (adult >= 0) return adult
-  if (g.pets[g.active] && hasWings(g.pets[g.active].kind)) return g.active
-  return g.pets.findIndex((p) => hasWings(p.kind))
+  if (g.pets[g.active] && hasWings(g.pets[g.active].kind, g.pets[g.active].mix)) return g.active
+  return g.pets.findIndex((p) => hasWings(p.kind, p.mix))
 }
 function tutorial(id: string, g: Game, connected: boolean, muted: boolean): Step[] {
   const map = tap('map', 'pointMap')
@@ -78,11 +79,11 @@ function tutorial(id: string, g: Game, connected: boolean, muted: boolean): Step
       }
       const adult = canFly(g.pets[k])
       const cue = adult ? 'pointWings' : 'growWings'
-      const next = wishes[g.pets[k].progress || 0]
+      const next = targets[wish(g.pets[k])][0]
       return [
         tap('pets', cue),
         ...(g.active === k ? [] : [tap('pet:' + k, cue)]),
-        adult ? tap('ride:4', 'wings') : tap('visit:' + next, next),
+        adult ? tap('ride:4', 'wings') : tap(next, request(g.pets[k])),
       ]
     }
     default:

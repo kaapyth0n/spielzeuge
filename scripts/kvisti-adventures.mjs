@@ -226,6 +226,18 @@ async function tryOut([lang, width, height]) {
       await page.mouse.up()
       await key('land', '#action').waitFor()
       console.log('Took off while moving past a villager')
+      const wishesDone = async () => {
+        const state = await game()
+        return state.pets[state.active].progress
+      }
+      const choose = async (key) => {
+        await dock('pets')
+        await tap('pickWish')
+        await tap('choose:' + key)
+        await close()
+      }
+      await choose('wantScoop')
+      const beforeScoop = await wishesDone()
       await go('house:1')
       await bar('scoop')
       for (let i = 0; i < 3; i++) {
@@ -234,13 +246,20 @@ async function tryOut([lang, width, height]) {
         assert.equal(order.length, i + 2)
         if (!i) await tap('flavour:' + ((flavours.indexOf(order[0]) + 1) % 5))
         for (const fruit of order) await tap('flavour:' + flavours.indexOf(fruit))
-        if (i !== 2) await tap('serve')
+        if (i !== 2) {
+          assert.equal(await wishesDone(), beforeScoop)
+          await tap('serve')
+        }
       }
       assert.equal((await game()).records[3], 2)
+      assert.equal(await wishesDone(), (beforeScoop + 1) % 4)
       await close()
       await bar('leave')
+      await choose('wantPairs')
+      const beforePairs = await wishesDone()
       await go('house:2')
       await bar('pairs')
+      assert.equal(await wishesDone(), beforePairs)
       const memory = new Map()
       for (let n = 0; n < 12; n += 2) {
         for (const i of [n, n + 1]) {
@@ -259,6 +278,7 @@ async function tryOut([lang, width, height]) {
       }
       assert.equal(await page.locator('.found').count(), 12)
       assert.ok((await game()).records[2] >= 6)
+      assert.equal(await wishesDone(), (beforePairs + 1) % 4)
       await shot('pairs')
       await close()
       await bar('leave')

@@ -6,6 +6,7 @@ import { lines, takes, type Cue } from './voice-lines.ts'
 const key = 'spielzeuge.kvisti.mute'
 const jingles: Record<string, number[]> = {
   bubble: [413, 590, 812, 1017],
+  twinkle: [784, 987.77, 1174.66, 1568],
   note0: [261.63],
   note1: [293.66],
   note2: [329.63],

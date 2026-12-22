@@ -31,6 +31,10 @@ describe('Kvisti companions', () => {
     egg(g)
     egg(g)
     g.active = 1
+    expect(need(g)).toBe('wantMix')
+    care(g, 'hospital')
+    expect(g.xp).toBe(0)
+    g.active = 0
     expect(need(g)).toBe('hospital')
     care(g, 'fish')
     expect(g.xp).toBe(0)
@@ -45,8 +49,13 @@ describe('Kvisti companions', () => {
     expect(care(g, 'tree')).toBe('grown')
     expect(pet(g)).toMatchObject({ stage: 2, progress: 0 })
     expect(g.xp).toBe(40)
-    expect(g.pets[0]).toMatchObject({ stage: 0, progress: 0 })
-    for (const place of ['hospital', 'fish', 'home', 'tree']) expect(care(g, place)).toBeUndefined()
+    expect(g.pets[1]).toMatchObject({ stage: 0, progress: 0 })
+    for (const place of [...pet(g).plan!]) {
+      if (place === 'wantLights') {
+        expect(care(g, 'tree')).toBe('againLights')
+        care(g, 'tree')
+      } else expect(care(g, place)).toBe('heart')
+    }
     expect(pet(g).stage).toBe(2)
     expect(g.xp).toBe(80)
   })
@@ -164,10 +173,15 @@ describe('Kvisti save recovery', () => {
     claim(g, today)
     advent(g, today, 3)
     g.active = 1
+    care(g, 'wantMix', 11)
+    const next = need(g)!
+    if (next === 'wantLights') {
+      care(g, 'tree')
+      care(g, 'tree')
+    } else care(g, next)
     g.style = styleFor(5)
     pet(g).wear = 3
-    care(g, 'hospital')
-    care(g, 'fish')
+    expect(pet(g)).toMatchObject({ stage: 1, mix: 11, progress: 2 })
     g.friends = [1, 2]
     g.quest = ['games']
     g.lights = true
@@ -177,11 +191,11 @@ describe('Kvisti save recovery', () => {
     save(g)
     const resumed = load()
     expect(resumed).toEqual(g)
-    expect(need(resumed)).toBe('home')
+    expect(need(resumed)).toBe(need(g))
     expect(claim(resumed, today)).toBe(false)
     expect(advent(resumed, today, 3)).toBe(false)
-    care(resumed, 'home')
-    expect(need(load())).toBe('home')
+    pet(resumed).plan!.reverse()
+    expect(need(load())).toBe(need(g))
   })
 
   it('keeps valid fields when a save has broken indices, duplicate tasks or missing progress', () => {
@@ -204,7 +218,7 @@ describe('Kvisti save recovery', () => {
       ...newGame(),
       style: { ...newGame().style, skin: 2 },
       eggNumber: 1,
-      pets: [{ kind: 3, stage: 2, wear: 1, progress: 0 }],
+      pets: [{ kind: 3, stage: 2, wear: 1, progress: 0, plan: expect.arrayContaining(['hospital']) }],
       quest: ['fish'],
       friends: [2],
     })

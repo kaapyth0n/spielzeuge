@@ -37,7 +37,9 @@ async function start(lang, pets, url = base.href) {
       localStorage.setItem('spielzeuge.kvisti.mute', '1')
       localStorage.setItem(
         'spielzeuge.kvisti.1',
-        JSON.stringify({ pets: pets.map((kind) => ({ kind, stage: 2, progress: 0, wear: 0 })) }),
+        JSON.stringify({
+          pets: pets.map((item) => (typeof item === 'number' ? { kind: item, stage: 2, progress: 0, wear: 0 } : item)),
+        }),
       )
       Object.defineProperty(navigator, 'share', {
         value: async ({ url }) => {
@@ -65,7 +67,24 @@ async function offerCheck(p, n) {
   await p.waitForFunction((count) => document.querySelectorAll('.kr-entry').length === count, n)
 }
 try {
-  const a = await start('ru', [1, 3, 7, 9, 8])
+  const egg = {
+    kind: 1,
+    stage: 0,
+    progress: 1,
+    wear: 0,
+    plan: ['wantMix', 'wantLights', 'wantPark', 'wantScoop'],
+    mix: 11,
+    lit: 1,
+  }
+  const mount = {
+    kind: 2,
+    stage: 2,
+    progress: 0,
+    wear: 3,
+    mix: 15,
+    plan: ['wantBath', 'wantPairs', 'wantLights', 'fish'],
+  }
+  const a = await start('ru', [egg, 3, 7, 9, 8])
   await act(a, 'help', '#settings')
   await act(a, 'guide:friends')
   await a.locator('#coach').waitFor()
@@ -89,7 +108,7 @@ try {
   const code = (await net(a, 'share').innerText()).replace(/[^A-Z2-9]/g, '')
   assert.equal(link, base.href + '#friends=' + code)
   assert.ok(await qr.isVisible())
-  const b = await start('de', [4, 6, 12, 10], link)
+  const b = await start('de', [4, 6, mount, 10], link)
   await shot(b, 'received')
   assert.equal(await b.locator('html').getAttribute('lang'), 'de')
   await press(b, 'join')
@@ -129,15 +148,23 @@ try {
   await Promise.all([net(a, 'trade').waitFor(), net(b, 'trade').waitFor()])
   assert.deepEqual(
     (await game(a)).pets.map((p) => p.kind),
-    [7, 9, 8, 12],
+    [7, 9, 8, mount.kind],
   )
   assert.deepEqual(
     (await game(b)).pets.map((p) => p.kind),
     [4, 6, 10, 1, 3],
   )
-  console.log('Private invitation, edit, withdrawal, decline, protection and 2-for-1 exchange OK')
+  assert.deepEqual((await game(a)).pets[3], mount)
+  assert.deepEqual((await game(b)).pets[3], egg)
+  console.log(
+    'Private invitation, edit, withdrawal, decline, protection and 2-for-1 exchange with borrowed wings and a half-finished wish OK',
+  )
   await close(a)
   await close(b)
+  await act(b, 'visit:tree', '#action')
+  await act(b, 'light')
+  const hatch = (await game(b)).pets[3]
+  assert.deepEqual(hatch, { kind: 1, stage: 1, progress: 2, wear: 0, plan: egg.plan, mix: 11 })
   await act(a, 'ride:3', '#action')
   await a.waitForFunction(() => window.lastState?.ride === 3 && window.lastState.y === 0)
   await act(a, 'ride:4', '#action')

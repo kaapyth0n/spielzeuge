@@ -231,6 +231,67 @@ try {
   assert.equal(audience.count('wedding'), 0)
   for (const client of [owner, audience, visitor]) client.close()
   console.log('Kvisti · shared room, flight, editable trades, revisions, declined and accepted wedding invitations OK')
+  // New egg histories are transmitted intact. Keep old clients in the room,
+  // but don't let a client without these fields discard them during a trade.
+  const flyer = await join('', 3)
+  const nest = (await flyer.next('room')).code
+  const friend = await join(nest, 3)
+  const older = await join(nest, 2)
+  await Promise.all([friend.next('room'), older.next('room')])
+  const wishes = ['wantMix', 'wantLights', 'wantPark', 'wantBath']
+  const hybrid = { kind: 2, stage: 2, progress: 0, wear: 2, mix: 15, plan: ['wantPairs', 'tree', 'wantScoop', 'fish'] }
+  const egg = { kind: 0, stage: 0, progress: 1, wear: 0, plan: wishes, lit: 1, mix: 12 }
+  for (const pet of [
+    { ...hybrid, mix: 99 },
+    { ...hybrid, mix: undefined },
+    { ...hybrid, stage: 0 },
+  ]) {
+    flyer.send({ type: 'state', state: { ...state, ride: 4, pet } })
+  }
+  flyer.send({ type: 'state', state: { ...state, ride: 4, pet: hybrid } })
+  const overTown = (await friend.next('state')).peer
+  assert.equal(overTown.ride, 4)
+  assert.deepEqual(overTown.pet, hybrid)
+  assert.equal((await older.next('state')).peer.ride, 3)
+  older.send({ type: 'offer', to: 1, mode: 'trade' })
+  await older.next('update')
+  friend.send({ type: 'state', state: { ...state, pet: egg } })
+  assert.deepEqual((await flyer.next('state')).peer.pet, egg)
+  friend.send({ type: 'offer', to: 1, mode: 'trade' })
+  const crossing = await flyer.next('challenge')
+  assert.deepEqual(crossing.offers[0], [{ ...egg, slot: 0 }])
+  for (const pet of [
+    { ...egg, lit: undefined },
+    { ...egg, mix: 11 },
+    { ...egg, plan: ['tree', 'wantLights', 'fish', 'home'] },
+  ]) {
+    friend.send({ type: 'edit', items: [{ ...pet, slot: 0 }], id: crossing.id, revision: 0 })
+  }
+  for (const pet of [
+    { ...egg, plan: ['tree'] },
+    { ...egg, lit: 9 },
+    { ...egg, mix: 7 },
+    { ...egg, plan: ['fish', 'tree', 'wantMix', 'home'] },
+  ]) {
+    friend.send({ type: 'edit', items: [{ ...pet, slot: 1 }], id: crossing.id, revision: 0 })
+  }
+  friend.send({
+    type: 'edit',
+    items: [
+      { ...egg, slot: 0 },
+      { ...hybrid, slot: 1 },
+    ],
+    id: crossing.id,
+    revision: 0,
+  })
+  assert.deepEqual((await flyer.next('challenge')).offers[0], [
+    { ...egg, slot: 0 },
+    { ...hybrid, slot: 1 },
+  ])
+  friend.send({ type: 'state', state: { ...state, pet: { ...egg, lit: undefined } } })
+  assert.equal((await flyer.next('cancel')).id, crossing.id)
+  for (const client of [flyer, friend, older]) client.close()
+  console.log('Kvisti · hybrid flight, old client compatibility, validated plans and half-lit offers OK')
   const extras = []
   for (let i = 0; i < 4; i++) {
     extras.push(await join(code))

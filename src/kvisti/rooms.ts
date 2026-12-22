@@ -161,19 +161,12 @@ export function createRoom(area: number, layout: number[], colour: number) {
     actionAt = now
     sceneAction = ''
     foam = move = 0
-    pet?.dispose()
-    pet = undefined
-    petData = friend
-    if ((next === 'bath' || next === 'sleep' || next === 'machine') && friend) {
-      pet = createPet(friend.kind, friend.stage, friend.wear, next === 'sleep')
-      root.add(pet.root)
-      if (friend.stage === 2) pet.root.scale.setScalar(0.713)
-    }
+    refreshPet(friend)
     if (next === 'theatre' && spot) {
       for (const actor of cast) actor.dispose()
       cast.length = 0
       for (const kind of [friend?.kind ?? 2, friend?.kind === 9 ? 10 : 9]) {
-        const actor = createPet(kind, 1, 0)
+        const actor = createPet(kind, 1, 0, false, friend?.kind === kind ? friend.mix : undefined)
         actor.root.scale.setScalar(0.614)
         cast.push(actor)
         puppets.add(actor.root)
@@ -182,6 +175,17 @@ export function createRoom(area: number, layout: number[], colour: number) {
         part.position.set(spot.x, 0, spot.z)
         part.rotation.y = spot.yaw
       }
+    }
+  }
+  // Growth can happen during a bath. Keep the soap, water and camera in place.
+  function refreshPet(friend?: PetData) {
+    pet?.dispose()
+    pet = undefined
+    petData = friend
+    if ((focus === 'bath' || focus === 'sleep' || focus === 'machine') && friend) {
+      pet = createPet(friend.kind, friend.stage, friend.wear, focus === 'sleep', friend.mix)
+      root.add(pet.root)
+      if (friend.stage === 2) pet.root.scale.setScalar(0.713)
     }
   }
   function direct(key: string) {
@@ -235,10 +239,16 @@ export function createRoom(area: number, layout: number[], colour: number) {
     }
     if (pet && focus === 'machine' && spot) {
       const f = Math.min(1, duration / 1.39)
-      pet.root.position.set(spot.x, 1.337 + Math.sin(t * 2) * 0.11 + 0.505 * Math.sin(f * pi), spot.z + 0.578)
+      const egg = petData?.stage === 0
+      const scale = egg ? 1.65 : petData?.stage === 1 ? 1.14 : 0.796
+      pet.root.position.set(
+        spot.x,
+        (egg ? 1.53 : 1.337) + Math.sin(t * 2) * 0.11 + 0.505 * Math.sin(f * pi),
+        spot.z + 0.578,
+      )
       pet.root.rotation.y = f * pi * 2 + 0.263
-      pet.root.scale.setScalar(0.796 * Math.max(0.015, 1 - (1 - f) ** 2))
-      pet.animate(t, 0, false, true)
+      pet.root.scale.setScalar(scale * Math.max(0.015, 1 - (1 - f) ** 2))
+      pet.animate(t, 0, false, f < 1)
     } else if (pet && petData) {
       const washing = focus === 'bath'
       if (washing) {
@@ -292,6 +302,7 @@ export function createRoom(area: number, layout: number[], colour: number) {
     blocked,
     update,
     inspect,
+    refreshPet,
     direct,
     activity,
     get focus() {

@@ -1,6 +1,7 @@
 // Private groups only. Nothing written to disk, no lookup by name, no message history.
 // The relay retains only live player state, active challenges and invitations.
 import { createServer } from 'node:http'
+import { hasWings, identical, validPlan, wingHelper } from './companion.ts'
 import { randomInt } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 
@@ -40,7 +41,7 @@ const listening = (room) => room.members.filter((p) => p.radio).map((p) => p.id)
 // don't know the new species and wardrobe indices or the indoor maps.
 function visiblePeer(other, viewer) {
   const p = other.state
-  if (viewer.modern) return p
+  if (viewer.modern) return !viewer.wishes && p.ride === 4 && p.pet.mix ? { ...p, ride: 3 } : p
   const { style, pet, ride, area, x } = p
   return {
     ...p,
@@ -81,7 +82,8 @@ function join(ws, msg) {
     if (room.members.length >= 6) return ws.close(4002)
   }
   ws.id = [1, 2, 3, 4, 5, 6].find((id) => !room.members.some((p) => p.id === id))
-  ws.modern = msg.version === 2
+  ws.wishes = msg.version === 3
+  ws.modern = msg.version === 2 || ws.wishes
   ws.room = room
   ws.state = { ...state, id: ws.id }
   room.members.push(ws)
@@ -106,12 +108,31 @@ function leave(ws) {
 }
 const index = (n, length) => Number.isInteger(n) && n >= 0 && n < length
 const styles = { skin: 6, hair: 10, cut: 8, face: 16, outfit: 22, bottom: 12, accessory: 10, iris: 8 }
+function companion(raw) {
+  if (!raw) return
+  const { kind, stage, wear, progress = 0, plan, lit, mix } = raw
+  if (!index(kind, 16) || !index(stage, 3) || !index(wear, 5) || !index(progress, 4)) return
+  const pet = { kind, stage, wear, progress }
+  if (mix !== undefined) {
+    if (!wingHelper(mix) || mix === kind) return
+    pet.mix = mix
+  }
+  if (plan !== undefined) {
+    if (!validPlan(plan, pet)) return
+    pet.plan = plan
+  }
+  if (lit !== undefined) {
+    if (lit !== 1 || pet.plan?.[progress] !== 'wantLights') return
+    pet.lit = lit
+  }
+  return pet
+}
 function avatar(s) {
   if (!s?.pet || !s.style || !index(s.ride, 5)) return
-  const { x, y, z, yaw, speed, ride, pet } = s
+  const { x, y, z, yaw, speed, ride } = s
+  const pet = companion(s.pet)
   if (![x, y, z, yaw, speed].every((n) => Number.isFinite(n) && Math.abs(n) <= 10000)) return
-  if (!index(pet.kind, 16) || !index(pet.stage, 3) || !index(pet.wear, 5)) return
-  if (ride === 4 && (pet.stage !== 2 || ![5, 7, 11, 12, 14, 15].includes(pet.kind))) return
+  if (!pet || (ride === 4 && (pet.stage !== 2 || !hasWings(pet.kind, pet.mix)))) return
   const style = {}
   for (const [key, count] of Object.entries(styles)) {
     if (key === 'iris' && s.style.iris === undefined) {
@@ -145,7 +166,7 @@ function avatar(s) {
     jump: !!s.jump,
     wave: !!s.wave,
     dance: !!s.dance,
-    pet: { kind: pet.kind, stage: pet.stage, wear: pet.wear, progress: index(pet.progress, 4) ? pet.progress : 0 },
+    pet,
   }
 }
 
@@ -184,7 +205,9 @@ function offer(ws, msg) {
   const pets = pair.map((p) => p.state.pet)
   if (msg.mode !== 'grid' && pair.some((p) => !p.state.total)) return send(ws, { type: 'busy' })
   const editable = msg.mode === 'trade' && pair.every((p) => p.modern)
-  if (msg.mode !== 'grid' && !!ws.modern !== !!other.modern) return send(ws, { type: 'update' })
+  // A previous app build cannot keep the wings or the half-finished wish on receipt.
+  if (msg.mode !== 'grid' && (ws.modern !== other.modern || ws.wishes !== other.wishes))
+    return send(ws, { type: 'update' })
   if (!editable && msg.mode !== 'grid' && pets.some((p) => p.kind === 7)) return send(ws, { type: 'rare' })
   const game = {
     id: ++ws.room.seq,
@@ -210,27 +233,12 @@ function validateOffer(items, state) {
   const slots = new Set()
   const clean = []
   for (const entry of items) {
-    const { slot, kind, stage, wear, progress = 0 } = entry ?? {}
-    if (
-      !index(slot, state.total) ||
-      slots.has(slot) ||
-      kind === 7 ||
-      !index(kind, 16) ||
-      !index(stage, 3) ||
-      !index(wear, 5) ||
-      !index(progress, 4)
-    )
-      return
-    if (
-      slot === state.active &&
-      (kind !== state.pet.kind ||
-        stage !== state.pet.stage ||
-        wear !== state.pet.wear ||
-        progress !== state.pet.progress)
-    )
-      return
+    const slot = entry?.slot
+    const pet = companion(entry)
+    if (!pet || !index(slot, state.total) || slots.has(slot) || pet.kind === 7) return
+    if (slot === state.active && !identical(pet, state.pet)) return
     slots.add(slot)
-    clean.push({ slot, kind, stage, wear, progress })
+    clean.push({ slot, ...pet })
   }
   return clean
 }
@@ -398,7 +406,7 @@ sockets.on('connection', (ws) => {
         ws.game.mode !== 'grid' &&
         (!state.total ||
           (ws.game.offers && (state.total !== ws.state.total || state.active !== ws.state.active)) ||
-          JSON.stringify(state.pet) !== JSON.stringify(ws.state.pet))
+          !identical(state.pet, ws.state.pet))
       ) {
         finish(ws.game, { type: 'cancel' })
       }

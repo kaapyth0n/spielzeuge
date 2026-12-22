@@ -17,22 +17,14 @@ import { lake } from './village-lake.ts'
 import { destinations } from './destinations.ts'
 import { villageMap } from './village-map.ts'
 
-export const img = (url: string, style = '') => '<img alt="" class="' + style + '" src="' + url + '">'
-export function button(action: string, label: string, style = '', aria = '') {
-  return (
-    '<button data-do="' +
-    action +
-    '" class="' +
-    style +
-    '" ' +
-    (aria ? 'aria-label="' + aria + '" title="' + aria + '"' : '') +
-    '>' +
-    label +
-    '</button>'
-  )
-}
+import { button, img } from './widgets.ts'
+import { wishSpot } from './wishes.ts'
+import { labMenu, chooseMenu, wishCard, petTile, wishControl, lightCount, newEggs } from './wish-menu.ts'
+export { button, img }
 export function activity() {
   return {
+    helper: 11,
+    giftCount: 1,
     level: 0,
     board: Array<number>(9).fill(0),
     round: [] as number[],
@@ -127,7 +119,7 @@ export function menu(
         ' ' +
         tr(seasonNames[seasonNow()]) +
         '</div>' +
-        villageMap(x, z, tr, want)
+        villageMap(x, z, tr, wishSpot(want))
       )
     case 'gift':
       return (
@@ -140,8 +132,14 @@ export function menu(
       return jobBoard(g, lang, button)
     case 'job':
       return jobInfo(a.job, g, lang, button)
+    case 'newEggs':
+      return newEggs(g.pets, a.giftCount, lang)
+    case 'pickWish':
+      return chooseMenu(p, lang)
+    case 'wingLab':
+      return labMenu(p, a.helper, lang)
     case 'machine':
-      return forge(g, a, lang, button)
+      return (want === 'wantMix' && !a.picks.length ? wishControl(p, lang) : '') + forge(g, a, lang, button)
     case 'quest':
       return (
         button('jobs', mini(11) + tr('jobs') + ' ›', 'task') +
@@ -192,12 +190,12 @@ export function menu(
       const start = a.page * 8
       const pager = (dir: number) => button('page:' + dir, dir > 0 ? '›' : '‹', '', tr('pets'))
       return (
-        '<div class="petHero">' +
+        '<div class="petInfo"><div class="petHero">' +
         animal +
         '<div><h2>' +
         petLabel(p.kind) +
         '</h2>' +
-        (hasWings(p.kind) ? '🪽 ' + tr('winged') + ' · ' : '') +
+        (hasWings(p.kind, p.mix) ? '🪽 ' + tr('winged') + ' · ' : '') +
         tr(['egg', 'baby', 'adult'][p.stage]) +
         ' · ' +
         tr('level') +
@@ -206,11 +204,10 @@ export function menu(
         '<div class="hearts">' +
         (p.stage === 2 ? '💖💖' : (p.progress || 0) % 2 ? '💖🤍' : '🤍🤍') +
         '</div></div></div>' +
-        (p.stage === 2
-          ? row(primary('ride:3', 'ride') + (canFly(p) ? choice('ride:4', 'fly') : ''))
-          : para(tr('growth'))) +
-        button('visit:' + want, icon(want) + lines[want][lang], 'task') +
-        row(choice('lab', 'machine') + choice('jobs')) +
+        (p.stage === 2 ? row(primary('ride:3', 'ride') + (canFly(p) ? choice('ride:4', 'fly') : '')) : '') +
+        wishCard(p, lang) +
+        '</div><div class="petShelf">' +
+        row(button('lab', icon('lab') + tr('lab'), 'choice', tr('machine')) + choice('jobs')) +
         (p.stage > 0
           ? '<div class="clothes">' +
             petWear
@@ -228,11 +225,9 @@ export function menu(
         '<div class="collection">' +
         g.pets
           .slice(start, start + 8)
-          .map((v, i) =>
-            button('pet:' + (start + i), img(portrait(v)) + petLabel(v.kind), g.active === start + i ? 'picked' : ''),
-          )
+          .map((v, i) => petTile(v, start + i, g.active, lang))
           .join('') +
-        '</div>'
+        '</div></div>'
       )
     }
     case 'garage':
@@ -247,7 +242,11 @@ export function menu(
           .join(''),
       )
     case 'tree':
-      return para(lines.tree[lang]) + primary('light')
+      return (
+        (want === 'wantLights'
+          ? para(lines[p.lit ? 'againLights' : want][lang]) + lightCount(p)
+          : para(lines.tree[lang])) + primary('light')
+      )
     case 'hospital':
       return p
         ? '<div class="clinic">' +
@@ -285,6 +284,7 @@ export function menu(
       )
     case 'park':
       return (
+        (want === 'wantPark' ? '<strong class="cloudWish">💗 ' + lines.anyCloud[lang] + '</strong>' : '') +
         '<div class="routes">' +
         routes
           .map((r, i) =>
@@ -309,9 +309,20 @@ export function menu(
         primary('run:park', 'start')
       )
     case 'pairs':
-      return para(lines.pairs[lang]) + cards(a.pairs, tr, button, mini, petLabel, g.records[2])
+      return (
+        (p && a.pairs.found.size === a.pairs.deck.length && p.stage < 2
+          ? wishControl(p, lang)
+          : para(lines.pairs[lang])) + cards(a.pairs, tr, button, mini, petLabel, g.records[2])
+      )
     case 'scoop':
-      return para(lines.scoop[lang]) + parlour(a.shop, tr, button, g.records[3])
+      return (
+        (p &&
+        a.shop.n === a.shop.orders.length - 1 &&
+        a.shop.made.length === a.shop.orders[a.shop.n].length &&
+        p.stage < 2
+          ? wishControl(p, lang)
+          : para(lines.scoop[lang])) + parlour(a.shop, tr, button, g.records[3])
+      )
     case 'games':
       return grid(
         choice('pairs') +

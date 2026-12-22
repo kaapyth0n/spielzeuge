@@ -1,4 +1,4 @@
-import { identical } from './adventures.ts'
+import { identical } from '../../server/kvisti/companion.ts'
 import type { Pet } from './online.ts'
 import type { roomText } from './online-copy.ts'
 import type { Cue } from './voice-lines.ts'
@@ -9,7 +9,7 @@ export function exchangeDesk(inventory: () => Pet[], replace: (picks: Pet[], sen
   let selected: Pet[] = []
   let reviewing = false,
     sending = false
-  const strip = ({ kind, stage, wear, progress }: Entry) => ({ kind, stage, wear, progress })
+  const strip = ({ slot: _slot, ...pet }: Entry) => pet
   function check(offer: Entry[]) {
     return (
       selected.length === offer.length &&

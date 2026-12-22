@@ -64,7 +64,7 @@ export function roomControls(
       return cast + button('duet', '♫ ' + tr('duet')) + done
     }
     case 'machine':
-      return button('ride:3', icon('ride') + tr('ride'), 'pill wish') + done
+      return (p?.stage === 2 ? button('ride:3', icon('ride') + tr('ride'), 'pill wish') : '') + done
     case 'piano':
       return (
         '<div class="pianoKeys">' +

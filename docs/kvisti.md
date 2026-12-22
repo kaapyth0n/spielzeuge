@@ -11,6 +11,17 @@ Open [Квисти Мир](https://spielzeuge.kapitonov.su/kvisti/), **Kvisti We
 
 Drag on the left to move, swipe across the scene to turn the camera and jump with the arrow. Use the up and down buttons on a flying pet or in the plane. On a keyboard use WASD or arrows, space to jump or climb, Shift to descend, Q and R to turn, E to interact and Escape to leave an activity. A mouse drag turns the camera and the wheel zooms.
 
+## Each egg has its own wishes
+
+The first wolf introduces care. Every subsequent egg gets a four-step list. The five eggs earned together always start with different requests. Select a new egg from the gift screen, or close the screen to keep your current companion. In **Pets**, the badge on each portrait shows its current request. Tap the gold button to go there.
+
+- Two hearts hatch the egg. Two more let the young pet grow up. You can choose **Change wish** at any step and keep your hearts. Adults keep getting new activities.
+- A tree with **×2** needs two visits to the light switch for one heart. You can switch pets, reload or trade the egg and come back to **1/2**. Replacing the wish clears that partial count.
+- For parkour, finish any cloud course. For a bubble bath, use the soap and the shower. The other new requests are five seashells in Caramel Bay, all six pairs in the card game and all three orders in the ice cream shop. A single activity can also advance an accepted errand.
+- An egg can ask to **Mix pets**. Choose a moon owl, pegasus or butterfly cat, check the preview and confirm. These three helpers share their wings for free, even if you have only one egg. The pet keeps its species and outfit. Its new wings grow with it and enable flight as an adult. The separate Wonder machine still requires three pets and confirmation.
+
+Old saves keep earned hearts and requests already in progress. Unstarted eggs in a collection get different lists. Wishes and wings stay with the pet when it moves between collections.
+
 ## First flight
 
 Tap **? → Take off** for an arrow and a spoken hint about the next step. It changes as the collection grows. The question mark also offers short lessons for changing the voice volume, inviting a friend, using the radio, decorating and other activities. Repeat a hint with ↻ or dismiss it with ×.
@@ -61,13 +72,14 @@ ENGINE=webkit npm run test:voices -- kvisti
 npm run test:kvisti
 ENGINE=webkit node scripts/kvisti-spec.mjs
 ENGINE=webkit node scripts/kvisti-adventures.mjs
+ENGINE=webkit node scripts/kvisti-wishes.mjs
 npm run test:kvisti-online
 ENGINE=webkit npm run test:kvisti-online
 FRIEND_ENGINE=webkit node scripts/kvisti-friends.mjs
 ENGINE=webkit FRIEND_ENGINE=chromium node scripts/kvisti-friends.mjs
 ```
 
-The gameplay test checks the catalog, three languages, actual voice signal and silence, growth, vehicles, wardrobe, games, saving and unavailable browser APIs. The course test uses two touch points and a keyboard for every cloud route, the race, both islands and the path to the first owl flight. It follows the visible compass without extra steering, lands by the forest and checks the view when looking back at the rider. The adventures test follows on-screen arrows, plays both indoor games and verifies saved changes. The room tests use clean profiles, private rooms and a synthetic microphone. The sound check measures the audio buses separately, including the private microphone test with and without a worklet. Only the source-level network check needs Vite.
+The gameplay test checks the catalog, three languages, actual voice signal and silence, growth, vehicles, wardrobe, games, saving and unavailable browser APIs. The course test uses two touch points and a keyboard for every cloud route, the race, both islands and the path to the first owl flight. It follows the visible compass without extra steering, lands by the forest and checks the view when looking back at the rider. The adventures test follows on-screen arrows, plays both indoor games and verifies saved changes. The wishes test follows one egg through a wing preview, cancellation, mixing, reloading between lights, switching activities, growing and flying. It also starts from an older collection and opens a five-egg gift. The room tests use clean profiles, private rooms and a synthetic microphone. They exchange a winged mount and a half-finished egg, then finish the wish on the receiving device. The sound check measures the audio buses separately, including the private microphone test with and without a worklet. Only the source-level network check needs Vite.
 
 ```sh
 export BASE_URL=https://spielzeuge.kapitonov.su/

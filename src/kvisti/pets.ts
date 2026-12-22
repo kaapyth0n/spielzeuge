@@ -1,5 +1,7 @@
 import type { Bone } from 'three'
 import { Figure, tint } from './people-mesh.ts'
+import { hasWings } from '../../server/kvisti/companion.ts'
+export { hasWings }
 
 export const species = [
   'wolf',
@@ -20,8 +22,7 @@ export const species = [
   'fairycat',
 ] as const
 export const petWear = ['none', 'scarf', 'crown', 'bow', 'hat'] as const
-export const hasWings = (kind: number) => [5, 7, 11, 12, 14, 15].includes(kind)
-export const canFly = (p?: { kind: number; stage: number }) => p?.stage === 2 && hasWings(p.kind)
+export const canFly = (p?: { kind: number; stage: number; mix?: number }) => p?.stage === 2 && hasWings(p.kind, p.mix)
 type Species = (typeof species)[number]
 type Wear = (typeof petWear)[number]
 const milk = '#fff6e6',
@@ -475,7 +476,7 @@ function wings(m: Figure, body: Bone, kind: Species) {
   })
 }
 
-function makeEgg(kind: Species, wear: Wear, index: number, asleep: boolean) {
+function makeEgg(kind: Species, wear: Wear, index: number, asleep: boolean, mix?: number) {
   const m = new Figure()
   const shell = m.joint(null, 0, 0.315, 0)
   const [coat, light, dark] = palettes[kind]
@@ -514,12 +515,27 @@ function makeEgg(kind: Species, wear: Wear, index: number, asleep: boolean) {
     for (const s of sides) m.box(shell, ribbon[index], s * 0.073, 0.67, 0.079, 0.123, 0.099, 0.079, 0.028, s * 0.269)
     m.oval(shell, gold, 0, 0.67, 0.112, 0.086, 0.086, 0.086)
   }
+  // Bind the adult wing geometry at its usual height. Scale about its roots
+  // after binding so both tiny wings follow the rocking shell.
+  const bud = mix ? m.joint(shell, 0, 0.91, 0.12) : undefined
+  const pair = bud && mix ? wings(m, bud, species[mix]) : []
   const rig = m.finish()
+  if (bud) {
+    bud.position.set(0, 0.06, -0.035)
+    bud.scale.setScalar(mix === 15 ? 0.36 : 0.425)
+    pair.forEach((wing, i) => {
+      wing.rotation.x = mix === 15 ? 0.82 : 0.35
+      wing.rotation.z = sides[i] * 0.22
+    })
+  }
   function animate(time: number, speed: number, jumping = false, waving = false) {
     if (asleep) {
       shell.scale.y = 1 + 0.024 * Math.sin(time * 2.16)
       return
     }
+    pair.forEach((wing, i) => {
+      wing.rotation.z = sides[i] * (0.25 + Math.sin(time * 6.7) * (jumping || waving ? 0.65 : 0.24))
+    })
     const bounce = Math.abs(Math.sin(time * 6.7))
     shell.rotation.z = Math.sin(time * (waving ? 13 : 3.9)) * (waving ? 0.38 : 0.179)
     shell.position.y = 0.341 + (jumping ? 0.051 : 0.029 + speed * 0.153 + (waving ? 0.121 : 0)) * bounce
@@ -529,10 +545,10 @@ function makeEgg(kind: Species, wear: Wear, index: number, asleep: boolean) {
 }
 
 /** Stage two has a 1.15 m seat at z = -.08. Babies have oversized heads. */
-export function createPet(index: number, stage: number, clothing: number, asleep = false) {
+export function createPet(index: number, stage: number, clothing: number, asleep = false, mix?: number) {
   const kind = species[index],
     wear = petWear[clothing]
-  if (stage === 0) return makeEgg(kind, wear, index, asleep)
+  if (stage === 0) return makeEgg(kind, wear, index, asleep, mix)
   const [coat, light, dark] = palettes[kind]
   const baby = stage === 1
   const m = new Figure()
@@ -542,7 +558,7 @@ export function createPet(index: number, stage: number, clothing: number, asleep
   const earPair = ears(m, head, kind)
   mane(m, head, kind)
   dress(m, head, wear, index)
-  const wingPair = wings(m, body, kind)
+  const wingPair = wings(m, body, mix ? species[mix] : kind)
   const tail = tailFeathers(m, body, kind)
   m.box(body, coat, 0, 0.788, -0.042, 0.742, 0.725, 1.382, 0.267)
   m.box(body, light, 0, 0.671, 0.352, 0.593, 0.497, 0.719, 0.222)

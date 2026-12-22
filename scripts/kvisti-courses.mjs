@@ -70,7 +70,17 @@ async function player(touch) {
     assert.deepEqual(save.quest, ['race'])
     return save.best
   }
-  return { page, enter, mission, step, victory, press }
+  const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('spielzeuge.kvisti.1')))
+  async function wish(key) {
+    await press('pets')
+    await press('pickWish')
+    await press('choose:' + key)
+    await press('close')
+    const game = await save()
+    const pet = game.pets[game.active]
+    assert.equal(pet.plan[pet.progress], key)
+  }
+  return { page, enter, mission, step, victory, press, wish, save }
 }
 
 async function fingertips(page) {
@@ -91,7 +101,14 @@ async function fingertips(page) {
   }
 }
 
-async function park({ enter, mission, step, victory }, fingers) {
+async function park({ enter, mission, step, victory, press, wish, save }, fingers) {
+  await press('claimNow')
+  await wish('wantPark')
+  await press('visit:park')
+  await press('run:park')
+  await step(64)
+  await press('end')
+  assert.equal((await save()).pets[0].progress, 0)
   await enter('park')
   for (let i = 1; i <= 6; i++) {
     // The second jump lines up with the rightward bend in the middle.
@@ -107,13 +124,17 @@ async function park({ enter, mission, step, victory }, fingers) {
       await fingers.release()
       await step(800)
       assert.match(await mission(), /1 \/ 6/)
+      assert.equal((await save()).pets[0].progress, 0)
     }
   }
-  assert.equal(await victory(25), 0)
+  assert.equal(await victory(35), 0)
+  assert.equal((await save()).pets[0].progress, 1)
+  console.log('The first parkour wish needs a real finish, even after a fall or a restart')
 }
 
 // Aim with a real two-finger gesture, using the published route layout.
-async function advanced({ page, mission, step, press }, fingers) {
+async function advanced({ page, mission, step, press, wish }, fingers) {
+  await wish('wantPark')
   await press('map')
   await press('visit:park')
   await press('level:1')
@@ -162,9 +183,11 @@ async function advanced({ page, mission, step, press }, fingers) {
   }
   const game = await page.evaluate(() => JSON.parse(localStorage.getItem('spielzeuge.kvisti.1')))
   assert.deepEqual(game.cloudWins, [1, 1, 1, 1])
+  assert.equal(game.pets[0].stage, 1)
+  assert.equal(game.pets[0].progress, 2)
 }
-async function islands({ page, mission, step, press }, fingers) {
-  const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('spielzeuge.kvisti.1')))
+async function islands({ page, mission, step, press, wish, save }, fingers) {
+  await wish('wantShells')
   const hint = async (pattern) => {
     await step(64)
     assert.ok(await page.locator('#guideArrow').isVisible())
@@ -200,6 +223,7 @@ async function islands({ page, mission, step, press }, fingers) {
     assert.deepEqual([...seen], [0, 1, 2, 3, 4, 5])
     const completed = await save()
     assert.equal(completed.orders[i], 2)
+    if (i === 1) assert.equal(completed.pets[0].progress, 3, 'one shell run counts for the wish and the villager')
     assert.ok(completed.records[i - 1] > 0)
     if (i === 2) assert.ok(completed.records[1] <= 430)
     await page.locator('#returnJob [data-do="job:' + i + '"]').tap()
@@ -294,7 +318,7 @@ async function race({ page, enter, mission, step, victory }, fingers) {
   if (fingers) await fingers.release()
   else await page.keyboard.up('ArrowUp')
   assert.deepEqual([...gates], [0, 1, 2, 3, 4], 'holding forward must pass each gate in order')
-  const best = await victory(fingers ? 50 : 25)
+  const best = await victory(fingers ? 60 : 25)
   assert.ok(best > 0 && best < 35)
   return best
 }

@@ -12,6 +12,9 @@ import {
 } from './people.ts'
 import { jobs, initialRoom, furniture, ordinaryKinds, walls } from './adventures.ts'
 import { petWear, species } from './pets.ts'
+import { wingHelper, type PetData, type Wish } from '../../server/kvisti/companion.ts'
+import { eggPlan, nextPlan, restorePet, wish } from './wishes.ts'
+export type { PetData } from '../../server/kvisti/companion.ts'
 
 export const looks = {
   cut: cuts,
@@ -23,10 +26,8 @@ export const looks = {
   bottom: bottomColors,
   accessory: accessories,
 }
-export const wishes = ['hospital', 'fish', 'home', 'tree'] as const
 export const tasks = ['fish', 'games', 'race'] as const
 export type Task = (typeof tasks)[number]
-export type PetData = { kind: number; stage: number; wear: number; progress?: number }
 export const phoenix = 7
 export const seasonNow = (d = new Date()) => Math.floor(((d.getMonth() + 1) % 12) / 3)
 export const dateKey = (d: Date) => 10000 * d.getFullYear() + 100 * (d.getMonth() + 1) + d.getDate()
@@ -76,8 +77,7 @@ export function load(): Game {
     }
     if (Array.isArray(data.pets)) {
       for (const p of data.pets.filter(validPet)) {
-        const { kind, stage, wear } = p
-        g.pets.push({ kind, stage, wear, progress: index(p.progress, 4) ? p.progress : 0 })
+        g.pets.push(restorePet(p, g.pets.length))
       }
     }
     if (index(data.active, g.pets.length)) g.active = data.active
@@ -107,26 +107,39 @@ export function pet(g: Game) {
 }
 export function need(g: Game) {
   const p = pet(g)
-  return p ? wishes[p.progress || 0] : undefined
+  return p ? wish(p) : undefined
 }
-export function care(g: Game, where: string) {
+export function care(g: Game, action: Exclude<Wish, 'wantLights'>, donor?: number) {
   const p = pet(g)
-  if (need(g) !== where || !p) return
+  if (!p) return
+  const target = wish(p)
+  if (target === 'wantLights' && action === 'tree') {
+    if (!p.lit) {
+      p.lit = 1
+      return 'againLights'
+    }
+    delete p.lit
+  } else if (target !== action) return
+  if (action === 'wantMix') {
+    if (p.stage !== 0 || p.mix || !wingHelper(donor) || p.kind === donor) return
+    p.mix = donor
+  }
   const was = p.stage
   p.progress = ((p.progress || 0) + 1) % 4
   if (p.stage === 0 && p.progress === 2) p.stage = 1
   if (p.stage === 1 && !p.progress) p.stage = 2
+  if (!p.progress) p.plan = nextPlan(target)
   g.xp += 10
   if (was !== p.stage) return p.stage === 1 ? 'hatch' : 'grown'
+  return 'heart'
 }
 export function egg(g: Game, kind = ordinaryKinds[g.eggNumber % ordinaryKinds.length]) {
-  g.eggNumber++
-  g.pets.push({ kind, stage: 0, wear: 0, progress: 0 })
+  g.pets.push({ kind, stage: 0, wear: 0, progress: 0, plan: eggPlan(g.eggNumber++) })
 }
 export function claim(g: Game, d: Date) {
   if (g.daily >= dateKey(d) && g.pets.length) return false
   egg(g)
-  if (!g.daily) g.active = g.pets.length - 1
+  if (g.pets.length === 1) g.active = 0
   g.daily = dateKey(d)
   return true
 }

@@ -9,7 +9,7 @@ import type { microphone } from './microphone.ts'
 import { createRadio } from './online-radio.ts'
 import { roomText, stickers, stickerNames, moves } from './online-copy.ts'
 
-export type Pet = { kind: number; stage: number; wear: number; progress?: number }
+export type Pet = import('./game.ts').PetData
 export type PeerState = {
   area?: number
   active?: number
@@ -118,6 +118,7 @@ export function createOnline(options: Options) {
   const audience = () => t('listening') + ' · ' + listening.filter((id) => id !== me).length
   const petName = (pet: Pet) =>
     (pet.stage ? pets[pet.kind] : '🥚') +
+    (pet.mix ? '🪽' + pets[pet.mix] : '') +
     ' ' +
     (options.petName?.(pet.kind) ?? '') +
     ' · ' +
@@ -248,7 +249,7 @@ export function createOnline(options: Options) {
     draw()
     deadline = window.setTimeout(() => disconnect('disconnected'), 10000)
     ws.onopen = () => {
-      if (socket === ws) send({ type: 'join', code: request, state: options.state(), version: desk ? 2 : 1 })
+      if (socket === ws) send({ type: 'join', code: request, state: options.state(), version: desk ? 3 : 1 })
     }
     ws.onclose = (e) => {
       if (socket !== ws) return
@@ -291,7 +292,10 @@ export function createOnline(options: Options) {
         if (
           tab === 'friends' &&
           !challenge &&
-          (old.total !== m.peer.total || old.pet.kind !== m.peer.pet.kind || old.pet.stage !== m.peer.pet.stage)
+          (old.total !== m.peer.total ||
+            old.pet.kind !== m.peer.pet.kind ||
+            old.pet.stage !== m.peer.pet.stage ||
+            old.pet.mix !== m.peer.pet.mix)
         )
           draw()
         return

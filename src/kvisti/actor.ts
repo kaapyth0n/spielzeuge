@@ -31,7 +31,7 @@ export function illuminate(scene: Scene) {
 export function avatar(style: Style, p: PetData | undefined, ride: number, local: boolean) {
   const root = new Group()
   const doll = createPerson(style)
-  const pet = p && createPet(p.kind, p.stage, p.wear)
+  const pet = p && createPet(p.kind, p.stage, p.wear, false, p.mix)
   const present = !p && local ? wrapped() : undefined
   const wheels = (ride === 1 || ride === 2) && vehicle(ride === 2)
   const size = ride ? 1.1 : 0.53
@@ -87,7 +87,8 @@ export function avatar(style: Style, p: PetData | undefined, ride: number, local
 const cache = new Map<string, string>()
 let studio: WebGLRenderer
 export function portrait(subject: Style | PetData | 'plane' | 'car' | 'gift', full = false) {
-  const key = JSON.stringify(subject) + full
+  const animal = typeof subject === 'object' && 'kind' in subject ? subject : undefined
+  const key = JSON.stringify(animal ? [animal.kind, animal.stage, animal.wear, animal.mix] : subject) + full
   if (cache.has(key)) return cache.get(key)!
   if (!studio) {
     studio = new WebGLRenderer({ antialias: true, alpha: true })
@@ -102,7 +103,7 @@ export function portrait(subject: Style | PetData | 'plane' | 'car' | 'gift', fu
         ? wrapped()
         : vehicle(subject === 'plane')
       : 'kind' in subject
-        ? createPet(subject.kind, subject.stage, subject.wear)
+        ? createPet(subject.kind, subject.stage, subject.wear, false, subject.mix)
         : createPerson(subject)
   scene.add(model.root)
   const half = human
@@ -115,9 +116,13 @@ export function portrait(subject: Style | PetData | 'plane' | 'car' | 'gift', fu
         ? 1.65
         : subject === 'gift'
           ? 0.78
-          : typeof subject === 'object' && 'kind' in subject && subject.stage === 2
-            ? 1.48
-            : 0.81
+          : animal?.stage === 2
+            ? animal.mix === 15
+              ? 1.84
+              : 1.48
+            : animal?.mix === 15 && animal.stage === 1
+              ? 0.96
+              : 0.81
   const y = human ? (full ? 0.99 : 1.47) : half * 0.72
   const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 30)
   camera.position.set(human ? 1.45 : 4, y + (human ? 0.5 : 2.8), 8)

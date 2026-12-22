@@ -1,4 +1,4 @@
-const CACHE = 'spielzeuge-v37'
+const CACHE = 'spielzeuge-v38'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
