@@ -44,6 +44,40 @@ function padMask(p: Gamepad) {
     (on(3) || on(4) || on(5) ? SOLO : 0)
   )
 }
+// With fewer pads than people the first player keeps the keyboard. A pad that
+// drops out for a moment finds its seat again and moves nobody else.
+const seats = new Map<number, number>()
+let table = 0
+export function seat(pad: number, count: number, pads: number) {
+  if (table !== count) seats.clear()
+  table = count
+  if (count === 1) return 0
+  if (!seats.has(pad)) {
+    const free = Array.from({ length: count }, (_, i) => i).filter((i) => ![...seats.values()].includes(i))
+    const from = Math.max(0, count - pads)
+    seats.set(pad, free.find((i) => i >= from) ?? free[0] ?? count - 1)
+  }
+  return seats.get(pad)!
+}
+// What is printed on the button that `rider` has to press. A German keyboard
+// has Y where the English one has Z.
+let layout: { get(code: string): string | undefined } | undefined
+void (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<typeof layout> } }).keyboard
+  ?.getLayoutMap?.()
+  .then((map) => (layout = map))
+  .catch(() => undefined)
+export function label(button: 'A' | 'B' | 'S', rider = 0, count = 1) {
+  const bit = { A, B, S: SOLO }[button]
+  const padded = count === 1 ? pads().length > 0 : pads().some((p) => seat(p.index, count, pads().length) === rider)
+  if (padded) return { A: 'A', B: 'B', S: 'Y' }[button]
+  if (!rider && touchUi()) return { A: 'A', B: 'B', S: 'SOLO' }[button]
+  return letter(Object.entries(rows[rider]).find(([, b]) => b === bit)![0])
+}
+export function letter(code: string) {
+  const printed = layout?.get(code)
+  if (printed && /^[a-z]$/i.test(printed)) return printed.toUpperCase()
+  return code === 'KeyZ' && document.documentElement.lang === 'de' ? 'Y' : code.slice(3)
+}
 // Tests may run the clock faster than life.
 export const pace = () => (import.meta.env.DEV && (window as unknown as { fast?: number }).fast) || 1
 export function readKeys(count: number) {
@@ -69,17 +103,21 @@ export function readKeys(count: number) {
     if (on) start.add(p.index)
     else start.delete(p.index)
   }
-  // With fewer pads than people the first player keeps the keyboard.
-  let i = Math.max(0, count - found.length)
-  for (const p of found) if (i < count) masks[i++] |= padMask(p)
+  for (const p of found) masks[seat(p.index, count, found.length)] |= padMask(p)
   return masks
 }
-export function playing(on: boolean) {
-  live = on
+// Lets go of everything, on the screen as well.
+function release() {
   held.clear()
   touch.clear()
   taps.clear()
   tapped = 0
+  for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down')
+  document.querySelector<HTMLElement>('#touch .stick i')?.style.removeProperty('transform')
+}
+export function playing(on: boolean) {
+  live = on
+  release()
   for (const p of pads()) stale.set(p.index, buttons(p))
   document.querySelector('#touch')?.classList.toggle('on', on)
 }
@@ -94,7 +132,7 @@ export function bindControls(root: HTMLElement) {
     if (!e.repeat) taps.add(e.code)
   })
   window.addEventListener('keyup', (e) => held.delete(e.code))
-  window.addEventListener('blur', () => held.clear())
+  window.addEventListener('blur', release)
 
   const panel = document.createElement('div')
   panel.id = 'touch'
@@ -125,6 +163,7 @@ export function bindControls(root: HTMLElement) {
   }
   stick.addEventListener('pointerup', lift)
   stick.addEventListener('pointercancel', lift)
+  stick.addEventListener('lostpointercapture', lift)
   for (const b of panel.querySelectorAll<HTMLElement>('[data-bit]')) {
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault()
@@ -133,7 +172,7 @@ export function bindControls(root: HTMLElement) {
       touch.set(e.pointerId, Number(b.dataset.bit))
       tapped |= Number(b.dataset.bit)
     })
-    for (const type of ['pointerup', 'pointercancel'] as const)
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       b.addEventListener(type, (e) => {
         b.classList.remove('down')
         touch.delete(e.pointerId)

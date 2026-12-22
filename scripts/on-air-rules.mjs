@@ -77,6 +77,11 @@ const bots = {
   careful: () => careful(3, 0.08),
   average: () => careful(0, 0.38),
   beginner: () => careful(-3, 0.66),
+  // Sees the opening, but needs a second to find the throttle.
+  late: () => {
+    const play = careful(3, 0.08)
+    return (ride, h) => play(ride, h) & (ride.foes.some((f) => f.phase === 'stagger' && f.age < 62) ? ~A : ~0)
+  },
   'hold A': () => () => A,
   'mash A': () => (ride) => (ride.t % 8 < 4 ? A : 0),
   'mash B': () => (ride) => (ride.t % 8 < 4 ? B : 0),
@@ -109,8 +114,22 @@ for (const [name, leg] of Object.entries(legs)) {
       const h = ride.heroes[0]
       row.push(`${bot}: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s vol${h.volume | 0} hit${h.hurts} pf${h.perfects} k${h.kills} solo${count.solo ?? 0} seen${((100 * seen) / Math.max(1, there)) | 0}%`)
       if (bot === 'careful' && ride.result !== 'won') failed++
+      // Nobody may end up in a fight that cannot be finished.
+      if (!ride.result) failed++
       if (['careful', 'average'].includes(bot) && seen < there * 0.85) failed++
-      if (leg.goal === 'boss' && !['careful', 'average', 'beginner'].includes(bot) && ride.result === 'won') failed++
+      if (leg.goal === 'boss' && !['careful', 'average', 'beginner', 'late'].includes(bot) && ride.result === 'won') failed++
+    }
+    // Three friends who do nothing must not win either.
+    for (const [bot, make] of Object.entries({ average: bots.average, nothing: bots.nothing })) {
+      const ride = new Ride(leg, { players: 3, level, tapes: ['graze', 'graze', 'graze'], gentle: name.startsWith('pro') })
+      const play = [make(), make(), make()]
+      while (!ride.result && ride.t < 60 * 420) {
+        ride.tick(ride.heroes.map((h, i) => play[i](ride, h)))
+        ride.drain()
+      }
+      row.push(`three ${bot}: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s vol${ride.heroes.map((h) => h.volume | 0)}`)
+      if (!ride.result) failed++
+      if (bot === 'nothing' && ride.result === 'won' && !name.startsWith('pro') && level) failed++
     }
     console.log(`${name} L${level}\n  ` + row.join('\n  '))
   }

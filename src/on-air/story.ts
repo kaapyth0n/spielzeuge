@@ -1,6 +1,6 @@
 import { block, bikeAt, mountBike, type Spot } from './block'
 import { scene, type Step } from './drama'
-import { card, choose, fade, say, tr, wait, bars } from './shell'
+import { card, choose, fade, tr, wait, bars } from './shell'
 import { rideScene, type RideOptions } from './ride-scene'
 import { sideScene } from './side-scene'
 import { sound } from './sound'
@@ -24,7 +24,10 @@ async function prologue(save: Save) {
     {
       level: 0,
       gentle: true,
-      beside: async () => {
+      beside: async ({ wait, say }) => {
+        // A second try starts with the music back on.
+        sound.whisper(0)
+        void sound.play('anthem', { drums: 1, bass: 1, synth: 1, guitar: 1, voice: 1 }, 0.2)
         // The whole song is playing, and then it simply is not.
         await wait(2.6)
         sound.hit('cut')
@@ -154,7 +157,8 @@ const bar: Step[] = [
   { wait: 0.6 },
 ]
 
-export async function pickTape(save: Save) {
+// `keep` is off for a ride with friends: that choice is not part of the story.
+export async function pickTape(save: Save, keep = true) {
   const pick = await choose(
     [
       { label: tr(ui.graze), note: tr(ui.grazeText), value: 'graze' },
@@ -163,7 +167,7 @@ export async function pickTape(save: Save) {
     { kind: 'panel', title: tr(ui.tapeTitle) }
   )
   save.tape = pick as Tape
-  store(save)
+  if (keep) store(save)
 }
 
 async function base(save: Save) {
@@ -346,7 +350,7 @@ async function kai(save: Save) {
 
 async function evening(save: Save) {
   // The city has not heard a drum for three years.
-  await sound.play('base', { night: 0, beat: 0 }, 0.1)
+  await Promise.race([sound.play('base', { night: 0, beat: 0 }, 0.1), wait(4)])
   bars(true)
   await fade(1, 0.2)
   await wait(0.6)
@@ -448,12 +452,12 @@ const scenes: Record<SceneId, (save: Save) => Promise<void>> = { prologue, base,
 // Plays from one scene to the end of the episode.
 export async function play(save: Save, from: SceneId = save.at) {
   for (const id of order.slice(order.indexOf(from))) {
-    save.at = id
+    // Watching an old scene again does not move the story back.
+    if (order.indexOf(id) > order.indexOf(save.at)) save.at = id
     if (!save.open.includes(id)) save.open.push(id)
     store(save)
     await scenes[id](save)
   }
   save.finished = true
-  save.at = 'evening'
   store(save)
 }

@@ -18,10 +18,19 @@ export function picture(name: string) {
   if (!p) {
     p = new Promise((done, fail) => {
       const img = new Image()
-      img.onload = () => (img.decode ? img.decode().then(() => done(img), () => done(img)) : done(img))
-      img.onerror = () => {
+      const lost = () => {
         pictures.delete(name)
         fail(new Error('missing art: ' + name))
+      }
+      const slow = setTimeout(lost, 25_000)
+      img.onload = () => {
+        clearTimeout(slow)
+        if (img.decode) img.decode().then(() => done(img), () => done(img))
+        else done(img)
+      }
+      img.onerror = () => {
+        clearTimeout(slow)
+        lost()
       }
       img.src = `/on-air/art/${name}.webp`
     })

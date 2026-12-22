@@ -52,7 +52,7 @@ export class RideHud {
       g.beginPath()
       g.rect(0, 0, W / n, H)
       g.clip()
-      this.rings(marks[h.id] ?? [], W / n, H)
+      this.rings(marks[h.id] ?? [], W / n, H, h.id)
       if (!options.bare) this.meters(h, W / n, H, dt)
       if (n > 1 && h.down) this.wait(h, W / n, H)
       g.restore()
@@ -101,7 +101,7 @@ export class RideHud {
 
   // The ring closes on the target. When both circles meet and turn cyan,
   // this is the moment to dodge.
-  private rings(marks: Mark[], w: number, h: number) {
+  private rings(marks: Mark[], w: number, h: number, id: number) {
     const { g } = this
     for (const m of marks) {
       const x = m.x * w,
@@ -128,7 +128,7 @@ export class RideHud {
         g.arc(x, y, out, a, a + 1.05)
       }
       g.stroke()
-      if (m.hot) this.words(keys('{B}'), x, y, r * 1.05, '#fff', 'center')
+      if (m.hot) this.words(keys('{B}', id, this.shown.length), x, y, r * 1.05, '#fff', 'center')
       g.globalAlpha = 1
     }
   }
@@ -176,7 +176,7 @@ export class RideHud {
     if (h.solo > 0) this.words(tr(ui.soloNow), x + wide, y - tall * 1.2 - H * 0.055, H * 0.044, '#ff6ad0', 'right')
     else if (full) {
       const k = 1 + 0.08 * beat
-      this.words(keys(tr(ui.soloHint)), x + wide, y - tall * 1.2 - H * 0.056, H * 0.042 * k, '#fff', 'right')
+      this.words(keys(tr(ui.soloHint), h.id, this.shown.length), x + wide, y - tall * 1.2 - H * 0.056, H * 0.042 * k, '#fff', 'right')
     } else this.words(tr(ui.drive), x + wide, y - tall * 1.2 - H * 0.052, H * 0.021, '#ff86cb', 'right', 800)
     if (this.shown.length > 1)
       this.words(tr(names[(['vega', 'ruslan', 'kira'] as const)[h.id]]), w / 2, H * 0.07, H * 0.03, ['#ff6a5c', '#a9d48c', '#ffbf3f'][h.id], 'center')

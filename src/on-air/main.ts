@@ -1,8 +1,8 @@
 import './style.css'
 import { LANGS, LANG_LABEL } from '../languages'
-import { bindControls } from './controls'
+import { bindControls, letter } from './controls'
 import { Drama } from './drama'
-import { bars, choose, fade, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
+import { bars, choose, fade, hint, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
 import { forget, Quit, rideScene } from './ride-scene'
 import { sound } from './sound'
 import { fresh, loadSave, order, store, type Save, type SceneId } from './save'
@@ -18,7 +18,7 @@ async function settings() {
     const level = save?.level ?? 1
     const pick = await choose(
       [
-        { label: `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`, value: 'sound' },
+        { label: `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`, value: 'sound', id: 'sound' },
         { label: `${tr(ui.language)}: ${LANG_LABEL[lang]}`, value: 'lang' },
         { label: tr(ui.level), note: tr(ui.levels[level]), value: 'level' },
         { label: tr(ui.back), value: 'back' },
@@ -43,17 +43,17 @@ async function friends() {
       { label: tr(ui.player[2]), value: '3' },
       { label: tr(ui.back), value: '' },
     ],
-    { kind: 'panel', title: tr(ui.friends), text: tr(ui.seats), cancel: '' }
+    { kind: 'panel', title: tr(ui.friends), text: tr(ui.seats).replace('{Z}', letter('KeyZ')), cancel: '' }
   )
-  if (!many) return
+  if (!many) return false
   const roads: LegId[] = ['kai-1', 'kai-2', 'kai-3', 'iskra', 'kai']
   const road = await choose(
     [...roads.map((r, i) => ({ label: tr(ui.roads[i]), value: r })), { label: tr(ui.back), value: '' }],
     { kind: 'panel', title: tr(ui.road), cancel: '' }
   )
-  if (!road) return
-  const mine = save ?? fresh()
-  if (road !== 'kai') await pickTape(mine)
+  if (!road) return false
+  const mine: Save = { ...(save ?? fresh()) }
+  if (road !== 'kai') await pickTape(mine, false)
   void sound.play(road === 'kai' ? 'kai' : 'chase')
   await closeTitle()
   const players = Number(many)
@@ -89,6 +89,7 @@ async function friends() {
   })
   await fade(1, 0.25)
   board.remove()
+  return true
 }
 
 let title: Drama | undefined
@@ -115,9 +116,12 @@ async function closeTitle() {
   if (!title) return
   document.querySelector('#homelink')?.remove()
   await fade(1, 0.4)
-  title.close()
+  dropTitle()
+}
+function dropTitle() {
+  title?.close()
   title = undefined
-  document.querySelector('#logo')?.remove()
+  for (const el of document.querySelectorAll('#homelink, #logo')) el.remove()
 }
 const theme = () => {
   sound.loudness(100)
@@ -130,6 +134,9 @@ const first = () => {
 }
 window.addEventListener('pointerdown', first)
 window.addEventListener('keydown', first)
+// Back from a call or another tab the browser may have stopped the sound.
+for (const type of ['visibilitychange', 'pageshow'])
+  (type === 'pageshow' ? window : document).addEventListener(type, () => !document.hidden && sound.ctx && sound.wake())
 
 async function menu() {
   if (!title) await openTitle()
@@ -137,7 +144,7 @@ async function menu() {
   for (;;) {
     document.querySelector('#logo p')!.textContent = tr(ui.subtitle)
     document.querySelector('#homelink')!.textContent = '← ' + tr(ui.home)
-    const going = save && (save.at !== 'prologue' || save.finished)
+    const going = save && (save.open.length > 1 || save.finished)
     const pick = await choose(
       [
         ...(going ? [{ label: tr(ui.resume), note: tr(ui.scenes[save!.at]), value: 'go' }] : []),
@@ -149,7 +156,9 @@ async function menu() {
       { kind: 'title' }
     )
     if (pick === 'settings') await settings()
-    else if (pick === 'friends') return friends()
+    else if (pick === 'friends') {
+      if (await friends()) return
+    }
     else if (pick === 'go') {
       await closeTitle()
       return play(save!)
@@ -190,11 +199,13 @@ for (;;) {
   } catch (e) {
     if (!(e instanceof Quit)) {
       console.error(e)
+      hint(tr(ui.broken), 8)
       await wait(1)
     }
   }
   // Whatever was running, the menu starts clean.
   silence()
+  dropTitle()
   skipper()
   pauser()
   bars(false)

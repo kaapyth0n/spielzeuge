@@ -77,9 +77,11 @@ export class Drama {
   private readonly padNext = () => {
     let now = 0
     for (const p of pads()) now |= (p.buttons[0]?.pressed ? 1 : 0) | (p.buttons[9]?.pressed ? 2 : 0)
+    // A button that has answered a question must be released first.
+    if (document.querySelector('#menu.on')) return void (this.pad = 0xffff)
     const fresh = now & ~this.pad
     this.pad = now
-    if (!fresh || document.querySelector('#menu.on')) return
+    if (!fresh) return
     if (fresh & 2) this.leap()
     else sound.skip()
   }

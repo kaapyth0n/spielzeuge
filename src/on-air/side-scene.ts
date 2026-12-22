@@ -1,7 +1,7 @@
 import { pace, playing, readKeys } from './controls'
 import { picture } from './faces'
 import { beats, beatPx, beatTicks, checkpoints, Side, type Item, type SideEvent } from './side'
-import { choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
+import { away, choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
 import { Quit, silenced, type RideResult } from './ride-scene'
 import { RideHud } from './ride-hud'
 import type { Ride } from './ride'
@@ -69,6 +69,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     paused = false,
     leave = '' as '' | 'menu' | 'again',
     lineBusy = false,
+    over = false,
     camera = 0
   const spray = (x: number, y: number, n: number, color: string, power: number, up = 1) => {
     for (let i = 0; i < (reduced ? n / 3 : n); i++) {
@@ -394,7 +395,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   }
 
   async function pause() {
-    if (paused || s.result) return
+    if (paused || over || leave || s.result) return
     paused = true
     playing(false)
     sound.suspend()
@@ -412,15 +413,15 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     if (answer !== 'go') leave = answer as 'again' | 'menu'
   }
   const onKey = (e: KeyboardEvent) => e.code === 'Escape' && void pause()
-  const onHide = () => document.hidden && void pause()
   window.addEventListener('keydown', onKey)
-  document.addEventListener('visibilitychange', onHide)
+  const stay = away(() => void pause())
   pauser(() => void pause())
   // What the instruments show has the same shape as on the highway.
   const gauge = { heroes: [Object.assign(Object.create(null), { id: 0, down: 0 })], boss: undefined, leg: { goal: 'chase', length: beats }, lead: 0 } as unknown as Ride
 
   sound.hush(0.2)
-  await sound.play('under', undefined, 0.2)
+  // Without the song, or before it has loaded, the level starts anyway.
+  await Promise.race([sound.play('under', undefined, 0.2), wait(3)])
   await wait(0.05)
   void fade(0, 0.4)
   if (!check) hint(tr(ui.jumpHint), 6)
@@ -433,13 +434,17 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       before = now
       if (paused) return
       time += dt
+      if (over) return draw(dt)
       debt = Math.min(6 * pace(), debt + dt * 60 * pace())
       // Stay with the song: a tick more or less now and then is invisible.
-      const drift = sound.song === 'under' ? ((sound.phase() - (s.beat % 1) + 1.5) % 1) - 0.5 : 0
+      const drift = sound.song === 'under' && sound.running ? ((sound.phase() - (s.beat % 1) + 1.5) % 1) - 0.5 : 0
       debt += Math.max(-0.08, Math.min(0.08, drift)) * dt * 60 * 1.2
       while (debt >= 1) {
         debt--
-        s.tick(readKeys(1)[0])
+        const [keys] = readKeys(1)
+        // Start on a gamepad opens the pause menu from in there.
+        if (paused) return
+        s.tick(keys)
         react(s.drain())
       }
       shake *= 0.03 ** dt
@@ -455,11 +460,12 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     raf = requestAnimationFrame(loop)
     Object.assign(window, { side: s, sideAudio: audio })
   })
+  over = true
   hint('')
   playing(false)
   pauser()
   window.removeEventListener('keydown', onKey)
-  document.removeEventListener('visibilitychange', onHide)
+  stay()
   sound.motor(0, false, false)
   silence()
   await fade(1, s.result === 'lost' ? 1.2 : 0.6, s.result === 'lost' ? '#cfe6ee' : '#05020d')
@@ -467,6 +473,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   window.removeEventListener('resize', size)
   canvas.remove()
   flat.dispose()
+  Object.assign(window, { side: undefined, sideAudio: undefined })
   root.classList.remove('riding')
   if (leave === 'menu') throw new Quit()
   return s

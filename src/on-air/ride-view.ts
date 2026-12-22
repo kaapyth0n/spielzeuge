@@ -20,12 +20,15 @@ const textures = new Map<string, Promise<T.Texture>>()
 function load(name: string) {
   let t = textures.get(name)
   if (!t) {
-    t = new T.TextureLoader().loadAsync(`/on-air/art/${name}.webp`).then((map) => {
+    const slow = new Promise<never>((_, fail) => setTimeout(() => fail(new Error('slow art: ' + name)), 25_000))
+    t = Promise.race([new T.TextureLoader().loadAsync(`/on-air/art/${name}.webp`), slow]).then((map) => {
       map.colorSpace = T.SRGBColorSpace
       map.anisotropy = 4
       map.generateMipmaps = true
       return map
     })
+    // The next ride tries again.
+    t.catch(() => textures.delete(name))
     textures.set(name, t)
   }
   return t
@@ -344,7 +347,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     let [index, flip, tilt] = leanFrame(h.lean)
     if (h.down) {
       index = 5
-      tilt = Math.min(1.25, (300 - h.down) * 0.03)
+      tilt = Math.min(1.25, h.lying * 0.03)
     } else if (h.hit > 8) {
       index = 5
       tilt = Math.sin(h.hit * 0.5) * 0.13
@@ -606,7 +609,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       camera.aspect = span / h
       renderer.setViewport(x, 0, span, h)
       renderer.setScissor(x, 0, span, h)
-      const speed = follow(p, n, p.id ? 0 : dt)
+      const speed = follow(p, n, dt)
       for (const g of [shade, glow, rings, bars, notes]) g.clear()
       for (const cel of cels.values()) cel.mesh.visible = false
       for (const o of ride.things) thing(o)

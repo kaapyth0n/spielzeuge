@@ -38,7 +38,7 @@ export interface SideEvent {
 // One letter per beat, two beats of silence at most. `_` road, `.` gap,
 // lower case stands on the road one beat long:
 // b barrels, m mine, c crushed cars, p hanging pipe, k biker, d drone,
-// r ramp (takes two beats and flies over the next two), n notes, ~ loose deck
+// r ramp (lands almost two beats later, so exactly one gap fits behind it), n notes, ~ loose deck
 const verses = [
   // Learn: jump, then kick, then both.
   '____n_n_b___b___n_b_b___m_n_m___',
@@ -47,9 +47,9 @@ const verses = [
   'n_p___b_p_n_b_p_k_p_n___r.__n_b_',
   'd___d_b_k_._n_._d_p_b_._m_k_r.__',
   // The loose bridge: no rest for long.
-  '~~~~n~b~~~k~.~~~n~m~.~~~d~b~r~..',
+  '~~~~n~b~~~k~.~~~n~m~.~~~d~b~r.~~',
   'n_c___k_c_n_d_p_b_k_n_b_._._r.__',
-  '~~k~.~b~k~.~n~d~b~.~m~k~d~.~r~..',
+  '~~k~.~b~k~.~n~d~b~.~m~k~d~.~r.~~',
   'n_n_c_k_d_b_n_c_k_._d_k_b_b_n___',
 ]
 export const beats = verses.join('').length + 8

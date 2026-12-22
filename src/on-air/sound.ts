@@ -54,7 +54,11 @@ export class Sound {
     sources: AudioBufferSourceNode[]
     media?: HTMLAudioElement
     bus: GainNode
+    // What the scene asked for, also while the parts are still loading.
+    want: Partial<Record<Stem, number>>
   }
+  // The game is paused on purpose, so a stray click must not wake the sound.
+  private held = false
   private engine?: { osc: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode; wind: GainNode }
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>()
   private readonly track = new VoiceTrack('on-air')
@@ -75,9 +79,20 @@ export class Sound {
   // Must be called inside a click or key press.
   wake() {
     if (this.ctx) {
-      if (this.ctx.state !== 'running') void this.ctx.resume()
+      if (this.held) return
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+      // Safari may have refused the song until the next touch.
+      if (this.now?.media?.paused) void this.now.media.play().catch(() => {})
       return
     }
+    try {
+      this.build()
+    } catch {
+      // No sound on this device. Captions carry the story.
+      this.ctx = undefined
+    }
+  }
+  private build() {
     const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     if (!Context) return
     const ctx = (this.ctx = new Context())
@@ -117,11 +132,13 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.02)
   }
   suspend() {
+    this.held = true
     this.now?.media?.pause()
-    void this.ctx?.suspend()
+    void this.ctx?.suspend().catch(() => {})
   }
   resume() {
-    void this.ctx?.resume()
+    this.held = false
+    void this.ctx?.resume().catch(() => {})
     if (this.now?.media) void this.now.media.play().catch(() => {})
   }
 
@@ -130,7 +147,8 @@ export class Sound {
   private buffer(url: string) {
     let b = this.buffers.get(url)
     if (!b) {
-      b = fetch(url)
+      const patience = typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(20_000) } : {}
+      b = fetch(url, patience)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(url))))
         .then((a) => this.ctx!.decodeAudioData(a))
         .catch(() => {
@@ -148,6 +166,11 @@ export class Sound {
   get song() {
     return this.now?.id
   }
+  // Is the song really to be heard, or still loading or blocked?
+  get running() {
+    const { now, ctx } = this
+    return !!now && ctx?.state === 'running' && (now.media ? !now.media.paused : now.sources.length > 0)
+  }
   async play(id: SongId, stems?: Partial<Record<Stem, number>>, fade = 0.5) {
     if (!this.ctx) return
     if (this.now?.id === id) {
@@ -160,7 +183,7 @@ export class Sound {
     const bus = ctx.createGain()
     bus.gain.value = 0.0001
     bus.connect(this.music)
-    const now = (this.now = { id, started: ctx.currentTime, stems: new Map<string, GainNode>(), sources: [], bus } as NonNullable<
+    const now = (this.now = { id, started: ctx.currentTime, stems: new Map<string, GainNode>(), sources: [], bus, want: { ...stems } } as NonNullable<
       Sound['now']
     >)
     if (song.file) {
@@ -169,7 +192,8 @@ export class Sound {
       media.crossOrigin = 'anonymous'
       now.media = media
       ctx.createMediaElementSource(media).connect(bus)
-      await media.play().catch(() => {})
+      // The answer may take its time. Nobody waits for it.
+      void media.play().catch(() => {})
     } else {
       const parts = await Promise.all(song.stems!.map(async (s) => [s, await this.buffer(`/on-air/music/${id}-${s}.mp3`)] as const))
       if (this.now !== now) return
@@ -183,7 +207,7 @@ export class Sound {
         source.loopStart = song.loop![0]
         source.loopEnd = song.loop![1]
         const gain = ctx.createGain()
-        gain.gain.value = stems ? (stems[name] ?? 0) : 1
+        gain.gain.value = stems ? (now.want[name] ?? 0) : (now.want[name] ?? 1)
         source.connect(gain).connect(bus)
         source.start(at, song.loop![0])
         now.stems.set(name, gain)
@@ -194,6 +218,7 @@ export class Sound {
   }
   stems(levels: Partial<Record<Stem, number>>, time = 0.4) {
     if (!this.ctx || !this.now) return
+    Object.assign(this.now.want, levels)
     for (const [name, gain] of this.now.stems) {
       const v = levels[name as Stem]
       if (v !== undefined) gain.gain.setTargetAtTime(v, this.ctx.currentTime, Math.max(0.005, time / 3))
@@ -214,7 +239,7 @@ export class Sound {
   }
   // Position inside the current beat, 0 right on it.
   phase() {
-    if (!this.ctx || !this.now) return (performance.now() / 500) % 1
+    if (!this.ctx || !this.now || !this.running) return (performance.now() / 500) % 1
     const song: Song = songs[this.now.id]
     const t = this.now.media ? this.now.media.currentTime - song.first : this.ctx.currentTime - this.now.started
     return (((t * song.bpm) / 60) % 1 + 1) % 1
@@ -290,11 +315,21 @@ export class Sound {
   // caption needs to be read.
   say(id: LineId, lang: Lang, text: string, radio = false): Promise<void> {
     return new Promise((done) => {
+      // Counts down only while the game is not paused.
+      const after = (ms: number, run: () => void) => {
+        const timer = setInterval(() => {
+          if (this.held || (ms -= 50) > 0) return
+          clearInterval(timer)
+          run()
+        }, 50)
+        return () => clearInterval(timer)
+      }
       const silent = () => {
         this.duck = 1
-        const timer = setTimeout(done, 900 + text.length * 55)
+        this.setDuck()
+        const stop = after(900 + text.length * 55, done)
         this.cancel = () => {
-          clearTimeout(timer)
+          stop()
           done()
         }
       }
@@ -303,11 +338,19 @@ export class Sound {
       const finish = () => {
         if (over) return
         over = true
+        late()
         this.duck = 1
         this.setDuck()
         done()
       }
+      let late = () => {}
       if (!this.ctx || this.ctx.state !== 'running') return silent()
+      // A call or a locked screen can stop the voice without a word. The story
+      // goes on when the line should long be over.
+      late = after(5000 + text.length * 130, () => {
+        this.track.stop()
+        finish()
+      })
       this.duck = 0.5
       this.setDuck()
       this.cancel = () => {
@@ -316,8 +359,9 @@ export class Sound {
       }
       void this.track.play(id, lang, this.speech, {
         fallback: () => {
+          if (over) return
           over = true
-          this.setDuck()
+          late()
           silent()
         },
         loadTimeoutMs: 2500,

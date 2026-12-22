@@ -1,7 +1,7 @@
 import { loadLang, saveLang, type Lang } from '../languages'
 import { lines, type LineId, type Speaker } from './voice-lines'
 import { names, ui } from './text'
-import { pads, touchUi } from './controls'
+import { label, pads } from './controls'
 import { sound } from './sound'
 
 // The frame around the game: captions, choices, black screens, pause.
@@ -35,6 +35,10 @@ function frame() {
   $('#mute').classList.toggle('off', sound.muted)
   $('#mute').setAttribute('aria-label', `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`)
   $('#turn span').textContent = tr(ui.rotate)
+  $('#hold').setAttribute('aria-label', tr(ui.paused))
+  // The settings show the same switch.
+  const row = root.querySelector('#menu [data-id=sound] span')
+  if (row) row.textContent = `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`
 }
 $('#mute').addEventListener('click', () => {
   sound.wake()
@@ -103,12 +107,8 @@ export async function card(small: string, big: string, seconds = 2.3) {
   el.className = ''
   await wait(0.35)
 }
-const key = (bit: 'A' | 'B' | 'S') => {
-  if (pads().length) return { A: 'A', B: 'B', S: 'Y' }[bit]
-  if (touchUi()) return { A: 'A', B: 'B', S: 'SOLO' }[bit]
-  return { A: 'Z', B: 'X', S: 'C' }[bit]
-}
-export const keys = (text: string) => text.replace(/\{([ABS])\}/g, (_, k: 'A' | 'B' | 'S') => key(k))
+export const keys = (text: string, rider = 0, count = 1) =>
+  text.replace(/\{([ABS])\}/g, (_, k: 'A' | 'B' | 'S') => label(k, rider, count))
 let hintTimer = 0
 export function hint(text: string, seconds = 5) {
   const el = $('#hint')
@@ -120,7 +120,7 @@ export function hint(text: string, seconds = 5) {
       const k = /^\{([ABS])\}$/.exec(part)
       if (!k) return document.createTextNode(part)
       const el = document.createElement('kbd')
-      el.textContent = key(k[1] as 'A' | 'B' | 'S')
+      el.textContent = label(k[1] as 'A' | 'B' | 'S')
       return el
     })
   )
@@ -129,9 +129,12 @@ export function hint(text: string, seconds = 5) {
 
 // --- buttons ---------------------------------------------------------------
 
-export type Item = { label: string; note?: string; value: string; kind?: string; off?: boolean }
+export type Item = { label: string; note?: string; value: string; kind?: string; off?: boolean; id?: string }
+// Only one menu can be open. A newer one closes the older one properly.
+let drop: (() => void) | undefined
 // Shows a list and waits for a click, a key or a gamepad button.
 export function choose(items: Item[], options: { title?: string; text?: string; kind?: string; cancel?: string } = {}) {
+  drop?.()
   return new Promise<string>((done) => {
     const born = performance.now()
     const menu = $('#menu')
@@ -144,6 +147,7 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
     for (const item of items) {
       const b = document.createElement('button')
       b.className = item.kind ?? ''
+      if (item.id) b.dataset.id = item.id
       b.disabled = !!item.off
       b.append(Object.assign(document.createElement('span'), { textContent: item.label }))
       if (item.note) b.append(Object.assign(document.createElement('small'), { textContent: item.note }))
@@ -168,7 +172,8 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       else if (['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code)) move(-1)
       else if (['KeyZ', 'KeyF'].includes(e.code) && !e.repeat) (document.activeElement as HTMLElement)?.click?.()
       else if (e.code === 'Escape' && options.cancel !== undefined) finish(options.cancel)
-      else return
+      // A key still held from the line before must not press the first answer.
+      else if (!(e.repeat && ['Enter', 'NumpadEnter', 'Space'].includes(e.code))) return
       e.preventDefault()
       e.stopImmediatePropagation()
     }
@@ -190,7 +195,12 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
     }
     const timer = setInterval(poll, 33)
     window.addEventListener('keydown', press, true)
+    let over = false
+    drop = () => finish(options.cancel ?? '')
     function finish(value: string) {
+      if (over) return
+      over = true
+      drop = undefined
       sound.wake()
       sound.hit(value === options.cancel ? 'back-out' : 'select')
       clearInterval(timer)
@@ -213,5 +223,20 @@ export function pauser(run?: () => void) {
   const b = $<HTMLButtonElement>('#hold')
   b.hidden = !run
   b.onclick = run ?? null
+}
+// Calls back when the player cannot see or steer the game any more: another
+// app or window is in front, or the phone is held upright.
+export function away(run: () => void) {
+  const upright = matchMedia('(orientation: portrait) and (max-width: 700px)')
+  const hidden = () => document.hidden && run()
+  const turned = () => upright.matches && run()
+  document.addEventListener('visibilitychange', hidden)
+  window.addEventListener('blur', run)
+  upright.addEventListener('change', turned)
+  return () => {
+    document.removeEventListener('visibilitychange', hidden)
+    window.removeEventListener('blur', run)
+    upright.removeEventListener('change', turned)
+  }
 }
 frame()

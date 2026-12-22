@@ -63,6 +63,11 @@ export const ui = {
   soloHint: t('{S}: соло', '{S}: Solo', '{S}: Solo'),
   ramHint: t('Сбит с толку? Тарань с газом!', 'Er taumelt? Mit Vollgas rammen!', 'Off balance? Ram with full throttle!'),
   touchHint: t('Искра бросает мины. Догони её с газом: {A}', 'Iskra wirft Minen. Hol sie mit Vollgas ein: {A}', 'Iskra drops mines. Catch her at full throttle: {A}'),
+  broken: t(
+    'Не загрузилось. Проверь интернет и попробуй ещё раз',
+    'Nicht geladen. Prüf das Internet und versuch es noch einmal',
+    'Could not load. Check the connection and try again'
+  ),
   jamHint: t('Музыку глушат! {A}: догони фургон и тарань', 'Störsender! {A}: hol den Wagen ein und ramm ihn', 'Jammed! {A}: catch the van and ram it'),
   kaiHint: t(
     'Уклонись впритирку, он откроется. Потом тарань!',
@@ -70,7 +75,7 @@ export const ui = {
     'Dodge at the last moment to open him up. Then ram!'
   ),
   waveHint: t('Удар барабана: {B} на каждую волну', 'Trommelschlag: {B} bei jeder Welle', 'Drum hit: {B} on every wave'),
-  jumpHint: t('{B}: прыжок. {A}: удар и газ', '{B}: Sprung. {A}: Tritt und Gas', '{B}: jump. {A}: kick and throttle'),
+  jumpHint: t('{B}: прыжок. {A}: удар', '{B}: Sprung. {A}: Tritt', '{B}: jump. {A}: kick'),
   walkHint: t('Иди стрелками или нажми на место', 'Geh mit den Pfeilen oder tippe auf eine Stelle', 'Walk with the arrows or tap a place'),
   talk: t('Поговорить', 'Reden', 'Talk'),
   ride: t('Сесть и поехать', 'Aufsteigen und losfahren', 'Get on and ride'),
@@ -85,16 +90,16 @@ export const ui = {
     'A last-moment dodge throws everyone around you off balance.'
   ),
   ram: t('Таран', 'Rammbock', 'Battering Ram'),
-  ramText: t('Удар с газом сильнее вдвое.', 'Rammen mit Vollgas trifft doppelt so hart.', 'Ramming at full throttle hits twice as hard.'),
+  ramText: t('Удар с газом сильнее в полтора раза, а по банде вдвое.', 'Rammen mit Vollgas trifft anderthalbmal so hart, die Gang sogar doppelt.', 'Ramming at full throttle hits half as hard again, and the gang twice as hard.'),
   harbour: t('Порт Аврора', 'Port Aurora', 'Port Aurora'),
   lastNight: t('Последняя ночь музыки', 'Die letzte Nacht mit Musik', 'The last night of music'),
   climb: t('Подняться на крышу', 'Aufs Dach steigen', 'Climb to the roof'),
   friends: t('С кем едем?', 'Mit wem fährst du?', 'Who is riding with you?'),
   road: t('Какая дорога?', 'Welche Strecke?', 'Which road?'),
   seats: t(
-    'Вега: стрелки, Z газ, X уклон, C соло. Руслан: WASD, F, G, T. Кира: IJKL, O, P, U. Геймпады подключаются сами.',
-    'Vega: Pfeile, Z Gas, X ausweichen, C Solo. Ruslan: WASD, F, G, T. Kira: IJKL, O, P, U. Gamepads werden automatisch erkannt.',
-    'Vega: arrows, Z throttle, X dodge, C Solo. Ruslan: WASD, F, G, T. Kira: IJKL, O, P, U. Gamepads connect by themselves.'
+    'Вега: стрелки, {Z} газ, X уклон, C соло. Руслан: WASD, F, G, T. Кира: IJKL, O, P, U. Геймпады подключаются сами.',
+    'Vega: Pfeile, {Z} Gas, X ausweichen, C Solo. Ruslan: WASD, F, G, T. Kira: IJKL, O, P, U. Gamepads werden automatisch erkannt.',
+    'Vega: arrows, {Z} throttle, X dodge, C Solo. Ruslan: WASD, F, G, T. Kira: IJKL, O, P, U. Gamepads connect by themselves.'
   ),
   won: t('Доехали', 'Geschafft', 'You made it'),
   roads: [

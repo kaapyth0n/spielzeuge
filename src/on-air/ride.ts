@@ -68,7 +68,11 @@ export interface Hero extends Driver {
   dodgeDir: number
   rest: number
   safe: number
+  // Ticks until the return, and how often that has happened.
   down: number
+  falls: number
+  // Ticks since the last fall.
+  lying: number
   lean: number
   combo: number
   kills: number
@@ -111,6 +115,8 @@ export interface Thing {
   live: boolean
   age: number
   passed: number
+  // Somebody has answered this wave of the drums.
+  met?: boolean
 }
 
 export type Beat =
@@ -144,6 +150,8 @@ export interface RideSetup {
   longSolo?: boolean
   // The opening chase cannot be lost: the music gets quiet, never silent.
   gentle?: boolean
+  // Defeats so far on the easiest level: every one takes a quarter off the blows.
+  mercy?: number
   // Volume, Drive and gas carried over from the previous leg.
   carry?: { volume: number; drive: number; gas: number }[]
 }
@@ -209,6 +217,8 @@ export class Ride {
       rest: 0,
       safe: 60,
       down: 0,
+      falls: 0,
+      lying: 0,
       lean: 0,
       combo: 0,
       kills: 0,
@@ -264,7 +274,9 @@ export class Ride {
       const lost = f.phase === 'leave' && Math.abs(f.s - this.lead) > 60
       if (gone || lost) this.foes.splice(i, 1)
     }
-    for (let i = this.things.length - 1; i >= 0; i--) if (this.things[i].s < this.lead - 22) this.things.splice(i, 1)
+    // What lies on the road stays there until the last rider is past it.
+    const last = Math.min(...active.map((h) => h.s))
+    for (let i = this.things.length - 1; i >= 0; i--) if (this.things[i].s < last - 22) this.things.splice(i, 1)
     if (this.leg.goal === 'chase' && this.lead >= this.leg.length) this.result = 'won'
   }
 
@@ -274,8 +286,11 @@ export class Ride {
     const press = input & ~h.key
     h.key = input
     if (h.down) {
-      // With friends on the road a silenced rider is back after five seconds.
-      if (this.heroes.length > 1 && --h.down === 0) {
+      h.lying++
+      // With friends on the road a silenced rider comes back, and sooner when
+      // the others fight well.
+      if (this.heroes.length > 1 && --h.down <= 0) {
+        h.down = 0
         h.volume = 45
         h.safe = 120
         h.s = Math.max(...this.heroes.filter((o) => o !== h && !o.down).map((o) => o.s), h.s) - 3
@@ -391,7 +406,7 @@ export class Ride {
 
   private hurt(h: Hero, power: number, from: { s: number; x: number }) {
     if (h.safe || h.solo || h.down) return false
-    const damage = power * [0.62, 1, 1.35][this.setup.level]
+    const damage = power * [0.62, 1, 1.35][this.setup.level] * 0.75 ** (this.setup.mercy ?? 0)
     h.volume = Math.max(this.setup.gentle ? 22 : 0, h.volume - damage)
     h.safe = 72
     h.hit = 38
@@ -402,10 +417,16 @@ export class Ride {
     h.vx = Math.sign(h.x - from.x || 1) * 0.022
     this.emit('hurt', h, h, undefined, damage)
     if (h.volume <= 0) {
-      h.down = 300
+      // Everybody who falls again stays away longer.
+      h.down = 330 + 270 * h.falls++
+      h.lying = 0
       this.emit('down', h, h)
     }
     return true
+  }
+
+  private rescue() {
+    for (const o of this.heroes) if (o.down > 1) o.down = Math.max(1, o.down - 120)
   }
 
   private praise(h: Hero, drive: number, volume: number, gas = 0) {
@@ -424,8 +445,10 @@ export class Ride {
       if (age > perfectWindow) return 'dodge'
       h.perfects++
       h.combo++
+      this.rescue()
       if (this.heroes.length === 1) this.slow = 16
-      this.praise(h, 34, 7, 26)
+      // The later the dodge, the more Drive.
+      this.praise(h, Math.round(42 - (14 * age) / perfectWindow), 7, 26)
       this.emit('perfect', h, from)
       if (h.tape === 'graze') this.shock(h)
       return 'perfect'
@@ -486,13 +509,18 @@ export class Ride {
   }
 
   private script() {
-    // The road goes on only when the fight has thinned out, so nobody can
-    // simply outrun the level or drown in it.
-    const busy = this.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave').length
-    while (this.queue.length && this.lead >= this.queue[0].at) {
-      const b = this.queue[0]
-      if ((b.do === 'gang' || b.do === 'van' || b.do === 'drone' || b.do === 'jammer') && busy >= 3 + this.heroes.length) return
-      this.queue.shift()
+    // New trouble comes only when the fight has thinned out, so nobody can
+    // drown in it. The radio, the notes and the story go on.
+    for (let i = 0; i < this.queue.length && this.lead >= this.queue[i].at; ) {
+      const b = this.queue[i]
+      if (!['say', 'notes', 'gift', 'boss'].includes(b.do)) {
+        const busy = this.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave').length
+        if (busy >= 3 + this.heroes.length) {
+          i++
+          continue
+        }
+      }
+      this.queue.splice(i, 1)
       const ahead = this.lead + 96
       if (b.do === 'say') this.emit('say', undefined, { s: this.lead, x: 0 }, b.id)
       else if (b.do === 'gift') for (const h of this.heroes) !h.solo && this.praise(h, 100, 0, 100)
@@ -535,6 +563,7 @@ export class Ride {
     f.spin = Math.sign(f.x - h.x || 1)
     h.kills++
     h.combo++
+    this.rescue()
     // With the jammer gone the music is back for everybody.
     if (f.kind === 'jammer') for (const o of this.heroes) if (!o.down) this.praise(o, 10, 40, 40)
     this.praise(h, 12, 6, 22)
@@ -864,6 +893,9 @@ export class Ride {
           if (f.wait >= count) this.stagger(f)
           else next('cruise')
           f.wait = 0
+          // The drums are over. Without this he would never leave the wave.
+          f.aim = 0
+          f.shots = 0
         }
       }
       return
@@ -914,6 +946,8 @@ export class Ride {
     const wide = big ? 0.3 : 0.2
     const long = big ? 4.4 : 2.7
     for (const h of this.heroes) {
+      // Two riders cannot both finish off the same enemy.
+      if (f.phase === 'dead') return
       if (h.down || h.air || h.contact > 0) continue
       const dx = f.x - h.x,
         ds = f.s - h.s
@@ -1003,7 +1037,10 @@ export class Ride {
       if (o.kind === 'wave') {
         const answer = this.blow(h, 20, o)
         const kai = this.foes.find((f) => f.kind === 'kai')
-        if (kai && (answer === 'perfect' || answer === 'dodge' || answer === 'solo')) kai.wait++
+        if (kai && !o.met && (answer === 'perfect' || answer === 'dodge' || answer === 'solo')) {
+          o.met = true
+          kai.wait++
+        }
         continue
       }
       const size = o.kind === 'mine' ? 0.17 : 0.225

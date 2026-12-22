@@ -115,7 +115,7 @@ export async function block(options: BlockOptions): Promise<string> {
   }
   const onKey = (e: KeyboardEvent) => {
     if (e.code === 'Escape') void menu()
-    if ((e.code === 'ArrowUp' || e.code === 'KeyW') && near && !busy) void use(near)
+    if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat && near && !busy) void use(near)
   }
   window.addEventListener('keydown', onKey)
   pauser(() => void menu())
@@ -419,6 +419,7 @@ export async function block(options: BlockOptions): Promise<string> {
   canvas.remove()
   goal.remove()
   button.remove()
+  mounting = async () => {}
   if (word === 'quit') throw new Quit()
   return word
 }
