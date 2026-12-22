@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import atlas from './atlas.json'
-import { seat } from './controls'
+import { clearSeats, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
-import { fresh, readSave } from './save'
+import { copyOf, fresh, readSave, store } from './save'
 import { beatPx, beats, Side } from './side'
 import { takes } from './voice-lines'
 
@@ -22,6 +22,20 @@ describe('save', () => {
     for (const bad of [null, '', '{', '[]', '7', '{"at":"moon"}']) expect(readSave(bad)).toBeUndefined()
     const odd = readSave('{"at":"under","open":"all","level":9,"tape":5,"answers":[1]}')
     expect(odd).toMatchObject({ at: 'under', open: ['prologue', 'under'], level: 1, tape: 'graze', answers: {} })
+  })
+  it('keeps a replayed scene out of the story', () => {
+    const written: string[] = []
+    vi.stubGlobal('localStorage', { setItem: (_: string, text: string) => written.push(text) })
+    const save = { ...fresh(), at: 'kai' as const, tape: 'ram' as const }
+    const copy = copyOf(save)
+    copy.tape = 'graze'
+    copy.open.push('evening')
+    store(copy)
+    expect(written).toEqual([])
+    expect(save).toMatchObject({ tape: 'ram', open: ['prologue'] })
+    store(save)
+    expect(written).toHaveLength(1)
+    vi.unstubAllGlobals()
   })
 })
 
@@ -71,10 +85,37 @@ describe('rules', () => {
       expect(seen).not.toContain('splash')
     }
   })
-  it('does not carry three idle friends to the finish', () => {
-    const ride = new Ride(legs['kai-1'], { players: 3, level: 1, tapes: [] })
-    while (!ride.result && ride.t < 60 * 180) ride.tick([0, 0, 0])
-    expect(ride.result).toBe('lost')
+  it('does not carry idle riders to the finish, however often they try', () => {
+    for (const id of ['kai-1', 'kai-2', 'kai-3'] as const)
+      for (const players of [1, 2, 3])
+        for (const mercy of [0, 1, 3, 20]) {
+          const ride = new Ride(legs[id], { players, level: 0, tapes: [], mercy })
+          while (!ride.result && ride.t < 60 * 180) ride.tick([0, 0, 0])
+          expect(ride.result, `${id}, ${players} riders, defeat ${mercy}`).toBe('lost')
+        }
+  })
+  it('never puts two obstacles on one spot', () => {
+    for (const id of ['kai-1', 'kai-2', 'kai-3'] as const)
+      for (const level of [0, 1, 2] as const) {
+        const ride = new Ride(legs[id], { players: 3, level, tapes: [], gentle: true })
+        const placed = new Map<number, string>()
+        while (!ride.result && ride.t < 60 * 180) {
+          ride.tick([0, 0, 0])
+          for (const o of ride.things) if (o.kind === 'barrier' && !placed.has(o.id)) placed.set(o.id, `${o.s.toFixed(0)} ${o.x}`)
+        }
+        expect(new Set(placed.values()).size).toBe(placed.size)
+      }
+  })
+  it('warns only of attackers who really come', () => {
+    const ride = new Ride(legs['kai-1'], { players: 3, level: 0, tapes: [], gentle: true })
+    let warned = 0,
+      vans = 0
+    while (!ride.result && ride.t < 60 * 180) {
+      ride.tick([0, 0, 0])
+      if (ride.drain().some((e) => e.id === 'l1-12')) warned = ride.t
+      vans = Math.max(vans, ride.foes.filter((f) => f.kind === 'van').length)
+    }
+    if (warned) expect(vans).toBeGreaterThan(1)
   })
   it('gives the same ride for the same keys', () => {
     const run = () => {
@@ -88,14 +129,29 @@ describe('rules', () => {
 
 describe('gamepads', () => {
   it('leave the keyboard to the first of three and keep their seats', () => {
-    expect([seat(0, 3, 2), seat(1, 3, 2)]).toEqual([1, 2])
+    clearSeats()
+    expect([seat(0, 3, [0, 1]), seat(1, 3, [0, 1])]).toEqual([1, 2])
     // The second pad drops out for a moment and comes back.
-    expect(seat(0, 3, 1)).toBe(1)
-    expect([seat(0, 3, 2), seat(1, 3, 2)]).toEqual([1, 2])
-    // A third pad arriving later takes the free seat.
-    expect(seat(2, 3, 3)).toBe(0)
+    expect(seat(0, 3, [0])).toBe(1)
+    expect([seat(0, 3, [0, 1]), seat(1, 3, [0, 1])]).toEqual([1, 2])
+    // A third pad arriving later takes the free seat, a fourth one none.
+    expect(seat(2, 3, [0, 1, 2])).toBe(0)
+    expect(seat(3, 3, [0, 1, 2, 3])).toBe(-1)
+  })
+  it('take over from one that is gone', () => {
+    clearSeats()
+    expect([seat(0, 2, [0, 1]), seat(1, 2, [0, 1])]).toEqual([0, 1])
+    expect([seat(1, 2, [1, 2]), seat(2, 2, [1, 2])]).toEqual([1, 0])
+    expect(seat(0, 2, [0, 1, 2])).toBe(-1)
+  })
+  it('start every ride with a clean table', () => {
+    clearSeats()
+    expect([seat(0, 2, [0, 1]), seat(1, 2, [0, 1])]).toEqual([0, 1])
+    clearSeats()
+    expect(seat(0, 2, [0])).toBe(1)
   })
   it('all steer the only rider', () => {
-    expect([seat(0, 1, 2), seat(3, 1, 2)]).toEqual([0, 0])
+    clearSeats()
+    expect([seat(0, 1, [0, 3]), seat(3, 1, [0, 3])]).toEqual([0, 0])
   })
 })

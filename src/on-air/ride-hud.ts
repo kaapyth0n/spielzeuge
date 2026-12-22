@@ -141,7 +141,8 @@ export class RideHud {
     s.flash = Math.max(0, s.flash - dt * 2.2)
     const wide = Math.min(H * 0.5, w * 0.62)
     const x = Math.max(H * 0.035, w * 0.024),
-      y = H * (window.matchMedia('(pointer: coarse)').matches ? 0.16 : 0.945)
+      high = window.matchMedia('(pointer: coarse)').matches,
+      y = H * (high ? 0.16 : 0.945)
     const beat = reduced ? 0 : (1 - sound.phase()) ** 2
     const bars = 20,
       step = wide / bars,
@@ -179,13 +180,14 @@ export class RideHud {
       this.words(keys(tr(ui.soloHint), h.id, this.shown.length), x + wide, y - tall * 1.2 - H * 0.056, H * 0.042 * k, '#fff', 'right')
     } else this.words(tr(ui.drive), x + wide, y - tall * 1.2 - H * 0.052, H * 0.021, '#ff86cb', 'right', 800)
     if (this.shown.length > 1)
-      this.words(tr(names[(['vega', 'ruslan', 'kira'] as const)[h.id]]), w / 2, H * 0.07, H * 0.03, ['#ff6a5c', '#a9d48c', '#ffbf3f'][h.id], 'center')
+      this.words(tr(names[(['vega', 'ruslan', 'kira'] as const)[h.id]]), w / 2, H * (high ? 0.205 : 0.1), H * 0.03, ['#ff6a5c', '#a9d48c', '#ffbf3f'][h.id], 'center')
   }
   private wait(h: Hero, w: number, H: number) {
     const { g } = this
     g.fillStyle = 'rgba(214,240,250,.42)'
     g.fillRect(0, 0, w, H)
-    this.words(String(Math.ceil(h.down / 60)), w / 2, H * 0.45, H * 0.17, '#fff', 'center')
+    // At the end of the count a friend has to do something first.
+    this.words(h.down > 1 ? String(Math.ceil(h.down / 60)) : '…', w / 2, H * 0.45, H * 0.17, '#fff', 'center')
   }
 
   private goal(ride: Ride, W: number, H: number) {

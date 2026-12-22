@@ -5,7 +5,7 @@ import { Drama } from './drama'
 import { bars, choose, fade, hint, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
 import { forget, Quit, rideScene } from './ride-scene'
 import { sound } from './sound'
-import { fresh, loadSave, order, store, type Save, type SceneId } from './save'
+import { copyOf, fresh, loadSave, order, store, type Save, type SceneId } from './save'
 import { pickTape, play } from './story'
 import { names, ui } from './text'
 import type { LegId } from './levels'
@@ -52,8 +52,8 @@ async function friends() {
     { kind: 'panel', title: tr(ui.road), cancel: '' }
   )
   if (!road) return false
-  const mine: Save = { ...(save ?? fresh()) }
-  if (road !== 'kai') await pickTape(mine, false)
+  const mine = copyOf(save ?? fresh())
+  if (road !== 'kai') await pickTape(mine)
   void sound.play(road === 'kai' ? 'kai' : 'chase')
   await closeTitle()
   const players = Number(many)
@@ -132,8 +132,8 @@ const first = () => {
   sound.wake()
   if (title && !sound.song) theme()
 }
-window.addEventListener('pointerdown', first)
-window.addEventListener('keydown', first)
+// Safari counts a touch only when the finger leaves the glass.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(type, first)
 // Back from a call or another tab the browser may have stopped the sound.
 for (const type of ['visibilitychange', 'pageshow'])
   (type === 'pageshow' ? window : document).addEventListener(type, () => !document.hidden && sound.ctx && sound.wake())
@@ -173,7 +173,7 @@ async function menu() {
       if (!id) continue
       await closeTitle()
       return play(save!, id as SceneId)
-    } else {
+    } else if (pick === 'new') {
       if (going) {
         const sure = await choose(
           [

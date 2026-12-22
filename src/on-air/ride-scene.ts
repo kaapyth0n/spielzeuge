@@ -1,4 +1,4 @@
-import { pace, playing, readKeys, touchUi } from './controls'
+import { clearSeats, pace, playing, readKeys, touchUi } from './controls'
 import { picture } from './faces'
 import { legs, type LegId, type RideLeg } from './levels'
 import { Ride, type Hero, type RideEvent, type Tape } from './ride'
@@ -53,6 +53,8 @@ export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>) 
     ],
     { kind: 'panel', title: tr(ui.silent), text: tr(ui.silentHint) }
   )
+  // A last word still being spoken does not belong to the next attempt.
+  silence()
   await fade(1, 0.25)
   back.remove()
   if (answer === 'menu') throw new Quit()
@@ -64,6 +66,7 @@ export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>) 
 
 export async function rideScene(id: LegId, options: RideOptions, carry?: Ride['setup']['carry']) {
   const leg: RideLeg = legs[id]
+  clearSeats()
   for (let mercy = 0; ; ) {
     const out = await attempt(id, leg, options, carry, mercy)
     if (out.result.won) return out
@@ -91,6 +94,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   const flat = new RideHud(players)
   stage.append(view.canvas)
   root.classList.add('riding')
+  root.classList.toggle('many', players > 1)
   const size = () => {
     const k = Math.min(devicePixelRatio || 1, innerWidth * innerHeight > 2_000_000 ? 1 : 1.5)
     const w = Math.round(innerWidth * k),
@@ -102,6 +106,9 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   window.addEventListener('resize', size)
 
   // Radio lines wait for each other, at most two of them.
+  const all = ride.heroes.map((h) => h.id)
+  const shown: string[] = []
+  const hinted = (name: string) => once(name) && !!shown.push(name)
   let chain = Promise.resolve(),
     waiting = 0
   const talk = (line: LineId) => {
@@ -156,7 +163,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       const pan = Math.max(-1, Math.min(1, (e.x - lead.x) * 1.4))
       if (e.type === 'say') {
         talk(e.id as LineId)
-        if (e.id === 'tut-boost') hint(tr(ui.boostHint), 7)
+        if (e.id === 'tut-boost') hint(tr(ui.boostHint), 7, all, players)
       }
       else if (!['back', 'soloEnd'].includes(e.type) || players > 1 || e.type === 'soloEnd') sound.hit(e.type as Fx, pan)
       const line = options.first?.[e.type]
@@ -171,36 +178,38 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         flat.pop({ x: m, y: 0.42 }, tr(ui.perfect), '#7df9ff')
       }
       if (e.type === 'phase' && options.phases?.[e.power! - 1]) talk(options.phases[e.power! - 1])
-      if (e.type === 'jam' && once(id + 'jam')) hint(tr(ui.jamHint), 7)
+      const own = [Math.max(0, e.hero)]
+      if (e.type === 'jam' && hinted(id + 'jam')) hint(tr(ui.jamHint), 7, all, players)
       if (e.type === 'solo') {
         flat.blink(reduced ? 0 : 0.35)
         hint('')
       }
       if (options.teach || id === 'iskra' || id === 'kai') {
-        if (e.type === 'tell' && e.id === 'drums' && once('wave')) hint(tr(ui.waveHint), 6)
-        else if (e.type === 'tell' && e.hero >= 0 && once('dodge')) hint(tr(ui.dodgeHint), 4)
-        else if (e.type === 'tell' && e.hero >= 0 && id === 'kai' && once('kai')) hint(tr(ui.kaiHint), 5)
-        else if (e.type === 'full' && once('solo')) hint(tr(ui.soloHint), 8)
-        else if (e.type === 'perfect' && id !== 'kai' && ride.foes.some((f) => f.phase === 'stagger') && once('ram')) hint(tr(ui.ramHint), 4)
+        if (e.type === 'tell' && e.id === 'drums' && hinted('wave')) hint(tr(ui.waveHint), 6, all, players)
+        else if (e.type === 'tell' && e.hero >= 0 && hinted('dodge')) hint(tr(ui.dodgeHint), 4, own, players)
+        else if (e.type === 'tell' && e.hero >= 0 && id === 'kai' && hinted('kai')) hint(tr(ui.kaiHint), 5)
+        else if (e.type === 'full' && hinted('solo')) hint(tr(ui.soloHint), 8, own, players)
+        else if (e.type === 'perfect' && id !== 'kai' && ride.foes.some((f) => f.phase === 'stagger') && hinted('ram')) hint(tr(ui.ramHint), 4)
       }
     }
   }
-  if (id === 'pro-1') setTimeout(() => !over && hint(tr(touchUi() ? ui.steerTouch : ui.steerHint), 5), 1200)
-  if (id === 'iskra' && once('iskra')) setTimeout(() => !over && hint(tr(ui.touchHint), 7), 900)
 
-  // The end of the prologue is a little play beside the ride. It keeps the
-  // ride's own time, so a pause holds it and leaving ends it.
+  // These keep the ride's own time, so a pause holds them and leaving ends them.
   let ended = false,
-    timers: { left: number; done: () => void; stop: () => void }[] = []
+    timers: { left: number; done: () => void; stop?: () => void }[] = []
+  if (id === 'pro-1') timers.push({ left: 1.2, done: () => hint(tr(touchUi() ? ui.steerTouch : ui.steerHint), 5) })
+  if (id === 'iskra') timers.push({ left: 0.9, done: () => hint(tr(ui.touchHint), 7, all, players) })
+  // The end of the prologue is a little play beside the ride.
   class Gone extends Error {}
   const live = () => {
-    if (quit || restart) throw new Gone()
+    if (quit || restart || over) throw new Gone()
   }
   const beside = options
     .beside?.({
       wait: async (seconds) => {
         live()
         await new Promise<void>((done, fail) => timers.push({ left: seconds, done, stop: () => fail(new Gone()) }))
+        live()
       },
       say: async (line) => {
         live()
@@ -221,13 +230,13 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       const dt = Math.min(0.1, (now - (before || now)) / 1000)
       before = now
       if (paused) return
+      // Whoever leaves has left: no blow and no finish line after that.
+      if (!over && (quit || restart)) return done(quit ? 'quit' : 'again')
       // The very first blow of the game comes in slow motion.
       slow = Math.max(0, slow - dt)
       debt = Math.min(6 * pace(), debt + dt * 60 * pace() * (slow ? 0.42 : 1))
       // During the fade at the end the picture stays, but nothing happens any more.
       if (over) return view.draw(dt * 60, look)
-      for (const t of timers) if ((t.left -= dt * pace()) <= 0) t.done()
-      timers = timers.filter((t) => t.left > 0)
       while (debt >= 1) {
         debt--
         const keys = readKeys(players)
@@ -236,6 +245,9 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         ride.tick(keys)
         react(ride.drain())
       }
+      const due = timers.filter((t) => (t.left -= dt * pace()) <= 0)
+      timers = timers.filter((t) => t.left > 0)
+      for (const t of due) t.done()
       const alive = ride.heroes.filter((h) => !h.down)
       const volume = alive.length ? Math.max(...alive.map((h) => h.volume)) : 0
       const any = ride.heroes.some((h) => h.solo)
@@ -252,10 +264,9 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       }
       view.draw(dt * 60 * pace(), look)
       flat.draw(ride, view.marks, dt, { bare: !!options.beside })
-      if (quit) done('quit')
-      else if (restart) done('again')
-      else if (ended) done('won')
-      else if (ride.result) done(ride.result)
+      // The little play decides when its ride is over.
+      if (ended) done('won')
+      else if (ride.result && !options.beside) done(ride.result)
     }
     raf = requestAnimationFrame(loop)
   })
@@ -272,7 +283,9 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   back()
   sound.motor(0, false, false)
   if (end === 'quit' || end === 'again') silence()
-  for (const t of timers) t.stop()
+  for (const t of timers) t.stop?.()
+  // A second try may explain itself again.
+  if (end === 'again') for (const s of shown) seen.delete(s)
   if (end === 'lost') {
     silence()
     if (options.first?.down) void say(options.first.down)
@@ -288,7 +301,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   view.dispose()
   flat.dispose()
   Object.assign(window, { ride: undefined, view: undefined })
-  root.classList.remove('riding')
+  root.classList.remove('riding', 'many')
   if (end === 'quit') throw new Quit()
   if (end === 'again') return attempt(id, leg, options, carry, mercy)
   const h = ride.heroes

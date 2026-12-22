@@ -90,7 +90,11 @@ export const ui = {
     'A last-moment dodge throws everyone around you off balance.'
   ),
   ram: t('Таран', 'Rammbock', 'Battering Ram'),
-  ramText: t('Удар с газом сильнее в полтора раза, а по банде вдвое.', 'Rammen mit Vollgas trifft anderthalbmal so hart, die Gang sogar doppelt.', 'Ramming at full throttle hits half as hard again, and the gang twice as hard.'),
+  ramText: t(
+    'Удар с газом вдвое сильнее, по Каю и глушилкам в полтора раза.',
+    'Rammen mit Vollgas trifft doppelt so hart, Kai und Störsender anderthalbmal.',
+    'Ramming at full throttle hits twice as hard. Against Kai and jammers, one and a half times.'
+  ),
   harbour: t('Порт Аврора', 'Port Aurora', 'Port Aurora'),
   lastNight: t('Последняя ночь музыки', 'Die letzte Nacht mit Musik', 'The last night of music'),
   climb: t('Подняться на крышу', 'Aufs Dach steigen', 'Climb to the roof'),

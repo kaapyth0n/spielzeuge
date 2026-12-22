@@ -11,6 +11,7 @@ export interface RideLeg extends Leg {
 }
 
 const say = (at: number, id: string): Beat => ({ at, do: 'say', id })
+const warn = (at: number, id: string): Beat => ({ at, do: 'say', id, foes: true })
 
 export const legs = {
   // Prologue. Teaches boost, dodge, perfect dodge and Solo, in that order.
@@ -110,7 +111,7 @@ export const legs = {
       { at: 3700, do: 'mines', row: [0, 0.52] },
       { at: 3780, do: 'notes', x: -0.5, to: 0.3, n: 8 },
       // The convoy: trucks to ram, one after another.
-      say(3960, 'l1-12'),
+      warn(3960, 'l1-12'),
       { at: 4180, do: 'van', x: -0.4 },
       { at: 4300, do: 'van', x: 0.4 },
       { at: 4420, do: 'van', x: 0 },
@@ -176,7 +177,7 @@ export const legs = {
     beats: [
       { at: 60, do: 'notes', x: 0, to: 0.4, n: 8 },
       { at: 240, do: 'jammer', x: 0 },
-      say(330, 'l1-16'),
+      warn(330, 'l1-16'),
       { at: 700, do: 'notes', x: 0.5, to: 0, n: 7 },
       { at: 1050, do: 'notes', x: -0.4, to: 0.2, n: 7 },
       { at: 1300, do: 'wall', gap: 0 },
@@ -191,10 +192,10 @@ export const legs = {
       { at: 2980, do: 'gang', side: -1 },
       { at: 3100, do: 'notes', x: 0.5, to: 0.1, n: 7 },
       { at: 3300, do: 'wall', gap: -1 },
-      say(3560, 'l1-18'),
+      warn(3560, 'l1-18'),
       { at: 3780, do: 'jammer', x: -0.4 },
       { at: 3790, do: 'jammer', x: 0.4 },
-      say(3960, 'l1-19'),
+      warn(3960, 'l1-19'),
       { at: 3900, do: 'notes', x: -0.4, to: 0.4, n: 9 },
       { at: 4200, do: 'notes', x: 0.4, to: -0.4, n: 9 },
       { at: 4500, do: 'mines', row: [-0.52, 0.52] },

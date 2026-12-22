@@ -129,8 +129,16 @@ for (const [name, leg] of Object.entries(legs)) {
       }
       row.push(`three ${bot}: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s vol${ride.heroes.map((h) => h.volume | 0)}`)
       if (!ride.result) failed++
-      if (bot === 'nothing' && ride.result === 'won' && !name.startsWith('pro') && level) failed++
+      if (bot === 'nothing' && ride.result === 'won' && !name.startsWith('pro')) failed++
     }
+    // The easiest level gets easier after each defeat, but never plays itself.
+    if (!level && !name.startsWith('pro'))
+      for (const players of [1, 2, 3]) {
+        const ride = new Ride(leg, { players, level, tapes: [], mercy: 9 })
+        while (!ride.result && ride.t < 60 * 420) ride.tick(ride.heroes.map(() => 0))
+        row.push(`${players} nothing, tenth try: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s`)
+        if (ride.result !== 'lost') failed++
+      }
     console.log(`${name} L${level}\n  ` + row.join('\n  '))
   }
 }

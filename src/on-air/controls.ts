@@ -13,7 +13,7 @@ const held = new Set<string>()
 const touch = new Map<number, number>()
 // Short taps between two ticks must not get lost, whoever pressed them.
 const taps = new Set<string>()
-let tapped = 0
+const tapped = new Map<number, number>()
 const start = new Set<number>()
 let live = false
 // Buttons that were already down when the ride began, e.g. from a menu.
@@ -45,20 +45,23 @@ function padMask(p: Gamepad) {
   )
 }
 // With fewer pads than people the first player keeps the keyboard. A pad that
-// drops out for a moment finds its seat again and moves nobody else.
+// drops out for a moment finds its seat again and moves nobody else. A new pad
+// takes over from one that is gone. A spare one gets -1 and steers nobody.
 const seats = new Map<number, number>()
-let table = 0
-export function seat(pad: number, count: number, pads: number) {
-  if (table !== count) seats.clear()
-  table = count
+export const clearSeats = () => seats.clear()
+export function seat(pad: number, count: number, here: number[]) {
   if (count === 1) return 0
   if (!seats.has(pad)) {
+    const lost = [...seats.keys()].find((k) => !here.includes(k))
     const free = Array.from({ length: count }, (_, i) => i).filter((i) => ![...seats.values()].includes(i))
-    const from = Math.max(0, count - pads)
-    seats.set(pad, free.find((i) => i >= from) ?? free[0] ?? count - 1)
+    const place = lost !== undefined ? seats.get(lost) : (free.find((i) => i >= count - here.length) ?? free[0])
+    if (lost !== undefined) seats.delete(lost)
+    if (place === undefined) return -1
+    seats.set(pad, place)
   }
   return seats.get(pad)!
 }
+const here = () => pads().map((p) => p.index)
 // What is printed on the button that `rider` has to press. A German keyboard
 // has Y where the English one has Z.
 let layout: { get(code: string): string | undefined } | undefined
@@ -68,7 +71,7 @@ void (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<typeof
   .catch(() => undefined)
 export function label(button: 'A' | 'B' | 'S', rider = 0, count = 1) {
   const bit = { A, B, S: SOLO }[button]
-  const padded = count === 1 ? pads().length > 0 : pads().some((p) => seat(p.index, count, pads().length) === rider)
+  const padded = count === 1 ? pads().length > 0 : here().some((p) => seat(p, count, here()) === rider)
   if (padded) return { A: 'A', B: 'B', S: 'Y' }[button]
   if (!rider && touchUi()) return { A: 'A', B: 'B', S: 'SOLO' }[button]
   return letter(Object.entries(rows[rider]).find(([, b]) => b === bit)![0])
@@ -92,8 +95,8 @@ export function readKeys(count: number) {
     for (const [code, bit] of Object.entries({ ...rows[1], ...solo })) if (down(code)) masks[0] |= bit
   }
   for (const v of touch.values()) masks[0] |= v
-  masks[0] |= tapped
-  tapped = 0
+  for (const v of tapped.values()) masks[0] |= v
+  tapped.clear()
   taps.clear()
   const found = pads()
   for (const p of found) {
@@ -103,7 +106,10 @@ export function readKeys(count: number) {
     if (on) start.add(p.index)
     else start.delete(p.index)
   }
-  for (const p of found) masks[seat(p.index, count, found.length)] |= padMask(p)
+  for (const p of found) {
+    const rider = seat(p.index, count, here())
+    if (rider >= 0) masks[rider] |= padMask(p)
+  }
   return masks
 }
 // Lets go of everything, on the screen as well.
@@ -111,7 +117,7 @@ function release() {
   held.clear()
   touch.clear()
   taps.clear()
-  tapped = 0
+  tapped.clear()
   for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down')
   document.querySelector<HTMLElement>('#touch .stick i')?.style.removeProperty('transform')
 }
@@ -128,8 +134,10 @@ export function bindControls(root: HTMLElement) {
   window.addEventListener('keydown', (e) => {
     if (!live || e.metaKey || e.ctrlKey || e.altKey || !used.has(e.code)) return
     e.preventDefault()
+    // A key held since before a pause counts again only after a new press.
+    if (e.repeat) return
     held.add(e.code)
-    if (!e.repeat) taps.add(e.code)
+    taps.add(e.code)
   })
   window.addEventListener('keyup', (e) => held.delete(e.code))
   window.addEventListener('blur', release)
@@ -170,11 +178,13 @@ export function bindControls(root: HTMLElement) {
       b.setPointerCapture(e.pointerId)
       b.classList.add('down')
       touch.set(e.pointerId, Number(b.dataset.bit))
-      tapped |= Number(b.dataset.bit)
+      tapped.set(e.pointerId, Number(b.dataset.bit))
     })
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       b.addEventListener(type, (e) => {
         b.classList.remove('down')
+        // Taken away by the system, not let go by the finger: no press at all.
+        if (type !== 'pointerup' && touch.has(e.pointerId)) tapped.delete(e.pointerId)
         touch.delete(e.pointerId)
       })
   }

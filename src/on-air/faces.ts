@@ -19,19 +19,24 @@ export function picture(name: string) {
     p = new Promise((done, fail) => {
       const img = new Image()
       const lost = () => {
-        pictures.delete(name)
+        clearTimeout(slow)
+        // A late answer must not throw away a second try that has worked.
+        if (pictures.get(name) === p) pictures.delete(name)
         fail(new Error('missing art: ' + name))
       }
-      const slow = setTimeout(lost, 25_000)
+      const good = () => {
+        clearTimeout(slow)
+        done(img)
+      }
+      let slow = setTimeout(lost, 25_000)
       img.onload = () => {
         clearTimeout(slow)
-        if (img.decode) img.decode().then(() => done(img), () => done(img))
-        else done(img)
+        if (!img.decode) return good()
+        // Drawing it undecoded only costs a dropped frame.
+        slow = setTimeout(good, 4000)
+        img.decode().then(good, good)
       }
-      img.onerror = () => {
-        clearTimeout(slow)
-        lost()
-      }
+      img.onerror = lost
       img.src = `/on-air/art/${name}.webp`
     })
     pictures.set(name, p)

@@ -53,6 +53,7 @@ export class Sound {
     stems: Map<string, GainNode>
     sources: AudioBufferSourceNode[]
     media?: HTMLAudioElement
+    loading?: boolean
     bus: GainNode
     // What the scene asked for, also while the parts are still loading.
     want: Partial<Record<Stem, number>>
@@ -82,15 +83,27 @@ export class Sound {
       if (this.held) return
       if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
       // Safari may have refused the song until the next touch.
-      if (this.now?.media?.paused) void this.now.media.play().catch(() => {})
+      this.again()
       return
     }
+    if (this.broken > 2) return
     try {
       this.build()
     } catch {
       // No sound on this device. Captions carry the story.
+      this.broken++
+      const half = this.ctx as AudioContext | undefined
       this.ctx = undefined
+      void half?.close?.().catch(() => {})
     }
+  }
+  private broken = 0
+  // Starts a streamed song that was refused or broke off.
+  private again() {
+    const media = this.now?.media
+    if (!media || (!media.paused && !media.error)) return
+    if (media.error) media.load()
+    void media.play().catch(() => {})
   }
   private build() {
     const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -139,7 +152,7 @@ export class Sound {
   resume() {
     this.held = false
     void this.ctx?.resume().catch(() => {})
-    if (this.now?.media) void this.now.media.play().catch(() => {})
+    this.again()
   }
 
   // --- music --------------------------------------------------------------
@@ -166,16 +179,20 @@ export class Sound {
   get song() {
     return this.now?.id
   }
-  // Is the song really to be heard, or still loading or blocked?
+  // Is the song really to be heard, or still loading, blocked or stuck?
   get running() {
     const { now, ctx } = this
-    return !!now && ctx?.state === 'running' && (now.media ? !now.media.paused : now.sources.length > 0)
+    if (!now || ctx?.state !== 'running') return false
+    const { media } = now
+    return media ? !media.paused && media.readyState > 2 && media.currentTime > 0 : now.sources.length > 0
   }
   async play(id: SongId, stems?: Partial<Record<Stem, number>>, fade = 0.5) {
     if (!this.ctx) return
     if (this.now?.id === id) {
       if (stems) this.stems(stems)
-      return
+      this.again()
+      // Parts that did not arrive the first time get another chance.
+      return this.fill(this.now, !!stems)
     }
     this.hush(fade)
     const ctx = this.ctx
@@ -194,27 +211,37 @@ export class Sound {
       ctx.createMediaElementSource(media).connect(bus)
       // The answer may take its time. Nobody waits for it.
       void media.play().catch(() => {})
-    } else {
-      const parts = await Promise.all(song.stems!.map(async (s) => [s, await this.buffer(`/on-air/music/${id}-${s}.mp3`)] as const))
-      if (this.now !== now) return
-      const at = ctx.currentTime + 0.05
-      now.started = at
-      for (const [name, buffer] of parts) {
-        if (!buffer) continue
-        const source = ctx.createBufferSource()
-        source.buffer = buffer
-        source.loop = true
-        source.loopStart = song.loop![0]
-        source.loopEnd = song.loop![1]
-        const gain = ctx.createGain()
-        gain.gain.value = stems ? (now.want[name] ?? 0) : (now.want[name] ?? 1)
-        source.connect(gain).connect(bus)
-        source.start(at, song.loop![0])
-        now.stems.set(name, gain)
-        now.sources.push(source)
-      }
-    }
+    } else await this.fill(now, !!stems)
     if (this.now === now) bus.gain.setTargetAtTime(song.gain, ctx.currentTime, Math.max(0.01, fade / 3))
+  }
+  // Loads the parts of a song that are not playing yet and starts them in step
+  // with the others.
+  private async fill(now: NonNullable<Sound['now']>, some: boolean) {
+    const song: Song = songs[now.id]
+    const missing = (song.stems ?? []).filter((s) => !now.stems.has(s))
+    if (now.loading || !missing.length) return
+    now.loading = true
+    const parts = await Promise.all(missing.map(async (s) => [s, await this.buffer(`/on-air/music/${now.id}-${s}.mp3`)] as const))
+    now.loading = false
+    if (this.now !== now) return
+    const ctx = this.ctx!
+    const [from, to] = song.loop!
+    const at = ctx.currentTime + 0.05
+    if (!now.sources.length) now.started = at
+    for (const [name, buffer] of parts) {
+      if (!buffer) continue
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      source.loopStart = from
+      source.loopEnd = to
+      const gain = ctx.createGain()
+      gain.gain.value = now.want[name] ?? (some ? 0 : 1)
+      source.connect(gain).connect(now.bus)
+      source.start(at, from + ((at - now.started) % (to - from)))
+      now.stems.set(name, gain)
+      now.sources.push(source)
+    }
   }
   stems(levels: Partial<Record<Stem, number>>, time = 0.4) {
     if (!this.ctx || !this.now) return
@@ -344,7 +371,7 @@ export class Sound {
         done()
       }
       let late = () => {}
-      if (!this.ctx || this.ctx.state !== 'running') return silent()
+      if (!this.ctx || (this.ctx.state !== 'running' && !this.held)) return silent()
       // A call or a locked screen can stop the voice without a word. The story
       // goes on when the line should long be over.
       late = after(5000 + text.length * 130, () => {
@@ -357,9 +384,11 @@ export class Sound {
         this.track.stop()
         finish()
       }
-      void this.track.play(id, lang, this.speech, {
+      const start = () => void this.track.play(id, lang, this.speech, {
         fallback: () => {
           if (over) return
+          // Loaded during a pause: it speaks when the game goes on.
+          if (this.held) return void after(1, () => !over && start())
           over = true
           late()
           silent()
@@ -383,6 +412,7 @@ export class Sound {
         },
         onEnd: finish,
       })
+      start()
     })
   }
   private cancel: () => void = () => {}
@@ -464,7 +494,15 @@ export class Sound {
     this.osc('sine', 150, 38, 0.34, gain, pan)
     this.hiss(900, 120, 0.22, gain * 0.7, 0.6, pan, 0, 'lowpass')
   }
+  // A sound that fails must never stop the game.
   hit(name: Fx, pan = 0, power = 1) {
+    try {
+      this.strike(name, pan, power)
+    } catch {
+      // Silence, then.
+    }
+  }
+  private strike(name: Fx, pan: number, power: number) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const o = this.osc.bind(this),
       n = this.hiss.bind(this)

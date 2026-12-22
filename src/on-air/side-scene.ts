@@ -412,10 +412,6 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     playing(true)
     if (answer !== 'go') leave = answer as 'again' | 'menu'
   }
-  const onKey = (e: KeyboardEvent) => e.code === 'Escape' && void pause()
-  window.addEventListener('keydown', onKey)
-  const stay = away(() => void pause())
-  pauser(() => void pause())
   // What the instruments show has the same shape as on the highway.
   const gauge = { heroes: [Object.assign(Object.create(null), { id: 0, down: 0 })], boss: undefined, leg: { goal: 'chase', length: beats }, lead: 0 } as unknown as Ride
 
@@ -426,6 +422,10 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   void fade(0, 0.4)
   if (!check) hint(tr(ui.jumpHint), 6)
   playing(true)
+  const onKey = (e: KeyboardEvent) => e.code === 'Escape' && void pause()
+  window.addEventListener('keydown', onKey)
+  const stay = away(() => void pause())
+  pauser(() => void pause())
   const audio = songs.under
   await new Promise<void>((done) => {
     const loop = (now: number) => {
@@ -433,6 +433,8 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       const dt = Math.min(0.1, (now - (before || now)) / 1000)
       before = now
       if (paused) return
+      // Whoever leaves has left: nothing more can be won or lost.
+      if (!over && leave) return done()
       time += dt
       if (over) return draw(dt)
       debt = Math.min(6 * pace(), debt + dt * 60 * pace())
@@ -455,7 +457,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       Object.assign(gauge.heroes[0], { volume: s.volume, drive: s.drive, solo: s.solo, gas: 100, choke: 0, s: s.t, down: 0 })
       ;(gauge as { lead: number }).lead = s.beat
       flat.draw(gauge, [[]], dt)
-      if (s.result || leave) done()
+      if (s.result) done()
     }
     raf = requestAnimationFrame(loop)
     Object.assign(window, { side: s, sideAudio: audio })

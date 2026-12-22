@@ -110,21 +110,26 @@ export async function card(small: string, big: string, seconds = 2.3) {
 export const keys = (text: string, rider = 0, count = 1) =>
   text.replace(/\{([ABS])\}/g, (_, k: 'A' | 'B' | 'S') => label(k, rider, count))
 let hintTimer = 0
-export function hint(text: string, seconds = 5) {
+// `riders` are those the hint is for: each of them has other keys.
+export function hint(text: string, seconds = 5, riders = [0], count = 1) {
   const el = $('#hint')
-  clearTimeout(hintTimer)
+  clearInterval(hintTimer)
   el.classList.toggle('on', !!text)
   if (!text) return
   el.replaceChildren(
-    ...text.split(/(\{[ABS]\})/).map((part) => {
+    ...text.split(/(\{[ABS]\})/).flatMap((part): Node[] => {
       const k = /^\{([ABS])\}$/.exec(part)
-      if (!k) return document.createTextNode(part)
-      const el = document.createElement('kbd')
-      el.textContent = label(k[1] as 'A' | 'B' | 'S')
-      return el
+      if (!k) return [document.createTextNode(part)]
+      const names = new Set(riders.map((r) => label(k[1] as 'A' | 'B' | 'S', r, count)))
+      return [...names].map((name) => Object.assign(document.createElement('kbd'), { textContent: name }))
     })
   )
-  if (seconds) hintTimer = window.setTimeout(() => el.classList.remove('on'), seconds * 1000)
+  // Nobody reads it behind the pause menu, so that time does not count.
+  hintTimer = window.setInterval(() => {
+    if (menuOpen() || (seconds -= 0.1) > 0) return
+    clearInterval(hintTimer)
+    el.classList.remove('on')
+  }, 100)
 }
 
 // --- buttons ---------------------------------------------------------------
@@ -201,13 +206,13 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       if (over) return
       over = true
       drop = undefined
-      sound.wake()
-      sound.hit(value === options.cancel ? 'back-out' : 'select')
       clearInterval(timer)
       window.removeEventListener('keydown', press, true)
       menu.className = ''
       menu.replaceChildren()
       done(value)
+      sound.wake()
+      sound.hit(value === options.cancel ? 'back-out' : 'select')
     }
   })
 }
@@ -225,7 +230,8 @@ export function pauser(run?: () => void) {
   b.onclick = run ?? null
 }
 // Calls back when the player cannot see or steer the game any more: another
-// app or window is in front, or the phone is held upright.
+// app or window is in front, or the phone is held upright. Asks at once, too:
+// all that may already be so when a ride begins.
 export function away(run: () => void) {
   const upright = matchMedia('(orientation: portrait) and (max-width: 700px)')
   const hidden = () => document.hidden && run()
@@ -233,7 +239,9 @@ export function away(run: () => void) {
   document.addEventListener('visibilitychange', hidden)
   window.addEventListener('blur', run)
   upright.addEventListener('change', turned)
+  const now = setTimeout(() => (document.hidden || upright.matches || !document.hasFocus()) && run())
   return () => {
+    clearTimeout(now)
     document.removeEventListener('visibilitychange', hidden)
     window.removeEventListener('blur', run)
     upright.removeEventListener('change', turned)

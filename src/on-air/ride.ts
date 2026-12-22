@@ -71,6 +71,8 @@ export interface Hero extends Driver {
   // Ticks until the return, and how often that has happened.
   down: number
   falls: number
+  // A friend has done something since the fall, so the return is earned.
+  called: boolean
   // Ticks since the last fall.
   lying: number
   lean: number
@@ -129,7 +131,8 @@ export type Beat =
   | { at: number; do: 'block'; x: number }
   | { at: number; do: 'mines'; row: number[] }
   | { at: number; do: 'notes'; x: number; n?: number; to?: number }
-  | { at: number; do: 'say'; id: string }
+  // `foes`: a warning, heard when those it warns of have room to come.
+  | { at: number; do: 'say'; id: string; foes?: boolean }
   | { at: number; do: 'boss'; kind: 'iskra' | 'kai' }
   // Fills Drive, so that everybody gets to play the first Solo.
   | { at: number; do: 'gift' }
@@ -150,7 +153,8 @@ export interface RideSetup {
   longSolo?: boolean
   // The opening chase cannot be lost: the music gets quiet, never silent.
   gentle?: boolean
-  // Defeats so far on the easiest level: every one takes a quarter off the blows.
+  // Defeats so far on the easiest level: each of the first three takes a
+  // quarter off the blows.
   mercy?: number
   // Volume, Drive and gas carried over from the previous leg.
   carry?: { volume: number; drive: number; gas: number }[]
@@ -198,6 +202,8 @@ export class Ride {
   private readonly queue: Beat[]
   private serial = 0
   private turn = 0
+  // No overdue attacker before this tick.
+  private room = 0
 
   constructor(leg: Leg, setup: RideSetup) {
     this.leg = leg
@@ -218,6 +224,7 @@ export class Ride {
       safe: 60,
       down: 0,
       falls: 0,
+      called: false,
       lying: 0,
       lean: 0,
       combo: 0,
@@ -287,9 +294,9 @@ export class Ride {
     h.key = input
     if (h.down) {
       h.lying++
-      // With friends on the road a silenced rider comes back, and sooner when
-      // the others fight well.
-      if (this.heroes.length > 1 && --h.down <= 0) {
+      // A silenced rider comes back when a friend on the road keeps fighting,
+      // and sooner when that goes well.
+      if (this.heroes.length > 1 && (h.down > 1 || h.called) && --h.down <= 0) {
         h.down = 0
         h.volume = 45
         h.safe = 120
@@ -406,7 +413,7 @@ export class Ride {
 
   private hurt(h: Hero, power: number, from: { s: number; x: number }) {
     if (h.safe || h.solo || h.down) return false
-    const damage = power * [0.62, 1, 1.35][this.setup.level] * 0.75 ** (this.setup.mercy ?? 0)
+    const damage = power * [0.62, 1, 1.35][this.setup.level] * 0.75 ** Math.min(3, this.setup.mercy ?? 0)
     h.volume = Math.max(this.setup.gentle ? 22 : 0, h.volume - damage)
     h.safe = 72
     h.hit = 38
@@ -420,13 +427,18 @@ export class Ride {
       // Everybody who falls again stays away longer.
       h.down = 330 + 270 * h.falls++
       h.lying = 0
+      h.called = false
       this.emit('down', h, h)
     }
     return true
   }
 
-  private rescue() {
-    for (const o of this.heroes) if (o.down > 1) o.down = Math.max(1, o.down - 120)
+  private rescue(ticks = 0) {
+    for (const o of this.heroes)
+      if (o.down) {
+        o.called = true
+        o.down = Math.max(1, o.down - ticks)
+      }
   }
 
   private praise(h: Hero, drive: number, volume: number, gas = 0) {
@@ -442,10 +454,10 @@ export class Ride {
     if (h.down || h.solo) return 'solo'
     if (h.dodge > 0) {
       const age = dodgeLength - h.dodge
+      this.rescue(age > perfectWindow ? 0 : 120)
       if (age > perfectWindow) return 'dodge'
       h.perfects++
       h.combo++
-      this.rescue()
       if (this.heroes.length === 1) this.slow = 16
       // The later the dodge, the more Drive.
       this.praise(h, Math.round(42 - (14 * age) / perfectWindow), 7, 26)
@@ -509,16 +521,19 @@ export class Ride {
   }
 
   private script() {
-    // New trouble comes only when the fight has thinned out, so nobody can
-    // drown in it. The radio, the notes and the story go on.
+    // New attackers come only when the fight has thinned out, so nobody can
+    // drown in them. The road, the notes and the story go on. Those who had to
+    // wait come one after the other.
     for (let i = 0; i < this.queue.length && this.lead >= this.queue[i].at; ) {
       const b = this.queue[i]
-      if (!['say', 'notes', 'gift', 'boss'].includes(b.do)) {
+      const attack = ['gang', 'van', 'drone', 'jammer'].includes(b.do)
+      if (attack || (b.do === 'say' && b.foes)) {
         const busy = this.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave').length
-        if (busy >= 3 + this.heroes.length) {
+        if (busy >= 3 + this.heroes.length || (this.lead - b.at > 30 && this.t < this.room)) {
           i++
           continue
         }
+        if (attack) this.room = this.t + 45
       }
       this.queue.splice(i, 1)
       const ahead = this.lead + 96
@@ -553,6 +568,7 @@ export class Ride {
     f.hp -= damage
     h.v = Math.max(h.v, cruise)
     if (f.hp > 0) {
+      this.rescue()
       this.stagger(f)
       this.emit('ram', h, f)
       this.praise(h, 6, 2, f.kind === 'jammer' ? 34 : 0)
@@ -563,7 +579,7 @@ export class Ride {
     f.spin = Math.sign(f.x - h.x || 1)
     h.kills++
     h.combo++
-    this.rescue()
+    this.rescue(120)
     // With the jammer gone the music is back for everybody.
     if (f.kind === 'jammer') for (const o of this.heroes) if (!o.down) this.praise(o, 10, 40, 40)
     this.praise(h, 12, 6, 22)
@@ -968,6 +984,7 @@ export class Ride {
         f.hp -= h.tape === 'ram' ? 1.5 : 1
         if (h.solo) f.hp -= 0.5
         f.stage = f.hp <= 6 ? 2 : f.hp <= 12 ? 1 : 0
+        this.rescue()
         this.praise(h, 10, 5, 20)
         this.emit('ram', h, f)
         if (f.hp <= 0) {

@@ -54,7 +54,16 @@ export function loadSave() {
     return
   }
 }
+// An old scene or a ride with friends plays with a copy. Nothing that happens
+// there is written down.
+const copies = new WeakSet<Save>()
+export function copyOf(save: Save): Save {
+  const copy = { ...save, open: [...save.open], answers: { ...save.answers } }
+  copies.add(copy)
+  return copy
+}
 export function store(save: Save) {
+  if (copies.has(save)) return
   try {
     localStorage.setItem(KEY, JSON.stringify(save))
   } catch {

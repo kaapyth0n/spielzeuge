@@ -5,8 +5,7 @@ import { rideScene, type RideOptions } from './ride-scene'
 import { sideScene } from './side-scene'
 import { sound } from './sound'
 import { names, ui } from './text'
-import type { Tape } from './ride'
-import { order, store, type Save, type SceneId } from './save'
+import { copyOf, order, store, type Save, type SceneId } from './save'
 
 // --- prologue ---------------------------------------------------------------
 
@@ -157,8 +156,7 @@ const bar: Step[] = [
   { wait: 0.6 },
 ]
 
-// `keep` is off for a ride with friends: that choice is not part of the story.
-export async function pickTape(save: Save, keep = true) {
+export async function pickTape(save: Save) {
   const pick = await choose(
     [
       { label: tr(ui.graze), note: tr(ui.grazeText), value: 'graze' },
@@ -166,8 +164,8 @@ export async function pickTape(save: Save, keep = true) {
     ],
     { kind: 'panel', title: tr(ui.tapeTitle) }
   )
-  save.tape = pick as Tape
-  if (keep) store(save)
+  save.tape = pick === 'ram' ? 'ram' : 'graze'
+  store(save)
 }
 
 async function base(save: Save) {
@@ -451,9 +449,17 @@ async function evening(save: Save) {
 const scenes: Record<SceneId, (save: Save) => Promise<void>> = { prologue, base, highway, under, kai, evening }
 // Plays from one scene to the end of the episode.
 export async function play(save: Save, from: SceneId = save.at) {
+  // Watching an old scene again changes nothing in the story. Only whoever
+  // plays on to where the story stands keeps the new cassette and level.
+  let copy: Save | undefined
   for (const id of order.slice(order.indexOf(from))) {
-    // Watching an old scene again does not move the story back.
-    if (order.indexOf(id) > order.indexOf(save.at)) save.at = id
+    if (order.indexOf(id) < order.indexOf(save.at)) {
+      await scenes[id]((copy ??= copyOf(save)))
+      continue
+    }
+    if (copy) Object.assign(save, { tape: copy.tape, level: copy.level })
+    copy = undefined
+    save.at = id
     if (!save.open.includes(id)) save.open.push(id)
     store(save)
     await scenes[id](save)

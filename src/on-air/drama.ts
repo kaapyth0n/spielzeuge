@@ -94,7 +94,10 @@ export class Drama {
     e.preventDefault()
     sound.skip()
   }
+  // The scene has left the stage. Pictures that arrive later change nothing.
+  private gone = false
   close() {
+    this.gone = true
     cancelAnimationFrame(this.raf)
     window.removeEventListener('resize', this.size)
     window.removeEventListener('keydown', this.keyNext)
@@ -123,9 +126,11 @@ export class Drama {
     if (!inner) {
       this.skipping = false
       await Drama.prepare(steps)
+      if (this.gone) return
       this.arm()
     }
     for (const s of steps) {
+      if (this.gone) return
       if ('run' in s) {
         // May open a menu, and a menu is not something to skip.
         skipper()
@@ -153,7 +158,7 @@ export class Drama {
         await say(s.say, s.radio)
       }
     }
-    if (!inner) {
+    if (!inner && !this.gone) {
       skipper()
       silence()
     }
