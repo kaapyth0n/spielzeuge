@@ -1,3 +1,4 @@
+import { pads } from './controls'
 import { drawn, Face, loadFace, picture, type Drawn } from './faces'
 import { choose, fade, lang, reduced, say, silence, skipper, speaker, stage, tr, wait } from './shell'
 import { sound } from './sound'
@@ -58,6 +59,7 @@ export class Drama {
       this.raf = requestAnimationFrame(loop)
       const dt = Math.min(0.1, (now - (this.before || now)) / 1000)
       this.before = now
+      this.padNext()
       this.draw(dt)
     }
     this.raf = requestAnimationFrame(loop)
@@ -70,7 +72,22 @@ export class Drama {
     this.canvas.height = Math.round(innerHeight * k)
   }
   private readonly next = () => sound.skip()
+  // The gamepad does the same as the keys: A for the next line, Start to skip.
+  private pad = 0xffff
+  private readonly padNext = () => {
+    let now = 0
+    for (const p of pads()) now |= (p.buttons[0]?.pressed ? 1 : 0) | (p.buttons[9]?.pressed ? 2 : 0)
+    const fresh = now & ~this.pad
+    this.pad = now
+    if (!fresh || document.querySelector('#menu.on')) return
+    if (fresh & 2) this.leap()
+    else sound.skip()
+  }
+  private leap() {
+    document.querySelector<HTMLButtonElement>('#skip:not([hidden])')?.click()
+  }
   private readonly keyNext = (e: KeyboardEvent) => {
+    if (e.code === 'Escape' && !e.repeat && !document.querySelector('#menu.on')) return this.leap()
     if (e.repeat || !['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code) || document.querySelector('#menu.on')) return
     e.preventDefault()
     sound.skip()

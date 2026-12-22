@@ -30,6 +30,7 @@ function frame() {
   document.documentElement.lang = lang
   document.title = 'DEAD AIR · ' + tr(ui.subtitle)
   $('#skip').textContent = tr(ui.skip) + ' ▸▸'
+  $('#skip').title = 'Esc'
   $('#mute').textContent = sound.muted ? '♪̸' : '♪'
   $('#mute').classList.toggle('off', sound.muted)
   $('#mute').setAttribute('aria-label', `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`)
@@ -132,6 +133,7 @@ export type Item = { label: string; note?: string; value: string; kind?: string;
 // Shows a list and waits for a click, a key or a gamepad button.
 export function choose(items: Item[], options: { title?: string; text?: string; kind?: string; cancel?: string } = {}) {
   return new Promise<string>((done) => {
+    const born = performance.now()
     const menu = $('#menu')
     menu.className = 'on ' + (options.kind ?? '')
     const box = document.createElement('div')
@@ -145,7 +147,8 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       b.disabled = !!item.off
       b.append(Object.assign(document.createElement('span'), { textContent: item.label }))
       if (item.note) b.append(Object.assign(document.createElement('small'), { textContent: item.note }))
-      b.addEventListener('click', () => finish(item.value))
+      // A tap meant for the line before must not answer the question.
+      b.addEventListener('click', () => performance.now() - born > 260 && finish(item.value))
       b.addEventListener('pointerenter', () => b.focus({ preventScroll: true }))
       list.append(b)
     }
@@ -164,7 +167,7 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       if (['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code)) move(1)
       else if (['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code)) move(-1)
       else if (['KeyZ', 'KeyF'].includes(e.code) && !e.repeat) (document.activeElement as HTMLElement)?.click?.()
-      else if (e.code === 'Escape' && options.cancel) finish(options.cancel)
+      else if (e.code === 'Escape' && options.cancel !== undefined) finish(options.cancel)
       else return
       e.preventDefault()
       e.stopImmediatePropagation()
@@ -183,7 +186,7 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       if (fresh & 4) move(-1)
       if (fresh & 8) move(1)
       if (fresh & 1) (document.activeElement as HTMLElement)?.click?.()
-      else if (fresh & 2 && options.cancel) finish(options.cancel)
+      else if (fresh & 2 && options.cancel !== undefined) finish(options.cancel)
     }
     const timer = setInterval(poll, 33)
     window.addEventListener('keydown', press, true)
