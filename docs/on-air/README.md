@@ -89,17 +89,18 @@ uv run scripts/on-air-music.py <папка с WAV>
 
 Игра читает стандартную раскладку браузера, а это и есть XInput: A, B, X, Y, бамперы, курки, Start. Chrome и Firefox на Linux приводят к ней виртуальный геймпад Steam (`28de:11ff`, Xbox 360) сами. С геймпадом можно пройти всю историю, от меню до финала. Когда первый игрок берёт геймпад, кнопки на стекле пропадают, а после касания возвращаются. Подсказки называют стик и кнопки.
 
-На Steam Deck:
+На Steam Deck подходит Firefox 158 или новее. С этой версии Flatpak-сборка сама видит геймпад, и на рабочем столе, и в игровом режиме ([Bugzilla 1784381](https://bugzilla.mozilla.org/show_bug.cgi?id=1784381)).
 
-1. Поставьте Chrome и добавьте его в Steam как стороннюю игру. Обычный рабочий стол отдаёт браузеру клавиатуру и мышь вместо геймпада.
-2. В настройках управления Chrome выберите «Геймпад с трекпадом-мышью».
-3. Если игра не видит кнопки, один раз выполните в Konsole в режиме рабочего стола и перезапустите Chrome:
+- **Рабочий стол.** Steam должен быть запущен. Удерживайте кнопку Menu (☰ справа от экрана), пока раскладка не сменится с мыши на геймпад. Так же возвращается мышь.
+- **Игровой режим.** Добавьте браузер в Steam как стороннюю игру и выберите раскладку «Геймпад с трекпадом-мышью».
+
+Если браузер не видит кнопки, один раз выполните в Konsole и перезапустите его. Это нужно Firefox старше 158 и может понадобиться Chrome (`com.google.Chrome`):
 
 ```bash
-flatpak --user override --filesystem=/run/udev:ro com.google.Chrome
+flatpak override --user --filesystem=/run/udev:ro org.mozilla.firefox
 ```
 
-Шаги взяты из [статьи GamingOnLinux](https://www.gamingonlinux.com/2022/03/chrome-on-steam-deck-now-supports-the-deck-controller-with-geforce-now-working/page=1/) 2022 года. На настоящем Steam Deck игра ещё не проверена. Проверено с имитацией геймпада на экране 1280×800.
+Шаги для Chrome взяты из [статьи GamingOnLinux](https://www.gamingonlinux.com/2022/03/chrome-on-steam-deck-now-supports-the-deck-controller-with-geforce-now-working/page=1/) 2022 года. На настоящем Steam Deck игра ещё не проверена. Проверено с имитацией геймпада на экране 1280×800.
 
 ## Проверки
 
