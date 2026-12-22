@@ -16,6 +16,13 @@ const taps = new Set<string>()
 const tapped = new Map<number, number>()
 const start = new Set<number>()
 let live = false
+// The round buttons on the glass. They go when the first player picks up a
+// gamepad and come back with the next touch.
+let glass = true
+function showGlass(on = glass) {
+  glass = on
+  document.querySelector('#touch')?.classList.toggle('on', live && glass)
+}
 // Buttons that were already down when the ride began, e.g. from a menu.
 const stale = new Map<number, number>()
 
@@ -79,10 +86,11 @@ void (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<typeof
   ?.getLayoutMap?.()
   .then((map) => (layout = map))
   .catch(() => undefined)
+export const padded = (rider = 0, count = 1) =>
+  count === 1 ? pads().length > 0 : here().some((p) => seat(p, count, here()) === rider)
 export function label(button: 'A' | 'B' | 'S', rider = 0, count = 1) {
   const bit = { A, B, S: SOLO }[button]
-  const padded = count === 1 ? pads().length > 0 : here().some((p) => seat(p, count, here()) === rider)
-  if (padded) return { A: 'A', B: 'B', S: 'Y' }[button]
+  if (padded(rider, count)) return { A: 'A', B: 'B', S: 'Y' }[button]
   if (!rider && touchUi()) return { A: 'A', B: 'B', S: 'SOLO' }[button]
   return letter(Object.entries(rows[rider]).find(([, b]) => b === bit)![0])
 }
@@ -118,7 +126,10 @@ export function readKeys(count: number) {
   }
   for (const p of found) {
     const rider = seat(p.index, count, here(), buttons(p) > 0)
-    if (rider >= 0) masks[rider] |= padMask(p)
+    if (rider < 0) continue
+    const mask = padMask(p)
+    masks[rider] |= mask
+    if (mask && !rider && glass) showGlass(false)
   }
   return masks
 }
@@ -135,7 +146,7 @@ export function playing(on: boolean) {
   live = on
   release()
   for (const p of pads()) stale.set(p.index, buttons(p))
-  document.querySelector('#touch')?.classList.toggle('on', on)
+  showGlass()
 }
 export const touchUi = () => window.matchMedia('(pointer: coarse)').matches
 
@@ -151,6 +162,9 @@ export function bindControls(root: HTMLElement) {
   })
   window.addEventListener('keyup', (e) => held.delete(e.code))
   window.addEventListener('blur', release)
+  // A gamepad in a menu.
+  window.addEventListener('padpress', () => showGlass(false))
+  window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && showGlass(true), true)
 
   const panel = document.createElement('div')
   panel.id = 'touch'

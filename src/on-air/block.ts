@@ -1,4 +1,4 @@
-import { playing, readKeys } from './controls'
+import { padded, playing, readKeys } from './controls'
 import { picture } from './faces'
 import { A, B, L, R } from './road/types'
 import { fade, hint, pauser, choose, reduced, stage, tr, wait, say } from './shell'
@@ -406,7 +406,7 @@ export async function block(options: BlockOptions): Promise<string> {
   await wait(0.3)
   playing(true)
   busy = false
-  if (options.hintWalk) hint(tr(ui.walkHint), 6)
+  if (options.hintWalk) hint(tr(padded() ? ui.walkPad : ui.walkHint), 6)
   const word = await left
   playing(false)
   pauser()

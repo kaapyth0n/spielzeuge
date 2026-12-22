@@ -134,7 +134,7 @@ const first = () => {
   if (title && !sound.song) theme()
 }
 // Safari counts a touch only when the finger leaves the glass.
-for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(type, first)
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'padpress']) window.addEventListener(type, first)
 // Back from a call or another tab the browser may have stopped the sound.
 for (const type of ['visibilitychange', 'pageshow'])
   (type === 'pageshow' ? window : document).addEventListener(type, () => !document.hidden && sound.ctx && sound.wake())

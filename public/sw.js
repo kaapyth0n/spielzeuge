@@ -1,4 +1,4 @@
-const CACHE = 'spielzeuge-v36'
+const CACHE = 'spielzeuge-v37'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -10,6 +10,8 @@ self.addEventListener('install', (event) => {
         './domik/index.html',
         './kvisti/',
         './kvisti/index.html',
+        './on-air/',
+        './on-air/index.html',
         './dead-air/',
         './devochka/',
         './devochka/index.html',

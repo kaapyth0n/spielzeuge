@@ -200,6 +200,8 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       }
       const fresh = now & ~before
       before = now
+      // Browsers let a gamepad button start the sound, as a click does.
+      if (fresh) window.dispatchEvent(new Event('padpress'))
       if (fresh & 4) move(-1)
       if (fresh & 8) move(1)
       if (fresh & 1) (document.activeElement as HTMLElement)?.click?.()
