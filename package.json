@@ -20,6 +20,7 @@
     "test:kvisti": "node scripts/kvisti-spec.mjs && node scripts/kvisti-courses.mjs && node scripts/kvisti-adventures.mjs",
     "test:kvisti-online": "node server/kvisti/test.mjs && node scripts/kvisti-online-spec.mjs && node scripts/kvisti-friends.mjs && node scripts/kvisti-playdate.mjs && node scripts/kvisti-sound.mjs",
     "dev:radio": "node server/dead-air/relay.mjs",
+    "test:on-air": "node scripts/on-air-rules.mjs",
     "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
     "test:dead-air-mash": "node scripts/dead-air-mash.mjs",
     "test:dead-air-breakwater": "node scripts/dead-air-race-breakwater.mjs && node scripts/dead-air-race-breakwater-clearance.mjs && node scripts/dead-air-race-stripe.mjs && node scripts/dead-air-pit.mjs && node scripts/dead-air-seawall.mjs",

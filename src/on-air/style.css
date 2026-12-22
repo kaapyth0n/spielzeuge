@@ -109,3 +109,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #card { z-index: 32; }
 #menu { z-index: 33; }
 #caption { z-index: 31; }
+/* Phones on their side: five menu entries in two columns below the logo. */
+@media (max-height: 500px) {
+  #logo { top: 14px; width: min(40vw, 62vh); }
+  #logo p { display: none; }
+  #menu.title { padding-bottom: 46px; }
+  #menu.title .list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; width: min(500px, 66vw); }
+}

@@ -30,6 +30,12 @@ function setText(selector: string, value: string): void {
 
 function applyCatalog(lang: Lang): void {
   const copy = CATALOG_COPY[lang]
+  setText('[data-i18n="on-air-name"]', { ru: 'DEAD AIR. Эпизод 1 · 16+', de: 'DEAD AIR. Episode 1 · 16+', en: 'DEAD AIR. Episode 1 · 16+' }[lang])
+  setText('[data-i18n="on-air-blurb"]', {
+    ru: 'Город замолчал. Садись на мотоцикл и верни ему ударные. Погони для 1–3 игроков.',
+    de: 'Die Stadt ist verstummt. Steig aufs Motorrad und hol ihr das Schlagzeug zurück. Verfolgungsjagden für 1–3 Personen.',
+    en: 'The city went silent. Get on the bike and bring back its drums. Chases for 1–3 players.',
+  }[lang])
   setText('[data-i18n="domik-name"]', domikTitle[lang])
   setText('[data-i18n="domik-blurb"]', domikBlurb[lang])
   setText('[data-i18n="kvisti-name"]', kvistiTitle[lang])

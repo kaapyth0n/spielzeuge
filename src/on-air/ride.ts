@@ -903,6 +903,13 @@ export class Ride {
   // Riders of the gang don't drive through each other.
   private crowd() {
     for (const h of this.heroes) if (h.contact > 0) h.contact--
+    for (const a of this.heroes)
+      for (const b of this.heroes) {
+        if (a.id >= b.id || a.down || b.down || Math.abs(a.s - b.s) > 2.4 || Math.abs(a.x - b.x) > 0.2) continue
+        const push = (a.x === b.x ? -1 : Math.sign(a.x - b.x)) * 0.006
+        a.x = clamp(a.x + push, -edge, edge)
+        b.x = clamp(b.x - push, -edge, edge)
+      }
     for (const a of this.foes)
       for (const b of this.foes) {
         if (a.id >= b.id || a.phase === 'dead' || b.phase === 'dead') continue

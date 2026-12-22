@@ -1,0 +1,712 @@
+# Заказы на рисунки
+
+Тексты, по которым нарисована игра. Каждый заказ шёл отдельным запуском `codex exec` с картинками-образцами. Сначала рисовались лица, потом всё остальное с этими лицами в образцах: так герои остаются собой. Как пользоваться листами, написано в [README](README.md#рисунки).
+
+## bg-bar
+
+```text
+Canvas: 16:9 landscape.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. Empty background for dialogue scenes: NO people, no figures. Interior of a small harbour bar at night, dark wood and steel, a silent jukebox with the lights off, bottles with amber back light, empty stools, teal light from a rainy window, chairs on the tables, melancholic and cosy.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-block
+
+```text
+Canvas: as wide as possible, 3:1 landscape if possible, at least 2:1.
+
+Ultra wide landscape panorama for a side-scrolling adventure game, strict side view of ONE street block in a flooded cyberpunk harbour city on a rainy night, eye level, no vanishing point. A straight wet pavement runs along the whole bottom fifth of the picture, completely free of objects and people. Buildings from left to right: an old brick tower with an entrance and an outside staircase to a pirate radio studio, dead antenna on the roof; a motorcycle garage with a wide open roll-up gate and warm yellow light inside; a small harbour bar with a dark neon glass and steamed teal windows; a closed underground fight club with a steel door and a dark neon fist. Most neon signs are switched off, the light is sparse and lonely. No motorcycles, no people.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-garage
+
+```text
+Canvas: 16:9 landscape.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. Empty background for dialogue scenes: NO people, no figures. Interior of a motorcycle garage at night: tool walls, hanging chains, engine blocks, neon tube in magenta, oil on a wet concrete floor, an open roll-up gate with a view of a rainy harbour street, a small shelf with cassettes and a walkman, warm yellow work light on the left.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-highway
+
+```text
+Canvas: 16:9 landscape.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. Empty background for dialogue scenes: NO people, no figures. An elevated night highway above a black sea in rain, violet lamps, burning oil drums, barricades from crushed cars, in the distance a gigantic tower built from hundreds of loudspeakers with a huge glowing drum on top, magenta light pulsing in rings around it.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-roof
+
+```text
+Canvas: 16:9 landscape.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. Empty background for dialogue scenes: NO people, no figures. Flat roof of an old tower at night with a big rusty radio antenna, two folding chairs, an old blanket, a small tape recorder with one glowing orange lamp, strings of dead light bulbs, a view over the whole flooded harbour city where the first windows are lighting up in pink and amber, huge moon, stars.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-studio
+
+```text
+Canvas: 16:9 landscape.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. Empty background for dialogue scenes: NO people, no figures. Interior of a small pirate radio studio on the top floor of an old tower in a flooded cyberpunk harbour city at night, three years after it was raided: half of the shelves are empty, a cut tape hangs from a big reel-to-reel recorder, a microphone on an arm, a mixing desk with only a few lamps glowing, posters torn off the wall, one warm desk lamp, a huge slanted window with the dark quiet city and a pale cyan broadcast tower far away.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-title
+
+```text
+Canvas: 16:9 landscape, 1536x864.
+
+Reference images in this directory: face-vega.png, face-nika.png, ref-ride.png. Look at them first and pass them to the generator as reference images.
+
+The references show Vega (turquoise hair), Nika (black and violet hair, red glasses) and Vega's white and red motorcycle. Draw the key art of a late 1980s anime film, a wide poster.
+
+Composition: a huge striped setting sun, orange to magenta, over a flooded neon port city with cranes and one tall white radio tower. In the foreground on the right third Vega sits on her white and red motorcycle in three-quarter view, no helmet, scarlet leather jacket with a white stripe, looking at the viewer with a small confident smile, wet road reflecting pink and cyan light. Behind her, very large and half transparent in the violet sky in the middle, the face of Nika with red glasses pushed up, eyes half closed, speaking softly into a studio microphone; sound waves spread from the microphone across the whole sky. The LEFT THIRD is calm dark violet sky and sea with nothing important in it: a menu will be placed there. Both are adult women, clothed.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-under
+
+```text
+Canvas: as wide as possible, at least 2:1 landscape.
+
+Ultra wide landscape panorama for the back layer of a side-scrolling game, side view. Underside of a gigantic elevated motorway at night: rows of enormous concrete pillars standing in black water, hanging cables, shanty lights, a violet moon low between the pillars, distant flooded skyscrapers with a few cyan windows, magenta rings of light from a loudspeaker tower far away. No foreground, no platforms, no people. The left and right edges match so that the picture can repeat.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cover
+
+```text
+Canvas: 1:1 square, 1024x1024.
+
+Reference images in this directory: face-vega.png, ref-ride.png. Look at them first and pass them to the generator as reference images.
+
+The references show Vega and her motorcycle. Square cover for a game in a catalogue: Vega in a white helmet with a red stripe, visor up, turquoise hair flying, rides her white and red motorcycle directly towards the viewer out of a huge striped orange and magenta sun on a wet night highway, neon city on both sides, a gang biker with a raised chain far behind her. Strong simple shapes that also read at a small size.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## crowd
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: cut-drums.png, npc.png. Look at them first and pass them to the generator as reference images.
+
+The first reference shows people of a harbour town dancing in the street at night. The second shows the figure scale and drawing style of our game sprites.
+
+Sprite sheet for a video game: a strict grid of 4 columns and 2 rows, eight equal cells, full body figures, realistic adult proportions, same scale in all cells, feet on the same ground line in each row. Each COLUMN shows the same person twice, same clothes, same place in the cell: in the top row stamping one foot with the hands low, about to clap; in the bottom row the other knee raised and both arms thrown up, laughing.
+Column 1: a stocky taxi driver of about fifty with a flat cap, moustache, rolled-up shirt sleeves, loose tie.
+Column 2: a slim young woman with short black curls, red blouse, light wide trousers, big earrings.
+Column 3: an old lady with grey curls, long brown coat, wine red dress, sturdy shoes.
+Column 4: a tall young docker in a dark blue work overall with rolled sleeves, orange knitted cap.
+Seen from the front or in three-quarter view. Everybody is fully clothed and happy.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-dance
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-nika.png, face-vega.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The references show Nika and Vega. Night on a flat roof with a radio antenna and a string of warm light bulbs. The two adult women dance slowly, close, one hand on the other's shoulder, foreheads almost touching, both smiling. Nika: long black hair with a fringe, black leather jacket. Vega: turquoise mullet, scarlet leather jacket. Hair moves in the wind, the big moon behind them, magenta and amber light of the city from below. Romantic, elegant, restrained. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-director
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-director.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The reference shows the Director. A huge perfectly white silent office high above a dark harbour city. The Director, 50, silver hair in a knot, white high-collared suit, stands with her back half turned to us and looks at a single thin red heartbeat-like waveform on a big glass wall. Behind the glass, in cold blue light, a gigantic muscular bearded man with a steel jaw sleeps standing in a tall capsule with cables. Threatening calm. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-drums
+
+```text
+Canvas: 16:9 landscape.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The same harbour city, the moment music returns: magenta, amber and cyan neon signs flash on along a wet street, adult passers-by of all kinds wake up, laugh in surprise, stamp their feet and clap; a taxi driver drums on the roof of his car; an old lady with shopping bags dances. Rings of warm light roll over the rooftops from a radio antenna. Joyful, overwhelming. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-iskra
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-iskra.png, ride-iskra.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The references show Iskra and her motorcycle. Night highway in the rain. Iskra, copper orange hair with a thick braid, welding goggles on her forehead, short purple jacket with orange patches over a black top, sits sideways on her stopped orange dirt bike in front of burning oil drums, laughing, arms wide open as if to say: all right, you win. Steam, sparks, violet lamps, sea behind the barrier. Glamorous, cheeky. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-kai
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-kai.png, face-vega.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The references show Kai and Vega. Dawn on an empty elevated highway after a duel. Kai, a big man with a dark blue mane with a silver streak and a long purple coat, sits on the kerb beside his fallen motorcycle, tired and smiling, and holds up a big glowing orange reel of tape. Vega, turquoise mullet, scarlet leather jacket, helmet under her arm, reaches down to take it. Behind them the tower of loudspeakers, pink and orange sky, the sea. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-listen
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-nika.png, face-vega.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The references show Nika and Vega. Night on a flat roof with a radio antenna. Nika (long black hair with a fringe, black leather jacket) and Vega (turquoise mullet, scarlet leather jacket) sit close together on the edge, shoulder to shoulder, sharing one pair of big headphones, each holding one side to her ear. Nika has closed her eyes and smiles, Vega looks at her. A small tape recorder glows orange between them. Below, the first pink and amber windows of the harbour city. Tender and quiet. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-raid
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-nika.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The reference shows Nika. Night raid on a pirate radio studio: three calm smiling men in identical white coats and white gloves; one of them cuts a glowing tape with big silver scissors; behind the mixing desk Nika, furious, leans to the microphone and shouts into it, her hand on the last fader. Cold cyan light from the door fights with the warm red light of the studio. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-silent
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: ref-ride.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The reference shows Vega and her motorcycle from behind. A wide harbour avenue at night, all neon has just gone out, everything is pale cyan. Hundreds of adult passers-by and drivers stand completely still beside their cars, all with the same gentle empty smile, eyes half closed. In the middle Vega in a white helmet and scarlet jacket, seen from behind, kneels beside her fallen motorcycle on the wet road. In the sky pale rings of light spread from a smooth white tower. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## deck
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Pieces of level for a side-scrolling video game, strict side view, no perspective: a strict grid of 3 columns and 2 rows, six equal cells, one object per cell:
+1 a long broken slab of a concrete motorway deck with a flat straight top, rusty steel reinforcement sticking out of both ends, faded road marking on the edge, glowing violet gang graffiti without letters
+2 a shorter flat-topped steel service platform on girders with small orange lamps
+3 a wooden and steel take-off ramp rising to the RIGHT
+4 a thick horizontal rusty steam pipe with a valve and a leaking cyan steam jet, hanging on two chains
+5 a stack of burnt tyres and orange oil drums
+6 a pile of crushed cars
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-director
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-nika.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image is only for the drawing style. Do not draw that woman.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: the Director, a NEW original character, an elegant woman of 50, head of a corporation that has taken all music away from a city. Silver hair in a perfect tight knot, pale grey eyes, sharp cheekbones, thin white earpiece. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: white high-collared architectural suit without any decoration.
+
+Expressions, left to right, top to bottom: 1 cold and still, 2 faint polite smile, 3 curious, one eyebrow raised, 4 icy anger, 5 listening with closed eyes, 6 tired. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: cold white key light from the left, pale cyan rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-iskra
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-kai.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image shows Kai only for the drawing style and the gang colours. Do not draw Kai.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: Iskra, a NEW original character, an adult woman of 27, mechanic and rider of a biker gang. Copper orange hair, one side shaved with a lightning pattern, a thick braid over the other shoulder, freckles, amber eyes, a small scar through one eyebrow, a gold tooth, welding goggles on her forehead, cheeky and glamorous. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: short purple gang jacket with orange patches, open over a black sports top, fingerless gloves, a wrench on a cord around her neck.
+
+Expressions, left to right, top to bottom: 1 cheeky grin, 2 flirting, looking up from under her brows, 3 laughing out loud, 4 angry, 5 impressed, eyebrows raised, 6 soft and curious. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: orange sparks key light from the left, violet rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-kai
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-kai.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: Kai, a brutal charismatic man of 35, leader of a biker gang. Wild dark blue mane with a silver streak, scars on the brow and cheek, stubble, headset with a microphone, strong neck. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: heavy purple leather coat with a high collar and a brown strap with a steel buckle.
+
+Expressions, left to right, top to bottom: 1 confident smirk, 2 laughing out loud, 3 shouting a challenge, 4 serious and tired, 5 surprised, 6 quiet respectful smile. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: magenta key light from the left, cold violet rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-kira
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-kira.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: Kira, an adult woman of 30, a motorcycle mechanic and dancer. Hot pink bob haircut, small tattoo on her cheek, confident look, expressive eyebrows. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: mustard yellow biker jacket with rolled up sleeves over a black top, a rag over one shoulder, a smear of oil on her cheek.
+
+Expressions, left to right, top to bottom: 1 calm and confident, 2 flirting half smile, 3 laughing, 4 annoyed, 5 worried, 6 caught out and embarrassed. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: warm yellow workshop key light from the left, magenta rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-nika
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-nika.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: Nika, an adult woman of 30, a pirate radio DJ. Long shiny black hair with a blunt fringe and violet highlights, red sunglasses pushed up on her head, silver rectangular earrings, wide silver choker, red lips. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: black leather biker jacket zipped to the collarbone.
+
+Expressions, left to right, top to bottom: 1 calm and confident, 2 sly half smile, 3 laughing out loud, 4 furious, 5 worried, 6 moved, holding back tears. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: warm pink key light from the left, violet rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-ruslan
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-ruslan.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: Ruslan, a huge kind man of 38, a former soldier who runs a bar. Short dark buzzcut, stubble, broad shoulders, calm heavy eyes. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: olive tactical jacket with rolled up sleeves and a dark bar apron.
+
+Expressions, left to right, top to bottom: 1 calm, 2 warm half smile, 3 laughing, 4 angry, 5 worried, 6 thoughtful, looking down. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: warm amber key light from the left, teal rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## face-vega
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-vega.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Each cell is a portrait from the chest up of exactly the same person, same camera distance, same three-quarter-front angle, same head position inside the cell, same light. The whole hair and both shoulders fit inside the cell with a little free space above the head; the shoulders and chest are cut off straight by the bottom edge of the cell.
+
+Character: Vega, an adult woman of 28, a street racer. Voluminous shaggy turquoise mullet with long bangs, mechanical headphones around her neck, winged eyeliner, red lips, athletic. Must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, hairstyle, colours. Outfit in every cell: glossy scarlet leather biker jacket with a big collar over a black high-neck top.
+
+Expressions, left to right, top to bottom: 1 calm and confident, 2 sly half smile, 3 laughing, 4 determined and angry, 5 shocked, 6 tender and soft. Mouth closed in every cell except where laughing or shouting is requested.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Light: warm orange key light from the left, cyan rim light from the right.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## fx-boom
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Draw a sprite sheet for a video game: a strict grid of 4 columns and 2 rows, eight equal square cells: one hand-drawn anime explosion in eight consecutive frames, left to right, top to bottom: small white flash, growing orange fireball, huge fireball with black smoke edges and flying sparks, peak explosion with debris, breaking up into smoke, dark violet smoke with embers, thinning smoke, last few wisps and sparks. Same centre in every cell, the explosion never touches the cell edges.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## logo
+
+```text
+Canvas: 3:1 landscape, 1536x512.
+
+A game logo, the two words DEAD AIR on one line, exactly these seven letters, capital letters, nothing else. Late 1980s chrome lettering: wide, heavy, slanted letters with a horizon reflection in polished chrome (dark violet below, bright cyan and white above), thin hot pink outline, one bright star glint. A thin broken radio wave line in hot pink runs through the middle of the words, flat between them. Centred with free space around it.
+
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green.
+```
+
+## mount-vega
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: side-ref-vega.png, face-vega.png. Look at them first and pass them to the generator as reference images.
+
+The references show Vega, her motorcycle and her face. 
+
+Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells: Vega gets on her white and red motorcycle in six consecutive frames. Strict side view, bike facing to the RIGHT, the same bike at exactly the same place and scale in every cell, both wheels on the same ground line. Turquoise shaggy mullet, headphones around the neck, scarlet leather jacket with a white stripe, black trousers, black boots.
+1 the motorcycle alone on its kickstand, lights off, nobody there; 2 Vega stands behind the bike with one hand on the tank, white helmet under her arm; 3 she swings one leg over the seat, both hands on the handlebar; 4 she sits on the bike, one foot on the ground, pulling the white helmet over her head; 5 helmet on, hair out from under it, both hands on the handlebar, she kicks the kickstand up with her boot; 6 ready to go, headlight on with a strong warm beam, tail light glowing red, a small cloud from the exhaust.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## npc
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-kira.png, face-ruslan.png. Look at them first and pass them to the generator as reference images.
+
+The references show the faces of Kira (pink bob, yellow jacket) and Ruslan (buzzcut, olive jacket, bar apron).
+
+Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells, full body figures, realistic adult proportions, same scale in all cells, feet on the same ground line in each row.
+Top row, Kira, adult mechanic in a mustard yellow biker jacket, black top, black work trousers with knee pads, boots: 1 crouching and tightening a bolt with a wrench, seen from the side; 2 standing with one hand on her hip, wrench on her shoulder, three-quarter view, looking left; 3 the same standing pose, wiping her hands with a rag, looking at us.
+Bottom row, Ruslan, huge man in an olive jacket and a dark apron: 4 standing in three-quarter view, polishing a glass; 5 the same pose, looking up with a warm smile; 6 the same pose, arms crossed.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-director
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-director.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-iskra
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-iskra.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-kai
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-kai.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-kira
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-kira.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-nika
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-nika.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-ruslan
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-ruslan.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## parts-vega
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-vega.png. Look at them first and pass them to the generator as reference images.
+
+The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
+1 eyes half closed, mouth closed
+2 eyes fully closed, relaxed, mouth closed
+3 eyes open as in the reference, mouth slightly open, speaking softly
+4 eyes open as in the reference, mouth wide open, as in the sound "ah"
+5 eyes open as in the reference, mouth small and round, as in the sound "oh"
+6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## ride-gang
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-ride.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image shows another rider from the same game. Match its drawing style, camera angle, scale, cell layout and line weight exactly, but draw a different character.
+
+Draw a sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. In every cell the SAME rider on the SAME motorcycle, seen EXACTLY FROM BEHIND by a chase camera slightly above the road, full bike and rider visible with free space around them, same scale, rear tyre contact point at the same height and centred horizontally in the cell.
+
+Rider and bike: an adult male gang biker in a black helmet with orange flames and a purple leather vest with a big orange lightning bolt on the back, muscular bare arms, a steel chain in his hand. Motorcycle: low stripped-down black chopper with a round orange tail light.
+Poses, left to right, top to bottom: 1 riding straight; 2 leaning gently to the RIGHT; 3 arm raised high, swinging a chain above his head, about to strike; 4 striking, the chain fully extended far out to the RIGHT; 5 hit and off balance, bike wobbling; 6 falling off to the right, bike sliding with sparks.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## ride-iskra
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-ride.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image shows another rider from the same game. Match its drawing style, camera angle, scale, cell layout and line weight exactly, but draw a different character.
+
+Draw a sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. In every cell the SAME rider on the SAME motorcycle, seen EXACTLY FROM BEHIND by a chase camera slightly above the road, full bike and rider visible with free space around them, same scale, rear tyre contact point at the same height and centred horizontally in the cell.
+
+Rider and bike: Iskra: an athletic adult woman, copper orange thick braid flying behind, welding goggles strap on the back of her head, short purple jacket with orange patches, black trousers. Motorcycle: light orange dirt racing bike with a rack of round metal mines on the back.
+Poses, left to right, top to bottom: 1 riding straight; 2 leaning gently to the RIGHT; 3 leaning hard to the RIGHT; 4 reaching back to grab a round mine from the rack; 5 looking back over her shoulder at us and laughing; 6 hit and off balance, bike wobbling.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## ride-kai
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-ride.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image shows another rider from the same game. Match its drawing style, camera angle, scale, cell layout and line weight exactly, but draw a different character.
+
+Draw a sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. In every cell the SAME rider on the SAME motorcycle, seen EXACTLY FROM BEHIND by a chase camera slightly above the road, full bike and rider visible with free space around them, same scale, rear tyre contact point at the same height and centred horizontally in the cell.
+
+Rider and bike: Kai: a big man with a wild dark blue mane with a silver streak (no helmet), long purple leather coat flying behind him. Motorcycle: heavy black and purple 1980s cyberpunk cruiser with two big round drum-shaped loudspeakers on the sides of the rear wheel, one round red tail light.
+Poses, left to right, top to bottom: 1 riding straight; 2 leaning gently to the RIGHT; 3 leaning hard to the RIGHT; 4 left arm raised high, winding up a heavy strike with a long glowing magenta baton to the LEFT; 5 striking with the baton far out to the LEFT, motion arc; 6 hit and off balance, bike wobbling.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## ride-kira
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: ref-ride.png, face-kira.png. Look at them first and pass them to the generator as reference images.
+
+The first reference is a sprite sheet of a rider seen from behind. The second shows the face and hair of another character. Draw a new sheet with EXACTLY the same layout, poses, scale, camera height and framing as the first reference, but with this other character and another motorcycle.
+
+Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells, seen straight from behind, whole motorcycle and rider visible with free space around them.
+Rider: an athletic adult woman, orange mechanic overall with the sleeves tied around the waist, black sleeveless top, gloves, yellow helmet with goggles, hair from the reference flowing out from under the helmet.
+Motorcycle: a slim yellow and black cafe racer with a small round red tail light, two exhausts, one on each side.
+Poses, left to right, top to bottom: 1 upright, riding straight; 2 leaning to the right; 3 leaning hard to the right, knee out; 4 tucked down low, long cyan flames from the exhausts; 5 in the air, front wheel raised, both wheels off the ground; 6 hit and off balance, one arm flung out to the right.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## ride-ruslan
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: ref-ride.png, face-ruslan.png. Look at them first and pass them to the generator as reference images.
+
+The first reference is a sprite sheet of a rider seen from behind. The second shows the face and hair of another character. Draw a new sheet with EXACTLY the same layout, poses, scale, camera height and framing as the first reference, but with this other character and another motorcycle.
+
+Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells, seen straight from behind, whole motorcycle and rider visible with free space around them.
+Rider: a big broad-shouldered man in his late thirties, worn olive green army jacket, dark jeans, heavy boots, matt black open-face helmet with a cream stripe, short dark beard barely visible.
+Motorcycle: a heavy olive green and cream scrambler with a wide rear tyre, round amber tail light and two high exhausts on each side.
+Poses, left to right, top to bottom: 1 upright, riding straight; 2 leaning to the right; 3 leaning hard to the right, knee out; 4 tucked down low, long cyan flames from the exhausts; 5 in the air, front wheel raised, both wheels off the ground; 6 hit and off balance, one arm flung out to the right.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## ride-still
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-ride.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image shows a motorcycle from the same game. Match its drawing style, line weight and camera angle.
+
+Draw a sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells, objects seen EXACTLY FROM BEHIND by a chase camera slightly above the road, each fully visible with free space around it, wheels standing on the same line in each row.
+Top row: the same white armoured corporate van with smooth rounded corners, thin cyan light strips and wide red tail lights: 1 driving straight; 2 both side doors sliding open with a red warning light glowing on the roof, about to ram; 3 smashed, smoking, tilted on two wheels.
+Bottom row: 4 a small white hovering police drone with one big red eye and four rotors; 5 a concrete road barrier with glowing orange lamps and black and yellow stripes; 6 a round metal road mine with a blinking red light, lying on the road, seen from slightly above.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## side-gang
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: side-ref-gang.png. Look at them first and pass them to the generator as reference images.
+
+The reference shows gang bikers from behind. Draw the same man and black chopper, but seen in strict side view, riding to the RIGHT, full bike and rider visible with free space around them, same scale, both wheels on the same line in every cell unless the pose says otherwise, except that he rides to the LEFT, towards the player.
+
+Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Man in a black helmet with orange flames, purple leather vest, muscular bare arms, steel chain.
+Poses, left to right, top to bottom: 1 riding to the LEFT; 2 riding to the LEFT, chain raised high, about to strike; 3 riding to the LEFT, chain striking forward to the LEFT, fully extended; 4 thrown off the bike by a hit; 5 a black and white hovering gang drone with an orange lightning bolt, side view; 6 a round metal road mine with a blinking red light, side view.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## side-vega
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: ref-ride.png, face-vega.png. Look at them first and pass them to the generator as reference images.
+
+The first reference shows Vega on her motorcycle from behind, the second her face. Draw the same rider and the same white and red motorcycle, but seen in strict side view, riding to the RIGHT, full bike and rider visible with free space around them, same scale, both wheels on the same line in every cell unless the pose says otherwise.
+
+Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Rider: glossy scarlet leather jacket with a white stripe, black trousers and boots, white full-face helmet with a red stripe, long turquoise hair streaming behind her.
+Poses, left to right, top to bottom: 1 riding, relaxed sporty posture; 2 tucked flat over the tank, long cyan flames from the exhausts; 3 in the air after a jump, bike tilted nose up, both wheels off the ground; 4 in the air, falling, nose down, both wheels off the ground; 5 riding and kicking out hard to the RIGHT with one boot past the front wheel; 6 hit and off balance, leaning back, one arm out.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## walk-vega
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+Reference images in this directory: face-vega.png. Look at them first and pass them to the generator as reference images.
+
+The reference shows the face and hair of Vega. Draw her full body, walking.
+
+Sprite sheet for a video game: a strict grid of 4 columns and 2 rows, eight equal cells: one complete walk cycle in eight consecutive evenly spaced frames, strict side view, walking to the RIGHT, the same height and scale in every cell, feet on the same ground line, body centred in the cell. Confident, relaxed, slightly swaying walk of a racer. Adult athletic woman, realistic proportions about seven and a half heads tall. Turquoise shaggy mullet, headphones around the neck, scarlet leather jacket with a big collar, black high-neck top, black riding trousers, black boots with buckles, black gloves, a white helmet with a red stripe held under her far arm.
+Frames: 1 right heel touches the ground in front, 2 weight comes down, 3 legs pass each other, 4 up on the toes, 5 left heel touches the ground in front, 6 weight comes down, 7 legs pass each other, 8 up on the toes.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```

@@ -8,6 +8,8 @@ A small catalog of calm toys for children. Web first, later on iPad.
 
 **Квисти Мир** is Veronika’s free 3D town. Raise a wolf, catch fireflies for a baby owl, fly above the rooftops and put on a puppet show at home. Invite up to five friends into the same world. [Gameplay and checks](docs/kvisti.md) · [Room server](server/kvisti/README.md).
 
+**DEAD AIR. Episode 1 · 16+** is a drawn motorcycle action game for older players, built from scratch in [src/on-air](src/on-air). Chase a gang down a neon highway, dodge at the last moment, win back the city's drums and spend the evening on a roof. One player for the story, up to three on one screen for the chases. [Game, controls and checks](docs/on-air/README.md).
+
 **DEAD AIR 89.9 · 16+** is a separate arcade game for older players. A solo pirate radio campaign ties eight action modes to dates, quests and upgrades. All eight modes support local play for one to three and online rooms for two to three. [Game, controls and server](docs/dead-air/README.md).
 
 **Девочка** is Matryona’s illustrated shopping game. Pay Bunny in exact change and serve eight story meals, from a picnic on a striped blanket with the ginger cat to a courtyard party. Collect stickers, unlock dinner guests and repaint kitchen furnishings. The orchard, musical jars, pancake kitchen and paper boat puzzles pay for groceries. [Game details and checks](docs/devochka.md).

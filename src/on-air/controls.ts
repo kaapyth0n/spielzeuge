@@ -14,6 +14,7 @@ const touch = new Map<number, number>()
 // Short taps between two ticks must not get lost, whoever pressed them.
 const taps = new Set<string>()
 let tapped = 0
+const start = new Set<number>()
 let live = false
 // Buttons that were already down when the ride began, e.g. from a menu.
 const stale = new Map<number, number>()
@@ -61,6 +62,13 @@ export function readKeys(count: number) {
   tapped = 0
   taps.clear()
   const found = pads()
+  for (const p of found) {
+    // Start pauses, wherever Escape does.
+    const on = !!p.buttons[9]?.pressed
+    if (on && !start.has(p.index)) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+    if (on) start.add(p.index)
+    else start.delete(p.index)
+  }
   // With fewer pads than people the first player keeps the keyboard.
   let i = Math.max(0, count - found.length)
   for (const p of found) if (i < count) masks[i++] |= padMask(p)

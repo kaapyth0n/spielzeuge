@@ -253,6 +253,9 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   function stand(cel: Cel, s: number, x: number, h: number, tilt: number) {
     spot(cel.mesh.position, s, x, h)
     cel.mesh.quaternion.copy(face)
+    // A back right in front of the lens would cover the road, so whoever
+    // drives past the camera melts away.
+    cel.mesh.material.opacity = T.MathUtils.smoothstep(cel.mesh.position.distanceTo(camera.position), 2.6, 4.4)
     if (tilt) cel.mesh.rotateZ(tilt)
   }
   function lying(s: number) {
