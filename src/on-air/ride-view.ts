@@ -31,7 +31,7 @@ function load(name: string) {
   return t
 }
 export const loadRideArt = () =>
-  Promise.all([...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'fx-boom'])].map(load))
+  Promise.all([...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'ride-jammer', 'fx-boom'])].map(load))
 
 function falloff(kind: 'soft' | 'ring' | 'bar') {
   const c = document.createElement('canvas')
@@ -195,7 +195,7 @@ export type Mark = { x: number; y: number; size: number; left: number; hot: bool
 export async function createRideView(ride: Ride, options: { low?: boolean } = {}) {
   const maps = new Map(
     await Promise.all(
-      [...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'fx-boom'])].map(
+      [...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'ride-jammer', 'fx-boom'])].map(
         async (n) => [n, await load(n)] as const
       )
     )
@@ -323,6 +323,9 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       } else if (e.type === 'phase') {
         shake = 1
         waves.push({ s: e.s, x: e.x, v: 1, age: 0, color: 0xff38b4, size: 20 }, { s: e.s, x: e.x, v: 1, age: -9, color: 0xff38b4, size: 20 })
+      } else if (e.type === 'clear') {
+        const l = ride.heroes[0]
+        waves.push({ s: l.s, x: l.x, v: l.v, age: 0, color: 0xff4fd0, size: 18 }, { s: l.s, x: l.x, v: l.v, age: -8, color: 0x59f2ff, size: 18 })
       } else if (e.type === 'note') burst(e.s + 1, e.x, 0.9, v, 3, 0x9dfff0, 0.5)
     }
   }
@@ -417,6 +420,22 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       glow.add(spot(point, f.s - 2, f.x, 0.05), q, 3, 4.6, 0xff3030, 0.5)
       if (phase === 'tell' || phase === 'strike')
         glow.add(spot(point, f.s - 0.2, f.x, 2.75), face, 3.4, 3.4, 0xff2626, f.age % 14 < 7 ? 0.95 : 0.25)
+      return
+    }
+    if (f.kind === 'jammer') {
+      const size = 0.0104
+      const hurt = f.max - f.hp
+      const index = phase === 'dead' ? 5 : hurt >= 2 ? 4 : hurt >= 1 ? 3 : phase === 'tell' ? 1 : Math.abs(f.lean) > 0.55 ? 2 : 0
+      cel.frame(index, index === 2 && f.lean < 0, size)
+      stand(cel, f.s, f.x, 0, phase === 'dead' ? f.spin * -0.02 * f.age : phase === 'stagger' ? 0.05 * Math.sin(f.age * 0.7) : -f.vx * 4)
+      shade.add(spot(point, f.s, f.x, 0.03), lying(f.s), 3, 5.4, 0x05020f, 0.95)
+      if (phase === 'dead') return
+      // Cold rings of silence run back from the dish over the road.
+      glow.add(spot(point, f.s - 0.3, f.x, 3.45), face, 3.4, 3.4, 0xbfefff, 0.55 + 0.25 * Math.sin(clock * 0.5))
+      for (let i = 0; i < 4; i++) {
+        const k = ((clock * 0.022 + i / 4) % 1 + 1) % 1
+        rings.add(spot(point, f.s - 0.4 - k * 13, f.x, 3.4 - k * 1.9), face, 1.4 + k * 9, 1.4 + k * 9, 0xc9f4ff, 0.75 * (1 - k) * Math.min(1, k * 6))
+      }
       return
     }
     const big = f.kind === 'kai' ? 1.16 : f.kind === 'gang' ? 1.06 : 1
@@ -532,7 +551,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     if (h.down) return
     const { level } = ride.setup
     for (const f of ride.foes) {
-      if (f.phase !== 'tell' || f.kind === 'iskra' || (f.kind === 'kai' && f.aim === 9) || f.target !== h.id) continue
+      if (f.phase !== 'tell' || f.kind === 'iskra' || f.kind === 'jammer' || (f.kind === 'kai' && f.aim === 9) || f.target !== h.id) continue
       const all = warning(f, level)
       if (f.kind === 'drone') mark(h, h.s + 3, f.aim, 0.9, all - f.age, all, 1)
       else mark(h, f.s, f.x, f.kind === 'van' ? 1.5 : 1.1, all - f.age, all, f.kind === 'van' ? 1.25 : 1)

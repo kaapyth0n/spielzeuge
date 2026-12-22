@@ -166,6 +166,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         flat.pop({ x: m, y: 0.42 }, tr(ui.perfect), '#7df9ff')
       }
       if (e.type === 'phase' && options.phases?.[e.power! - 1]) talk(options.phases[e.power! - 1])
+      if (e.type === 'jam' && once(id + 'jam')) hint(tr(ui.jamHint), 7)
       if (e.type === 'solo') {
         flat.blink(reduced ? 0 : 0.35)
         hint('')
@@ -207,12 +208,13 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       const volume = alive.length ? Math.max(...alive.map((h) => h.volume)) : 0
       const any = ride.heroes.some((h) => h.solo)
       const first = ride.heroes[0]
-      if (!options.beside) sound.loudness(volume, any)
+      // Under a jammer even a loud rider sounds as if through a wall.
+      if (!options.beside) sound.loudness(ride.jammed && !any ? Math.max(6, volume * 0.72 - 6) : volume, any)
       sound.motor(first.v, first.boost || !!first.solo)
       solo ??= document.querySelector('#touch .solo')
       solo?.classList.toggle('ready', first.drive >= 100)
       const beat = (1 - sound.phase()) ** 3
-      const quiet = ride.heroes.map((h) => (options.beside ? Math.min(1, ride.t / 500) : Math.max(0, 1 - h.volume / 55) * 0.92))
+      const quiet = ride.heroes.map((h) => (options.beside ? Math.min(1, ride.t / 500) : Math.max(ride.jammed && !h.solo ? 0.3 : 0, Math.max(0, 1 - h.volume / 55) * 0.92)))
       view.draw(Math.max(ticks, dt * 60), { mute: quiet, beat })
       flat.draw(ride, view.marks, dt, { bare: !!options.beside })
       if (quit) done('quit')

@@ -29,7 +29,7 @@ export type SongId = keyof typeof songs
 export type Fx =
   | 'boost' | 'choke' | 'dodge' | 'perfect' | 'hurt' | 'kill' | 'ram' | 'clank' | 'tell' | 'strike' | 'shot'
   | 'full' | 'solo' | 'soloEnd' | 'note' | 'smash' | 'jump' | 'land' | 'mine' | 'wave' | 'down' | 'back'
-  | 'touch' | 'phase' | 'select' | 'move' | 'back-out' | 'step' | 'door' | 'crash' | 'cut' | 'ignite' | 'tick'
+  | 'touch' | 'phase' | 'jam' | 'clear' | 'select' | 'move' | 'back-out' | 'step' | 'door' | 'crash' | 'cut' | 'ignite' | 'tick'
 
 // Notes and hits stay in the key of the song that is playing.
 const scale = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84]
@@ -470,7 +470,15 @@ export class Sound {
       o('triangle', hz(scale[this.step] + 12), hz(scale[this.step] + 12), 0.2, 0.12, pan)
     } else if (name === 'jump') n(420, 2600, 0.7, 0.28, 0.9)
     else if (name === 'land') this.thud(0.66)
-    else if (name === 'mine') o('square', 1250, 1250, 0.05, 0.1, pan)
+    else if (name === 'jam') {
+      // Somebody turns a big switch and the air goes flat.
+      n(4200, 500, 0.9, 0.34, 1.4)
+      o('sine', 392, 196, 0.8, 0.22)
+      for (const d of [0.1, 0.34, 0.58]) o('square', 1900, 1900, 0.06, 0.05, pan, d)
+    } else if (name === 'clear') {
+      n(400, 7000, 0.5, 0.3, 0.8)
+      for (const [i, k] of [57, 64, 69, 76].entries()) o('sawtooth', hz(k), hz(k), 0.5, 0.11, 0, i * 0.055)
+    } else if (name === 'mine') o('square', 1250, 1250, 0.05, 0.1, pan)
     else if (name === 'wave') {
       this.osc('sine', 210, 44, 0.5, 1, 0)
       n(1900, 200, 0.28, 0.6, 0.5)

@@ -29,7 +29,7 @@ function careful(late, sloppy) {
     let k = 0
     const threat = ride.foes.find((f) => f.phase === 'tell' && (f.target === h.id || f.kind === 'kai'))
     const lvl = ride.setup.level
-    if (threat && threat.kind !== 'iskra') {
+    if (threat && threat.kind !== 'iskra' && threat.kind !== 'jammer') {
       const mark = threat.id + ':' + threat.phase + (threat.shots ?? 0) + (ride.t - threat.age).toFixed(0)
       if (!seen.has(mark)) {
         seen.add(mark)
@@ -61,7 +61,7 @@ function careful(late, sloppy) {
         .sort((a, b) => Math.abs(a - h.x) - Math.abs(b - h.x))[0] ?? 0
     } else {
       const open = ride.foes.find((f) => f.phase === 'stagger' && Math.abs(f.s - h.s) < 14 && f.s > h.s - 1)
-      const prey = open ?? ride.foes.find((f) => (f.kind === 'van' && f.phase === 'cruise') || (f.kind === 'iskra' && f.phase !== 'stagger'))
+      const prey = open ?? ride.foes.find((f) => ((f.kind === 'van' || f.kind === 'jammer') && f.phase === 'cruise') || (f.kind === 'iskra' && f.phase !== 'stagger'))
       const note = ride.things.find((o) => o.live && o.kind === 'note' && o.s > h.s + 4 && o.s < h.s + 40)
       if (prey) {
         goal = prey.x

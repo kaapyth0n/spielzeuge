@@ -63,6 +63,7 @@ export const ui = {
   soloHint: t('{S}: соло', '{S}: Solo', '{S}: Solo'),
   ramHint: t('Сбит с толку? Тарань с газом!', 'Er taumelt? Mit Vollgas rammen!', 'Off balance? Ram with full throttle!'),
   touchHint: t('Искра бросает мины. Догони её с газом: {A}', 'Iskra wirft Minen. Hol sie mit Vollgas ein: {A}', 'Iskra drops mines. Catch her at full throttle: {A}'),
+  jamHint: t('Музыку глушат! {A}: догони фургон и тарань', 'Störsender! {A}: hol den Wagen ein und ramm ihn', 'Jammed! {A}: catch the van and ram it'),
   kaiHint: t(
     'Уклонись впритирку, он откроется. Потом тарань!',
     'Weich haarscharf aus, dann ist er offen. Danach rammen!',
@@ -99,6 +100,7 @@ export const ui = {
   roads: [
     t('Цепи на шоссе', 'Ketten auf der Autobahn', 'Chains on the highway'),
     t('Ливень', 'Wolkenbruch', 'Cloudburst'),
+    t('Глушилка', 'Störsender', 'The jammer'),
     t('Погоня за Искрой', 'Jagd auf Iskra', 'Chasing Iskra'),
     t('Бой с Каем', 'Kampf gegen Kai', 'The fight with Kai'),
   ],

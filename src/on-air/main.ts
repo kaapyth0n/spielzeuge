@@ -46,7 +46,7 @@ async function friends() {
     { kind: 'panel', title: tr(ui.friends), text: tr(ui.seats), cancel: '' }
   )
   if (!many) return
-  const roads: LegId[] = ['kai-1', 'kai-2', 'iskra', 'kai']
+  const roads: LegId[] = ['kai-1', 'kai-2', 'kai-3', 'iskra', 'kai']
   const road = await choose(
     [...roads.map((r, i) => ({ label: tr(ui.roads[i]), value: r })), { label: tr(ui.back), value: '' }],
     { kind: 'panel', title: tr(ui.road), cancel: '' }

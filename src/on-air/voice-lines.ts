@@ -387,6 +387,33 @@ export const takes = [
     en: 'Then take care of it. It keeps good time.',
   },
 
+  // The jammer.
+  {
+    id: 'l1-16',
+    speaker: 'nika',
+    direction: 'Urgent, through heavy static.',
+    ru: 'Вега, тебя глушат! Ищи фургон с антенной и тарань!',
+    de: 'Vega, sie drehen dir die Musik ab! Ramm den Wagen mit der Antenne!',
+    en: 'Vega, they are jamming your music! Ram the van with the antenna!',
+  },
+  { id: 'l1-17', speaker: 'vega', direction: 'Relieved, dry.', ru: 'Вот. Так гораздо лучше.', de: 'So. Viel besser.', en: 'There. Much better.' },
+  {
+    id: 'l1-18',
+    speaker: 'nika',
+    direction: 'Quick briefing.',
+    ru: 'Впереди ещё две антенны. Лови ноты, они держат громкость!',
+    de: 'Vor dir sind noch zwei Antennen. Sammel die Noten, die halten dich laut!',
+    en: 'Two more antennas ahead. Grab the notes, they keep you loud!',
+  },
+  {
+    id: 'l1-19',
+    speaker: 'vega',
+    direction: 'Amused, into the wind.',
+    ru: 'Сразу две. Меня тут ценят.',
+    de: 'Gleich zwei. Man schätzt mich hier.',
+    en: 'Two at once. I feel appreciated.',
+  },
+
   // Level two, under the bridge.
   {
     id: 'l2-01',

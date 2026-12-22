@@ -19,7 +19,7 @@ export const perfectWindow = 12
 const dodgeRest = 24
 
 export type Tape = 'graze' | 'ram'
-export type FoeKind = 'gang' | 'van' | 'drone' | 'iskra' | 'kai'
+export type FoeKind = 'gang' | 'van' | 'drone' | 'jammer' | 'iskra' | 'kai'
 export type Phase = 'enter' | 'cruise' | 'tell' | 'strike' | 'recover' | 'stagger' | 'dead' | 'leave'
 export type EventName =
   | 'perfect'
@@ -47,6 +47,8 @@ export type EventName =
   | 'say'
   | 'touch'
   | 'phase'
+  | 'jam'
+  | 'clear'
 export interface RideEvent {
   type: EventName
   hero: number
@@ -114,6 +116,8 @@ export interface Thing {
 export type Beat =
   | { at: number; do: 'gang'; side: -1 | 1; n?: number }
   | { at: number; do: 'van'; x?: number }
+  // Drains everybody's volume until somebody has rammed it off the road.
+  | { at: number; do: 'jammer'; x?: number }
   | { at: number; do: 'drone'; x?: number }
   | { at: number; do: 'wall'; gap: -1 | 0 | 1 }
   | { at: number; do: 'block'; x: number }
@@ -145,7 +149,7 @@ export interface RideSetup {
 }
 
 // How long each opponent warns before a blow, by difficulty.
-const warnings = { gang: [46, 38, 32], van: [58, 50, 42], drone: [62, 52, 44], kai: [50, 42, 36], iskra: [28, 28, 28] }
+const warnings = { gang: [46, 38, 32], van: [58, 50, 42], drone: [62, 52, 44], jammer: [40, 40, 40], kai: [50, 42, 36], iskra: [28, 28, 28] }
 export function warning(f: Foe, level: 0 | 1 | 2) {
   if (f.kind !== 'kai') return warnings[f.kind][level]
   const all = warnings.kai[level] - f.stage * 4
@@ -176,6 +180,8 @@ export class Ride {
   // Slow motion after a perfect dodge. Only with a single rider.
   slow = 0
   result?: 'won' | 'lost'
+  // STILL is drowning out the music on this stretch.
+  jammed = false
   // The leader's distance. Beats are placed along it.
   lead = 0
   readonly leg: Leg
@@ -250,6 +256,7 @@ export class Ride {
     const drag = slow * (this.heroes.some((h) => h.solo) ? 0.55 : 1)
     for (const f of this.foes) this.fight(f, drag)
     for (const o of this.things) this.obstacle(o, drag)
+    this.jam()
     this.crowd()
     for (let i = this.foes.length - 1; i >= 0; i--) {
       const f = this.foes[i]
@@ -430,7 +437,8 @@ export class Ride {
   // everyone nearby off balance.
   private shock(h: Hero) {
     for (const f of this.foes)
-      if (Math.abs(f.s - h.s) < 9 && f.phase !== 'dead' && f.kind !== 'kai' && f.kind !== 'iskra') this.stagger(f)
+      if (Math.abs(f.s - h.s) < 9 && f.phase !== 'dead' && f.kind !== 'kai' && f.kind !== 'iskra' && f.kind !== 'jammer')
+        this.stagger(f)
   }
 
   // --- opponents ----------------------------------------------------------
@@ -465,13 +473,25 @@ export class Ride {
     this.things.push({ id: ++this.serial, kind, s, x, v, live: true, age: 0, passed: 0 })
   }
 
+  // The music fades by itself while a jammer is on the road. It never kills:
+  // the last bit has to be taken by a blow. A Solo is louder than any jammer.
+  private jam() {
+    const on = this.foes.some((f) => f.kind === 'jammer' && f.phase !== 'dead' && f.phase !== 'leave' && f.phase !== 'enter')
+    if (on && !this.jammed) this.emit('jam', undefined, { s: this.lead, x: 0 })
+    if (!on && this.jammed) this.emit('clear', undefined, { s: this.lead, x: 0 })
+    this.jammed = on
+    if (!on) return
+    const drain = [0.045, 0.072, 0.092][this.setup.level]
+    for (const h of this.heroes) if (!h.down && !h.solo && h.volume > 16) h.volume = Math.max(16, h.volume - drain)
+  }
+
   private script() {
     // The road goes on only when the fight has thinned out, so nobody can
     // simply outrun the level or drown in it.
     const busy = this.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave').length
     while (this.queue.length && this.lead >= this.queue[0].at) {
       const b = this.queue[0]
-      if ((b.do === 'gang' || b.do === 'van' || b.do === 'drone') && busy >= 3 + this.heroes.length) return
+      if ((b.do === 'gang' || b.do === 'van' || b.do === 'drone' || b.do === 'jammer') && busy >= 3 + this.heroes.length) return
       this.queue.shift()
       const ahead = this.lead + 96
       if (b.do === 'say') this.emit('say', undefined, { s: this.lead, x: 0 }, b.id)
@@ -480,6 +500,7 @@ export class Ride {
         for (let i = 0; i < (b.n ?? 1) + (this.heroes.length > 2 ? 1 : 0); i++)
           this.add('gang', this.lead - 16 - i * 7, clamp(b.side * (0.62 - i * 0.1), -edge, edge), 2)
       else if (b.do === 'van') this.add('van', this.lead + 74, b.x ?? 0, 3)
+      else if (b.do === 'jammer') this.add('jammer', this.lead + 62, b.x ?? 0, 3)
       else if (b.do === 'drone') this.add('drone', this.lead + 58, b.x ?? 0, 1)
       else if (b.do === 'wall') for (const [i, x] of lanes.entries()) i - 1 !== b.gap && this.put('barrier', ahead, x)
       else if (b.do === 'block') this.put('barrier', ahead, b.x)
@@ -506,7 +527,7 @@ export class Ride {
     if (f.hp > 0) {
       this.stagger(f)
       this.emit('ram', h, f)
-      this.praise(h, 6, 2)
+      this.praise(h, 6, 2, f.kind === 'jammer' ? 34 : 0)
       return
     }
     f.phase = 'dead'
@@ -514,6 +535,8 @@ export class Ride {
     f.spin = Math.sign(f.x - h.x || 1)
     h.kills++
     h.combo++
+    // With the jammer gone the music is back for everybody.
+    if (f.kind === 'jammer') for (const o of this.heroes) if (!o.down) this.praise(o, 10, 40, 40)
     this.praise(h, 12, 6, 22)
     this.emit('kill', h, f)
   }
@@ -556,6 +579,7 @@ export class Ride {
     if (!h) return
     if (f.kind === 'gang') this.gang(f, h, dt)
     else if (f.kind === 'van') this.van(f, h, dt)
+    else if (f.kind === 'jammer') this.jammer(f, h, dt)
     else if (f.kind === 'drone') this.drone(f, h, dt)
     else if (f.kind === 'iskra') this.iskra(f, h, dt)
     else this.kai(f, h, dt)
@@ -667,6 +691,37 @@ export class Ride {
         f.wait = 30 + this.rand() * 50
         this.go(f, 'cruise')
       }
+    }
+  }
+
+  // The jammer never strikes. It keeps its distance, rolls mines at whoever
+  // sits right behind it, and has to be caught again and again with a boost.
+  private jammer(f: Foe, h: Hero, dt: number) {
+    if (f.phase === 'stagger') {
+      this.steerTo(f, f.x > h.x ? 0.6 : -0.6, 0.014, dt)
+      f.v += (1.62 - f.v) * 0.06
+      f.s += f.v * dt
+      if (f.s - h.s > 19 || f.age > 110) this.go(f, 'cruise')
+      return
+    }
+    if (f.phase === 'enter') {
+      this.follow(f, h.s + 15, dt, 1.5)
+      this.steerTo(f, f.x, 0.01, dt)
+      if (f.s - h.s < 24) this.go(f, 'cruise')
+      return
+    }
+    // Two of them share the road.
+    const other = this.foes.find((o) => o !== f && o.kind === 'jammer' && o.phase !== 'dead')
+    const middle = other ? (f.id < other.id ? -0.36 : 0.36) : 0
+    this.steerTo(f, middle + (other ? 0.18 : 0.5) * Math.sin(this.t * 0.016 + f.id), 0.011, dt)
+    this.follow(f, h.s + 15, dt, h.boost ? 1.12 : 1.75, h.boost ? undefined : h)
+    if (f.phase === 'cruise' && f.age > 130 && f.s - h.s > 8 && Math.abs(f.x - h.x) < 0.3) {
+      this.go(f, 'tell')
+      this.emit('tell', undefined, f)
+    } else if (f.phase === 'tell' && f.age > 40) {
+      this.put('mine', f.s - 2.4, f.x, 0.56)
+      this.emit('mine', undefined, f)
+      this.go(f, 'cruise')
     }
   }
 
@@ -855,14 +910,15 @@ export class Ride {
   }
 
   private contact(f: Foe) {
-    const wide = f.kind === 'van' ? 0.3 : 0.2
-    const long = f.kind === 'van' ? 4.4 : 2.7
+    const big = f.kind === 'van' || f.kind === 'jammer'
+    const wide = big ? 0.3 : 0.2
+    const long = big ? 4.4 : 2.7
     for (const h of this.heroes) {
       if (h.down || h.air || h.contact > 0) continue
       const dx = f.x - h.x,
         ds = f.s - h.s
       if (Math.abs(dx) > wide || ds > long || ds < -2) continue
-      if (f.kind === 'iskra') continue
+      if (f.kind === 'iskra' || (f.kind === 'jammer' && f.phase === 'stagger')) continue
       h.contact = 26
       const open = f.phase === 'stagger'
       const side = Math.sign(dx || 1)
@@ -891,7 +947,10 @@ export class Ride {
         } else if (f.age > 60) this.go(f, 'recover')
         continue
       }
-      if (h.solo || (h.boost && (open || ds > -1))) this.wound(f, h, open || h.solo ? 9 : h.tape === 'ram' ? 2 : 1)
+      if (f.kind === 'jammer') {
+        if (h.boost) this.wound(f, h, h.solo || h.tape === 'ram' ? 1.5 : 1)
+        else this.emit('clank', h, f)
+      } else if (h.solo || (h.boost && (open || ds > -1))) this.wound(f, h, open || h.solo ? 9 : h.tape === 'ram' ? 2 : 1)
       else if (open) this.wound(f, h, f.kind === 'van' ? 1 : 9)
       else {
         h.v *= 0.94

@@ -124,5 +124,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   #logo { top: 14px; width: min(40vw, 62vh); }
   #logo p { display: none; }
   #menu.title { padding-bottom: 46px; }
+  /* A long list of roads goes side by side on a phone. */
+  #menu.panel .list:has(> :nth-child(6)) { grid-template-columns: 1fr 1fr; width: min(680px, 88vw); }
   #menu.title .list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; width: min(500px, 66vw); }
 }

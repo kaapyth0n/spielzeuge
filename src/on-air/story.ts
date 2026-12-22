@@ -256,6 +256,8 @@ async function highway(save: Save) {
   }
   const one = await rideScene('kai-1', options)
   const two = await rideScene('kai-2', options, one.carry)
+  options.first = { clear: 'l1-17' }
+  const three = await rideScene('kai-3', options, two.carry)
   await scene([
     {
       art: 'bg-highway',
@@ -282,7 +284,7 @@ async function highway(save: Save) {
     { say: 'l1-08', mood: 1 },
     { say: 'l1-09', mood: 1, radio: true, others: { vega: 2 } },
   ])
-  await rideScene('iskra', options, two.carry)
+  await rideScene('iskra', options, three.carry)
   bars(true)
   await scene([
     { art: 'cut-iskra', from: [0.44, 0.2, 1.5], to: [0.47, 0.42, 1.04], time: 9, weather: 'rain' },

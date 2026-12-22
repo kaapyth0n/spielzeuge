@@ -592,6 +592,24 @@ Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp 
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
 ```
 
+## ride-jammer
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ride-still.png in this directory is the reference. Look at it first and pass it to the generator as the reference image.
+
+The reference image shows a white armoured van from the same game (top row). Match its drawing style, line weight, proportions and camera angle exactly.
+
+Draw a sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells, objects seen EXACTLY FROM BEHIND by a chase camera slightly above the road, each fully visible with free space around it, wheels standing on the same line in each row.
+Every cell shows the same vehicle: a white armoured corporate broadcast van that jams radio, smooth rounded corners, thin cyan light strips, wide red tail lights, and on its roof a tall lattice antenna mast with one large round dish pointing at the viewer, the dish glowing icy white-blue in its centre.
+Top row: 1 driving straight, dish glowing; 2 the same van, dish glowing much brighter, mast bent slightly; 3 the van leaning to the right in a curve, dish glowing.
+Bottom row: 4 just rammed: rear dented, dish cracked, bright yellow sparks at the mast; 5 heavily damaged: rear door torn, dish hanging from the mast by a cable, sparks and thin smoke; 6 wrecked: tilted on two wheels, mast broken off, dish dark, thick smoke.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
 ## ride-kai
 
 ```text
