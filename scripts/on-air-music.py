@@ -2,72 +2,128 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["numpy==2.3.5", "scipy==1.16.3"]
 # ///
-"""Render the layered music of ON AIR with a small software synthesiser.
+"""Turn the Suno recordings into the game music of ON AIR.
 
-    uv run scripts/on-air-music.py [anthem] [base]
+    uv run scripts/on-air-music.py <folder with the WAV files> [anthem] [drums] [base] [kai]
 
-The anthem is split into the five tracks of the story: drums, bass, synth,
-guitar, voice. Every file holds 24 bars of the same 16 bar loop, so the game
-loops from bar 4 to bar 20 and never meets the padding of the MP3 encoder.
-All tracks share one clock. A studio recording can replace them file by file
-as long as it keeps tempo and length (see docs/on-air/README.md).
+Expected files (see docs/on-air/README.md for the song links):
+
+    song-kais-highway.wav   song-block-89.wav
+    A-drums.wav  A-bass.wav  A-vocals.wav ...   the 12 stems of "Stay On Air"
+
+Suno plays "Stay On Air" and "Block 89" like a human: the tempo wanders by up
+to a quarter of a second over a song. The script follows every beat and bends
+the tape (about 1 %, not audible) until all beats sit on a fixed grid. Only
+then can the game loop a section without a stumble, jump on a downbeat and
+pulse with the music. "Kai's Highway" keeps perfect time and stays as it is.
 """
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import numpy as np
-from scipy import signal
+from scipy import interpolate, ndimage, signal
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/on-air/music"
-SR = 44100
+SR = 48000
+HOP = 240
+# The game loops from 0.32 s after the seam, when the old tail is gone.
+SEAM = 0.36
 rng = np.random.default_rng(89)
 
 
-def hz(n):
-    return 440 * 2 ** ((n - 69) / 12)
+def load(path):
+    with wave.open(str(path)) as w:
+        assert w.getframerate() == SR and w.getsampwidth() == 2, path
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+        return a.reshape(-1, w.getnchannels()).astype(np.float32).T / 32768
 
 
-class Tape:
-    """A circular stereo tape: tails run over the end into the beginning."""
+def beats(mono, guess):
+    """Beat times in seconds. Dynamic programming over the onsets."""
+    f, t, z = signal.stft(mono, SR, nperseg=1024, noverlap=1024 - HOP, boundary=None)
+    m = np.log1p(200 * np.abs(z)).astype(np.float32)
 
-    def __init__(self, bpm, bars):
-        self.beat = 60 / bpm
-        self.n = round(bars * 4 * self.beat * SR)
-        self.bars = bars
-        self.a = np.zeros((2, self.n))
+    def flux(lo, hi):
+        band = m[(f >= lo) & (f < hi)]
+        d = np.maximum(0, np.diff(band, axis=1, prepend=band[:, :1])).mean(0)
+        return d - signal.medfilt(d, 201)
 
-    def put(self, at, mono, gain=1.0, pan=0.0):
-        i = round(at * self.beat * SR) % self.n
-        idx = (i + np.arange(len(mono))) % self.n
-        left, right = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
-        np.add.at(self.a[0], idx, mono * gain * left * 1.414)
-        np.add.at(self.a[1], idx, mono * gain * right * 1.414)
+    o = np.maximum(0, flux(30, 150) + 0.7 * flux(150, 1500) + 0.7 * flux(1500, 9000))
+    o /= o.std()
+    fps = SR / HOP
+    k = np.arange(len(o))
+    tempo = max(np.arange(guess * 0.95, guess * 1.05, 0.02), key=lambda b: abs((o * np.exp(-2j * np.pi * k / fps * b / 60)).sum()))
+    p = 60 / tempo * fps
+    score, back = o.copy(), np.full(len(o), -1)
+    w = np.arange(int(-p * 1.25), int(-p * 0.8))
+    cost = -600 * np.log(-w / p) ** 2
+    for i in range(int(p * 1.3), len(o)):
+        s = score[i + w] + cost
+        j = s.argmax()
+        score[i], back[i] = o[i] + s[j], i + w[j]
+    i, found = len(o) - int(p) + score[-int(p) :].argmax(), []
+    while i > 0:
+        found.append(i)
+        i = back[i]
+    return t[np.array(found[::-1])]
 
 
-def env(n, a, d, s=0.0, r=0.01):
+def straighten(tracks, times, bpm, first, last, smooth):
+    """Beats `first`..`last` of every track on a perfect grid of `bpm`."""
+    i = np.arange(len(times))
+    even = np.array(
+        [np.polyval(np.polyfit(i[max(0, k - smooth) : k + smooth + 1] - k, times[max(0, k - smooth) : k + smooth + 1], 1), 0) for k in i]
+    )
+    curve = interpolate.CubicSpline(i, even)
+    n = round((last - first) * 60 / bpm * SR)
+    at = curve(first + np.arange(n) / SR * bpm / 60)
+    speed = np.diff(at) * SR
+    print(f"  tape speed {speed.min():.4f}–{speed.max():.4f}, beats moved by {1000 * np.abs(times - even).max():.0f} ms at most")
+    assert 0.988 < speed.min() and speed.max() < 1.012
+    pos = at * SR
+    a, b = max(0, int(pos[0]) - 64), int(pos[-1]) + 64
+    return {
+        name: np.stack([ndimage.map_coordinates(c[a:b], [pos - a], order=5, mode="nearest").astype(np.float32) for c in x])
+        for name, x in tracks.items()
+    }
+
+
+def seam(x, a, b, out, fade=0.02):
+    """After sample b the tape goes on exactly as after a, so b can jump to a.
+    `out` seconds of the old tail ring under the new start."""
+    n = min(round(SEAM * SR), x.shape[1] - b)
+    old, new = x[:, b : b + n].copy(), x[:, a : a + n]
     t = np.arange(n) / SR
-    e = np.minimum(1, t / max(a, 1e-4)) * (s + (1 - s) * np.exp(-np.maximum(0, t - a) / d))
-    k = min(n, int(r * SR))
-    e[-k:] *= np.linspace(1, 0, k)
-    return e
+    tail = np.where(t < out, np.cos(np.clip(t / out, 0, 1) * np.pi / 2), 0)
+    rise = np.sin(np.clip(t / fade, 0, 1) * np.pi / 2)
+    x = x[:, : b + n].copy()
+    x[:, b:] = old * tail + new * rise
+    return x
 
 
-def saw(f, n, detune=(0,), drift=0.0):
-    t = np.arange(n) / SR
-    out = np.zeros(n)
-    for c in detune:
-        g = f * 2 ** (c / 1200)
-        ph = (rng.random() + g * t + drift * np.sin(2 * np.pi * 5.2 * t) * g / 2 / np.pi / 5.2) % 1
-        w = 2 * ph - 1
-        # PolyBLEP keeps the saw clean in the treble.
-        dt = g / SR
-        w -= np.where(ph < dt, 2 * ph / dt - (ph / dt) ** 2 - 1, 0) + np.where(
-            ph > 1 - dt, ((ph - 1) / dt) ** 2 + 2 * (ph - 1) / dt + 1, 0
-        )
-        out += w
-    return out / len(detune) ** 0.5
+def loudness(x):
+    """Integrated loudness in LUFS, measured by ffmpeg."""
+    r = subprocess.run(
+        ["ffmpeg", "-nostats", "-f", "f32le", "-ar", str(SR), "-ac", str(len(x)), "-i", "-", "-af", "ebur128", "-f", "null", "-"],
+        input=x.T.astype(np.float32).tobytes(),
+        capture_output=True,
+        check=True,
+    ).stderr.decode()
+    return float(r.rsplit("I:", 1)[1].split()[0])
+
+
+def save(name, x, rate):
+    path = OUT / f"{name}.mp3"
+    peak = np.abs(x).max()
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(len(x)), "-i", "-", "-map_metadata", "-1", "-b:a", rate, str(path)],
+        input=np.clip(x, -1, 1).T.astype(np.float32).tobytes(),
+        check=True,
+    )
+    print(f"  {path.name} {x.shape[1] / SR:.2f}s peak {peak:.2f} {path.stat().st_size >> 10} KB", flush=True)
 
 
 def low(x, f, q=0.8, order=2):
@@ -78,22 +134,35 @@ def high(x, f, order=2):
     return signal.sosfilt(signal.butter(order, f, "high", fs=SR, output="sos"), x)
 
 
-def band(x, a, b):
+def middle(x, a, b):
     return signal.sosfilt(signal.butter(2, [a, b], "band", fs=SR, output="sos"), x)
 
 
-def sweep(x, curve):
-    """One resonant low pass whose cutoff follows `curve` in Hz."""
-    out = np.zeros_like(x)
-    size = 512
-    zi = None
-    for i in range(0, len(x), size):
-        f = float(np.clip(curve[min(i, len(curve) - 1)], 60, 16000))
-        b, a = signal.iirfilter(2, f, btype="low", ftype="cheby1", rp=5, fs=SR)
-        if zi is None:
-            zi = np.zeros(2)
-        out[i : i + size], zi = signal.lfilter(b, a, x[i : i + size], zi=zi)
-    return out
+def env(n, a, d, s=0.0, r=0.01):
+    t = np.arange(n) / SR
+    e = np.minimum(1, t / max(a, 1e-4)) * (s + (1 - s) * np.exp(-np.maximum(0, t - a) / d))
+    k = min(n, int(r * SR))
+    e[-k:] *= np.linspace(1, 0, k)
+    return e
+
+
+def kick(n=int(0.42 * SR), top=165, floor=47):
+    t = np.arange(n) / SR
+    f = floor + (top - floor) * np.exp(-t * 34)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.001, 0.13)
+    return np.tanh(1.9 * body) + 0.35 * high(rng.standard_normal(n), 2600) * np.exp(-t * 340)
+
+
+def snare(n=int(0.5 * SR)):
+    t = np.arange(n) / SR
+    tone = np.sin(2 * np.pi * (186 + 70 * np.exp(-t * 50)) * t) * np.exp(-t * 17)
+    noise = middle(rng.standard_normal(n), 900, 9500) * np.exp(-t * 13)
+    return np.tanh(1.5 * (0.7 * tone + 1.5 * noise))
+
+
+def hat(n, decay):
+    t = np.arange(n) / SR
+    return high(rng.standard_normal(n), 7600, 4) * np.exp(-t * decay)
 
 
 def room(st, seconds, wet, bright=5000, gate=0.0, pre=0.012):
@@ -109,218 +178,85 @@ def room(st, seconds, wet, bright=5000, gate=0.0, pre=0.012):
     return st + wet * np.fft.irfft(f, size, axis=1)
 
 
-def echo(st, beats, beat, feedback, wet):
-    out = st.copy()
-    tap = st
-    for k in range(1, 6):
-        tap = np.roll(tap[::-1], round(beats * beat * SR), axis=1) * feedback
-        out += wet * tap
-    return out
+STEMS = "drums bass synth keyboard strings brass percussion fx woodwinds guitar vocals backing-vocals".split()
 
 
-def pump(t, depth=0.72):
-    """Everything ducks under the kick, the breath of the genre."""
-    ph = (np.arange(t.n) / SR / t.beat) % 1
-    return 1 - depth * np.exp(-ph * 5.5) * np.clip(ph * 60, 0, 1)
+def hymn(src):
+    """The stems of "Stay On Air" from bar 9 to bar 58, on the grid."""
+    raw = {p: load(src / f"A-{p}.wav") for p in STEMS}
+    x = straighten(raw, beats(raw["drums"].mean(0), 121), 121, 9 * 4, 59 * 4, 24)
+    full = sum(x.values())
+    return x, 10 ** ((-14 - loudness(full)) / 20), 4 * 60 / 121 * SR
 
 
-def kick(n=int(0.42 * SR), top=165, floor=47):
-    t = np.arange(n) / SR
-    f = floor + (top - floor) * np.exp(-t * 34)
-    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.001, 0.13)
-    return np.tanh(1.9 * body) + 0.35 * high(rng.standard_normal(n), 2600) * np.exp(-t * 340)
+def tame(x):
+    """Rounds off the few peaks above the ceiling."""
+    return np.where(np.abs(x) < 0.7, x, np.sign(x) * (0.7 + 0.28 * np.tanh((np.abs(x) - 0.7) / 0.28)))
 
 
-def snare(n=int(0.5 * SR)):
-    t = np.arange(n) / SR
-    tone = np.sin(2 * np.pi * (186 + 70 * np.exp(-t * 50)) * t) * np.exp(-t * 17)
-    noise = band(rng.standard_normal(n), 900, 9500) * np.exp(-t * 13)
-    return np.tanh(1.5 * (0.7 * tone + 1.5 * noise))
+def anthem(src):
+    """Groove, verse, chorus and guitar break. The loop is bar 18 to 58."""
+    x, gain, bar = hymn(src)
+    mix = {
+        "band": sum(x[p] for p in STEMS[:9]),
+        "guitar": x["guitar"],
+        "voice": (x["vocals"] + x["backing-vocals"]).mean(0, keepdims=True),
+    }
+    a, b = round(9 * bar), round(49 * bar)
+    # The breath before the second verse must not lead into the first one.
+    quiet = round(b - bar / 4)
+    mix["voice"][:, quiet:b] *= np.linspace(1, 0, b - quiet)
+    for name, tail in (("band", 0.03), ("guitar", 0.3), ("voice", 0.01)):
+        save(f"anthem-{name}", tame(seam(mix[name], a, b, tail) * gain), {"band": "160k", "guitar": "128k", "voice": "96k"}[name])
 
 
-def tom(note, n=int(0.6 * SR)):
-    t = np.arange(n) / SR
-    f = hz(note) * (1 + 0.9 * np.exp(-t * 24))
-    return np.tanh(1.7 * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7.5)) + 0.12 * band(
-        rng.standard_normal(n), 300, 3000
-    ) * np.exp(-t * 30)
+def drums(src):
+    """The stolen track itself, alone: eight bars from the end of the verse."""
+    x, gain, bar = hymn(src)
+    solo = x["drums"] + x["percussion"]
+    save("drums-beat", tame(seam(solo[:, round(15 * bar) :], round(bar), round(9 * bar), 0.2) * gain * 1.5), "160k")
 
 
-def hat(n, decay):
-    t = np.arange(n) / SR
-    return high(rng.standard_normal(n), 7600, 4) * np.exp(-t * decay)
+def base(src):
+    """"Block 89" from bar 14 to 37, and a drum kit that plays along."""
+    bpm, bars = 84.5, 23
+    song = load(src / "song-block-89.wav")
+    x = straighten({"song": song}, beats(song.mean(0), bpm), bpm, 3 + 13 * 4, 3 + (15 + bars) * 4, 24)["song"]
+    beat = 60 / bpm * SR
+    a, b = round(4 * beat), round((1 + bars) * 4 * beat)
+    save("base-night", tame(seam(x, a, b, 0.3) * 10 ** ((-17 - loudness(x)) / 20)), "128k")
+    # The tails of the last bar run over into the first one.
+    dry, wet = np.zeros((2, b - a)), np.zeros((2, b - a))
 
+    def put(tape, at, hit, gain, pan=0.0):
+        i = (round(at * beat) + np.arange(len(hit))) % (b - a)
+        for side, p in ((0, 1 - pan), (1, 1 + pan)):
+            np.add.at(tape[side], i, hit * gain * np.sqrt(p))
 
-# A minor. Two bars a chord: Am F C G | Am F Dm E.
-CHORDS = [(45, [57, 60, 64, 69]), (41, [57, 60, 65, 69]), (48, [55, 60, 64, 67]), (43, [55, 59, 62, 67])] + [
-    (45, [57, 60, 64, 72]),
-    (41, [57, 60, 65, 72]),
-    (38, [57, 62, 65, 69]),
-    (40, [56, 59, 64, 68]),
-]
-# The tune: beat inside 32, length, note.
-TUNE = [
-    (0, 1.5, 76), (1.5, 0.5, 74), (2, 1, 72), (3, 1, 74), (4, 2.5, 76), (6.5, 0.5, 79), (7, 1, 76),
-    (8, 1.5, 77), (9.5, 0.5, 76), (10, 1, 74), (11, 1, 72), (12, 3, 69), (15, 1, 71),
-    (16, 1.5, 72), (17.5, 0.5, 74), (18, 1, 76), (19, 1, 79), (20, 2.5, 79), (22.5, 0.5, 77), (23, 1, 76),
-    (24, 1.5, 74), (25.5, 0.5, 76), (26, 1, 74), (27, 1, 71), (28, 4, 74),
-]  # fmt: skip
-TUNE += [
-    (32, 1.5, 76), (33.5, 0.5, 79), (34, 1, 81), (35, 1, 79), (36, 2.5, 76), (38.5, 0.5, 74), (39, 1, 72),
-    (40, 1.5, 77), (41.5, 0.5, 79), (42, 1, 81), (43, 1, 84), (44, 3, 81), (47, 1, 79),
-    (48, 1.5, 77), (49.5, 0.5, 76), (50, 1, 74), (51, 1, 77), (52, 2.5, 81), (54.5, 0.5, 79), (55, 1, 77),
-    (56, 3, 80), (59, 1, 76), (60, 4, 83),
-]  # fmt: skip
-
-
-def anthem():
-    bpm, bars = 121, 16
-    make = lambda: Tape(bpm, bars)
-    beat = 60 / bpm
-    out = {}
-
-    d, sn = make(), make()
-    for b in range(64):
-        d.put(b, kick(), 0.95)
-        if b % 2:
-            sn.put(b, snare(), 0.62)
-        for q in range(4):
-            open_hat = q == 2
-            d.put(b + q / 4, hat(int(0.22 * SR), 17 if open_hat else 70), [0.13, 0.1, 0.24, 0.1][q], 0.24 if q % 2 else -0.1)
-    for bar, notes in ((7, 1), (15, 2)):
-        for i in range(8 if notes == 1 else 16):
-            at = bar * 4 + (2 if notes == 1 else 0) + i / 4
-            sn.put(at, tom([57, 57, 52, 52, 48, 48, 45, 43][i // notes % 8]), 0.5, 0.6 - i / (4 * notes) * 0.5)
-    for b in (0, 32):
-        d.put(b, hat(int(1.9 * SR), 2.6), 0.36, -0.3)
-    out["drums"] = room(d.a, 0.5, 0.06) + room(sn.a, 0.4, 0.75, 6500, gate=0.21)
-
-    ba = make()
     for bar in range(bars):
-        root = CHORDS[bar // 2][0]
-        for i in range(16):
-            n = int(beat / 4 * SR * 0.96)
-            note = root - 12 + (12 if i % 4 == 2 or i == 15 else 0)
-            x = saw(hz(note), n, (-6, 6)) + 0.8 * np.sin(2 * np.pi * hz(note) * np.arange(n) / SR)
-            x = sweep(x, 220 + (1500 + 500 * (i % 4 == 0)) * np.exp(-np.arange(n) / SR * 21))
-            ba.put(bar * 4 + i / 4, np.tanh(1.25 * x) * env(n, 0.002, 0.3, 0.5, 0.012), 0.42)
-    out["bass"] = ba.a * pump(ba, 0.6)
-
-    pad, arp = make(), make()
-    for c, (_, notes) in enumerate(CHORDS):
-        n = int(8 * beat * SR + 0.5 * SR)
-        for k, note in enumerate(notes):
-            x = saw(hz(note), n, (-13, -5, 4, 12), 0.0015)
-            x = sweep(x, 700 + 1700 * np.sin(np.linspace(0.2, np.pi * 0.8, n)))
-            pad.put(c * 8, x * env(n, 0.28, 9, 0.8, 0.5), 0.14, -0.6 + 0.4 * k)
-        run = [0, 1, 2, 3, 2, 1, 2, 3]
-        for i in range(32):
-            m = int(0.26 * SR)
-            note = notes[run[i % 8]] + 12
-            x = 0.7 * saw(hz(note), m, (-7, 7)) + 0.5 * np.sign(np.sin(2 * np.pi * hz(note) * np.arange(m) / SR))
-            x = sweep(x, 500 + 4800 * np.exp(-np.arange(m) / SR * 17))
-            arp.put(c * 8 + i / 4, x * env(m, 0.002, 0.11), 0.17, 0.55 * (-1) ** i)
-    out["synth"] = room(pad.a, 2.4, 0.4, 4200) * pump(pad) + room(echo(arp.a, 0.75, beat, 0.5, 0.6), 1.6, 0.22) * pump(pad, 0.35)
-
-    g = make()
-    for at, length, note in TUNE:
-        n = int(length * beat * SR * 0.97 + 0.04 * SR)
-        t = np.arange(n) / SR
-        bend = 2 ** (-0.11 * np.exp(-t * 26)) * (1 + 0.0065 * np.sin(2 * np.pi * 5.7 * t) * np.clip(t * 3 - 0.5, 0, 1))
-        f = hz(note - 12) * bend
-        ph = np.cumsum(f) / SR
-        x = 2 * (ph % 1) - 1 + 0.6 * (2 * ((ph * 1.4983) % 1) - 1)
-        x = np.tanh(5.5 * band(x, 110, 4200))
-        g.put(at, low(x, 3900, order=4) * env(n, 0.006, 3, 0.7, 0.05), 0.25, -0.12)
-    for c, (root, _) in enumerate(CHORDS):
-        for i in [0, 1.5, 3, 4, 5.5, 7]:
-            n = int((1.4 if i % 1 == 0 else 0.9) * beat * SR * 0.8)
-            x = saw(hz(root), n, (-4, 5)) + saw(hz(root + 7), n, (-6, 3)) + 0.6 * saw(hz(root + 12), n)
-            x = low(np.tanh(3.6 * high(x, 90)), 2600, order=4) * env(n, 0.003, 0.5, 0.2, 0.03)
-            for side in (-1, 1):
-                g.put(c * 8 + i + side * 0.004, x, 0.11, 0.85 * side)
-    out["guitar"] = room(echo(g.a, 0.75, beat, 0.38, 0.32), 1.8, 0.24, 5200)
-
-    # The missing singer: a choir of formants, unmistakably a machine.
-    v = make()
-    vowels = [(730, 1090, 2440), (570, 840, 2410), (400, 1900, 2550), (300, 870, 2240)]
-    for i, (at, length, note) in enumerate(TUNE):
-        n = int(length * beat * SR + 0.09 * SR)
-        t = np.arange(n) / SR
-        f = hz(note) * 2 ** (-0.07 * np.exp(-t * 15)) * (1 + 0.009 * np.sin(2 * np.pi * 5.4 * t) * np.clip(t * 2.6 - 0.3, 0, 1))
-        src = np.zeros(n)
-        for c in (-9, 0, 8):
-            src += 2 * ((np.cumsum(f) / SR * 2 ** (c / 1200) + rng.random()) % 1) - 1
-        src += 0.16 * rng.standard_normal(n)
-        x = sum(gain * signal.lfilter(*signal.iirpeak(q, 7, fs=SR), src) for q, gain in zip(vowels[i % 4], (1, 0.75, 0.4)))
-        v.put(at, x * env(n, 0.045, 4, 0.8, 0.09), 0.3, 0.1)
-    out["voice"] = room(echo(v.a, 1, beat, 0.4, 0.3), 2.6, 0.45, 6000)
-    return bpm, bars, out, {"drums": 1.0, "bass": 0.92, "synth": 0.8, "guitar": 0.72, "voice": 0.62}
+        for at in (0, 2, 2.5) if bar % 2 else (0, 2):
+            put(dry, bar * 4 + at, kick(top=120), 0.8)
+        for at in (1, 3):
+            put(wet, bar * 4 + at, snare(), 0.42)
+        for q in range(8):
+            put(dry, bar * 4 + q / 2 + (0.05 if q % 2 else 0), hat(int(0.1 * SR), 60), 0.19 if q % 2 == 0 else 0.13, 0.3)
+    kit = room(dry, 0.4, 0.12) + room(wet, 0.4, 0.6, 6000, gate=0.16)
+    kit = np.concatenate([kit[:, -a:], kit, kit[:, : round(SEAM * SR)]], axis=1)
+    save("base-beat", tame(kit * 10 ** ((-18 - loudness(kit)) / 20)), "128k")
 
 
-def base():
-    """The harbour at night. `beat` only joins once the drums are back."""
-    bpm, bars = 84, 16
-    make = lambda: Tape(bpm, bars)
-    beat = 60 / bpm
-    chords = [(33, [57, 60, 64, 71]), (29, [57, 60, 64, 67]), (36, [55, 59, 64, 67]), (31, [57, 59, 62, 66])]
-    keys, deep = make(), make()
-    for c in range(8):
-        root, notes = chords[c % 4]
-        n = int(8 * beat * SR + 0.8 * SR)
-        for k, note in enumerate(notes):
-            x = saw(hz(note), n, (-14, -4, 5, 13), 0.003)
-            deep.put(c * 8, low(x, 780) * env(n, 1.1, 9, 0.85, 1.2), 0.15, -0.7 + 0.45 * k)
-        deep.put(c * 8, np.sin(2 * np.pi * hz(root) * np.arange(n) / SR) * env(n, 0.2, 9, 0.8, 0.9), 0.36)
-        phrase = [(0, 3), (1.5, 1), (3, 2), (3.5, 0)] if c % 2 == 0 else [(0.5, 2), (2, 3), (5, 1), (6.5, 2)]
-        for at, k in phrase:
-            m = int(2.4 * SR)
-            t = np.arange(m) / SR
-            f = hz(notes[k] + 12)
-            x = np.sin(2 * np.pi * f * t + 1.9 * np.exp(-t * 5) * np.sin(2 * np.pi * f * t)) * np.exp(-t * 1.9)
-            keys.put(c * 8 + at, x * env(m, 0.004, 9, 1, 0.2) * (1 + 0.3 * np.sin(2 * np.pi * 4.6 * t)), 0.16, 0.5 * (-1) ** k)
-    out = {"night": room(deep.a, 3, 0.5, 3000) + room(echo(keys.a, 0.75, beat, 0.45, 0.5), 2.8, 0.5, 5200)}
-    d = make()
-    for b in range(64):
-        if b % 4 in (0, 2):
-            d.put(b + (0.5 if b % 8 == 6 else 0), kick(top=120), 0.8)
-        if b % 2:
-            d.put(b, snare(), 0.4)
-        for q in (0, 0.5):
-            d.put(b + q + (0.05 if q else 0), hat(int(0.1 * SR), 60), 0.13 + 0.06 * (q == 0), 0.3)
-    b = make()
-    for c in range(8):
-        root = chords[c % 4][0]
-        for at, k in ((0, 12), (1.5, 12), (2.5, 24), (4, 12), (5.5, 19), (7, 24)):
-            n = int(0.42 * SR)
-            x = sweep(saw(hz(root + k), n, (-5, 5)), 160 + 900 * np.exp(-np.arange(n) / SR * 15))
-            b.put(c * 8 + at, x * env(n, 0.004, 0.25, 0.3, 0.05), 0.4)
-    out["beat"] = room(d.a, 0.4, 0.35, 6000, gate=0.16) + b.a
-    return bpm, bars, out, {"night": 0.8, "beat": 0.8}
-
-
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for make in [f for f in (anthem, base) if not sys.argv[1:] or f.__name__ in sys.argv[1:]]:
-        bpm, bars, tracks, gains = make()
-        # One gain for the whole song keeps the balance between its tracks.
-        for k in tracks:
-            tracks[k] = tracks[k] / np.sqrt((tracks[k] ** 2).mean()) * 0.11 * gains[k]
-        full = sum(tracks.values())
-        peak = np.percentile(np.abs(full), 99.95)
-        for name, x in tracks.items():
-            x = np.tanh(x / peak * 0.92)
-            half = x.shape[1] // 2
-            x = np.concatenate([x, x[:, :half]], axis=1)
-            path = OUT / f"{make.__name__}-{name}.mp3"
-            subprocess.run(
-                ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-b:a", "144k", str(path)],
-                input=x.T.astype(np.float32).tobytes(),
-                check=True,
-            )
-            print(path.name, f"{x.shape[1] / SR:.2f}s", f"{path.stat().st_size >> 10} KB", flush=True)
-        print(make.__name__, bpm, "BPM", bars, "bars loop", f"{bars * 240 / bpm:.3f}s")
+def kai(src):
+    """"Kai's Highway" from its first beat to the downbeat before the ending."""
+    first, bar = 0.1054, 4 * 60 / 140.995
+    x = load(src / "song-kais-highway.wav")[:, round(first * SR) : round((first + 110 * bar) * SR)]
+    edge = np.linspace(0, 1, round(0.004 * SR))
+    x[:, : len(edge)] *= edge
+    x[:, -len(edge) :] *= edge[::-1]
+    save("kai", x, "160k")
 
 
 if __name__ == "__main__":
-    main()
+    folder = Path(sys.argv[1])
+    for make in [f for f in (anthem, drums, base, kai) if not sys.argv[2:] or f.__name__ in sys.argv[2:]]:
+        print(make.__name__)
+        make(folder)

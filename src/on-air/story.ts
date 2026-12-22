@@ -3,19 +3,20 @@ import { scene, type Step } from './drama'
 import { card, choose, fade, tr, wait, bars } from './shell'
 import { rideScene, type RideOptions } from './ride-scene'
 import { sideScene } from './side-scene'
-import { sound } from './sound'
+import { songs, sound } from './sound'
 import { names, ui } from './text'
 import { copyOf, order, store, type Save, type SceneId } from './save'
 
 // --- prologue ---------------------------------------------------------------
 
 async function prologue(save: Save) {
-  void sound.play('anthem', { drums: 1, bass: 1, synth: 0.85, guitar: 0, voice: 0 }, 1.2)
+  void sound.play('anthem', { band: 1, guitar: 0.8, voice: 0.4 }, 1.2)
   await fade(1, 0.4)
   await card(tr(ui.harbour), tr(ui.lastNight), 2.2)
   const options: RideOptions = { level: save.level, gentle: true, teach: true, first: { tell: 'tut-dodge', perfect: 'tut-perfect', full: 'tut-solo' } }
   const one = await rideScene('pro-1', options)
-  sound.stems({ guitar: 1, voice: 0.55 }, 1.5)
+  // The singer finishes her line, then the chorus takes over at full volume.
+  sound.cue(songs.anthem.marks.chorus, { guitar: 1, voice: 0.9 }, 16)
   const two = await rideScene('pro-2', options, one.carry)
   sound.stems({ voice: 1 }, 0.2)
   await rideScene(
@@ -26,7 +27,10 @@ async function prologue(save: Save) {
       beside: async ({ wait, say }) => {
         // A second try starts with the music back on.
         sound.whisper(0)
-        void sound.play('anthem', { drums: 1, bass: 1, synth: 1, guitar: 1, voice: 1 }, 0.2)
+        if (sound.song !== 'anthem') {
+          void sound.play('anthem', { band: 1, guitar: 1, voice: 1 }, 0.2)
+          sound.cue(songs.anthem.marks.verse)
+        }
         // The whole song is playing, and then it simply is not.
         await wait(2.6)
         sound.hit('cut')
@@ -348,13 +352,14 @@ async function kai(save: Save) {
 
 async function evening(save: Save) {
   // The city has not heard a drum for three years.
-  await Promise.race([sound.play('base', { night: 0, beat: 0 }, 0.1), wait(4)])
+  sound.hush(0.1)
+  await Promise.race([sound.prepare('drums'), wait(4)])
   bars(true)
   await fade(1, 0.2)
   await wait(0.6)
-  sound.stems({ beat: 1 }, 0.05)
+  // Exactly the track that was cut in the prologue, with nothing around it.
+  void sound.play('drums', undefined, 0.02)
   await card(tr(ui.chapterOne), tr(ui.drumsBack), 2.6)
-  sound.stems({ night: 1 }, 1.5)
   await scene([
     { art: 'cut-drums', from: [0.76, 0.86, 2], to: [0.5, 0.5, 1.03], time: 8 },
     { wait: 1.2 },
@@ -362,6 +367,7 @@ async function evening(save: Save) {
     { wait: 1.6 },
   ])
   bars(false)
+  void sound.play('base', { night: 1, beat: 1 }, 1.5)
   await block({
     at: 1330,
     awake: true,

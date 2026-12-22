@@ -1,3 +1,5 @@
+// @ts-expect-error Node runtime APIs are provided by Vitest, not the browser type target.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import atlas from './atlas.json'
 import { clearSeats, seat } from './controls'
@@ -5,6 +7,7 @@ import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { copyOf, fresh, readSave, store } from './save'
 import { beatPx, beats, Side } from './side'
+import { songs } from './sound'
 import { takes } from './voice-lines'
 
 const source = Object.entries(import.meta.glob<string>('./*.ts', { query: '?raw', import: 'default', eager: true }))
@@ -174,5 +177,27 @@ describe('gamepads', () => {
   it('all steer the only rider', () => {
     clearSeats()
     expect([seat(0, 1, [0, 3]), seat(3, 1, [0, 3])]).toEqual([0, 0])
+  })
+})
+
+describe('music', () => {
+  it('has a recording for every song that is longer than its loop', () => {
+    for (const [id, song] of Object.entries(songs)) {
+      const files = 'stems' in song ? song.stems.map((stem) => `/on-air/music/${id}-${stem}.mp3`) : [song.file]
+      for (const file of files) {
+        const data = readFileSync(new URL(`../../public${file}`, import.meta.url))
+        if (!('loop' in song)) continue
+        // Constant bit rate: the first frame names it, the size gives the length.
+        const frame = data.findIndex((byte: number, i: number) => byte === 0xff && data[i + 1] === 0xfb)
+        const rate = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][data[frame + 2] >> 4]
+        expect((data.length * 8) / rate / 1000, file).toBeGreaterThan((song.loop[1] * 240) / song.bpm + 0.32)
+      }
+    }
+  })
+  it('jumps only to places inside the anthem, on the same beat of a phrase', () => {
+    const { marks, loop } = songs.anthem
+    for (const beat of Object.values(marks)) expect(beat).toBeLessThan(loop[1] * 4)
+    // Sung lines are four bars long and start with a pickup.
+    expect((marks.chorus - (loop[0] * 4 - 1)) % 16).toBe(0)
   })
 })

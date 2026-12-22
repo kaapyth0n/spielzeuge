@@ -5,25 +5,31 @@ import type { LineId } from './voice-lines'
 // Everything audible. The music is the health of the rider: `mute` 0 is the
 // full song, 1 is only the Signal. Songs made of stems can lose and regain
 // single tracks while they play.
-type Stem = 'drums' | 'bass' | 'synth' | 'guitar' | 'voice' | 'night' | 'beat'
+type Stem = 'band' | 'guitar' | 'voice' | 'night' | 'beat'
 type Song = {
   bpm: number
   // Time of the first beat in the file.
   first: number
   stems?: Stem[]
   file?: string
-  // Seconds of the seamless loop for stems.
+  // Stems start one bar into the file and then repeat this part of it. The
+  // unit is a bar. See scripts/on-air-music.py.
   loop?: [number, number]
+  // Places to jump to, in beats of the file.
+  marks?: Record<string, number>
   gain: number
 }
-const bar121 = 240 / 121,
-  bar84 = 240 / 84
+// Right after the seam the last notes of the old round still ring.
+const SEAM = 0.32
 export const songs = {
-  anthem: { bpm: 121, first: 0, stems: ['drums', 'bass', 'synth', 'guitar', 'voice'], loop: [bar121 * 4, bar121 * 20], gain: 0.92 },
-  base: { bpm: 84, first: 0, stems: ['night', 'beat'], loop: [bar84 * 4, bar84 * 20], gain: 0.7 },
+  // The chorus begins with a pickup, "Stay | on air".
+  anthem: { bpm: 121, first: 0, stems: ['band', 'guitar', 'voice'], loop: [9, 49], marks: { verse: 38, chorus: 115 }, gain: 0.9 },
+  // The track that was cut out of the anthem, alone.
+  drums: { bpm: 121, first: 0, stems: ['beat'], loop: [1, 9], gain: 0.8 },
+  base: { bpm: 84.5, first: 0, stems: ['night', 'beat'], loop: [1, 24], gain: 0.76 },
   chase: { bpm: 135.95, first: 0.265, file: '/dead-air/music/redline.mp3', gain: 0.62 },
   under: { bpm: 106.22, first: 0.373, file: '/dead-air/music/platform.mp3', gain: 0.62 },
-  kai: { bpm: 101.43, first: 0.469, file: '/dead-air/music/salt.mp3', gain: 0.66 },
+  kai: { bpm: 140.995, first: 0, file: '/on-air/music/kai.mp3', gain: 0.62 },
 } satisfies Record<string, Song>
 export type SongId = keyof typeof songs
 export type Fx =
@@ -49,9 +55,11 @@ export class Sound {
   private signal?: { gain: GainNode; stop: () => void }
   private now?: {
     id: SongId
+    // At `started` the tape was at second `from` of the file.
     started: number
+    from: number
     stems: Map<string, GainNode>
-    sources: AudioBufferSourceNode[]
+    sources: { node: AudioBufferSourceNode; edge: GainNode; name: string }[]
     media?: HTMLAudioElement
     loading?: boolean
     bus: GainNode
@@ -205,7 +213,7 @@ export class Sound {
     const bus = ctx.createGain()
     bus.gain.value = 0.0001
     bus.connect(this.music)
-    const now = (this.now = { id, started: ctx.currentTime, stems: new Map<string, GainNode>(), sources: [], bus, want: { ...stems } } as NonNullable<
+    const now = (this.now = { id, started: ctx.currentTime, from: 240 / song.bpm, stems: new Map<string, GainNode>(), sources: [], bus, want: { ...stems } } as NonNullable<
       Sound['now']
     >)
     if (song.file) {
@@ -230,22 +238,67 @@ export class Sound {
     now.loading = false
     if (this.now !== now) return
     const ctx = this.ctx!
-    const [from, to] = song.loop!
     const at = ctx.currentTime + 0.05
     if (!now.sources.length) now.started = at
     for (const [name, buffer] of parts) {
       if (!buffer) continue
-      const source = ctx.createBufferSource()
-      source.buffer = buffer
-      source.loop = true
-      source.loopStart = from
-      source.loopEnd = to
       const gain = ctx.createGain()
       gain.gain.value = now.want[name] ?? (some ? 0 : 1)
-      source.connect(gain).connect(now.bus)
-      source.start(at, from + ((at - now.started) % (to - from)))
+      gain.connect(now.bus)
       now.stems.set(name, gain)
-      now.sources.push(source)
+      this.roll(now, name, buffer, at)
+    }
+  }
+  // Where the tape of a song made of stems is at that moment, in seconds.
+  private place(now: NonNullable<Sound['now']>, time: number) {
+    const song: Song = songs[now.id]
+    const at = now.from + time - now.started
+    if (!song.loop) return at
+    const [from, to] = song.loop.map((bar) => (bar * 240) / song.bpm + SEAM)
+    return at < to ? at : from + ((at - from) % (to - from))
+  }
+  private roll(now: NonNullable<Sound['now']>, name: string, buffer: AudioBuffer, time: number) {
+    const song: Song = songs[now.id]
+    const node = this.ctx!.createBufferSource()
+    node.buffer = buffer
+    node.loop = true
+    node.loopStart = (song.loop![0] * 240) / song.bpm + SEAM
+    node.loopEnd = (song.loop![1] * 240) / song.bpm + SEAM
+    const edge = this.ctx!.createGain()
+    node.connect(edge).connect(now.stems.get(name)!)
+    node.start(time, this.place(now, time))
+    now.sources.push({ node, edge, name })
+    return edge
+  }
+  // Jumps to a marked place of the song, and the levels change with it. The
+  // jump waits for the same beat of a bar, or of a longer phrase, so neither
+  // the groove nor a sung line is torn apart.
+  cue(beat: number, levels: Partial<Record<Stem, number>> = {}, phrase = 4) {
+    const { now, ctx } = this
+    if (!now || !ctx) return
+    const length = 60 / songs[now.id].bpm
+    Object.assign(now.want, levels)
+    // Still loading: it will start there.
+    if (!now.sources.length) return void (now.from = beat * length)
+    const soon = ctx.currentTime + 0.08
+    const here = this.place(now, soon) / length
+    // The song got there by itself.
+    if (here >= beat && here < beat + 32) return this.stems(levels)
+    const at = soon + ((((beat - here) % phrase) + phrase) % phrase) * length
+    const old = now.sources
+    now.sources = []
+    now.started = at
+    now.from = beat * length
+    const edge = 0.012
+    for (const { node, edge: gain, name } of old) {
+      gain.gain.setValueAtTime(1, at - edge)
+      gain.gain.linearRampToValueAtTime(0, at + edge)
+      node.stop(at + 0.1)
+      const next = this.roll(now, name, node.buffer!, at - edge)
+      next.gain.setValueAtTime(0, at - edge)
+      next.gain.linearRampToValueAtTime(1, at + edge)
+      const level = levels[name as Stem]
+      if (level !== undefined) now.stems.get(name)!.gain.setTargetAtTime(level, at - edge, 0.02)
     }
   }
   stems(levels: Partial<Record<Stem, number>>, time = 0.4) {
@@ -263,7 +316,7 @@ export class Sound {
     old.bus.gain.cancelScheduledValues(this.ctx.currentTime)
     old.bus.gain.setTargetAtTime(0, this.ctx.currentTime, Math.max(0.004, fade / 4))
     setTimeout(() => {
-      for (const s of old.sources) s.stop()
+      for (const s of old.sources) s.node.stop()
       old.media?.pause()
       old.media?.removeAttribute('src')
       old.bus.disconnect()
@@ -273,7 +326,7 @@ export class Sound {
   phase() {
     if (!this.ctx || !this.now || !this.running) return (performance.now() / 500) % 1
     const song: Song = songs[this.now.id]
-    const t = this.now.media ? this.now.media.currentTime - song.first : this.ctx.currentTime - this.now.started
+    const t = this.now.media ? this.now.media.currentTime - song.first : this.place(this.now, this.ctx.currentTime)
     return (((t * song.bpm) / 60) % 1 + 1) % 1
   }
   // The rider's volume 0–100, the ears of the whole game.
