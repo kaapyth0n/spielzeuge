@@ -41,11 +41,10 @@ Canvas 2D и Three.js можно посмотреть в этом проекте
 5. Посмотри лист целиком, затем переключай соседние кадры в одной точке. Скачок глаз или подбородка будет заметен в игре.
 
 ```sh
-codex exec -s workspace-write --skip-git-repo-check -i nika-ref.png - < prompt.txt
-agy --mode auto --print-timeout 400s -p "$(cat prompt.txt)"
+scripts/draw.sh codex prompt.txt nika-sheet.png nika-ref.png
 ```
 
-Попроси в запросе сохранить файл в текущую папку. [Рабочий промпт](../docs/dead-air/art.md#docsdead-airredesign-nikajpg) и [результат](../docs/dead-air/redesign-nika.jpg) лежат в проекте.
+Кого из трёх рисовальщиков просить, написано в [рецепте про картинки](pictures.md). [Рабочий промпт](../docs/dead-air/art.md#docsdead-airredesign-nikajpg) и [результат](../docs/dead-air/redesign-nika.jpg) лежат в проекте.
 
 22 декабря 2026 года оба инструмента с первого запроса сохранили лицо Ники в шести эмоциях. Codex дал лист 1536 × 1024 с ровным фоном примерно за минуту. agy дал 1248 × 832, вместо ровного фона сделал градиент и один раз ждал свободный генератор, вышло около трёх минут. Проверен один персонаж в одном ракурсе. Другие ракурсы, фигура в полный рост и анимация пока не проверены.
 
