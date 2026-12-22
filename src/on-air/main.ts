@@ -154,7 +154,7 @@ async function menu() {
         { label: tr(ui.together), value: 'friends' },
         { label: tr(ui.settings), value: 'settings' },
       ],
-      { kind: 'title' }
+      { kind: 'title', pad: true }
     )
     if (pick === 'settings') await settings()
     else if (pick === 'friends') {

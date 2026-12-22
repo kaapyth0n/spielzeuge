@@ -49,6 +49,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @media (max-width: 640px) { #hint { white-space: normal; width: 90vw; } }
 /* Friends have their gauges along the whole edge. */
 @media (pointer: fine) { .many #hint { bottom: 20vh; } }
+/* A single rider's gauge takes the first 57vh, so the words go beside it. */
+@media (pointer: fine) and (orientation: landscape) and (max-aspect-ratio: 16/9) {
+  .riding:not(.many) #hint { left: calc(50vw + 28.5vh); width: max-content; max-width: calc(100vw - 63vh); white-space: normal; }
+}
 /* On a phone the voice is at the top, so hints go between the two thumbs. */
 @media (pointer: coarse) {
   .riding #hint { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 48%; width: max-content; max-width: 42vw; white-space: normal; font-size: clamp(14px, 4.1vh, 20px); }
@@ -71,6 +75,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #menu h2 { font: 900 italic clamp(26px, 5vh, 50px)/1.05 var(--wide); text-transform: uppercase; margin-bottom: 0.35em; }
 #menu p { font-size: clamp(16px, 2.2vh, 21px); line-height: 1.4; max-width: 34em; margin-bottom: 1em; opacity: 0.9; }
 #menu .list { display: grid; gap: 8px; }
+#menu .padless { width: min(560px, 86vw); margin: 1em 0 0; padding: 0.6em 0.9em; font: 500 clamp(15px, 2.1vh, 19px)/1.35 var(--text); background: rgba(11, 5, 28, 0.78); border-left: 4px solid var(--sun); opacity: 1; }
 #menu .list button {
   display: block; min-height: 48px; padding: 0.42em 1.05em 0.46em; text-align: left; font: 700 clamp(18px, 2.9vh, 29px)/1.2 var(--wide);
   background: linear-gradient(90deg, rgba(20, 8, 48, 0.86), rgba(20, 8, 48, 0.4)); border-left: 4px solid rgba(255, 255, 255, 0.26); transition: transform 0.12s, background 0.12s;
@@ -80,6 +85,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #menu .list button:disabled { opacity: 0.36; }
 #menu.title { align-content: end; justify-content: start; padding: 0 0 max(6vh, 28px) max(5.5vw, 26px); }
 #menu.title .list { width: min(360px, 78vw); }
+#menu.title .padless { position: fixed; right: max(3vw, 18px); bottom: max(6vh, 28px); width: min(420px, 36vw); }
 #menu.panel { place-content: center; background: rgba(6, 2, 18, 0.76); backdrop-filter: blur(6px); }
 #stage:has(.silenced) ~ #menu.panel { background: linear-gradient(90deg, rgba(6, 2, 18, 0.88), rgba(6, 2, 18, 0.5) 60%, rgba(6, 2, 18, 0.15)); backdrop-filter: none; place-content: center start; padding-left: max(8vw, 28px); }
 #stage:has(.board) ~ #menu.panel { background: none; backdrop-filter: none; place-content: end center; padding-bottom: max(5vh, 14px); }

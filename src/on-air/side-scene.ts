@@ -405,7 +405,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
         { label: tr(ui.again), value: 'again' },
         { label: tr(ui.menu), value: 'menu' },
       ],
-      { kind: 'panel', title: tr(ui.paused), cancel: 'go' }
+      { kind: 'panel', title: tr(ui.paused), cancel: 'go', pad: true }
     )
     sound.resume()
     paused = false

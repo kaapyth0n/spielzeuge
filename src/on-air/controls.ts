@@ -35,6 +35,10 @@ export function pads(): Gamepad[] {
     return []
   }
 }
+// On its desktop a Steam Deck is a mouse and a keyboard until somebody holds its
+// Menu button: X then opens a keyboard on the screen and takes the stick away.
+// The browser only tells that this is a Linux PC and that it sees no gamepad.
+export const padless = (agent = navigator.userAgent, seen = pads().length) => !seen && /X11;.*Linux/.test(agent)
 function padMask(p: Gamepad) {
   const old = (stale.get(p.index) ?? 0) & buttons(p)
   stale.set(p.index, old)

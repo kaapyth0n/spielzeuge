@@ -1,4 +1,4 @@
-import { clearSeats, pace, padded, playing, readKeys, touchUi } from './controls'
+import { clearSeats, pace, padded, padless, playing, readKeys, touchUi } from './controls'
 import { picture } from './faces'
 import { legs, type LegId, type RideLeg } from './levels'
 import { Ride, type Hero, type RideEvent, type Tape } from './ride'
@@ -141,7 +141,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         { label: tr(ui.again), value: 'again' },
         { label: tr(ui.menu), value: 'menu' },
       ],
-      { kind: 'panel', title: tr(ui.paused), cancel: 'go' }
+      { kind: 'panel', title: tr(ui.paused), cancel: 'go', pad: true }
     )
     sound.resume()
     paused = false
@@ -197,7 +197,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   // These keep the ride's own time, so a pause holds them and leaving ends them.
   let ended = false,
     timers: { left: number; done: () => void; stop?: () => void }[] = []
-  if (id === 'pro-1') timers.push({ left: 1.2, done: () => hint(tr(padded() ? ui.steerPad : touchUi() ? ui.steerTouch : ui.steerHint), 5) })
+  if (id === 'pro-1') timers.push({ left: 1.2, done: () => hint(tr(padded() ? ui.steerPad : touchUi() ? ui.steerTouch : padless() ? ui.steerDeck : ui.steerHint), 5) })
   if (id === 'iskra') timers.push({ left: 0.9, done: () => hint(tr(ui.touchHint), 7, all, players) })
   // The end of the prologue is a little play beside the ride.
   class Gone extends Error {}

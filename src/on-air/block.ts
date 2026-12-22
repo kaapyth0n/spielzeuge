@@ -106,7 +106,7 @@ export async function block(options: BlockOptions): Promise<string> {
         { label: tr(ui.carry), value: 'go' },
         { label: tr(ui.menu), value: 'menu' },
       ],
-      { kind: 'panel', title: tr(ui.paused), cancel: 'go' }
+      { kind: 'panel', title: tr(ui.paused), cancel: 'go', pad: true }
     )
     if (answer === 'menu') return leave('quit')
     old = A | B | SOLO

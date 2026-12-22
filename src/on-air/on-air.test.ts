@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import atlas from './atlas.json'
-import { clearSeats, seat } from './controls'
+import { clearSeats, padless, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { copyOf, fresh, readSave, store } from './save'
@@ -173,6 +173,13 @@ describe('gamepads', () => {
     expect([seat(0, 2, [0, 1]), seat(1, 2, [0, 1])]).toEqual([0, 1])
     clearSeats()
     expect(seat(0, 2, [0])).toBe(1)
+  })
+  it('are missed only on a Linux PC, as a Steam Deck is one', () => {
+    const deck = 'Mozilla/5.0 (X11; Linux x86_64; rv:158.0) Gecko/20100101 Firefox/158.0'
+    expect(padless(deck, 0)).toBe(true)
+    expect(padless(deck, 1)).toBe(false)
+    for (const other of ['(iPad; CPU OS 18_7 like Mac OS X)', '(Linux; Android 16; Pixel 9)', '(Windows NT 10.0; Win64; x64)', '(Macintosh; Intel Mac OS X 10_15_7)'])
+      expect(padless(`Mozilla/5.0 ${other}`, 0)).toBe(false)
   })
   it('all steer the only rider', () => {
     clearSeats()

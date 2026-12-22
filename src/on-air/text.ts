@@ -58,6 +58,16 @@ export const ui = {
   soloNow: t('СОЛО', 'SOLO', 'SOLO'),
   boostHint: t('Держи {A}: газ', 'Halte {A}: Gas', 'Hold {A}: throttle'),
   steerHint: t('Рули стрелками', 'Lenke mit den Pfeilen', 'Steer with the arrows'),
+  steerDeck: t(
+    'Рули стрелками. На Steam Deck сначала зажми ☰',
+    'Lenke mit den Pfeilen. Auf dem Steam Deck erst ☰ halten',
+    'Steer with the arrows. On a Steam Deck, hold ☰ first'
+  ),
+  padless: t(
+    'Геймпад пока не виден. На Steam Deck нажми крестовину. Если надпись не пропала, зажми ☰ справа на пару секунд.',
+    'Noch kein Gamepad erkannt. Drück auf dem Steam Deck das Steuerkreuz. Bleibt der Hinweis, halte rechts ☰ zwei Sekunden lang.',
+    'No gamepad found yet. On a Steam Deck, press the D-pad. If this note stays, hold ☰ on the right for two seconds.'
+  ),
   steerPad: t('Рули стиком', 'Lenke mit dem Stick', 'Steer with the stick'),
   steerTouch: t('Рули левым кругом', 'Lenke mit dem linken Kreis', 'Steer with the left circle'),
   dodgeHint: t('{B}, когда кольцо сожмётся', '{B}, wenn der Ring sich schließt', '{B} when the ring closes'),

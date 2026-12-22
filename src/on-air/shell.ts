@@ -1,7 +1,7 @@
 import { loadLang, saveLang, type Lang } from '../languages'
 import { lines, type LineId, type Speaker } from './voice-lines'
 import { names, ui } from './text'
-import { label, pads } from './controls'
+import { label, padless, pads } from './controls'
 import { sound } from './sound'
 
 // The frame around the game: captions, choices, black screens, pause.
@@ -144,8 +144,9 @@ export function hint(text: string, seconds = 5, riders = [0], count = 1) {
 export type Item = { label: string; note?: string; value: string; kind?: string; off?: boolean; id?: string }
 // Only one menu can be open. A newer one closes the older one properly.
 let drop: (() => void) | undefined
-// Shows a list and waits for a click, a key or a gamepad button.
-export function choose(items: Item[], options: { title?: string; text?: string; kind?: string; cancel?: string } = {}) {
+// Shows a list and waits for a click, a key or a gamepad button. With `pad` it
+// also says how to switch on the gamepad of a Steam Deck, until there is one.
+export function choose(items: Item[], options: { title?: string; text?: string; kind?: string; cancel?: string; pad?: boolean } = {}) {
   drop?.()
   return new Promise<string>((done) => {
     const born = performance.now()
@@ -169,6 +170,8 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       list.append(b)
     }
     box.append(list)
+    const lost = Object.assign(document.createElement('p'), { className: 'padless', textContent: tr(ui.padless), hidden: !padless() })
+    if (options.pad) box.append(lost)
     menu.replaceChildren(box)
     const all = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
     all[0]?.focus({ preventScroll: true })
@@ -200,6 +203,7 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       }
       const fresh = now & ~before
       before = now
+      lost.hidden = !padless()
       // Browsers let a gamepad button start the sound, as a click does.
       if (fresh) window.dispatchEvent(new Event('padpress'))
       if (fresh & 4) move(-1)
