@@ -46,17 +46,27 @@ function padMask(p: Gamepad) {
 }
 // With fewer pads than people the first player keeps the keyboard. A pad that
 // drops out for a moment finds its seat again and moves nobody else. A new pad
-// takes over from one that is gone. A spare one gets -1 and steers nobody.
+// takes over from one that is gone. A spare one gets -1 and steers nobody, but
+// when somebody picks it up and presses a button, it takes over as well.
 const seats = new Map<number, number>()
-export const clearSeats = () => seats.clear()
-export function seat(pad: number, count: number, here: number[]) {
+const spare = new Set<number>()
+export function clearSeats() {
+  seats.clear()
+  spare.clear()
+}
+export function seat(pad: number, count: number, here: number[], pressed = false) {
   if (count === 1) return 0
   if (!seats.has(pad)) {
+    if (spare.has(pad) && !pressed) return -1
     const lost = [...seats.keys()].find((k) => !here.includes(k))
     const free = Array.from({ length: count }, (_, i) => i).filter((i) => ![...seats.values()].includes(i))
     const place = lost !== undefined ? seats.get(lost) : (free.find((i) => i >= count - here.length) ?? free[0])
     if (lost !== undefined) seats.delete(lost)
-    if (place === undefined) return -1
+    if (place === undefined) {
+      spare.add(pad)
+      return -1
+    }
+    spare.delete(pad)
     seats.set(pad, place)
   }
   return seats.get(pad)!
@@ -107,7 +117,7 @@ export function readKeys(count: number) {
     else start.delete(p.index)
   }
   for (const p of found) {
-    const rider = seat(p.index, count, here())
+    const rider = seat(p.index, count, here(), buttons(p) > 0)
     if (rider >= 0) masks[rider] |= padMask(p)
   }
   return masks

@@ -180,7 +180,8 @@ export class RideHud {
       this.words(keys(tr(ui.soloHint), h.id, this.shown.length), x + wide, y - tall * 1.2 - H * 0.056, H * 0.042 * k, '#fff', 'right')
     } else this.words(tr(ui.drive), x + wide, y - tall * 1.2 - H * 0.052, H * 0.021, '#ff86cb', 'right', 800)
     if (this.shown.length > 1)
-      this.words(tr(names[(['vega', 'ruslan', 'kira'] as const)[h.id]]), w / 2, H * (high ? 0.205 : 0.1), H * 0.03, ['#ff6a5c', '#a9d48c', '#ffbf3f'][h.id], 'center')
+      // On a small screen the radio needs the same place.
+      if (!high || !speaker()) this.words(tr(names[(['vega', 'ruslan', 'kira'] as const)[h.id]]), w / 2, H * (high ? 0.205 : 0.1), H * 0.03, ['#ff6a5c', '#a9d48c', '#ffbf3f'][h.id], 'center')
   }
   private wait(h: Hero, w: number, H: number) {
     const { g } = this

@@ -115,6 +115,7 @@ async function openTitle() {
 async function closeTitle() {
   if (!title) return
   document.querySelector('#homelink')?.remove()
+  hint('')
   await fade(1, 0.4)
   dropTitle()
 }
@@ -209,6 +210,7 @@ for (;;) {
   skipper()
   pauser()
   bars(false)
+  root.classList.remove('riding', 'many')
   sound.motor(0, false, false)
   sound.whisper(0)
   sound.hush(0.4)

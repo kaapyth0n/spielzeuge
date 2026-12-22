@@ -86,12 +86,12 @@ export class Sound {
       this.again()
       return
     }
-    if (this.broken > 2) return
+    if (performance.now() < this.broken) return
     try {
       this.build()
     } catch {
-      // No sound on this device. Captions carry the story.
-      this.broken++
+      // No sound for now. Captions carry the story, a later touch tries again.
+      this.broken = performance.now() + 2000
       const half = this.ctx as AudioContext | undefined
       this.ctx = undefined
       void half?.close?.().catch(() => {})
@@ -184,8 +184,13 @@ export class Sound {
     const { now, ctx } = this
     if (!now || ctx?.state !== 'running') return false
     const { media } = now
-    return media ? !media.paused && media.readyState > 2 && media.currentTime > 0 : now.sources.length > 0
+    if (!media) return now.sources.length > 0
+    const at = media.currentTime
+    if (at !== this.clock.at) this.clock = { at, since: performance.now() }
+    return !media.paused && media.readyState > 2 && at > 0 && performance.now() - this.clock.since < 700
   }
+  // Where the streamed song was last seen, and since when.
+  private clock = { at: 0, since: 0 }
   async play(id: SongId, stems?: Partial<Record<Stem, number>>, fade = 0.5) {
     if (!this.ctx) return
     if (this.now?.id === id) {
@@ -284,6 +289,13 @@ export class Sound {
 
   // The Signal: a perfectly smooth chord and somebody else's calm breath.
   whisper(amount: number) {
+    try {
+      this.breathe(amount)
+    } catch {
+      // The silence is just as frightening.
+    }
+  }
+  private breathe(amount: number) {
     if (!this.ctx) return
     const ctx = this.ctx
     if (!this.signal) {

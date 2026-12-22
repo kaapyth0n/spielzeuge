@@ -94,6 +94,24 @@ describe('rules', () => {
           expect(ride.result, `${id}, ${players} riders, defeat ${mercy}`).toBe('lost')
         }
   })
+  it('brings a friend back when somebody hits Iskra', () => {
+    // Alone with her: nothing else can be fought here.
+    const ride = new Ride({ ...legs.iskra, beats: legs.iskra.beats.slice(0, 1) }, { players: 2, level: 0, tapes: [] })
+    let back = false,
+      hit = false
+    while (!ride.result && !back && ride.t < 60 * 120) {
+      const [a, b] = ride.heroes
+      if (ride.t === 200) b.volume = 0.1
+      if (ride.t < 400 || b.down) a.volume = 100
+      const boss = ride.boss
+      ride.tick([boss && b.down ? 16 | (boss.x < a.x - 0.04 ? 1 : boss.x > a.x + 0.04 ? 2 : 0) : 0, 0])
+      for (const e of ride.drain()) {
+        if (e.type === 'touch') hit = true
+        if (e.type === 'back') back = true
+      }
+    }
+    expect([hit, back]).toEqual([true, true])
+  })
   it('never puts two obstacles on one spot', () => {
     for (const id of ['kai-1', 'kai-2', 'kai-3'] as const)
       for (const level of [0, 1, 2] as const) {
@@ -137,6 +155,9 @@ describe('gamepads', () => {
     // A third pad arriving later takes the free seat, a fourth one none.
     expect(seat(2, 3, [0, 1, 2])).toBe(0)
     expect(seat(3, 3, [0, 1, 2, 3])).toBe(-1)
+    // It stays spare while another one is away, until somebody presses it.
+    expect([seat(3, 3, [1, 2, 3]), seat(0, 3, [0, 1, 2, 3])]).toEqual([-1, 1])
+    expect(seat(3, 3, [1, 2, 3], true)).toBe(1)
   })
   it('take over from one that is gone', () => {
     clearSeats()

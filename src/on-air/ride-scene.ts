@@ -131,7 +131,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   let solo = document.querySelector('#touch .solo')
 
   async function pause() {
-    if (paused || over || quit || restart || ride.result) return
+    if (paused || over || quit || restart || (ride.result && !options.beside)) return
     paused = true
     playing(false)
     sound.suspend()
@@ -220,7 +220,10 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
     .then(
       () => void (ended = true),
       (e: unknown) => {
-        if (!(e instanceof Gone)) throw e
+        if (e instanceof Gone) return
+        // Whatever broke there, the story goes on.
+        console.error(e)
+        ended = true
       }
     )
   playing(true)
@@ -270,7 +273,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
     }
     raf = requestAnimationFrame(loop)
   })
-  if (sound.song !== leg.song && !options.beside) void sound.play(leg.song as never)
+  if (!options.beside) void sound.play(leg.song as never)
   await wait(0.12)
   void fade(0, 0.5)
   Object.assign(window, { ride, view })

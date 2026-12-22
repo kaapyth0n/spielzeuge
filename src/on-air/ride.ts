@@ -132,7 +132,8 @@ export type Beat =
   | { at: number; do: 'mines'; row: number[] }
   | { at: number; do: 'notes'; x: number; n?: number; to?: number }
   // `foes`: a warning, heard when those it warns of have room to come.
-  | { at: number; do: 'say'; id: string; foes?: boolean }
+  // `jammers`: only said while at least so many are on the road.
+  | { at: number; do: 'say'; id: string; foes?: boolean; jammers?: number }
   | { at: number; do: 'boss'; kind: 'iskra' | 'kai' }
   // Fills Drive, so that everybody gets to play the first Solo.
   | { at: number; do: 'gift' }
@@ -522,11 +523,11 @@ export class Ride {
 
   private script() {
     // New attackers come only when the fight has thinned out, so nobody can
-    // drown in them. The road, the notes and the story go on. Those who had to
-    // wait come one after the other.
+    // drown in them. The road, the notes and the story go on, and so do the
+    // jammers. Those who had to wait come one after the other.
     for (let i = 0; i < this.queue.length && this.lead >= this.queue[i].at; ) {
       const b = this.queue[i]
-      const attack = ['gang', 'van', 'drone', 'jammer'].includes(b.do)
+      const attack = ['gang', 'van', 'drone'].includes(b.do)
       if (attack || (b.do === 'say' && b.foes)) {
         const busy = this.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave').length
         if (busy >= 3 + this.heroes.length || (this.lead - b.at > 30 && this.t < this.room)) {
@@ -537,6 +538,7 @@ export class Ride {
       }
       this.queue.splice(i, 1)
       const ahead = this.lead + 96
+      if (b.do === 'say' && this.foes.filter((f) => f.kind === 'jammer' && f.phase !== 'dead').length < (b.jammers ?? 0)) continue
       if (b.do === 'say') this.emit('say', undefined, { s: this.lead, x: 0 }, b.id)
       else if (b.do === 'gift') for (const h of this.heroes) !h.solo && this.praise(h, 100, 0, 100)
       else if (b.do === 'gang')
@@ -843,6 +845,7 @@ export class Ride {
       f.hp--
       f.stage++
       this.emit('touch', o, f, undefined, f.stage)
+      this.rescue()
       this.praise(o, 18, 10, 8)
       if (f.hp <= 0) {
         this.result = 'won'

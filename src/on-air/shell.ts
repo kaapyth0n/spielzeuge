@@ -116,7 +116,8 @@ export function hint(text: string, seconds = 5, riders = [0], count = 1) {
   clearInterval(hintTimer)
   el.classList.toggle('on', !!text)
   if (!text) return
-  el.replaceChildren(
+  const labels = () => riders.flatMap((r) => (['A', 'B', 'S'] as const).map((k) => label(k, r, count))).join()
+  const write = () => el.replaceChildren(
     ...text.split(/(\{[ABS]\})/).flatMap((part): Node[] => {
       const k = /^\{([ABS])\}$/.exec(part)
       if (!k) return [document.createTextNode(part)]
@@ -124,9 +125,15 @@ export function hint(text: string, seconds = 5, riders = [0], count = 1) {
       return [...names].map((name) => Object.assign(document.createElement('kbd'), { textContent: name }))
     })
   )
-  // Nobody reads it behind the pause menu, so that time does not count.
+  write()
+  let old = labels()
+  // Nobody reads it behind the pause menu, so that time does not count. A
+  // gamepad that comes or goes changes the names of the buttons.
   hintTimer = window.setInterval(() => {
-    if (menuOpen() || (seconds -= 0.1) > 0) return
+    const now = labels()
+    if (now !== old) write()
+    old = now
+    if ((menuOpen() && root.classList.contains('riding')) || (seconds -= 0.1) > 0) return
     clearInterval(hintTimer)
     el.classList.remove('on')
   }, 100)
