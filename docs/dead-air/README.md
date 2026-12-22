@@ -1,6 +1,6 @@
 # DEAD AIR 89.9 · 16+
 
-[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Screenplay in Russian, including spoilers](screenplay.md) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md) · [Field builds](iterations.md)
+[Play](https://spielzeuge.kapitonov.su/dead-air/) · [Screenplay in Russian, including spoilers](screenplay.md) · [Moodboard](moodboard.html) · [Artwork and prompts](art.md) · [Field builds](iterations.md) · [Redesign plan in Russian](redesign.md)
 
 Port Aurora, 2089. A radio operator gets a call from her sister at a bus stop on the bottom of the bay. Start in **Port Aurora** for the free-roaming, single-player story. Explore a coastal city and a flooded underground railway in third person. The earlier eight chapters, depot cat, three radio puzzles and six illustrated dates remain available in **Archive**. Arcade and Online are separate multiplayer modes.
 

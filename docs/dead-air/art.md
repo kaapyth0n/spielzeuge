@@ -91,3 +91,15 @@ A colossal, decaying partly sunken wheel-shaped orbital elevator in the distant 
 ## public/dead-air/art/midnight.webp
 
 One original triptych made with ImageGen. The three still portraits belong to adult competitors Kai, Ruta and Zero. The league selector and driver's radio crop the same image in thirds. All bikes, boats, cockpit instruments and cars are separate models or sprites made for the game. Mirrors use a rear camera rendered from the current race.
+
+## docs/dead-air/redesign-nika.jpg
+
+Expression test for the redesign, 22 December 2026. Made with Codex image generation from the Nika cell of crew.webp (512 × 512). Not used in the game yet. Original prompt follows.
+
+nika-ref.png in this directory is the reference for the character: Nika, an adult woman of 30, a pirate radio DJ. Look at it first and pass it to the generator as the reference image.
+
+Draw an expression sheet for a video game: a strict grid of 3 columns and 2 rows, six equal head-and-shoulders portraits of exactly the same woman, same camera distance, same three-quarter-front angle, same light. She must be recognisable as the same person as in the reference in every cell: same face shape, nose, eyes, blunt fringe, long black hair with violet highlights, red sunglasses on her head, silver rectangular earrings, wide silver choker. Outfit in every cell: black leather biker jacket, zipped to the collarbone.
+
+Expressions, left to right, top to bottom: 1 calm and confident, 2 sly half smile, 3 laughing out loud, 4 furious, 5 worried, 6 moved, holding back tears.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp ink lines, hard two-tone cel shadows, subtle film grain, the same red and violet radio studio light as the reference. Plain dark violet background in each cell. No text, no logos, no watermark, no borders other than the thin gap between cells.

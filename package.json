@@ -21,6 +21,7 @@
     "test:kvisti-online": "node server/kvisti/test.mjs && node scripts/kvisti-online-spec.mjs && node scripts/kvisti-friends.mjs && node scripts/kvisti-playdate.mjs && node scripts/kvisti-sound.mjs",
     "dev:radio": "node server/dead-air/relay.mjs",
     "test:dead-air": "node scripts/dead-air-games.mjs && node scripts/dead-air-campaign.mjs",
+    "test:dead-air-mash": "node scripts/dead-air-mash.mjs",
     "test:dead-air-breakwater": "node scripts/dead-air-race-breakwater.mjs && node scripts/dead-air-race-breakwater-clearance.mjs && node scripts/dead-air-race-stripe.mjs && node scripts/dead-air-pit.mjs && node scripts/dead-air-seawall.mjs",
     "test:dead-air-underpass": "node scripts/dead-air-port-traffic.mjs && node scripts/dead-air-sluice.mjs && node scripts/dead-air-undertow-acting.mjs && node scripts/dead-air-sluice-ui.mjs",
     "test:dead-air-neighbours": "node scripts/dead-air-street-life.mjs && node scripts/dead-air-street-camera.mjs && node scripts/dead-air-street-work.mjs && node scripts/dead-air-residents.mjs && node scripts/dead-air-street-view.mjs && node scripts/dead-air-neighbours.mjs",
