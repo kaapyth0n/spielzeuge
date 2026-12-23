@@ -3,13 +3,15 @@ import type { Speaker } from './voice-lines'
 
 // Drawn portraits that blink and speak. A portrait is one cell of the
 // emotion sheet; eyelids and lips are small patches from a second sheet.
+// Every emotion has its own: the nose and the brows sit elsewhere in each,
+// and a borrowed mouth brought a second nose along.
 type Patch = [number, number, number, number, number, number]
 type FaceData = {
   w: number
   h: number
   cell: [number, number]
-  fx?: { eyes: Patch[]; mouth: Patch[] }
-  shift?: [number, number][]
+  // Per emotion. No eyelids where the eyes are closed anyway.
+  fx?: { eyes: (Patch | null)[]; mouth: Patch[][] }
 }
 const data = atlas as unknown as Record<string, FaceData>
 const pictures = new Map<string, Promise<HTMLImageElement>>()
@@ -78,8 +80,6 @@ export class Face {
   private shut = 0
   private lips = 0
   private hold = 0
-  private old = -1
-  private blend = 0
 
   constructor(who: Drawn) {
     this.who = who
@@ -92,21 +92,19 @@ export class Face {
   }
   feel(mood: number) {
     if (mood === this.mood) return
-    this.old = this.mood
-    this.blend = 1
     this.mood = mood
-    // People blink when their expression changes.
-    this.next = Math.min(this.next, 0.04)
+    // A hard cut on a blink, as in hand-drawn films. A dissolve between two
+    // drawings shows two noses.
+    this.shut = 0.13
   }
   // `mouth` 0–4 as measured by the sound; seconds since the last frame.
   update(dt: number, mouth: number) {
     this.next -= dt
     if (this.next < 0) {
-      this.shut = 0.17
+      this.shut = 0.13
       this.next = Math.random() < 0.16 ? 0.24 : 1.8 + Math.random() * 3.6
     }
     this.shut = Math.max(0, this.shut - dt)
-    this.blend = Math.max(0, this.blend - dt * 6)
     // Twelve drawings a second, like the films this wants to be.
     this.hold -= dt
     if (this.hold <= 0) {
@@ -134,16 +132,11 @@ export class Face {
     g.globalAlpha = 1
     g.clearRect(0, 0, 512, 512)
     this.cell(g, this.mood)
-    if (info.fx && info.shift) {
-      const [dy, dx] = info.shift[this.mood]
-      const put = ([sx, sy, w, h, px, py]: Patch) => g.drawImage(this.fx!, sx, sy, w, h, px + dx, py + dy, w, h)
-      if (this.shut > 0) put(info.fx.eyes[this.shut > 0.13 || this.shut < 0.04 ? 0 : 1])
-      if (this.lips) put(info.fx.mouth[this.lips - 1])
-    }
-    if (this.blend > 0 && this.old >= 0) {
-      g.globalAlpha = this.blend
-      this.cell(g, this.old)
-      g.globalAlpha = 1
+    if (info.fx) {
+      const put = ([sx, sy, w, h, px, py]: Patch) => g.drawImage(this.fx!, sx, sy, w, h, px, py, w, h)
+      const lids = info.fx.eyes[this.mood]
+      if (this.shut > 0 && lids) put(lids)
+      if (this.lips) put(info.fx.mouth[this.mood][this.lips - 1])
     }
     g.globalCompositeOperation = 'source-atop'
     if (look.light) {

@@ -170,6 +170,9 @@ export function warning(f: Foe, level: 0 | 1 | 2) {
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+// How far a moves away from b in one tick. It fades out towards `room`: a push
+// of one size would switch on and off there and make both of them shiver.
+const apart = (a: number, b: number, room: number) => (a < b ? -1 : 1) * Math.max(0, room - Math.abs(a - b)) * 0.06
 const edge = 0.8
 const lanes = [-0.52, 0, 0.52]
 
@@ -272,7 +275,7 @@ export class Ride {
     for (const h of active) if (this.lead - h.s > 9) h.s += Math.min(0.5, (this.lead - h.s - 9) * 0.02)
     this.script()
     const drag = slow * (this.heroes.some((h) => h.solo) ? 0.55 : 1)
-    for (const f of this.foes) this.fight(f, drag)
+    for (const f of this.foes) this.fight(f, drag, slow)
     for (const o of this.things) this.obstacle(o, drag)
     this.jam()
     this.crowd()
@@ -609,7 +612,7 @@ export class Ride {
     f.s += f.v * dt
   }
 
-  private fight(f: Foe, dt: number) {
+  private fight(f: Foe, dt: number, flow: number) {
     f.age += dt
     if (f.phase === 'dead') {
       f.v *= 0.965
@@ -630,12 +633,14 @@ export class Ride {
     else if (f.kind === 'drone') this.drone(f, h, dt)
     else if (f.kind === 'iskra') this.iskra(f, h, dt)
     else this.kai(f, h, dt)
-    // Whoever drops out of the picture is back at once. A fight against
-    // somebody behind the camera is no fight.
-    // A Solo slows everybody else down, so this counts in real ticks, and
-    // keeps the enemy in front of the wheel where the Solo can hit.
+    // Nobody drops out of the picture. A fight against somebody behind the
+    // camera is no fight.
+    // A Solo slows everybody else down, so this counts in the rider's ticks,
+    // and keeps the enemy in front of the wheel where the Solo can hit.
+    // The nearer the limit, the slower an enemy may fall back, down to
+    // nothing. A push that starts only beyond it shakes them to and fro.
     const lag = h.s + (h.solo ? 4 : -4) - f.s
-    if (lag > 0) f.s += Math.max(0, h.v + Math.min(1, 0.12 + lag * 0.05) - f.v * dt)
+    f.s += Math.max(0, (h.v + clamp(lag * 0.09, -1, 1)) * flow - f.v * dt)
     if (f.kind !== 'drone') this.contact(f)
   }
 
@@ -1019,7 +1024,7 @@ export class Ride {
     for (const a of this.heroes)
       for (const b of this.heroes) {
         if (a.id >= b.id || a.down || b.down || Math.abs(a.s - b.s) > 2.4 || Math.abs(a.x - b.x) > 0.2) continue
-        const push = (a.x === b.x ? -1 : Math.sign(a.x - b.x)) * 0.006
+        const push = apart(a.x, b.x, 0.2)
         a.x = clamp(a.x + push, -edge, edge)
         b.x = clamp(b.x - push, -edge, edge)
       }
@@ -1027,7 +1032,7 @@ export class Ride {
       for (const b of this.foes) {
         if (a.id >= b.id || a.phase === 'dead' || b.phase === 'dead') continue
         if (Math.abs(a.s - b.s) > 2.6 || Math.abs(a.x - b.x) > 0.24 || a.kind === 'drone' || b.kind === 'drone') continue
-        const push = a.x === b.x ? 0.004 : Math.sign(a.x - b.x) * 0.004
+        const push = apart(a.x, b.x, 0.24)
         a.x = clamp(a.x + push, -0.84, 0.84)
         b.x = clamp(b.x - push, -0.84, 0.84)
       }

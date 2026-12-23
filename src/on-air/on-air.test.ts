@@ -52,9 +52,64 @@ describe('script', () => {
     expect([...new Set(names)].filter((n) => !files.has(n + '.webp'))).toEqual([])
     expect(Object.keys(atlas).filter((n) => !files.has(n + '.webp'))).toEqual([])
   })
+  it('gives every emotion its own mouths and eyelids', () => {
+    type Patch = number[] | null
+    const faces = Object.entries(atlas as unknown as Record<string, { fx?: { w: number; h: number; eyes: Patch[]; mouth: Patch[][] } }>).filter(([n]) =>
+      n.startsWith('face-')
+    )
+    expect(faces).toHaveLength(7)
+    for (const [name, { fx }] of faces) {
+      expect(fx?.eyes, name).toHaveLength(6)
+      expect(fx!.mouth.map((m) => m.length), name).toEqual([4, 4, 4, 4, 4, 4])
+      expect(fx!.eyes.filter(Boolean).length, name).toBeGreaterThan(3)
+      for (const p of [...fx!.eyes, ...fx!.mouth.flat()]) {
+        if (!p) continue
+        const [sx, sy, w, h, x, y] = p
+        expect(sx >= 0 && sy >= 0 && sx + w <= fx!.w && sy + h <= fx!.h, name).toBe(true)
+        expect(x >= 0 && y >= 0 && x + w <= 512 && y + h <= 512, name).toBe(true)
+      }
+    }
+  })
 })
 
 describe('rules', () => {
+  it('never shakes an opponent to and fro', () => {
+    // Riders who hug the edge or keep swinging, with bursts of gas: that is
+    // where enemies hang at the limit behind the wheel or push each other.
+    const [left, right, gas, dodge] = [1, 2, 16, 32]
+    const styles = [
+      (t: number) => right | (t % 200 < 60 ? gas : 0) | (t % 97 ? 0 : dodge),
+      (t: number) => (t % 240 < 120 ? left : right) | (t % 300 < 120 ? gas : 0) | (t % 71 ? 0 : dodge),
+    ]
+    let shaking = 0,
+      watched = 0
+    for (const id of ['pro-2', 'kai-1', 'kai-3', 'kai'] as const)
+      for (const style of styles) {
+        const ride = new Ride(legs[id], { players: 1, level: 0, tapes: ['ram'], gentle: true })
+        const track = new Map<number, number[][]>()
+        while (!ride.result && ride.t < 4000) {
+          ride.tick([style(ride.t)])
+          const h = ride.heroes[0]
+          h.volume = 100
+          for (const f of ride.foes) {
+            if (f.phase === 'dead') continue
+            const past = track.get(f.id) ?? []
+            track.set(f.id, past)
+            past.push([f.x, f.s - h.s])
+            if (past.length > 12) past.shift()
+            if (past.length < 12) continue
+            watched++
+            const turns = [0.0015, 0.03].map((least, k) => {
+              const steps = past.slice(1).map((p, i) => p[k] - past[i][k])
+              return steps.filter((d, i) => i && d * steps[i - 1] < 0 && Math.min(Math.abs(d), Math.abs(steps[i - 1])) > least).length
+            })
+            if (Math.max(...turns) > 3) shaking++
+          }
+        }
+      }
+    expect(watched).toBeGreaterThan(10_000)
+    expect(shaking / watched).toBeLessThan(0.001)
+  })
   it('ends the music for a rider who does nothing', () => {
     const ride = new Ride(legs['kai-1'], { players: 1, level: 1, tapes: ['graze'] })
     while (!ride.result && ride.t < 6000) ride.tick([0])

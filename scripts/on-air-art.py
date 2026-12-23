@@ -9,8 +9,8 @@
 ride-*, side-*, walk-*, mount-*, npc, crowd, deck, fx-*: every figure is cut out on
 its own (an arm or a chain may reach into the next cell), packed tightly and
 given an anchor: the point where the wheels or feet touch the ground.
-face-* with parts-*: six emotions plus eye and mouth patches for blinking and
-lip sync. bg-*, cut-*: plain pictures. Everything lands in public/on-air/art,
+face-* with lips-*-small, -wide, -round and -teeth: six emotions, each with its
+own eyelids and mouths for blinking and lip sync. bg-*, cut-*: plain pictures. Everything lands in public/on-air/art,
 the coordinates in src/on-air/atlas.json.
 """
 import json
@@ -38,6 +38,18 @@ PLACES = {
     "ruslan": ((156, 150, 344, 200), (184, 238, 330, 330)),
     "iskra": ((222, 160, 388, 226), (238, 232, 368, 324)),
     "director": ((146, 168, 344, 222), (186, 250, 312, 340)),
+}
+
+# The nose: left, right and its lowest line in each of the six emotions. It
+# rises in laughter, and a patch that carried its tip along drew a second one.
+NOSE = {
+    "nika": (252, 294, (291, 291, 277, 297, 292, 292)),
+    "vega": (245, 284, (276, 282, 258, 285, 276, 277)),
+    "kai": (305, 350, (250, 243, 244, 252, 252, 252)),
+    "kira": (238, 284, (270, 276, 261, 280, 275, 276)),
+    "ruslan": (228, 284, (256, 256, 236, 260, 258, 266)),
+    "iskra": (300, 342, (252, 255, 233, 264, 255, 255)),
+    "director": (224, 270, (270, 269, 270, 271, 271, 270)),
 }
 
 
@@ -117,85 +129,104 @@ def grey(a):
     return a[..., :3].mean(axis=2) * a[..., 3] + (1 - a[..., 3]) * 0.4
 
 
-def shift_between(a, b, mask, reach=14):
+def shift_between(a, b, mask, reach=5):
     """Offset that puts picture b over picture a, compared on `mask` only."""
     best = None
     ys, xs = np.nonzero(mask)
     y0, y1, x0, x1 = max(reach, ys.min()), min(a.shape[0] - reach, ys.max()), max(reach, xs.min()), min(a.shape[1] - reach, xs.max())
     ref, m = a[y0:y1, x0:x1], mask[y0:y1, x0:x1]
-    for step, span, centre in ((3, reach, (0, 0)), (1, 3, None)):
-        cy, cx = centre or best[1:]
-        for dy in range(cy - span, cy + span + 1, step):
-            for dx in range(cx - span, cx + span + 1, step):
-                if abs(dy) > reach or abs(dx) > reach:
-                    continue
-                d = np.abs(b[y0 - dy : y1 - dy, x0 - dx : x1 - dx] - ref)
-                e = d[m].mean()
-                if best is None or e < best[0]:
-                    best = (e, dy, dx)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            e = np.abs(b[y0 - dy : y1 - dy, x0 - dx : x1 - dx] - ref)[m].mean()
+            if best is None or e < best[0]:
+                best = (e, dy, dx)
     return best
 
 
-def region(a, b, inside):
-    d = nd.gaussian_filter(np.abs(a - b), 2.2) * inside
-    hot = d > max(0.035, d.max() * 0.22)
-    labels, n = nd.label(nd.binary_dilation(hot, iterations=5))
-    if not n:
-        return None
-    sizes = nd.sum_labels(d, labels, range(1, n + 1))
-    keep = np.isin(labels, [i + 1 for i in range(n) if sizes[i] > sizes.max() * 0.16])
-    return keep
+def cells_of(sheet):
+    H, W = sheet.shape[0] // 2, sheet.shape[1] // 3
+    return [sheet[(k // 3) * H : (k // 3 + 1) * H, (k % 3) * W : (k % 3 + 1) * W] for k in range(6)]
+
+
+LIPS = ("small", "wide", "round", "teeth")
 
 
 def face(name, folder):
+    """Six emotions, and for every one of them its own eyelids and four mouths.
+    The lips sheets are the emotion sheet drawn again with only the mouth (and
+    in `small` the eyes) changed. So a patch holds nothing but that change:
+    neither the nose nor a brow may ever travel with it."""
     base = cutout(folder / f"face-{name}.png")
     H, W = base.shape[0] // 2, base.shape[1] // 3
-    cells = [base[(k // 3) * H : (k // 3 + 1) * H, (k % 3) * W : (k % 3 + 1) * W] for k in range(6)]
     info = {"w": W * 3, "h": H * 2, "cell": [W, H]}
     picture(base).save(OUT / f"face-{name}.webp", quality=88, method=6, alpha_quality=92)
-    parts = folder / f"parts-{name}.png"
-    if not parts.exists():
+    paths = [folder / f"lips-{name}-{k}.png" for k in LIPS]
+    if not all(p.exists() for p in paths):
         return info
-    p = cutout(parts)
-    pc = [p[(k // 3) * H : (k // 3 + 1) * H, (k % 3) * W : (k % 3 + 1) * W] for k in range(6)]
-    gb, gp = [grey(c) for c in cells], [grey(c) for c in pc]
+    sheets = [cells_of(cutout(p)) for p in paths]
     yy, xx = np.mgrid[0:H, 0:W]
-    boxes = [(xx > x0) & (xx < x1) & (yy > y0) & (yy < y1) for x0, y0, x1, y1 in PLACES[name]]
-    face_only = (cells[0][..., 3] > 0.9) & (yy > 120) & (yy < 400) & (xx > 130) & (xx < 390)
-    quiet = face_only & ~nd.binary_dilation(boxes[0] | boxes[1], iterations=6)
-    # First line up the six part cells with each other, then find what moves.
-    own = [shift_between(gp[2], gp[k], quiet) for k in range(6)]
-    moved = [np.roll(pc[k], own[k][1:], (0, 1)) for k in range(6)]
-    gm = [grey(c) for c in moved]
-    eyes = region(gm[1], np.median(np.stack(gm[2:]), axis=0), boxes[0])
-    # The whole mouth box: a grin underneath must not show beside small lips.
-    eyes, mouth = nd.binary_dilation(eyes, iterations=4) & boxes[0], boxes[1]
-    offsets = [[int(v) for v in shift_between(gb[k], gm[2], quiet)[1:]] for k in range(6)]
+    (ex0, ey0, ex1, ey1), (mx0, _, mx1, my1) = PLACES[name]
+    # Below the nose down to the chin; the corners of a wide grin included.
+    eye_box = (xx > ex0 - 12) & (xx < ex1 + 12) & (yy > ey0 - 22) & (yy < ey1 + 8)
+    pieces, eyes, mouths = [], [], []
 
-    def patch(source, mask):
-        ys, xs = np.nonzero(nd.binary_dilation(mask, iterations=9))
-        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-        soft = nd.gaussian_filter(nd.binary_dilation(nd.binary_closing(mask, iterations=9), iterations=2).astype(np.float32), 2.6)
+    def patch(source, mask, never):
+        ys, xs = np.nonzero(nd.binary_dilation(mask, iterations=7))
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         out = source[y0:y1, x0:x1].copy()
-        out[..., 3] *= np.clip(soft[y0:y1, x0:x1] * 1.15, 0, 1)
-        return out, int(x0), int(y0)
+        soft = nd.gaussian_filter(nd.binary_dilation(mask, iterations=2).astype(np.float32), 1.8)
+        soft = soft * (1 - nd.gaussian_filter(never.astype(np.float32), 0.8))
+        out[..., 3] *= np.clip(soft[y0:y1, x0:x1] * 1.1, 0, 1)
+        pieces.append((out, int(x0), int(y0)))
+        return len(pieces) - 1
 
-    pieces = [patch(moved[k], eyes) for k in (0, 1)] + [patch(moved[k], mouth) for k in (2, 3, 4, 5)]
-    width = max(sum(q[0].shape[1] for q in pieces[:2]), sum(q[0].shape[1] for q in pieces[2:])) + 16
-    high = pieces[0][0].shape[0], pieces[2][0].shape[0]
-    atlas = Image.new("RGBA", (width, sum(high) + 8))
-    x, places = 0, []
-    for i, (img, px, py) in enumerate(pieces):
-        if i == 2:
-            x = 0
-        y = 2 if i < 2 else high[0] + 6
-        atlas.paste(picture(img), (x + 2, y))
-        places.append([x + 2, y, img.shape[1], img.shape[0], px, py])
-        x += img.shape[1] + 4
-    atlas.save(OUT / f"face-{name}-fx.webp", quality=92, method=6, alpha_quality=96)
-    info["fx"] = {"w": atlas.width, "h": atlas.height, "eyes": places[:2], "mouth": places[2:]}
-    # [dy, dx] of every emotion against the parts sheet.
-    info["shift"] = offsets
+    def changed(a, b, box, least):
+        d = nd.gaussian_filter(np.abs(a[..., :3] - b[..., :3]).max(axis=2) * a[..., 3], 1.4) * box
+        labels, n = nd.label(nd.binary_dilation(d > 0.09, iterations=4))
+        if not n:
+            return None
+        sizes = nd.sum_labels(d, labels, range(1, n + 1))
+        keep = np.isin(labels, [i + 1 for i in range(n) if sizes[i] > max(least, sizes.max() * 0.08)])
+        if not keep.any():
+            return None
+        return nd.binary_fill_holes(nd.binary_closing(np.pad(keep, 12), iterations=10)[12:-12, 12:-12]) & box
+
+    for mood, cell in enumerate(cells_of(base)):
+        left, right, lowest = NOSE[name]
+        tip = lowest[mood]
+        nose = (xx > left) & (xx < right) & (yy < tip) & (yy > tip - 26)
+        mouth_box = (xx > mx0 - 26) & (xx < mx1 + 26) & (yy > tip - 24) & (yy < my1 + 34) & ~nose
+        quiet = (cell[..., 3] > 0.9) & (yy > 120) & (yy < 420) & (xx > 110) & (xx < 410) & ~eye_box & ~mouth_box
+        row = []
+        for k, sheet in enumerate(sheets):
+            _, dy, dx = shift_between(grey(cell), grey(sheet[mood]), quiet)
+            near = np.roll(sheet[mood], (dy, dx), (0, 1))
+            # The painter mixes the skin a touch differently every time.
+            near[..., :3] += np.median((cell - near)[..., :3][quiet], axis=0)
+            if k == 0:
+                lids = changed(cell, near, eye_box, 14)
+                eyes.append(None if lids is None else patch(near, lids, nose))
+            row.append(patch(near, changed(cell, near, mouth_box, 6), nose))
+        mouths.append(row)
+    # Shelf packing, tallest first.
+    width, x, y, shelf, where = 900, 0, 0, 0, {}
+    for i in sorted(range(len(pieces)), key=lambda i: -pieces[i][0].shape[0]):
+        h, w = pieces[i][0].shape[:2]
+        if x + w + 4 > width:
+            x, y, shelf = 0, y + shelf + 4, 0
+        where[i] = [x + 2, y + 2, w, h, pieces[i][1], pieces[i][2]]
+        x += w + 4
+        shelf = max(shelf, h)
+    atlas = Image.new("RGBA", (width, y + shelf + 4))
+    for i, at in where.items():
+        atlas.paste(picture(pieces[i][0]), tuple(at[:2]))
+    atlas.save(OUT / f"face-{name}-fx.webp", quality=82, method=6, alpha_quality=85)
+    info["fx"] = {
+        "w": atlas.width,
+        "h": atlas.height,
+        "eyes": [None if i is None else where[i] for i in eyes],
+        "mouth": [[where[i] for i in row] for row in mouths],
+    }
     return info
 
 
@@ -206,7 +237,7 @@ def main():
     index = json.loads(INDEX.read_text()) if INDEX.exists() else {}
     for name in names:
         path = folder / f"{name}.png"
-        if name.startswith("parts-"):
+        if name.startswith(("parts-", "lips-")):
             continue
         if name.startswith("face-"):
             index[name] = face(name[5:], folder)

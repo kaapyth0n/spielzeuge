@@ -423,137 +423,45 @@ Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp 
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
 ```
 
-## parts-director
+## lips-<герой>-small, -wide, -round, -teeth
+
+Четыре заказа на каждого из семи героев. В образце лежит только его лист эмоций `face-<герой>.png`. На каждом листе у всех шести эмоций меняется один рот, а на `small` ещё закрыты глаза.
+
+### small
 
 ```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-director.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+Edit the reference image: it is a 3 by 2 sheet of six portraits of the same character with six different expressions. Reproduce the SAME sheet, 1536x1024, the same six portraits in the same cells, traced line for line: identical head position, size and tilt, identical nose, eyebrows, hair, ears, jewellery, clothes, colours, shading and flat green #00FF00 background. The nose and the eyebrows of every portrait stay exactly where they are in the reference, to the pixel.
+Change ONLY this, in all six portraits:
+- the eyes are completely closed, as in the middle of a blink, eyebrows unchanged;
+- the mouth is slightly open, as in quiet speech, a narrow dark gap between the lips, in the mood of that portrait.
+Every expression stays recognisable: calm stays calm, a smirk stays a smirk, laughter stays cheerful, anger stays angry. Do not move, redraw or restyle anything else. No text, no grid lines, no borders.
 ```
 
-## parts-iskra
+### wide
 
 ```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-iskra.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+Edit the reference image: it is a 3 by 2 sheet of six portraits of the same character with six different expressions. Reproduce the SAME sheet, 1536x1024, the same six portraits in the same cells, traced line for line: identical head position, size and tilt, identical nose, eyebrows, hair, ears, jewellery, clothes, colours, shading and flat green #00FF00 background. The nose and the eyebrows of every portrait stay exactly where they are in the reference, to the pixel.
+Change ONLY this, in all six portraits:
+- the mouth is wide open on a loud 'aah', upper teeth and tongue visible, in the mood of that portrait. The eyes stay exactly as they are.
+Every expression stays recognisable: calm stays calm, a smirk stays a smirk, laughter stays cheerful, anger stays angry. Do not move, redraw or restyle anything else. No text, no grid lines, no borders.
 ```
 
-## parts-kai
+### round
 
 ```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-kai.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+Edit the reference image: it is a 3 by 2 sheet of six portraits of the same character with six different expressions. Reproduce the SAME sheet, 1536x1024, the same six portraits in the same cells, traced line for line: identical head position, size and tilt, identical nose, eyebrows, hair, ears, jewellery, clothes, colours, shading and flat green #00FF00 background. The nose and the eyebrows of every portrait stay exactly where they are in the reference, to the pixel.
+Change ONLY this, in all six portraits:
+- the mouth is half open on a relaxed spoken 'oh', in the middle of a word: the jaw a little lowered, a dark upright oval opening, thin natural lips around it. This is speech, NOT a kiss and NOT a whistle: the lips are not puckered, not pushed forward, not swollen, and no thicker than in the reference. In the mood of that portrait. The eyes stay exactly as they are.
+Every expression stays recognisable: calm stays calm, a smirk stays a smirk, laughter stays cheerful, anger stays angry. Do not move, redraw or restyle anything else. No text, no grid lines, no borders.
 ```
 
-## parts-kira
+### teeth
 
 ```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-kira.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
-```
-
-## parts-nika
-
-```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-nika.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
-```
-
-## parts-ruslan
-
-```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-ruslan.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
-```
-
-## parts-vega
-
-```text
-Canvas: 3:2 landscape, 1536x1024.
-
-Reference images in this directory: face-vega.png. Look at them first and pass them to the generator as reference images.
-
-The reference is an expression sheet of one character from a game, 3 columns by 2 rows. Take ONLY its top left cell (the calm face) and repeat that same portrait six times in a new sheet with exactly the same layout, 3 columns and 2 rows. This is for lip sync and blinking, so in every cell the head, hair, clothes, position, size, colours and lines must be identical to the top left cell of the reference. Change ONLY the detail named here:
-1 eyes half closed, mouth closed
-2 eyes fully closed, relaxed, mouth closed
-3 eyes open as in the reference, mouth slightly open, speaking softly
-4 eyes open as in the reference, mouth wide open, as in the sound "ah"
-5 eyes open as in the reference, mouth small and round, as in the sound "oh"
-6 eyes open as in the reference, mouth stretched with teeth slightly visible, as in the sound "ee"
-
-Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
-Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+Edit the reference image: it is a 3 by 2 sheet of six portraits of the same character with six different expressions. Reproduce the SAME sheet, 1536x1024, the same six portraits in the same cells, traced line for line: identical head position, size and tilt, identical nose, eyebrows, hair, ears, jewellery, clothes, colours, shading and flat green #00FF00 background. The nose and the eyebrows of every portrait stay exactly where they are in the reference, to the pixel.
+Change ONLY this, in all six portraits:
+- the lips are parted on 'eeh', the upper and lower teeth visible in a narrow row, in the mood of that portrait. The eyes stay exactly as they are.
+Every expression stays recognisable: calm stays calm, a smirk stays a smirk, laughter stays cheerful, anger stays angry. Do not move, redraw or restyle anything else. No text, no grid lines, no borders.
 ```
 
 ## ride-gang
