@@ -2,7 +2,9 @@ import type { VoiceLine } from '../voice-track.ts'
 
 // Every spoken line of the first slice. Captions, recordings and lip sync
 // share these ids. Rule for new lines: short, direct, and each scene must
-// answer "where are we going and why".
+// answer "where are we going and why". `direction` reaches the voice model, so
+// it says how to speak, not what the scene is about. An accent in `spoken.ru`
+// puts the stress where the model or the ear script had doubts.
 export const cast = {
   vega: { voice: 'serena', description: 'Adult woman of 28, street racer. Clear midrange voice, dry humour, confident.' },
   nika: { voice: 'vivian', description: 'Adult woman of 30, pirate radio host. Warm, close to the microphone, a little breath.' },
@@ -20,7 +22,7 @@ export const takes = [
   {
     id: 'pro-01',
     speaker: 'nika',
-    direction: 'Live on air, excited, addressing a whole city.',
+    direction: 'Live on air, excited and loud, calling out to a whole city.',
     ru: 'Порт Аврора, это восемьдесят девять и девять! Сегодня ночью Вега везёт на башню наш гимн. Откройте окна!',
     de: 'Port Aurora, hier ist neunundachtzig Komma neun! Heute Nacht bringt Vega unsere Hymne zum Turm. Macht die Fenster auf!',
     en: 'Port Aurora, this is eighty-nine point nine! Tonight Vega is taking our anthem to the tower. Open your windows!',
@@ -28,7 +30,7 @@ export const takes = [
   {
     id: 'pro-02',
     speaker: 'vega',
-    direction: 'Riding fast, happy.',
+    direction: 'Happy and breathless, raising her voice over an engine.',
     ru: 'Плёнка у меня. Ещё пара минут, и нас услышит весь город.',
     de: 'Ich hab das Band. Noch ein paar Minuten, dann hört uns die ganze Stadt.',
     en: "I've got the tape. A few more minutes and the whole city hears us.",
@@ -36,7 +38,7 @@ export const takes = [
   {
     id: 'pro-03',
     speaker: 'nika',
-    direction: 'Teasing.',
+    direction: 'Teasing, amused question.',
     ru: 'А почему за тобой едет «Штиль»?',
     de: 'Und warum fährt dir STILL hinterher?',
     en: 'So why is STILL right behind you?',
@@ -45,7 +47,7 @@ export const takes = [
   {
     id: 'pro-04',
     speaker: 'vega',
-    direction: 'Deadpan.',
+    direction: 'Deadpan, dry.',
     ru: 'Наверное, фанаты.',
     de: 'Wahrscheinlich Fans.',
     en: 'Probably fans.',
@@ -53,7 +55,7 @@ export const takes = [
   {
     id: 'tut-boost',
     speaker: 'nika',
-    direction: 'Urgent, encouraging.',
+    direction: 'Urgent, loud, cheering her on.',
     ru: 'Газ в пол! Кто впереди, того тараном!',
     de: 'Vollgas! Wer im Weg ist, wird gerammt!',
     en: 'Full throttle! Ram anyone in your way!',
@@ -61,7 +63,7 @@ export const takes = [
   {
     id: 'tut-dodge',
     speaker: 'nika',
-    direction: 'Warning, fast.',
+    direction: 'Alarmed warning, fast and loud.',
     ru: 'Он сейчас ударит! Уклоняйся в последний момент!',
     de: 'Er schlägt gleich zu! Weich im letzten Moment aus!',
     en: "He's about to swing! Dodge at the last moment!",
@@ -69,7 +71,7 @@ export const takes = [
   {
     id: 'tut-perfect',
     speaker: 'nika',
-    direction: 'Delighted.',
+    direction: 'Delighted, bright and loud.',
     ru: 'Вот так! Чем ближе, тем больше Драйва.',
     de: 'Genau so! Je knapper, desto mehr Drive.',
     en: 'Just like that! The closer it is, the more Drive you get.',
@@ -85,7 +87,7 @@ export const takes = [
   {
     id: 'pro-05',
     speaker: 'vega',
-    direction: 'Focused.',
+    direction: 'Focused, tense, quick.',
     ru: 'Вижу башню. Ещё минута!',
     de: 'Ich seh den Turm. Noch eine Minute!',
     en: 'I can see the tower. One more minute!',
@@ -93,7 +95,7 @@ export const takes = [
   {
     id: 'pro-06',
     speaker: 'nika',
-    direction: 'Moved, smiling.',
+    direction: 'Moved, smiling, softly amazed.',
     ru: 'Весь город поёт. Слышишь?',
     de: 'Die ganze Stadt singt. Hörst du das?',
     en: 'The whole city is singing. Can you hear it?',
@@ -109,7 +111,7 @@ export const takes = [
   {
     id: 'pro-08',
     speaker: 'signal',
-    direction: 'Hypnotic, slow and gentle announcement.',
+    direction: 'Hypnotic announcement, slow, soft and perfectly calm.',
     ru: 'Добрый вечер, Аврора. Теперь тихо. Сбросьте скорость и улыбнитесь.',
     de: 'Guten Abend, Aurora. Jetzt ist es still. Fahren Sie langsamer und lächeln Sie.',
     en: 'Good evening, Aurora. It is quiet now. Slow down, and smile.',
@@ -125,7 +127,7 @@ export const takes = [
   {
     id: 'pro-10',
     speaker: 'nika',
-    direction: 'Shouting over noise, desperate.',
+    direction: 'Desperate, shouting in panic, fast.',
     ru: 'Вега, они в студии! Они режут плёнку! Не снимай шлем!',
     de: 'Vega, sie sind im Studio! Sie zerschneiden das Band! Lass den Helm auf!',
     en: "Vega, they're in the studio! They're cutting up the tape! Keep your helmet on!",
@@ -133,7 +135,7 @@ export const takes = [
   {
     id: 'pro-11',
     speaker: 'signal',
-    direction: 'Very soft, as a lullaby.',
+    direction: 'Very soft and slow, like a lullaby.',
     ru: 'Спокойной ночи, Вега.',
     de: 'Gute Nacht, Vega.',
     en: 'Good night, Vega.',
@@ -143,7 +145,7 @@ export const takes = [
   {
     id: 'base-01',
     speaker: 'nika',
-    direction: 'Tired, quiet.',
+    direction: 'Exhausted, quiet, low and slow.',
     ru: 'Три года, Вега. Три года в эфире только этот голос.',
     de: 'Drei Jahre, Vega. Seit drei Jahren sendet nur noch diese Stimme.',
     en: 'Three years, Vega. Three years with nothing on air but that voice.',
@@ -151,7 +153,7 @@ export const takes = [
   {
     id: 'base-02',
     speaker: 'vega',
-    direction: 'Gentle, slightly mocking.',
+    direction: 'Gentle, slightly mocking question.',
     ru: 'И ты три года её слушаешь?',
     de: 'Und du hörst dir das seit drei Jahren an?',
     en: "And you've been listening to it for three years?",
@@ -167,7 +169,7 @@ export const takes = [
   {
     id: 'base-04',
     speaker: 'nika',
-    direction: 'Explaining a plan, energy rising.',
+    direction: 'Explaining a plan, determined, energy rising.',
     ru: 'Наш гимн ломает Сигнал. Поэтому его разрезали на пять дорожек: ударные, бас, синт, гитара, голос. Каждую кто-то сторожит.',
     de: 'Unsere Hymne bricht das Signal. Deshalb haben sie sie in fünf Spuren zerschnitten: Drums, Bass, Synth, Gitarre, Stimme. Jede wird bewacht.',
     en: 'Our anthem breaks the Signal. So they cut it into five tracks: drums, bass, synth, guitar, voice. Someone is guarding each of them.',
@@ -175,7 +177,7 @@ export const takes = [
   {
     id: 'base-05',
     speaker: 'vega',
-    direction: 'Businesslike.',
+    direction: 'Businesslike question.',
     ru: 'Кто ближе всех?',
     de: 'Wer ist am nächsten?',
     en: "Who's closest?",
@@ -291,7 +293,7 @@ export const takes = [
   {
     id: 'l1-01',
     speaker: 'nika',
-    direction: 'On the radio, listening intently.',
+    direction: 'Listening closely, intrigued, quiet.',
     ru: 'Дальше шоссе Кая. Слышишь? Там бьют ударные.',
     de: 'Ab hier gehört die Straße Kai. Hörst du das? Da schlagen die Drums.',
     en: 'This is where Kai\'s highway starts. Hear that? Those are the drums.',
@@ -299,16 +301,16 @@ export const takes = [
   {
     id: 'l1-02',
     speaker: 'kai',
-    direction: 'Through a megaphone, theatrical.',
+    direction: 'Loud and theatrical, calling out from far away.',
     ru: 'Кто это едет без приглашения?',
     de: 'Wer fährt denn hier ohne Einladung?',
     en: 'Who is riding in without an invitation?',
   },
-  { id: 'l1-03', speaker: 'vega', direction: 'Cool.', ru: 'Вега.', de: 'Vega.', en: 'Vega.' },
+  { id: 'l1-03', speaker: 'vega', direction: 'Cool, short, sure of herself.', ru: 'Вега.', de: 'Vega.', en: 'Vega.' },
   {
     id: 'l1-04',
     speaker: 'kai',
-    direction: 'Overjoyed and dangerous.',
+    direction: 'Loud, overjoyed and dangerous.',
     ru: 'Вега! Три года ни одного письма. Ребята, поздоровайтесь!',
     de: 'Vega! Drei Jahre und kein einziger Brief. Jungs, sagt Hallo!',
     en: 'Vega! Three years and not one letter. Boys, say hello!',
@@ -316,10 +318,11 @@ export const takes = [
   {
     id: 'l1-05',
     speaker: 'nika',
-    direction: 'Warning.',
+    direction: 'Alarmed warning, loud and fast.',
     ru: 'У них цепи! Замахнулся, значит уклоняйся!',
     de: 'Die haben Ketten! Wenn einer ausholt, weich aus!',
     en: 'They have chains! When one swings, dodge!',
+    spoken: { ru: 'У них це́пи! Замахнулся, значит уклоняйся!' },
   },
   {
     id: 'l1-06',
@@ -332,7 +335,7 @@ export const takes = [
   {
     id: 'l1-07',
     speaker: 'iskra',
-    direction: 'Cheeky, shouting over engines.',
+    direction: 'Cheeky, shouting to someone far away.',
     ru: 'Эй, красная куртка! Спорим, мой участок ты не проедешь?',
     de: 'Hey, rote Jacke! Wetten, dass du an mir nicht vorbeikommst?',
     en: "Hey, red jacket! Bet you can't get past me!",
@@ -352,7 +355,7 @@ export const takes = [
   {
     id: 'l1-11',
     speaker: 'kai',
-    direction: 'Teasing over the radio.',
+    direction: 'Teasing, laughing, loud.',
     ru: 'Полегче с моими парнями, Вега! Их цепи ещё в кредите.',
     de: 'Sei nett zu meinen Jungs, Vega! Die Ketten sind noch nicht abbezahlt.',
     en: "Go easy on my boys, Vega! Those chains aren't paid off yet.",
@@ -372,7 +375,7 @@ export const takes = [
   {
     id: 'l1-13',
     speaker: 'nika',
-    direction: 'Listening closely, quiet.',
+    direction: 'Listening closely, quiet, a little tense.',
     ru: 'Я слышу барабан даже сквозь помехи. Ты близко.',
     de: 'Ich höre die Trommel sogar durch das Rauschen. Du bist nah dran.',
     en: 'I can hear the drum right through the static. You are close.',
@@ -391,7 +394,7 @@ export const takes = [
   {
     id: 'l1-16',
     speaker: 'nika',
-    direction: 'Urgent, through heavy static.',
+    direction: 'Urgent, alarmed, raising her voice.',
     ru: 'Вега, тебя глушат! Ищи фургон с антенной и тарань!',
     de: 'Vega, sie drehen dir die Musik ab! Ramm den Wagen mit der Antenne!',
     en: 'Vega, they are jamming your music! Ram the van with the antenna!',
@@ -400,7 +403,7 @@ export const takes = [
   {
     id: 'l1-18',
     speaker: 'nika',
-    direction: 'Quick briefing.',
+    direction: 'Quick, energetic briefing.',
     ru: 'Впереди ещё две антенны. Лови ноты, они держат громкость!',
     de: 'Vor dir sind noch zwei Antennen. Sammel die Noten, die halten dich laut!',
     en: 'Two more antennas ahead. Grab the notes, they keep you loud!',
@@ -408,7 +411,7 @@ export const takes = [
   {
     id: 'l1-19',
     speaker: 'vega',
-    direction: 'Amused, into the wind.',
+    direction: 'Amused, ironic.',
     ru: 'Сразу две. Меня тут ценят.',
     de: 'Gleich zwei. Man schätzt mich hier.',
     en: 'Two at once. I feel appreciated.',
@@ -418,7 +421,7 @@ export const takes = [
   {
     id: 'l2-01',
     speaker: 'vega',
-    direction: 'Dry.',
+    direction: 'Dry, annoyed, muttering to herself.',
     ru: 'Короче, говорит. Дороги тут вообще нет.',
     de: 'Kürzer, sagt sie. Hier gibt es überhaupt keine Straße.',
     en: 'Shorter, she says. There is no road down here at all.',
@@ -426,7 +429,7 @@ export const takes = [
   {
     id: 'l2-02',
     speaker: 'nika',
-    direction: 'On the radio, excited.',
+    direction: 'Excited, loud.',
     ru: 'Ударные всё громче. Башня прямо над тобой!',
     de: 'Die Drums werden lauter. Der Turm ist direkt über dir!',
     en: 'The drums are getting louder. The tower is right above you!',
@@ -434,10 +437,11 @@ export const takes = [
   {
     id: 'l2-03',
     speaker: 'iskra',
-    direction: 'Playful, over the radio.',
+    direction: 'Surprised playful question, voice going up, then flirting.',
     ru: 'Ты ещё жива? Тогда я надену платье.',
     de: 'Du lebst noch? Dann zieh ich ein Kleid an.',
     en: "Still alive? Then I'm wearing a dress.",
+    spoken: { ru: 'Ты ещё жива́? Тогда я надену платье.' },
   },
 
   // Kai.
@@ -493,7 +497,7 @@ export const takes = [
   {
     id: 'kai-lose',
     speaker: 'kai',
-    direction: 'Friendly taunt.',
+    direction: 'Friendly taunt, relaxed.',
     ru: 'Вставай. Я подожду.',
     de: 'Steh auf. Ich warte.',
     en: "Get up. I'll wait.",
@@ -525,7 +529,7 @@ export const takes = [
   {
     id: 'city-01',
     speaker: 'nika',
-    direction: 'Overwhelmed, almost crying with joy.',
+    direction: 'Overwhelmed with joy, almost crying, loud.',
     ru: 'Ударные в эфире! Вега, посмотри на улицу. Они стучат ногами!',
     de: 'Die Drums sind auf Sendung! Vega, sieh auf die Straße. Sie wippen mit den Füßen!',
     en: "The drums are on air! Vega, look at the street. They're tapping their feet!",
@@ -579,6 +583,7 @@ export const takes = [
     ru: 'Под эти ударные впервые спела Вера. Она всегда вступала на полтакта позже.',
     de: 'Zu diesen Drums hat Vera zum ersten Mal gesungen. Sie kam immer einen halben Takt zu spät.',
     en: 'Vera sang for the first time to these drums. She always came in half a bar late.',
+    spoken: { ru: 'Под эти ударные впервые спе́ла Вера. Она всегда вступала на полта́кта позже.' },
   },
   { id: 'eve-03', speaker: 'vega', direction: 'Careful.', ru: 'Твоя сестра?', de: 'Deine Schwester?', en: 'Your sister?' },
   {
@@ -617,7 +622,7 @@ export const takes = [
     id: 'eve-b2r',
     speaker: 'nika',
     direction: 'Smiling through tears.',
-    ru: 'Громкая. Пела в душе, в метро, на экзамене. Соседи её ненавидели и знали все слова.',
+    ru: 'Громкая. Пела в ванной, в метро, на экзамене. Соседи её ненавидели и знали все слова.',
     de: 'Laut. Sie hat unter der Dusche gesungen, in der Bahn, in der Prüfung. Die Nachbarn haben sie gehasst und konnten jeden Text.',
     en: 'Loud. She sang in the shower, on the train, in her exams. The neighbours hated her and knew every word.',
   },
@@ -632,7 +637,7 @@ export const takes = [
   {
     id: 'eve-06',
     speaker: 'nika',
-    direction: 'After a pause, very quiet.',
+    direction: 'Very quiet, closing the subject.',
     ru: 'Мне тоже. Давай не сегодня.',
     de: 'Ich auch. Aber nicht heute, ja?',
     en: 'So do I. But not tonight, all right?',
@@ -690,7 +695,7 @@ export const takes = [
   {
     id: 'end-01',
     speaker: 'director',
-    direction: 'Cold curiosity.',
+    direction: 'Cold curiosity, slow.',
     ru: 'В порту снова слышен ритм.',
     de: 'Im Hafen hört man wieder einen Rhythmus.',
     en: 'There is a rhythm in the port again.',
@@ -698,7 +703,7 @@ export const takes = [
   {
     id: 'end-02',
     speaker: 'director',
-    direction: 'Quiet order.',
+    direction: 'Quiet, icy order.',
     ru: 'Не выключайте. Разбудите Грома.',
     de: 'Lassen Sie ihn laufen. Wecken Sie Grom.',
     en: 'Leave it on. Wake Grom.',

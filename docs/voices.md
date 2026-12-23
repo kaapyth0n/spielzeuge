@@ -39,7 +39,7 @@ Keep the same speaker and character description across languages. Use a separate
 
 ### Pronunciation and timing
 
-Listen to [three controlled comparisons from DEAD AIR](../best-practices/voice-direction.md) for a stressed vowel, a call for help and a pause. The default CustomVoice path passes `direction` to the model. The Base path in [our renderer](../scripts/voices.py#L67-L103) uses reference audio and its transcript. Editing `direction` alone has no effect on that path. For a custom profile, check which text and prompts its `sessions` function actually supplies.
+Listen to [three controlled comparisons from DEAD AIR](../best-practices/voice-direction.md) for a stressed vowel, a call for help and a pause. The default CustomVoice path passes `direction` to the model. The Base path in [our renderer](../scripts/voices.py#L67-L103) uses reference audio and its transcript. Editing `direction` alone has no effect on that path. [ON AIR](on-air/README.md#голоса) uses VoxCPM2 instead, which follows both the reference and the direction, and picks the best of several takes with a script. Prefer that route for a new game with recurring characters. For a custom profile, check which text and prompts its `sessions` function actually supplies.
 
 Use the optional `spoken` field for a recording-only version of an individual translation. Spell out radio frequencies and abbreviations. Keep the normal spelling in the caption and in calls to the mixer. For example, a subtitle can say `Настрой приёмник на 89,2.` while the script also contains `spoken: { ru: 'НастрОй приёмник на восемьдесят девять и два.' }`. The renderer supplies this version before the game profile runs. Other languages keep their original text.
 

@@ -71,7 +71,7 @@ export class Sound {
   private held = false
   private engine?: { osc: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode; wind: GainNode }
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>()
-  private readonly track = new VoiceTrack('on-air')
+  private readonly track = new VoiceTrack('on-air', '2')
   private readonly bytes = new Uint8Array(1024)
   private readonly freq = new Uint8Array(512)
   private step = 0

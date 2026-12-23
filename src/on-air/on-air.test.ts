@@ -267,6 +267,14 @@ describe('music', () => {
     const met = new Side(1).items.filter((o) => o.kind !== 'note').map((o) => Math.round(o.x / beatPx))
     for (const beat of [31, 151, 183, 255]) expect(met).not.toContain(beat)
   })
+  it('has the stress of every Russian line written down for the ear script', () => {
+    const lines = readFileSync(new URL('../../scripts/on-air-stress.txt', import.meta.url), 'utf8').split('\n') as string[]
+    const marked = lines.filter((l) => l && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)])
+    expect(marked.map(([id, text]) => [id, text.replaceAll('\u0301', '')])).toEqual(takes.map((t) => [t.id, t.ru]))
+    // One mark per word is enough, «ё» carries its own.
+    for (const word of marked.flatMap(([, text]) => text.split(/[\s-]+/)))
+      if ((word.match(/[аеёиоуыэюя]/gi) ?? []).length > 1) expect(word).toMatch(/^[^\u0301]*[\u0301ё][^\u0301]*$/i)
+  })
   it('plays only its own recordings', () => {
     for (const song of Object.values(songs)) if ('file' in song) expect(song.file).toMatch(/^\/on-air\//)
   })
