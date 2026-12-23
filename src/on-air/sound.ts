@@ -27,8 +27,9 @@ export const songs = {
   // The track that was cut out of the anthem, alone.
   drums: { bpm: 121, first: 0, stems: ['beat'], loop: [1, 9], gain: 0.8 },
   base: { bpm: 84.5, first: 0, stems: ['night', 'beat'], loop: [1, 24], gain: 0.76 },
-  chase: { bpm: 135.95, first: 0.265, file: '/dead-air/music/redline.mp3', gain: 0.62 },
-  under: { bpm: 106.22, first: 0.373, file: '/dead-air/music/platform.mp3', gain: 0.62 },
+  chase: { bpm: 135.11, first: 0, file: '/on-air/music/chase.mp3', gain: 0.62 },
+  // The level under the bridge stands on these beats, see BPM in side.ts.
+  under: { bpm: 106.22, first: 0, file: '/on-air/music/under.mp3', gain: 0.62 },
   kai: { bpm: 140.995, first: 0, file: '/on-air/music/kai.mp3', gain: 0.62 },
 } satisfies Record<string, Song>
 export type SongId = keyof typeof songs

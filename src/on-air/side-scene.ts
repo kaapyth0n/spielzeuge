@@ -418,6 +418,8 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   sound.hush(0.2)
   // Without the song, or before it has loaded, the level starts anyway.
   await Promise.race([sound.play('under', undefined, 0.2), wait(3)])
+  // A stream needs a moment. The first verse begins with the first bar.
+  for (let i = 0; i < 30 && sound.song === 'under' && !sound.running; i++) await wait(0.05)
   await wait(0.05)
   void fade(0, 0.4)
   if (!check) hint(tr(ui.jumpHint), 6)

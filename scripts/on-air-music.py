@@ -4,18 +4,22 @@
 # ///
 """Turn the Suno recordings into the game music of ON AIR.
 
-    uv run scripts/on-air-music.py <folder with the WAV files> [anthem] [drums] [base] [kai]
+    uv run scripts/on-air-music.py <folder with the WAV files> [anthem] [drums] [base] [chase] [under] [kai]
 
 Expected files (see docs/on-air/README.md for the song links):
 
     song-kais-highway.wav   song-block-89.wav
+    song-chains-in-the-rain.wav
+    song-pillar-lights.wav  P-drums.wav         the song and its drum stem
     A-drums.wav  A-bass.wav  A-vocals.wav ...   the 12 stems of "Stay On Air"
 
 Suno plays "Stay On Air" and "Block 89" like a human: the tempo wanders by up
 to a quarter of a second over a song. The script follows every beat and bends
 the tape (about 1 %, not audible) until all beats sit on a fixed grid. Only
 then can the game loop a section without a stumble, jump on a downbeat and
-pulse with the music. "Kai's Highway" keeps perfect time and stays as it is.
+pulse with the music. "Kai's Highway" keeps perfect time and stays as it is,
+and so does "Chains in the Rain": 38 ms off the grid at most, and on the road
+only the lights follow the beat. "Pillar Lights" is exact to 4 ms.
 """
 import subprocess
 import sys
@@ -245,18 +249,94 @@ def base(src):
     save("base-beat", tame(kit * 10 ** ((-18 - loudness(kit)) / 20)), "128k")
 
 
+def chase(src):
+    """"Chains in the Rain" from bar 5 to bar 98. It ends in a break without a
+    kick and starts with the four quiet bars before the drums, so the end leads
+    into the beginning."""
+    first, bar = 0.4427, 4 * 60 / 135.11
+    x = load(src / "song-chains-in-the-rain.wav")[:, round((first + 4 * bar) * SR) : round((first + 98 * bar) * SR)]
+    save("chase", tame(trim(x) * 10 ** ((-16 - loudness(x)) / 20)), "160k")
+
+
+# Bars of "Pillar Lights" without a kick: from, to, how far the drums open up.
+# The last beat before a drop stays free, the song has its own pickup there.
+GAPS = [(0, 7.75, 1), (19, 22, 0), (28, 37.75, 1), (45, 45.75, 0), (53, 53.25, 0), (54, 63.75, 1), (71, 71.75, 0)]
+
+
+def under(src):
+    """"Pillar Lights", bars 1 to 76, at the exact tempo of the level.
+
+    Every obstacle under the bridge stands on a beat, but the song goes without
+    drums for up to ten bars. Its own drums come back there, muffled at first
+    and clearer with every bar until the song brings the full kit."""
+    bpm, level = 106.00056, 106.22
+    first, beat = round(0.0022 * SR), 60 / bpm * SR
+    x, kit = load(src / "song-pillar-lights.wav"), load(src / "P-drums.wav")
+    early = round(0.008 * SR)
+    edge = np.linspace(0, 1, round(0.004 * SR))
+    for a, b, rise in GAPS:
+        for k in range(round((b - a) * 4)):
+            at = a * 4 + k
+            open_ = rise * k / ((b - a) * 4)
+            # Bars 9 to 12 are the plain groove, beat for beat.
+            i, o = (first + round(n * beat) - early for n in (32 + at % 16, at))
+            hit = kit[:, i - SR // 10 : i + round(beat)]
+            hit = np.stack([low(c, 260 * 34**open_, order=4) for c in hit])[:, SR // 10 :] * (0.62 + 0.24 * open_)
+            hit[:, : len(edge)] *= edge
+            hit[:, -len(edge) :] *= edge[::-1]
+            hit = hit[:, max(0, -o) :]
+            x[:, max(0, o) : max(0, o) + hit.shape[1]] += hit
+    n = round(76 * 4 * 60 / level * SR)
+    pos = first + np.arange(n) * level / bpm
+    x = np.stack([ndimage.map_coordinates(c, [pos], order=5, mode="nearest").astype(np.float32) for c in x])
+    save("under", tame(trim(x) * 10 ** ((-16 - loudness(x)) / 20)), "160k")
+    # Pickups before a drop. The level has nothing on these beats.
+    pulse(OUT / "under.mp3", level, 264, [31, 151, 183, 255])
+
+
+def pulse(path, bpm, count, free):
+    """Fails unless a kick sits on every beat of the file but the `free` ones."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    beat, near = 60 / bpm * SR, round(0.07 * SR)
+    # The first kick has nothing before it to rise from.
+    at = [round(k * beat) for k in range(1, count)]
+
+    def hits(lo, hi, smooth):
+        band = signal.sosfiltfilt(signal.butter(3, [lo, hi], "band", fs=SR, output="sos"), x)
+        size = np.sqrt(np.maximum(0, signal.sosfiltfilt(signal.butter(2, smooth, "low", fs=SR, output="sos"), band**2)))
+        rise = np.diff(size, prepend=0)
+        late = np.array([rise[a - near : a + near].argmax() - near for a in at]) / SR * 1000
+        power = np.array([size[a : a + 2 * near].max() for a in at])
+        return np.abs(late - np.median(late)), power / np.median(power)
+
+    # The thump tells whether there is a kick, its click tells when.
+    thump, power = hits(35, 140, 60)
+    click, _ = hits(2000, 9000, 120)
+    late = np.minimum(thump, click)
+    silent = [k + 1 for k in range(count - 1) if power[k] < 0.25]
+    off = [k + 1 for k in range(count - 1) if power[k] >= 0.25 and late[k] > 25]
+    print(f"  {count} beats, 90 % of the kicks within {np.percentile(late, 90):.0f} ms, late: {off}, no kick: {silent}")
+    assert not off and silent == free, "the level would lose its beat"
+
+
+def trim(x):
+    """No click where a streamed song starts over."""
+    x, edge = x.copy(), np.linspace(0, 1, round(0.004 * SR))
+    x[:, : len(edge)] *= edge
+    x[:, -len(edge) :] *= edge[::-1]
+    return x
+
+
 def kai(src):
     """"Kai's Highway" from its first beat to the downbeat before the ending."""
     first, bar = 0.1054, 4 * 60 / 140.995
     x = load(src / "song-kais-highway.wav")[:, round(first * SR) : round((first + 110 * bar) * SR)]
-    edge = np.linspace(0, 1, round(0.004 * SR))
-    x[:, : len(edge)] *= edge
-    x[:, -len(edge) :] *= edge[::-1]
-    save("kai", x, "160k")
+    save("kai", trim(x), "160k")
 
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
-    for make in [f for f in (anthem, drums, base, kai) if not sys.argv[2:] or f.__name__ in sys.argv[2:]]:
+    for make in [f for f in (anthem, drums, base, chase, under, kai) if not sys.argv[2:] or f.__name__ in sys.argv[2:]]:
         print(make.__name__)
         make(folder)

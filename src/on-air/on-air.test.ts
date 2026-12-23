@@ -6,7 +6,7 @@ import { clearSeats, padless, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { copyOf, fresh, readSave, store } from './save'
-import { beatPx, beats, Side } from './side'
+import { beatPx, beats, BPM, Side } from './side'
 import { songs } from './sound'
 import { takes } from './voice-lines'
 
@@ -255,6 +255,20 @@ describe('music', () => {
         expect((data.length * 8) / rate / 1000, file).toBeGreaterThan((song.loop[1] * 240) / song.bpm + 0.32)
       }
     }
+  })
+  it('carries the level under the bridge from the first beat to the last', () => {
+    const { bpm, first, file, gain } = songs.under
+    expect([bpm, first]).toEqual([BPM, 0])
+    // 160 kbit/s, see scripts/on-air-music.py. The song must not start over on the way.
+    const seconds = readFileSync(new URL(`../../public${file}`, import.meta.url)).length / 20_000
+    expect(seconds).toBeGreaterThan((beats * 60) / BPM + 5)
+    expect(gain).toBe(songs.chase.gain)
+    // The only beats without a kick, `pulse` in the script checks the others.
+    const met = new Side(1).items.filter((o) => o.kind !== 'note').map((o) => Math.round(o.x / beatPx))
+    for (const beat of [31, 151, 183, 255]) expect(met).not.toContain(beat)
+  })
+  it('plays only its own recordings', () => {
+    for (const song of Object.values(songs)) if ('file' in song) expect(song.file).toMatch(/^\/on-air\//)
   })
   it('jumps only to places inside the anthem, on the same beat of a phrase', () => {
     const { marks, loop } = songs.anthem
