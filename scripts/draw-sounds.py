@@ -9,7 +9,7 @@ is also the seed, so new numbers are new attempts. A file that is already there 
 queue can simply start again. What Codex heard goes to <folder>/heard.json.
 
 Needs a paid ChatGPT plan and Codex 0.180 or later with the plugin "Sound"
-(audiogen). When to use it and how to write an order: best-practices/sound.md
+(audiogen). When to use it and how to write an order: best-practices/codex-sounds.md
 """
 import argparse, json, pathlib, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
