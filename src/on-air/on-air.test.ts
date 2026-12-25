@@ -8,7 +8,7 @@ import { Ride, SOLO } from './ride'
 import { A, B } from './road/types'
 import { airs, entries, loudness } from './foley'
 import { copyOf, fresh, keepScore, readSave, store } from './save'
-import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, Side, speed, starts, type Cue } from './side'
+import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, SHIFT, beatPx, Side, speed, starts, type Cue } from './side'
 import { flutter } from './side-bike'
 import { recorded, songs } from './sound'
 import { takes } from './voice-lines'
@@ -131,6 +131,87 @@ describe('rules', () => {
     expect(watched).toBeGreaterThan(10_000)
     expect(shaking / watched).toBeLessThan(0.001)
   })
+  it('lands every blow of the chase on the beat of the song', () => {
+    // Someone who only rides on, with endless volume, sees every warning.
+    for (const id of ['kai-1', 'kai'] as const)
+      for (const level of [0, 1, 2] as const) {
+        const ride = new Ride(legs[id], { bpm: songs[legs[id].song].bpm, players: 1, level, tapes: [], gentle: true })
+        const off = (beat: number, step: number) => Math.abs(beat / step - Math.round(beat / step)) * step * ride.beatTicks
+        const h = ride.heroes[0]
+        let blows = 0,
+          tells = 0
+        while (ride.t < 6000 && !ride.result) {
+          ride.tick([ride.t % 400 < 60 ? A : 0])
+          h.volume = 100
+          for (const e of ride.drain()) {
+            const at = `${id} ${level} ${e.type} at ${ride.beat}`
+            if (e.type === 'tell' && e.power) expect(off(ride.beat, 1), at).toBeLessThan(1.1), tells++
+            if (e.type === 'strike' || e.type === 'shot') expect(off(ride.beat, 0.5), at).toBeLessThan(1.1), blows++
+          }
+        }
+        expect(Math.min(blows, tells)).toBeGreaterThan(8)
+      }
+  })
+  it('shows the waves of Kai for two whole beats and brings them in time', () => {
+    const ride = new Ride({ ...legs.kai, beats: legs.kai.beats.slice(0, 1) }, { bpm: songs.kai.bpm, players: 1, level: 1, tapes: [], gentle: true })
+    const h = ride.heroes[0]
+    const born = new Map<number, number>(),
+      here: number[] = []
+    while (ride.t < 9000 && here.length < 12) {
+      const boss = ride.boss
+      if (boss && boss.stage < 2 && ride.t > 200) Object.assign(boss, { hp: boss.max * 0.3, stage: 2 })
+      // Full throttle and braking must not change when they arrive.
+      ride.tick([ride.t % 300 < 150 ? A : 0])
+      h.volume = 100
+      for (const o of ride.things) {
+        if (o.kind !== 'wave') continue
+        if (!born.has(o.id)) born.set(o.id, ride.beat)
+        if (o.s - h.s > 0.6 || !born.get(o.id)) continue
+        expect((ride.beat - born.get(o.id)!) * ride.beatTicks).toBeGreaterThan(48)
+        here.push(ride.beat)
+        born.set(o.id, 0)
+      }
+    }
+    expect(here.length).toBeGreaterThan(9)
+    for (const beat of here) expect(Math.abs(beat - Math.round(beat)) * ride.beatTicks).toBeLessThan(7)
+  })
+  it('plays the solo of the chase with presses on the beat, not with hammering', () => {
+    const play = (keys: (ride: Ride) => number) => {
+      const ride = new Ride({ ...legs['kai-1'], beats: [600, 700, 800, 900].map((at, i) => ({ at, do: 'gang', side: i % 2 ? 1 : -1, n: 2 })) }, { bpm: 135.11, players: 1, level: 1, tapes: [], gentle: true })
+      let chords = 0
+      while (ride.t < 2400 && !(ride.t > 900 && !ride.heroes[0].solo)) {
+        const h = ride.heroes[0]
+        if (ride.t === 800) h.drive = 100
+        ride.tick([ride.t === 801 ? SOLO : h.solo ? keys(ride) : 0])
+        chords += ride.drain().filter((e) => e.type === 'chord').length
+      }
+      return [chords, ride.heroes[0].kills]
+    }
+    const [chords, kills] = play((ride) => (Math.abs(ride.beat - Math.round(ride.beat)) * ride.beatTicks < 2 ? A : 0))
+    expect(chords).toBeGreaterThan(9)
+    expect(kills).toBeGreaterThan(3)
+    expect(play((ride) => (ride.t % 6 < 3 ? A : 0))[0]).toBeLessThan(4)
+    expect(play(() => A)[0]).toBeLessThan(2)
+  })
+  it('rewards the jump through the ring', () => {
+    const fly = (x: number) => {
+      const ride = new Ride({ ...legs['kai-1'], beats: [] }, { bpm: 135.11, players: 1, level: 1, tapes: [] })
+      const h = ride.heroes[0]
+      Object.assign(h, { s: 1490, volume: 50, gas: 20 })
+      const seen: string[] = []
+      while (h.s < 1700) {
+        ride.tick([0], [h.air ? 0 : Math.max(-1, Math.min(1, (x - h.x) * 8))])
+        seen.push(...ride.drain().map((e) => e.type))
+      }
+      return { ring: seen.includes('ring'), jump: seen.includes('jump'), h }
+    }
+    const through = fly(-0.55)
+    expect([through.jump, through.ring]).toEqual([true, true])
+    expect(through.h.drive).toBeGreaterThanOrEqual(35)
+    expect(through.h.volume).toBeGreaterThan(64)
+    expect(through.h.notes).toBeGreaterThan(8)
+    expect(fly(0.4).ring).toBe(false)
+  })
   it('steers as far as the stick is pushed', () => {
     expect([0, 0.08, -0.09].map(bendOf).map(Math.abs)).toEqual([0, 0, 0])
     expect(bendOf(0.95)).toBe(1)
@@ -218,26 +299,27 @@ describe('rules', () => {
     }
   })
   it('gets over everything with a press at the edge of the window, and over nothing without one', () => {
-    for (const level of [0, 1, 2] as const) {
+    // Also for hands that are always too early or too late: the window moves with them.
+    for (const [level, shift] of [[0, 0], [1, 0], [2, 0], [0, SHIFT], [1, SHIFT], [2, SHIFT], [0, -SHIFT], [1, -SHIFT], [2, -SHIFT]] as const) { // prettier-ignore
       const [early, late] = reach[level]
       for (const cue of new Side(level).cues) {
         // A rail begins and ends with a cue, so the pair is tried together.
         if (cue.move === 'off') continue
         const mark = marksOf(level).findLast((m) => m <= cue.beat)!
         for (const off of [0.6 - early, late - 0.6]) {
-          const side = new Side(level, { mark })
-          run(side, player((c) => (c.beat === cue.beat || c.beat === cue.mate?.beat ? off : 0)), (cue.mate ?? cue).beat + 2.2)
-          expect(side.slips, `level ${level}, ${cue.move} at beat ${cue.beat}, ${off} ticks`).toBe(0)
+          const side = new Side(level, { mark, shift })
+          run(side, player((c) => (c.beat === cue.beat || c.beat === cue.mate?.beat ? off + shift : shift / 2)), (cue.mate ?? cue).beat + 2.2)
+          expect(side.slips, `level ${level}, ${cue.move} at beat ${cue.beat}, ${off} ticks, hands ${shift}`).toBe(0)
         }
         // The short ramp carries over the water by itself, only without the notes.
-        if (cue.move === 'ramp' && !cue.far) continue
+        if ((cue.move === 'ramp' && !cue.far) || shift) continue
         const side = new Side(level, { mark })
         const play = player((c) => (c.beat === cue.beat ? undefined : 0))
         while (!side.slips && side.beat < cue.beat + 2.2) side.tick(play(side))
         expect(side.slips, `level ${level}, no ${cue.move} at beat ${cue.beat}`).toBe(1)
       }
     }
-  })
+  }, 30_000)
   it('takes the tape back to a near mark, never farther than nine seconds on the normal level', () => {
     for (const level of [0, 1, 2] as const) {
       const marks = marksOf(level)
@@ -249,21 +331,76 @@ describe('rules', () => {
     expect(marksOf(0).length).toBeGreaterThan(marksOf(1).length)
     expect(marksOf(2).length).toBeLessThan(marksOf(1).length)
     const side = new Side(1, { mark: starts[1] })
-    let slipped = 0
-    while (!side.back) {
-      side.tick(0)
-      slipped = side.beat
-    }
-    expect(side.drain().find((e) => e.type === 'rewind')?.n).toBe(starts[1] - LEAD)
+    while (!side.back) side.tick(0)
+    const slipped = side.beat
     while (side.back) side.tick(0)
-    expect(side.beat).toBeCloseTo(starts[1] - LEAD, 5)
-    expect(side.songBeat).toBeCloseTo(side.beat, 5)
     expect(slipped).toBeGreaterThan(side.beat)
+    expect(starts[1] - side.beat).toBeGreaterThanOrEqual(LEAD)
     // Everything is there again, and the ride goes on as if nothing had happened.
     run(side, player())
     expect(side.result).toBe('won')
     expect(side.score(1)).toMatchObject({ slips: 1, got: side.score(1).of })
     expect(side.score(1).percent).toBeLessThan(100)
+  })
+  it('never loses the beat, not even when the tape runs back', () => {
+    for (const level of [0, 1, 2] as const)
+      for (const mark of marksOf(level))
+        for (const wait of [0, 3.3, 9.6]) {
+          const side = new Side(level, { mark })
+          const play = player()
+          // Rides along for a while and then takes the hands off.
+          while (!side.back && !side.result) side.tick(side.beat < mark + wait ? play(side) : 0)
+          if (side.result) continue
+          const e = side.drain().find((o) => o.type === 'rewind')!
+          let song = side.songBeat
+          while (side.back > 1) {
+            side.tick(0)
+            expect(side.songBeat - song).toBeCloseTo(1 / beatTicks, 6)
+            song = side.songBeat
+          }
+          // She is back on a beat, and the song jumps there to the same half of a bar.
+          expect(Math.abs(song + 1 / beatTicks - e.at!)).toBeLessThan(1 / beatTicks)
+          side.tick(0)
+          expect([side.beat, side.songBeat]).toEqual([e.n, e.n].map((n) => expect.closeTo(n!, 5)))
+          expect(Math.abs(e.at! - e.n!) % 2).toBe(0)
+          // Not a long wait, and time to breathe before the first cue.
+          expect(side.mark - e.n!).toBeGreaterThanOrEqual(LEAD)
+          expect(side.mark - e.n!).toBeLessThan(LEAD + 2)
+        }
+  })
+  it('puts everything that can be heard on the grid', () => {
+    const early = (off: number) => {
+      const side = new Side(1)
+      const near: Record<string, number> = {}
+      const seen: string[] = []
+      const play = player(() => off)
+      let cue: Cue | undefined
+      while (!side.result) {
+        side.tick(play(side))
+        for (const e of side.drain()) {
+          if (e.type === 'hit') cue = e.cue
+          // Landing on the next beat, blows on the beat, the rail between two beats,
+          // the notes in the air as sixteenths. In ticks beside the grid.
+          const at = { land: cue && ['jump', 'gap', 'off'].includes(cue.move) ? cue.beat + 1 : undefined, kill: cue?.beat, grind: cue && cue.beat + 0.5 }[e.type as 'land']
+          const spot = e.type === 'note' ? e.x / beatPx : at === undefined ? undefined : side.beat
+          if (spot === undefined) continue
+          const beside = Math.abs(spot - (at ?? Math.round(spot * 4) / 4)) * beatTicks
+          // A second jump right after the first one: she never touched the road.
+          if (e.type === 'land' && beside > 8) continue
+          near[e.type] = Math.max(near[e.type] ?? 0, beside)
+          seen.push(e.type)
+        }
+      }
+      expect(seen.length).toBeGreaterThan(150)
+      return near
+    }
+    for (const off of [-4, 0]) {
+      const { land, kill, grind, note } = early(off)
+      expect(land).toBeLessThan(3)
+      expect(kill).toBeLessThan(1.5)
+      expect(grind).toBeLessThan(1.5)
+      expect(note).toBeLessThan(0.01)
+    }
   })
   it('only costs volume on the easy level, except in the water', () => {
     const blow = new Side(0, { mark: starts[1] })
@@ -303,7 +440,9 @@ describe('rules', () => {
         let fastest = 0
         let last = side.x
         side.tick(SOLO)
+        let song = side.songBeat
         while (side.solo) {
+          song = side.songBeat
           last = side.x
           side.tick(0)
           fastest = Math.max(fastest, (side.x - last) / speed)
@@ -311,7 +450,13 @@ describe('rules', () => {
         }
         expect(fastest).toBeGreaterThan(1.8)
         expect(fastest).toBeLessThan(2.1)
-        expect(side.beat - side.songBeat).toBeCloseTo(long ? 12 : 8, 1)
+        // The song follows with a jump over whole bars, on its next beat.
+        expect(side.beat).toBeCloseTo(side.songBeat, 1)
+        expect(side.songBeat - song).toBeCloseTo(long ? 12 : 8, 1)
+        const leap = side.drain().find((e) => e.type === 'leap')!
+        expect([leap.at! % 1, leap.n! - leap.at!]).toEqual([0, long ? 12 : 8])
+        expect(leap.at! - song).toBeGreaterThan(0.1)
+        expect(leap.at! - song).toBeLessThan(1.3)
         const swept = side.cues.filter((c) => c.beat > at + 1 && c.beat < side.beat - 0.2)
         expect(swept.length).toBeGreaterThan(5)
         expect(new Set(swept.map((c) => c.state))).toEqual(new Set(['swept']))
@@ -342,7 +487,7 @@ describe('rules', () => {
     for (const id of ['kai-1', 'kai-2', 'kai-3'] as const)
       for (const players of [1, 2, 3])
         for (const mercy of [0, 1, 3, 20]) {
-          const ride = new Ride(legs[id], { players, level: 0, tapes: [], mercy })
+          const ride = new Ride(legs[id], { bpm: songs[legs[id].song].bpm, players, level: 0, tapes: [], mercy })
           while (!ride.result && ride.t < 60 * 180) ride.tick([0, 0, 0])
           expect(ride.result, `${id}, ${players} riders, defeat ${mercy}`).toBe('lost')
         }
@@ -488,9 +633,9 @@ describe('music', () => {
     const lines = readFileSync(new URL('../../scripts/on-air-stress.txt', import.meta.url), 'utf8').split('\n') as string[]
     const marked = lines.filter((l) => l && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)])
     expect(marked.map(([id, text]) => [id, text.replaceAll('\u0301', '')])).toEqual(takes.map((t) => [t.id, t.ru]))
-    // One mark per word is enough, «ё» carries its own.
+    // One mark per word is enough, «ё» carries its own, «нибудь» leans on the word before.
     for (const word of marked.flatMap(([, text]) => text.split(/[\s-]+/)))
-      if ((word.match(/[аеёиоуыэюя]/gi) ?? []).length > 1) expect(word).toMatch(/^[^\u0301]*[\u0301ё][^\u0301]*$/i)
+      if (word !== 'нибудь' && (word.match(/[аеёиоуыэюя]/gi) ?? []).length > 1) expect(word).toMatch(/^[^\u0301]*[\u0301ё][^\u0301]*$/i)
   })
   it('plays only its own recordings', () => {
     for (const song of Object.values(songs)) if ('file' in song) expect(song.file).toMatch(/^\/on-air\//)

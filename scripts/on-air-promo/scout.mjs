@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { rider, runner } from './pilots.mjs'
 const load = async (name) =>
   (await runnerImport(fileURLToPath(new URL('../../src/on-air/' + name, import.meta.url)), { configFile: false, logLevel: 'error' })).module
-const { Ride, SOLO, warning } = await load('ride.ts')
+const { Ride, SOLO } = await load('ride.ts')
 const { legs } = await load('levels.ts')
 const { L, R, A, B, D } = await load('road/types.ts')
 const { speed } = await load('side.ts')
-const kit = { L, R, A, B, D, SOLO, warning, speed }
+const kit = { L, R, A, B, D, SOLO, speed }
 const [leg, level = '1', players = '1'] = process.argv.slice(2)
 const n = +players
 const ride = new Ride(legs[leg], { players: n, level: +level, tapes: Array(n).fill('graze'), gentle: leg.startsWith('pro') })

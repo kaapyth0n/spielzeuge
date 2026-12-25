@@ -13,7 +13,7 @@ async function prologue(save: Save) {
   void sound.play('anthem', { band: 1, guitar: 0.8, voice: 0.4 }, 1.2)
   await fade(1, 0.4)
   await card(tr(ui.harbour), tr(ui.lastNight), 2.2)
-  const options: RideOptions = { level: save.level, gentle: true, teach: true, first: { tell: 'tut-dodge', perfect: 'tut-perfect', full: 'tut-solo' } }
+  const options: RideOptions = { level: save.level, gentle: true, teach: true, first: { tell: 'tut-dodge', perfect: 'tut-perfect', full: 'tut-solo', solo: 'tut-riff' } }
   const one = await rideScene('pro-1', options)
   // The singer finishes her line, then the chorus takes over at full volume.
   sound.cue(songs.anthem.marks.chorus, { guitar: 1, voice: 0.9 }, 16)
@@ -80,6 +80,29 @@ export async function logo(seconds: number) {
 
 // --- block 89 ---------------------------------------------------------------
 
+// What happened in the three years: she drove for STILL, and somebody ordered
+// slippers every day until the right courier rang.
+const years: Step[] = [
+  { art: 'cut-courier', from: [0.5, 0.4, 1.5], to: [0.5, 0.5, 1.04], time: 9, weather: 'signal' },
+  { wait: 1 },
+  { say: 'yr-01', radio: true },
+  { say: 'yr-02' },
+  { say: 'yr-03' },
+  { run: () => sound.whisper(0) },
+  { run: () => sound.hit('solo') },
+  { art: 'cut-wake', from: [0.52, 0.42, 1.36], to: [0.5, 0.5, 1.04], time: 12, weather: 'dust' },
+  { wait: 1.2 },
+  { say: 'yr-04' },
+  { say: 'yr-05' },
+  { say: 'yr-06' },
+  { art: 'cut-wake', from: [0.3, 0.45, 1.2], to: [0.7, 0.45, 1.2], time: 26, weather: 'dust' },
+  { say: 'yr-07' },
+  { say: 'yr-08' },
+  { say: 'yr-09' },
+  { say: 'yr-10' },
+  { say: 'yr-11' },
+  { wait: 0.5 },
+]
 const studio: Step[] = [
   {
     art: 'bg-studio',
@@ -173,7 +196,10 @@ export async function pickTape(save: Save) {
 }
 
 async function base(save: Save) {
-  void sound.play('base', { night: 1, beat: 0 }, 2)
+  sound.whisper(0.55)
+  void sound.play('base', { night: 1, beat: 0 }, 6)
+  await scene(years)
+  sound.whisper(0)
   await scene(studio)
   let met = false
   const spots: Spot[] = [
@@ -224,6 +250,7 @@ async function base(save: Save) {
 
 async function highway(save: Save) {
   sound.hush(0.8)
+  void sound.prepare('chase')
   await card(tr(ui.chapterOne), tr(ui.kaiRoad))
   void sound.play('chase', undefined, 1.5)
   sound.loudness(100)
@@ -301,6 +328,7 @@ async function highway(save: Save) {
 }
 
 async function under(save: Save) {
+  sound.forget('chase')
   void sound.prepare('under')
   await card(tr(ui.chapterOne), tr(ui.under))
   await sideScene({
@@ -384,11 +412,12 @@ async function kai(save: Save) {
     level: save.level,
     tapes: [save.tape],
     longSolo: save.longSolo,
-    first: { ram: 'kai-hit', down: 'kai-lose' },
+    first: { ram: 'kai-hit', solo: 'kai-08', down: 'kai-lose' },
     phases: ['kai-two', 'kai-three'],
     onLevel: (level) => ((save.level = level), store(save)),
   })
   sound.hush(1.5)
+  sound.forget('kai')
   bars(true)
   await scene([
     { art: 'cut-kai', from: [0.42, 0.44, 1.7], to: [0.5, 0.4, 1.04], time: 10, weather: 'dust' },
@@ -418,6 +447,7 @@ async function evening(save: Save) {
     { run: () => sound.hit('crowd') },
     { wait: 1.2 },
     { say: 'city-01', radio: true },
+    { say: 'city-02', radio: true },
     { wait: 1.6 },
   ])
   bars(false)

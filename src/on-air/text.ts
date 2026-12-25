@@ -78,6 +78,17 @@ export const ui = {
   steerTouch: t('Рули левым кругом', 'Lenke mit dem linken Kreis', 'Steer with the left circle'),
   dodgeHint: t('{B}, когда кольцо сожмётся', '{B}, wenn der Ring sich schließt', '{B} when the ring closes'),
   soloHint: t('{S}: соло', '{S}: Solo', '{S}: Solo'),
+  riffHint: t(
+    'Жми {A} в такт: каждый аккорд бьёт врага',
+    'Drück {A} im Takt: Jeder Akkord trifft',
+    'Hit {A} on the beat: every chord hits'
+  ),
+  ringHint: t(
+    'Трамплин и кольцо: полный газ, Драйв и громкость',
+    'Rampe und Ring: volles Gas, Drive und Lautstärke',
+    'Ramp and ring: full gas, Drive and volume'
+  ),
+  ring: t('УСИЛИТЕЛЬ!', 'VERSTÄRKER!', 'AMPLIFIER!'),
   ramHint: t('Сбит с толку? Тарань с газом!', 'Er taumelt? Mit Vollgas rammen!', 'Off balance? Ram with full throttle!'),
   touchHint: t('Искра бросает мины. Догони её с газом: {A}', 'Iskra wirft Minen. Hol sie mit Vollgas ein: {A}', 'Iskra drops mines. Catch her at full throttle: {A}'),
   broken: t(

@@ -41,6 +41,7 @@ export const legs = {
       { at: 2280, do: 'drone' },
       { at: 2500, do: 'wall', gap: -1 },
       { at: 2560, do: 'notes', x: -0.5, to: 0.4, n: 9 },
+      say(2730, 'tut-ring'),
     ],
   },
   'pro-2': {
@@ -90,6 +91,8 @@ export const legs = {
       { at: 300, do: 'block', x: 0 },
       { at: 700, do: 'gang', side: 1 },
       say(900, 'l1-05'),
+      say(1330, 'l1-20'),
+      say(1340, 'l1-21'),
       { at: 1080, do: 'wall', gap: -1 },
       { at: 1200, do: 'gang', side: -1, n: 2 },
       { at: 1640, do: 'notes', x: 0, to: 0.5, n: 8 },

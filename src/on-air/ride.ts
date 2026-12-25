@@ -1,6 +1,6 @@
 import { A, B, L, R, driver, rng, type Driver, type Race } from './road/types'
 import { bend, half } from './road/viaduct-course'
-import { forks, lip, runout, grade } from './road/race-switch'
+import { forks, hoop, lip, runout, grade, target } from './road/race-switch'
 
 // The rules of every ride, in 60 Hz ticks and without any drawing. The same
 // two buttons work in every genre of the game: A attacks or accelerates,
@@ -8,6 +8,11 @@ import { forks, lip, runout, grade } from './road/race-switch'
 //
 // There is no health bar. `volume` is how loud the rider's own music is.
 // Each hit turns it down, and under it the Signal can be heard.
+//
+// Everything that wants an answer keeps the beat of the song. A warning begins
+// on a beat and the blow is meant for a later one: whoever dodges right on that
+// beat stands in the middle of the perfect window. `beat` counts them, and the
+// scene keeps it level with what is heard.
 export const SOLO = 64
 export const cruise = 0.92
 const rush = 1.42
@@ -17,6 +22,16 @@ const soloSpeed = 1.52
 export const dodgeLength = 17
 export const perfectWindow = 12
 const dodgeRest = 24
+// A blow lands this many ticks after its beat, so the beat itself is the middle
+// of the perfect window.
+export const grace = 5
+// How long a warning lasts, in beats, by difficulty.
+const warnings = [2, 2, 1.5]
+// A Solo is played for so many beats, a long one for `encore`.
+export const soloBeats = 12
+export const encore = 16
+// In a Solo every press on the beat is a chord. So many ticks beside it count.
+export const chordWindow = [8, 6.5, 5.5]
 
 export type Tape = 'graze' | 'ram'
 export type FoeKind = 'gang' | 'van' | 'drone' | 'jammer' | 'iskra' | 'kai'
@@ -49,6 +64,9 @@ export type EventName =
   | 'phase'
   | 'jam'
   | 'clear'
+  | 'ring'
+  | 'chord'
+  | 'fluff'
 export interface RideEvent {
   type: EventName
   hero: number
@@ -84,6 +102,8 @@ export interface Hero extends Driver {
   tape: Tape
   // Set while the front wheel is in the air: ramp side, or 0.
   air: number
+  // The last beat of the Solo that got its chord, or was spoiled.
+  struck: number
 }
 export interface Foe {
   id: number
@@ -107,6 +127,10 @@ export interface Foe {
   flight: number
   stage: number
   pattern: number
+  // The beat of the song on which the announced blow comes down.
+  due: number
+  // It has already swung out.
+  swung: boolean
 }
 export interface Thing {
   id: number
@@ -119,6 +143,11 @@ export interface Thing {
   passed: number
   // Somebody has answered this wave of the drums.
   met?: boolean
+  // The beat on which a wave arrives, and how far it had to go.
+  due?: number
+  way?: number
+  // Notes that hang over a jump.
+  h?: number
 }
 
 export type Beat =
@@ -149,6 +178,8 @@ export interface Leg {
 export interface RideSetup {
   players: number
   level: 0 | 1 | 2
+  // The tempo of the song.
+  bpm?: number
   tapes: Tape[]
   // Nika keeps the Solo going after an evening together.
   longSolo?: boolean
@@ -161,20 +192,18 @@ export interface RideSetup {
   carry?: { volume: number; drive: number; gas: number }[]
 }
 
-// How long each opponent warns before a blow, by difficulty.
-const warnings = { gang: [46, 38, 32], van: [58, 50, 42], drone: [62, 52, 44], jammer: [40, 40, 40], kai: [50, 42, 36], iskra: [28, 28, 28] }
-export function warning(f: Foe, level: 0 | 1 | 2) {
-  if (f.kind !== 'kai') return warnings[f.kind][level]
-  const all = warnings.kai[level] - f.stage * 4
-  return f.aim === 9 ? 40 : f.shots ? all * 0.62 : all
-}
-
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 // How far a moves away from b in one tick. It fades out towards `room`: a push
 // of one size would switch on and off there and make both of them shiver.
 const apart = (a: number, b: number, room: number) => (a < b ? -1 : 1) * Math.max(0, room - Math.abs(a - b)) * 0.06
 const edge = 0.8
 const lanes = [-0.52, 0, 0.52]
+// The way through the air over a ramp, `d` metres after its foot.
+const arc = (d: number) => {
+  if (d < lip) return d * grade
+  const u = (d - lip) / (runout - lip)
+  return Math.max(0, lip * grade * (1 - u) + 14.4 * u * (1 - u))
+}
 
 export function courseOf(seed: number) {
   const rand = rng(seed * 7919 + 17)
@@ -193,6 +222,9 @@ export class Ride {
   readonly things: Thing[] = []
   events: RideEvent[] = []
   t = 0
+  // Beats of the song since the start, and the length of one in ticks.
+  beat = 0
+  readonly beatTicks: number
   // Slow motion after a perfect dodge. Only with a single rider.
   slow = 0
   result?: 'won' | 'lost'
@@ -208,10 +240,16 @@ export class Ride {
   private turn = 0
   // No overdue attacker before this tick.
   private room = 0
+  // The last beat that has begun, and whether that was in this very tick.
+  private count = 0
+  private tock = false
+  // The ramps whose notes already hang in the air.
+  private hung = 0
 
   constructor(leg: Leg, setup: RideSetup) {
     this.leg = leg
     this.setup = setup
+    this.beatTicks = 3600 / (setup.bpm ?? 121)
     this.rand = rng(leg.seed)
     this.queue = [...leg.beats].sort((a, b) => a.at - b.at)
     this.heroes = Array.from({ length: setup.players }, (_, id) => ({
@@ -238,6 +276,7 @@ export class Ride {
       notes: 0,
       tape: setup.tapes[id] ?? 'graze',
       air: 0,
+      struck: -1,
       ...setup.carry?.[id],
     }))
     this.race = { gates: [], cars: this.heroes, t: 0, finish: leg.length + 90, course: courseOf(leg.seed) }
@@ -258,11 +297,33 @@ export class Ride {
     return out
   }
 
+  // Ticks until the blow that somebody has announced.
+  left(f: Foe | Thing) {
+    return ((f.due ?? 0) - this.beat) * this.beatTicks
+  }
+  // The beat of the song that reaches the ear right now. As long as nobody is
+  // waiting for a beat the count may jump to the same place in the bar. After
+  // that it is only pushed gently, or a blow would come out of turn.
+  hear(song: number) {
+    const d = song - this.beat
+    const bar = d - 4 * Math.round(d / 4)
+    const near = d - Math.round(d)
+    const waiting =
+      this.foes.some((f) => f.phase === 'tell' || f.aim === 9) || this.things.some((o) => o.kind === 'wave') || this.heroes.some((h) => h.solo)
+    if (!waiting && Math.abs(bar) > 0.3) this.beat += bar
+    else this.beat += clamp(near * 0.12, -0.02, 0.02)
+  }
+
   // `steer` is how far each stick is pushed. Without it L and R steer fully.
   tick(keys: number[], steer: (number | undefined)[] = []) {
     if (this.result) return
     this.t++
     this.race.t = this.t
+    // The song has no slow motion.
+    this.beat += 1 / this.beatTicks
+    const count = Math.floor(this.beat)
+    this.tock = count > this.count
+    if (this.tock || count < this.count - 1) this.count = count
     const slow = this.slow > 0 ? 0.36 : 1
     if (this.slow > 0) this.slow--
     for (const h of this.heroes) this.ride(h, keys[h.id] ?? 0, slow, steer[h.id])
@@ -320,14 +381,17 @@ export class Ride {
 
     // Only its own button: A is held all the time, so A+B would turn a dodge into a solo.
     if (h.drive >= 100 && !h.solo && press & SOLO) {
-      h.solo = this.setup.longSolo ? 480 : 360
+      h.solo = this.soloLength
       h.gas = 100
       h.choke = 0
+      // The first chord belongs to the next beat.
+      h.struck = Math.floor(this.beat + 0.35)
       this.emit('solo', h, h)
     }
     if (h.solo > 0) {
       h.solo--
-      h.drive = Math.max(0, h.drive - 100 / (this.setup.longSolo ? 480 : 360))
+      h.drive = Math.max(0, h.drive - 100 / this.soloLength)
+      this.riff(h, !!(press & A))
       if (!h.solo) {
         h.drive = 0
         h.safe = Math.max(h.safe, 40)
@@ -385,8 +449,54 @@ export class Ride {
     this.ramp(h)
   }
 
+  private get soloLength() {
+    return Math.round((this.setup.longSolo ? encore : soloBeats) * this.beatTicks)
+  }
+
+  // The Solo is played: A on the beat is a chord, and every chord throws the
+  // next enemy off the road. A press beside the beat spoils the next one, so
+  // hammering is no solo. Whoever only listens is safe and fast, and everybody
+  // near gets out of step on every second beat, but nobody falls.
+  private riff(h: Hero, press: boolean) {
+    const near = Math.round(this.beat)
+    if (press && h.struck < near) {
+      h.struck = near
+      if (Math.abs(this.beat - near) * this.beatTicks > chordWindow[this.setup.level]) this.emit('fluff', h, h)
+      else this.chord(h, near)
+    }
+    if (!this.tock || this.count % 2) return
+    for (const f of this.foes)
+      if (!['dead', 'leave', 'stagger'].includes(f.phase) && ['gang', 'van'].includes(f.kind) && Math.abs(f.s - h.s) < 12) this.stagger(f)
+  }
+  // Whom the next chord hits: the nearest enemy, or else what lies on the road.
+  prey(h: Hero): { foe?: Foe; thing?: Thing } {
+    const reach = (o: { s: number }) => o.s > h.s - 6 && o.s < h.s + 34
+    const by = (a: { s: number }, b: { s: number }) => Math.abs(a.s - h.s) - Math.abs(b.s - h.s)
+    const foe = this.foes.filter((o) => !['dead', 'leave'].includes(o.phase) && !(o.kind === 'iskra' && o.phase === 'stagger') && reach(o)).sort(by)[0]
+    if (foe) return { foe }
+    return { thing: this.things.filter((k) => k.live && (k.kind === 'mine' || k.kind === 'barrier') && k.s > h.s && reach(k)).sort(by)[0] }
+  }
+  private chord(h: Hero, beat: number) {
+    const { foe: f, thing: o } = this.prey(h)
+    const hit = f ?? o
+    // `power` is the beat it belongs to, `id` says that it has hit somebody.
+    this.emit('chord', h, hit ?? { s: h.s + 24, x: h.x }, hit ? 'hit' : undefined, beat)
+    if (f?.kind === 'kai') this.crack(f, 0.2)
+    // She stumbles, and that is the moment to reach her.
+    else if (f?.kind === 'iskra') {
+      this.go(f, 'recover')
+      f.age = -4
+    }
+    else if (f) this.wound(f, h, f.kind === 'jammer' ? 1 : 9)
+    else if (o) {
+      o.live = false
+      this.emit('smash', h, o)
+    }
+  }
+
   // Two decks of scaffolding stand on every highway. Riding up one of them is
-  // a jump over whatever is on the road below.
+  // a jump over whatever is on the road below, and through the ring above it:
+  // full gas, a good piece of Drive and some volume.
   private ramp(h: Hero) {
     const f = forks.find((k) => h.s >= k.entry && h.s < k.entry + runout)
     if (!f) {
@@ -407,20 +517,27 @@ export class Ride {
         return
       }
     }
+    h.flight = arc(d)
     if (d < lip) {
       h.x = f.sign * Math.max(0.3, h.x * f.sign)
-      h.flight = d * grade
       h.pitch = Math.atan(grade)
       return
     }
+    if (d >= target && d - h.v < target && Math.abs(h.x - f.sign * hoop.x) < hoop.wide) {
+      h.choke = 0
+      h.v = Math.max(h.v, rush + 0.1)
+      this.praise(h, 35, 15, 100)
+      this.rescue()
+      this.emit('ring', h, { s: h.s, x: f.sign * hoop.x })
+    }
     const u = (d - lip) / (runout - lip)
-    h.flight = Math.max(0, lip * grade * (1 - u) + 14.4 * u * (1 - u))
     h.pitch = Math.atan((14.4 * (1 - 2 * u) - lip * grade) / (runout - lip))
   }
 
   private hurt(h: Hero, power: number, from: { s: number; x: number }) {
     if (h.safe || h.solo || h.down) return false
-    const damage = power * [0.62, 1, 1.35][this.setup.level] * 0.75 ** Math.min(3, this.setup.mercy ?? 0)
+    // Friends help each other up, so mercy weighs less among them.
+    const damage = power * [0.62, 1.25, 1.8][this.setup.level] * (0.72 + 0.03 * this.heroes.length) ** Math.min(3, this.setup.mercy ?? 0)
     h.volume = Math.max(this.setup.gentle ? 22 : 0, h.volume - damage)
     h.safe = 72
     h.hit = 38
@@ -466,6 +583,8 @@ export class Ride {
       h.perfects++
       h.combo++
       if (this.heroes.length === 1) this.slow = 16
+      // Whoever hits the beat is ready again for the next one.
+      h.rest = Math.min(h.rest, 6)
       // The later the dodge, the more Drive.
       this.praise(h, Math.round(42 - (14 * age) / perfectWindow), 7, 26)
       this.emit('perfect', h, from)
@@ -507,12 +626,31 @@ export class Ride {
       flight: 0,
       stage: 0,
       pattern: 0,
+      due: 0,
+      swung: false,
     }
     this.foes.push(f)
     return f
   }
-  private put(kind: Thing['kind'], s: number, x: number, v = 0) {
-    this.things.push({ id: ++this.serial, kind, s, x, v, live: true, age: 0, passed: 0 })
+  private put(kind: Thing['kind'], s: number, x: number, v = 0, more: Partial<Thing> = {}) {
+    this.things.push({ id: ++this.serial, kind, s, x, v, live: true, age: 0, passed: 0, ...more })
+  }
+  // A warning begins on a beat and says how many of them are left.
+  private announce(f: Foe, h: Hero | undefined, beats = warnings[this.setup.level]) {
+    this.go(f, 'tell')
+    f.due = this.count + beats + grace / this.beatTicks
+    f.swung = false
+    this.emit('tell', h, f, undefined, beats)
+  }
+  // The arm comes down on the beat, and right after it the blow lands.
+  private falls(f: Foe, h: Hero) {
+    const left = this.left(f)
+    if (left <= grace && !f.swung) {
+      f.swung = true
+      if (f.kind === 'drone') this.emit('shot', h, { s: h.s, x: f.aim })
+      else this.emit('strike', h, f)
+    }
+    return left <= 0
   }
 
   // The music fades by itself while a jammer is on the road. It never kills:
@@ -528,6 +666,13 @@ export class Ride {
   }
 
   private script() {
+    // A trail of notes leads up every ramp and through its ring.
+    const fork = forks[this.hung]
+    if (fork && this.lead > fork.entry - 96) {
+      this.hung++
+      if (this.lead < fork.entry && this.leg.length > fork.entry + runout)
+        for (let d = 4; d < target + 34; d += this.step) this.put('note', fork.entry + d, fork.sign * hoop.x, 0, { h: arc(d) })
+    }
     // New attackers come only when the fight has thinned out, so nobody can
     // drown in them. The road, the notes and the story go on, and so do the
     // jammers. Those who had to wait come one after the other.
@@ -558,12 +703,17 @@ export class Ride {
       else if (b.do === 'mines') for (const x of b.row) this.put('mine', ahead, x)
       else if (b.do === 'notes')
         for (let i = 0; i < (b.n ?? 6); i++)
-          this.put('note', ahead + i * 7, b.x + ((b.to ?? b.x) - b.x) * (i / Math.max(1, (b.n ?? 6) - 1)))
+          this.put('note', ahead + i * this.step, b.x + ((b.to ?? b.x) - b.x) * (i / Math.max(1, (b.n ?? 6) - 1)))
       else {
-        const f = this.add(b.kind, this.lead + 40, 0, b.kind === 'kai' ? 18 : 4)
+        const f = this.add(b.kind, this.lead + 40, 0, b.kind === 'kai' ? 24 : 4)
         f.target = 0
       }
     }
+  }
+
+  // Notes lie a sixteenth apart for whoever rides at cruising speed.
+  private get step() {
+    return (cruise * this.beatTicks) / 4
   }
 
   private stagger(f: Foe, ticks = 0) {
@@ -639,10 +789,17 @@ export class Ride {
     // Nobody drops out of the picture. A fight against somebody behind the
     // camera is no fight.
     // A Solo slows everybody else down, so this counts in the rider's ticks,
-    // and keeps the enemy in front of the wheel where the Solo can hit.
+    // and keeps the enemy at the front wheel, where the Solo can hit. The two
+    // bosses hold their distance: there it is the chords that count.
     // The nearer the limit, the slower an enemy may fall back, down to
     // nothing. A push that starts only beyond it shakes them to and fro.
-    const lag = h.s + (h.solo ? 4 : -4) - f.s
+    const boss = f.kind === 'kai' || (f.kind === 'iskra' && f.phase !== 'recover')
+    if (h.solo && boss) {
+      // Beside her, or she would hide the one who takes the chords.
+      if (Math.abs(h.x + f.side * 0.45) > 0.84) f.side *= -1
+      this.steerTo(f, h.x + f.side * 0.45, 0.034, dt)
+    }
+    const lag = h.s + (!h.solo ? -4 : boss ? 6 : 1.6) - f.s
     f.s += Math.max(0, (h.v + clamp(lag * 0.09, -1, 1)) * flow - f.v * dt)
     if (f.kind !== 'drone') this.contact(f)
   }
@@ -655,7 +812,6 @@ export class Ride {
   }
 
   private gang(f: Foe, h: Hero, dt: number) {
-    const tell = warning(f, this.setup.level)
     const reach = 0.36
     if (f.phase === 'stagger') {
       this.steerTo(f, f.x + 0.1 * Math.sin(f.age * 0.4), 0.012, dt)
@@ -672,16 +828,12 @@ export class Ride {
       this.steerTo(f, beside, 0.02, dt)
       this.follow(f, h.s + (queue.length ? 5 + queue.length * 6 : 0.6), dt, 1.75, h)
       const close = Math.abs(f.s - h.s) < 2 && Math.abs(f.x - beside) < 0.12
-      if (close && f.age > 40 + f.wait && !h.air && this.free(h, f)) {
-        this.go(f, 'tell')
-        this.emit('tell', h, f)
-      }
+      if (this.tock && close && f.age > 16 + f.wait && !h.air && this.free(h, f)) this.announce(f, h)
     } else if (f.phase === 'tell') {
       this.steerTo(f, beside, 0.017, dt)
       this.follow(f, h.s + 0.4, dt, 1.8, h)
-      if (f.age >= tell) {
+      if (this.falls(f, h)) {
         this.go(f, 'strike')
-        this.emit('strike', h, f)
         if (Math.abs(f.s - h.s) < 3.4 && Math.abs(f.x - h.x) < 0.66 && !h.air) {
           if (this.blow(h, 21, f) === 'perfect') this.stagger(f)
         }
@@ -693,14 +845,14 @@ export class Ride {
       this.steerTo(f, h.x + f.side * 0.52, 0.015, dt)
       this.follow(f, h.s - 1.5, dt, 1.6, h)
       if (f.age > 34) {
-        f.wait = 20 + this.rand() * 50
+        // More riders on the road, more work for the gang.
+        f.wait = (this.rand() * 40) / this.heroes.length
         this.go(f, 'cruise')
       }
     }
   }
 
   private van(f: Foe, h: Hero, dt: number) {
-    const tell = warning(f, this.setup.level)
     if (f.phase === 'stagger') {
       this.steerTo(f, f.x, 0.004, dt)
       f.v += (h.v - 0.1 - f.v) * 0.05
@@ -712,18 +864,14 @@ export class Ride {
       this.steerTo(f, clamp(h.x + 0.34 * f.side, -0.6, 0.6), 0.006, dt)
       this.follow(f, h.s + 11, dt, 1.12)
       if (f.phase === 'enter' && f.s - h.s > 30) f.age = 0
-      if (f.age > 90 + f.wait && f.s - h.s < 17 && !h.air && this.free(h, f)) {
-        this.go(f, 'tell')
-        this.emit('tell', h, f)
-      }
+      if (this.tock && f.age > 60 + f.wait && f.s - h.s < 17 && !h.air && this.free(h, f)) this.announce(f, h)
     } else if (f.phase === 'tell') {
       // Drops back alongside with the doors open, then swerves.
       this.steerTo(f, clamp(h.x + 0.46 * f.side, -0.66, 0.66), 0.012, dt)
       this.follow(f, h.s + 1.8, dt, 1.5, h)
-      if (f.age >= tell) {
+      if (this.falls(f, h)) {
         this.go(f, 'strike')
         f.aim = h.x
-        this.emit('strike', h, f)
         if (Math.abs(f.s - h.s) < 5.4 && Math.abs(f.x - h.x) < 0.7 && !h.air) {
           if (this.blow(h, 26, f) === 'perfect') {
             f.hp--
@@ -781,25 +929,22 @@ export class Ride {
   }
 
   private drone(f: Foe, h: Hero, dt: number) {
-    const tell = warning(f, this.setup.level)
     f.flight = 2.5 + 0.25 * Math.sin(this.t * 0.07 + f.id)
     this.follow(f, h.s + 13, dt, 1.9, h)
     if (f.phase === 'stagger') f.phase = 'cruise'
     if (f.phase === 'enter' || f.phase === 'cruise') {
       this.steerTo(f, h.x + 0.2 * Math.sin(this.t * 0.03 + f.id), 0.012, dt)
-      if (f.age > 70 + f.wait && Math.abs(f.s - h.s - 13) < 4 && !h.air && this.free(h, f)) {
+      if (this.tock && f.age > 44 + f.wait && Math.abs(f.s - h.s - 13) < 4 && !h.air && this.free(h, f)) {
         if (f.shots >= 3) return this.go(f, 'leave')
-        this.go(f, 'tell')
-        this.emit('tell', h, f)
+        this.announce(f, h)
       }
     } else if (f.phase === 'tell') {
       // The beam follows, then locks for the last part of the warning.
-      if (f.age < tell * 0.62) f.aim = h.x
+      if (this.left(f) > 20) f.aim = h.x
       this.steerTo(f, f.aim, 0.02, dt)
-      if (f.age >= tell) {
+      if (this.falls(f, h)) {
         f.shots++
         this.go(f, 'strike')
-        this.emit('shot', h, { s: h.s, x: f.aim })
         for (const o of this.heroes) {
           const d = Math.abs(o.x - f.aim)
           if (o.air || o.down || Math.abs(o.s - h.s) > 6) continue
@@ -883,38 +1028,41 @@ export class Ride {
         // the middle the rider in front of the camera would hide him.
         this.steerTo(f, h.x > 0 ? -0.42 : 0.42, 0.014, dt)
         this.follow(f, h.s + 21, dt, 1.9, h)
-        if (f.s - h.s > 17 && f.age > 50) {
+        // The drums come in on a strong beat.
+        if (this.tock && !(this.count % 2) && f.s - h.s > 17 && f.age > 40) {
           next('tell')
           f.aim = 9
           f.shots = 0
-          this.emit('tell', undefined, f, 'drums')
+          f.due = this.count + 2
+          this.emit('tell', undefined, f, 'drums', 2)
         }
         return
       }
       if (h.x + f.side * 0.38 > 0.84 || h.x + f.side * 0.38 < -0.84) f.side *= -1
       this.steerTo(f, h.x + f.side * 0.38, 0.022, dt)
       this.follow(f, h.s + 0.5, dt, 1.85, h)
-      if (f.age > 46 - fast && Math.abs(f.s - h.s) < 2.2 && Math.abs(f.x - h.x) < 0.56 && !h.air) {
-        next('tell')
+      if (this.tock && f.age > 34 - fast && Math.abs(f.s - h.s) < 2.2 && Math.abs(f.x - h.x) < 0.56 && !h.air) {
         f.aim = 0
-        this.emit('tell', h, f)
+        this.announce(f, h)
       }
       return
     }
     if (f.aim === 9) {
-      // One wave per beat of the drums, 121 to the minute.
+      // He strikes on every second beat of the song, and two beats later the wave
+      // is here. That is time enough to see it come.
       this.steerTo(f, h.x > 0 ? -0.42 : 0.42, 0.01, dt)
       this.follow(f, h.s + 21, dt, 1.9, h)
       const count = 3 + f.stage
-      if (f.phase === 'tell' && f.age > 40) next('strike')
+      if (f.phase === 'tell' && this.beat >= f.due) next('strike')
       if (f.phase === 'strike') {
-        const beat = 59.5 - f.stage * 4
-        if (f.shots < count && f.age >= f.shots * beat) {
+        if (f.shots < count && this.beat >= f.due) {
           f.shots++
-          this.put('wave', f.s - 2, 0, -0.35)
-          this.emit('wave', undefined, f)
+          this.put('wave', f.s - 2, 0, -0.35, { due: f.due + 2 + grace / this.beatTicks, way: f.s - 2 - this.lead })
+          f.due += 2
+          this.emit('wave', undefined, f, undefined, f.shots)
         }
-        if (f.shots >= count && f.age > count * beat + 50) {
+        // The last wave is through, and a beat to breathe.
+        if (f.shots >= count && this.beat >= f.due + 1) {
           f.pattern++
           // Every wave answered: he is out of breath.
           if (f.wait >= count) this.stagger(f)
@@ -930,9 +1078,8 @@ export class Ride {
     if (f.phase === 'tell') {
       this.steerTo(f, h.x + f.side * 0.38, 0.02, dt)
       this.follow(f, h.s + 0.4, dt, 1.9, h)
-      if (f.age >= warning(f, this.setup.level)) {
+      if (this.falls(f, h)) {
         next('strike')
-        this.emit('strike', h, f)
         if (Math.abs(f.s - h.s) < 4 && Math.abs(f.x - h.x) < 0.72 && !h.air) {
           if (this.blow(h, 24, f) === 'perfect') {
             f.shots = 0
@@ -943,15 +1090,15 @@ export class Ride {
       }
     } else if (f.phase === 'strike') {
       this.follow(f, h.s, dt, 1.7, h)
-      if (f.age > 14) {
-        // From the second verse on he strikes twice.
-        if (f.shots < f.stage) {
+      // From the second verse on he strikes twice, and the second blow comes as
+      // many beats after the first as the first after its warning.
+      if (f.shots < f.stage) {
+        if (this.tock) {
           f.shots++
           f.side *= Math.abs(h.x - f.side * 0.38) < 0.84 ? 1 : -1
-          next('tell')
-          this.emit('tell', h, f)
-        } else next('recover')
-      }
+          this.announce(f, h, warnings[this.setup.level] === 2 ? 1 : 1.5)
+        }
+      } else if (f.age > 14) next('recover')
     } else {
       this.steerTo(f, h.x + f.side * 0.6, 0.014, dt)
       this.follow(f, h.s + 4, dt, 1.6, h)
@@ -991,22 +1138,12 @@ export class Ride {
           this.emit('clank', h, f)
           continue
         }
-        const before = f.stage
-        f.hp -= h.tape === 'ram' ? 1.5 : 1
-        if (h.solo) f.hp -= 0.5
-        f.stage = f.hp <= 6 ? 2 : f.hp <= 12 ? 1 : 0
         this.rescue()
         this.praise(h, 10, 5, 20)
         this.emit('ram', h, f)
-        if (f.hp <= 0) {
-          this.result = 'won'
-          return
-        }
-        if (f.stage > before) {
-          f.pattern = 2
-          this.emit('phase', undefined, f, undefined, f.stage)
-          this.go(f, 'cruise')
-        } else if (f.age > 60) this.go(f, 'recover')
+        const later = f.age > 60
+        if (!this.crack(f, (h.tape === 'ram' ? 1.5 : 1) + (h.solo ? 0.5 : 0)) && later) this.go(f, 'recover')
+        if (this.result) return
         continue
       }
       if (f.kind === 'jammer') {
@@ -1019,6 +1156,23 @@ export class Ride {
         this.emit('clank', h, f)
       }
     }
+  }
+
+  // Kai loses strength. Answers true when that begins the next verse.
+  private crack(f: Foe, damage: number) {
+    const before = f.stage
+    f.hp -= damage
+    if (f.hp <= 0) {
+      this.result = 'won'
+      return true
+    }
+    f.stage = f.hp <= f.max / 3 ? 2 : f.hp <= (f.max * 2) / 3 ? 1 : 0
+    if (f.stage === before) return false
+    f.pattern = 2
+    f.aim = f.shots = f.wait = 0
+    this.emit('phase', undefined, f, undefined, f.stage)
+    this.go(f, 'cruise')
+    return true
   }
 
   // Riders of the gang don't drive through each other.
@@ -1044,17 +1198,20 @@ export class Ride {
   private obstacle(o: Thing, dt: number) {
     o.age += dt
     if (!o.live) return
-    o.s += o.v * dt
+    // A wave keeps the beat, however fast anybody rides. After that it flies on.
+    const left = o.due === undefined ? 0 : this.left(o)
+    if (left > 0) o.s = this.lead + 0.6 + ((o.way! - 0.6) * left) / (2 * this.beatTicks + grace)
+    else o.s += o.v * dt
     for (const h of this.heroes) {
       if (h.down || !o.live) continue
       const bit = 1 << h.id
       const ds = o.s - h.s
       const dx = Math.abs(o.x - h.x)
       if (o.kind === 'note') {
-        if (ds < 1.6 && ds > -2 && dx < 0.24 && h.flight < 1.4) {
+        if (ds < 1.6 && ds > -2 && dx < (o.h === undefined ? 0.24 : hoop.wide) && Math.abs(h.flight - (o.h ?? 0)) < 1.4) {
           o.live = false
           h.notes++
-          this.praise(h, 1.6, 0.8, 3)
+          this.praise(h, o.h === undefined ? 1.6 : 0.4, 0.8, 3)
           this.emit('note', h, o)
         }
         continue

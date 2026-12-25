@@ -108,7 +108,7 @@ export class RideHud {
         y = m.y * h
       const r = h * 0.056 * m.size
       const out = r * (1 + 2.3 * m.left)
-      const color = m.hot ? '#6ff8ff' : '#ffd23f'
+      const color = m.key ? (m.hot ? '#ffffff' : '#ff6ad0') : m.hot ? '#6ff8ff' : '#ffd23f'
       g.lineWidth = h * 0.0055
       g.strokeStyle = 'rgba(9,3,24,.55)'
       g.beginPath()
@@ -128,7 +128,7 @@ export class RideHud {
         g.arc(x, y, out, a, a + 1.05)
       }
       g.stroke()
-      if (m.hot) this.words(keys('{B}', id, this.shown.length), x, y, r * 1.05, '#fff', 'center')
+      if (m.hot || m.key) this.words(keys(m.key ? '{A}' : '{B}', id, this.shown.length), x, y, r * 1.05, '#fff', 'center')
       g.globalAlpha = 1
     }
   }

@@ -240,6 +240,9 @@ for (;;) {
   sound.air()
   sound.whisper(0)
   sound.hush(0.4)
+  // Long songs take a lot of memory, and a tablet has little of it.
+  sound.forget('chase')
+  sound.forget('kai')
   document.querySelectorAll('#stage > *, #hud > *').forEach((el) => el.remove())
   await fade(1, 0.2)
 }

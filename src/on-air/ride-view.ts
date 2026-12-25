@@ -5,7 +5,7 @@ import { lens } from './road/lens'
 import { viaduct, roadFrame } from './road/viaduct'
 import { half } from './road/viaduct-course'
 import { fixtures } from './road/ramps'
-import { perfectWindow, warning, type Foe, type Hero, type Ride, type RideEvent, type Thing } from './ride'
+import { chordWindow, grace, perfectWindow, type Foe, type Hero, type Ride, type RideEvent, type Thing } from './ride'
 
 // A real 3D highway with hand-drawn riders on it. Every rider is a flat cel
 // that stands on the banked road and faces the camera; everything that glows
@@ -345,11 +345,14 @@ const scale = new T.Vector3()
 
 type Spark = { p: T.Vector3; v: T.Vector3; life: number; max: number; size: number; color: number }
 type Boom = { cel: Cel; s: number; x: number; h: number; v: number; age: number; size: number }
-type Ring = { s: number; x: number; v: number; age: number; color: number; size: number }
+type Ring = { s: number; x: number; v: number; age: number; color: number; size: number; h?: number }
 
 // A blow that is about to land, in the picture of one rider. `left` runs
 // from 1 to 0; `hot` marks the ticks in which a dodge is perfect.
-export type Mark = { x: number; y: number; size: number; left: number; hot: boolean }
+// The circles meet on the beat. `key` is the button that belongs to it.
+export type Mark = { x: number; y: number; size: number; left: number; hot: boolean; key?: 'A' }
+// The lightning of a Solo, from the guitar to whoever it hits.
+type Bolt = { hero: number; s: number; x: number; h: number; v: number; age: number; hit: boolean }
 
 export async function createRideView(ride: Ride, options: { low?: boolean } = {}) {
   const maps = new Map(await Promise.all(drawings().map(async (n) => [n, await load(n)] as const)))
@@ -370,14 +373,17 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     barMap = falloff('bar'),
     noteMap = noteShape()
   const shade = new Glow(scene, soft, 48, false)
-  const glow = new Glow(scene, soft, 420)
-  const rings = new Glow(scene, ringMap, 24)
-  const bars = new Glow(scene, barMap, 24)
+  const glow = new Glow(scene, soft, 520)
+  const rings = new Glow(scene, ringMap, 40)
+  const bars = new Glow(scene, barMap, 96)
   const notes = new Glow(scene, noteMap, 80)
   const cels = new Map<string, Cel>()
   const sparks: Spark[] = []
   const booms: Boom[] = []
   const waves: Ring[] = []
+  const bolts: Bolt[] = []
+  // 1 on every beat of the song, fading until the next one.
+  let beat = 0
   const flat = new T.Quaternion()
   const face = new T.Quaternion()
   const point = new T.Vector3(),
@@ -470,6 +476,21 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       } else if (e.type === 'solo') {
         waves.push({ s: h.s, x: h.x, v, age: 0, color: 0xff4fd0, size: 16 }, { s: h.s, x: h.x, v, age: -7, color: 0xffd04f, size: 16 })
         rig[h.id].kick = 1.6
+      } else if (e.type === 'chord') {
+        rig[h.id].kick = Math.max(rig[h.id].kick, 0.8)
+        waves.push({ s: h.s, x: h.x, v, age: 0, color: 0xff4fd0, size: 9 })
+        bolts.push({ hero: h.id, s: e.s, x: e.x, h: e.id ? 1 : 1.6, v, age: 0, hit: !!e.id })
+        if (e.id) {
+          shake = Math.max(shake, 0.4)
+          burst(e.s, e.x, 1, v, 14, 0xff9be8, 1.1)
+          waves.push({ s: e.s, x: e.x, v, age: 0, color: 0xffffff, size: 6 })
+        }
+      } else if (e.type === 'ring') {
+        // Through the amplifier: three rings run ahead of the rider.
+        rig[h.id].kick = 1.8
+        burst(h.s + 1, h.x, h.flight + 1, v, 44, 0xffd23f, 1.8)
+        for (const [i, color] of [0xffd23f, 0xff4fd0, 0x59f2ff].entries())
+          waves.push({ s: h.s + 2 + i * 3, x: e.x, v: v * 1.12, age: -i * 5, color, size: 12, h: h.flight + 0.9 })
       } else if (e.type === 'boost') rig[h.id].kick = Math.max(rig[h.id].kick, 0.7)
       else if (e.type === 'shot') {
         burst(e.s, e.x, 0.1, v, 14, 0xff4a4a)
@@ -603,12 +624,14 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     const h = ride.heroes[f.target]
     const left = h.x < f.x
     if (f.kind === 'gang') {
-      if (phase === 'tell') [index, flip, tilt] = [2, left, 0.05 * Math.sin(f.age * 0.8)]
+      if (phase === 'tell' && f.swung) [index, flip, tilt] = [3, left, 0]
+      else if (phase === 'tell') [index, flip, tilt] = [2, left, 0.05 * Math.sin(f.age * 0.8)]
       else if (phase === 'strike') [index, flip, tilt] = [3, left, 0]
       else if (phase === 'stagger') [index, flip, tilt] = [4, left, 0.12 * Math.sin(f.age * 0.4)]
       else if (phase === 'dead') [index, flip, tilt] = [5, f.spin < 0, 0]
     } else if (f.kind === 'kai') {
-      if (phase === 'tell' && f.aim !== 9) [index, flip, tilt] = [3, !left, 0.04 * Math.sin(f.age * 0.8)]
+      if (phase === 'tell' && f.aim !== 9 && f.swung) [index, flip, tilt] = [4, !left, 0]
+      else if (phase === 'tell' && f.aim !== 9) [index, flip, tilt] = [3, !left, 0.04 * Math.sin(f.age * 0.8)]
       else if (phase === 'strike' && f.aim !== 9) [index, flip, tilt] = [4, !left, 0]
       else if (phase === 'stagger') [index, flip, tilt] = [5, left, 0.1 * Math.sin(f.age * 0.4)]
     } else {
@@ -622,8 +645,12 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     lamps(f.s, f.x, 0, f.v, phase === 'dead' ? 0.3 : 0.9, f.kind === 'kai' ? 0xff9a30 : 0xff7a1e)
     if (f.kind === 'kai') {
       const loud = f.aim === 9 && (phase === 'tell' || phase === 'strike')
-      for (const side of [-1, 1])
-        glow.add(spot(point, f.s - 0.1, f.x + side * 0.1, 0.58), face, loud ? 2.1 : 0.9, loud ? 2.1 : 0.9, loud ? 0xff3fc0 : 0x46d8ff, loud ? 0.9 : 0.36)
+      // His loudspeakers swell towards the beat on which the next wave leaves.
+      const swell = loud ? Math.max(0, 1 - Math.max(0, ride.left(f)) / (ride.beatTicks * 1.2)) : 0
+      for (const side of [-1, 1]) {
+        glow.add(spot(point, f.s - 0.1, f.x + side * 0.1, 0.58), face, loud ? 2 + swell * 2.4 : 0.9, loud ? 2 + swell * 2.4 : 0.9, loud ? 0xff3fc0 : 0x46d8ff, loud ? 0.8 + swell * 0.6 : 0.36)
+        if (swell) rings.add(spot(point, f.s - 0.2, f.x + side * 0.1, 0.62), face, 3.4 - swell * 2, 3.4 - swell * 2, 0xffffff, swell)
+      }
     }
     if (phase === 'stagger') glow.add(spot(point, f.s - 0.3, f.x, 1), face, 3.2, 3.2, 0x59f2ff, 0.2 + 0.12 * Math.sin(f.age * 0.5))
     if (phase === 'strike' && f.aim !== 9) glow.add(spot(point, f.s - 0.2, (f.x + h.x) / 2, 1.1), face, 3, 1.4, f.kind === 'kai' ? 0xff5bd8 : 0xffe2a0, 0.8)
@@ -632,16 +659,27 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   function thing(o: Thing) {
     if (o.kind === 'note') {
       if (!o.live) return
-      const y = 0.85 + 0.1 * Math.sin(clock * 0.1 + o.id)
-      notes.add(spot(point, o.s, o.x, y), face, 0.72, 0.72, o.id % 2 ? 0x7dfff0 : 0xff86e4, 1)
+      const y = 0.85 + (o.h ?? 0) + 0.1 * Math.sin(clock * 0.1 + o.id)
+      const size = 0.66 + 0.24 * beat
+      notes.add(spot(point, o.s, o.x, y), face, size, size, o.id % 2 ? 0x7dfff0 : 0xff86e4, 1)
       glow.add(point, face, 1.3, 1.3, o.id % 2 ? 0x28cfc0 : 0xd040b0, 0.4)
       return
     }
     if (o.kind === 'wave') {
-      const q = face
-      const fade = Math.min(1, o.age / 10)
-      for (let i = 0; i < 7; i++) bars.add(spot(point, o.s, -0.84 + i * 0.28, 0.62), q, 2, 1.3, 0xff40bd, 0.85 * fade)
-      glow.add(spot(point, o.s, 0, 0.05), lying(o.s), 14, 2.4, 0xff40bd, 0.5 * fade)
+      // A wall of sound over the whole road, taller the nearer it comes: a pink
+      // body, a white hot edge and a cold line that runs ahead on the asphalt.
+      const near = Math.min(1, Math.max(0, 1 - ride.left(o) / (2 * ride.beatTicks)))
+      const fade = Math.min(1, o.age / 5)
+      const tall = 1.7 + 1.1 * near
+      for (let i = 0; i < 7; i++) {
+        const x = -0.84 + i * 0.28
+        bars.add(spot(point, o.s, x, tall * 0.42), face, 2.1, tall, 0xff40bd, (0.85 + 0.35 * near) * fade)
+        bars.add(spot(point, o.s - 0.05, x, 0.42), face, 2.1, 0.62, 0xffffff, 1.1 * fade)
+      }
+      for (let i = 0; i < 4; i++) bars.add(spot(point, o.s, -0.7 + i * 0.46, tall * 0.86), face, 3.2, 0.3, 0xffd9f4, 0.9 * fade)
+      glow.add(spot(point, o.s, 0, 0.05), lying(o.s), 15, 4.4, 0xff40bd, 0.85 * fade)
+      glow.add(spot(point, o.s, 0, 0.06), lying(o.s), 14.5, 1, 0xffffff, 1.1 * fade)
+      glow.add(spot(point, o.s - 1.7, 0, 0.06), lying(o.s), 14.5, 0.7, 0x59f2ff, 1.3 * fade)
       return
     }
     const cel = figure('t' + o.id, 'ride-still')
@@ -694,32 +732,49 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   }
 
   const marks: Mark[][] = race.cars.map(() => [])
-  function mark(h: Hero, s: number, x: number, height: number, ticks: number, all: number, size: number) {
+  function mark(h: Hero, s: number, x: number, height: number, ticks: number, all: number, size: number, key?: 'A', hot = ticks <= perfectWindow) {
     if (ticks < 0) return
     spot(point, s, x, height).project(camera)
     if (point.z > 1) return
     marks[h.id].push({
       x: Math.max(0.08, Math.min(0.92, point.x * 0.5 + 0.5)),
-      y: Math.max(0.12, Math.min(0.88, 0.5 - point.y * 0.5)),
+      // The button of a Solo floats above the head: below it is the one it hits.
+      y: Math.max(0.12, Math.min(0.88, 0.5 - point.y * 0.5 - (key ? 0.07 : 0))),
       size,
-      left: ticks / all,
-      hot: ticks <= perfectWindow,
+      // For a dodge the beat comes a little before the blow.
+      left: key ? ticks / all : Math.max(0, ticks - grace) / all,
+      hot,
+      key,
     })
   }
   function warn(h: Hero) {
     marks[h.id].length = 0
     if (h.down) return
-    const { level } = ride.setup
+    if (h.solo) {
+      // The Solo shows whom the next chord will hit, and when.
+      const late = (ride.beat - Math.round(ride.beat)) * ride.beatTicks
+      const next = h.struck < Math.round(ride.beat) && late > 0 ? 0 : (Math.floor(ride.beat) + 1 - ride.beat) * ride.beatTicks
+      const { foe, thing } = ride.prey(h)
+      const o = foe ?? thing ?? { s: h.s + 16, x: h.x * 0.6 }
+      const { level } = ride.setup
+      mark(h, Math.max(o.s, h.s + 1.4), o.x, (foe?.flight || 0) + (foe ? 2.1 : 1.1), next, ride.beatTicks, 1, 'A', next <= chordWindow[level])
+      return
+    }
     for (const f of ride.foes) {
       if (f.phase !== 'tell' || f.kind === 'iskra' || f.kind === 'jammer' || (f.kind === 'kai' && f.aim === 9) || f.target !== h.id) continue
-      const all = warning(f, level)
-      if (f.kind === 'drone') mark(h, h.s + 3, f.aim, 0.9, all - f.age, all, 1)
-      else mark(h, f.s, f.x, f.kind === 'van' ? 1.5 : 1.1, all - f.age, all, f.kind === 'van' ? 1.25 : 1)
+      const all = ride.beatTicks * 2,
+        left = ride.left(f)
+      if (f.kind === 'drone') mark(h, h.s + 3, f.aim, 0.9, left, all, 1)
+      else mark(h, f.s, f.x, f.kind === 'van' ? 1.5 : 1.1, left, all, f.kind === 'van' ? 1.25 : 1)
     }
     for (const o of ride.things) {
       if (!o.live || o.s < h.s || (o.kind !== 'wave' && o.kind !== 'mine')) continue
       if (o.kind === 'mine' && Math.abs(o.x - h.x) > 0.3) continue
-      const ticks = (o.s - h.s - (o.kind === 'wave' ? 0.6 : 1.1)) / Math.max(0.05, h.v - o.v)
+      if (o.kind === 'wave') {
+        mark(h, h.s, h.x, 1, ride.left(o), ride.beatTicks * 2, 1.35)
+        continue
+      }
+      const ticks = (o.s - h.s - 1.1) / Math.max(0.05, h.v - o.v)
       if (ticks < 46) mark(h, h.s, h.x, 1, ticks, 46, 1.2)
     }
   }
@@ -729,6 +784,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   // `ahead` is the fraction of a tick since the last one, for smooth 120 Hz.
   function draw(dt: number, look: { mute: number[]; beat: number }) {
     clock = ride.t
+    beat = reduced ? 0 : look.beat
     shake *= 0.88 ** dt
     const w = canvas.width,
       h = canvas.height
@@ -759,6 +815,11 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       waves[i].s += waves[i].v * dt
       if (waves[i].age > 26) waves.splice(i, 1)
     }
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      bolts[i].age += dt
+      bolts[i].s += bolts[i].v * dt
+      if (bolts[i].age > 11) bolts.splice(i, 1)
+    }
     for (const o of ride.heroes) blown('h' + o.id, dt, o.down ? 0.1 : o.v, o.vx, o.hit || o.scrape ? 1.4 : o.air ? 0 : 0.4)
     for (const f of ride.foes) blown('f' + f.id, dt, f.phase === 'dead' ? 0.2 : f.v, f.vx, f.phase === 'stagger' ? 1.4 : 0.4)
     renderer.setScissorTest(n > 1)
@@ -784,16 +845,31 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
         if (r.age < 0) continue
         const k = r.age / 26
         const size = r.size * (1 - (1 - k) ** 3)
-        rings.add(spot(point, r.s, r.x, 0.9), face, size, size, r.color, 1.4 * (1 - k))
-        rings.add(spot(point, r.s, r.x, 0.06), lying(r.s), size * 1.5, size * 1.5, r.color, 0.8 * (1 - k))
+        rings.add(spot(point, r.s, r.x, r.h ?? 0.9), face, size, size, r.color, 1.4 * (1 - k))
+        if (r.h === undefined) rings.add(spot(point, r.s, r.x, 0.06), lying(r.s), size * 1.5, size * 1.5, r.color, 0.8 * (1 - k))
+      }
+      for (const b of bolts) {
+        // Jagged light from the guitar to the enemy.
+        const o = ride.heroes[b.hero]
+        const k = 1 - b.age / 11
+        const n = 18
+        for (let i = 0; i <= n; i++) {
+          const u = i / n
+          const wild = reduced ? 0 : Math.sin(u * Math.PI) * 0.12
+          const at = spot(point, o.s + 0.6 + (b.s - o.s - 0.6) * u, o.x + (b.x - o.x) * u + (Math.random() - 0.5) * wild, 1 + o.flight * (1 - u) + (b.h - 1) * u + (Math.random() - 0.5) * wild * 4)
+          glow.add(at, face, 0.95, 0.7, 0xff5cd6, 0.9 * k)
+          glow.add(at, face, 0.34, 0.26, 0xffffff, 1.5 * k)
+        }
+        if (b.hit) glow.add(spot(point, b.s, b.x, 1), face, 5.4 * k, 5.4 * k, 0xffb0f0, k)
       }
       for (const g of [shade, glow, rings, bars, notes]) g.finish()
       world.update(p.s, ride.t, false, p)
       world.reflect(renderer, camera)
       const mute = look.mute[p.id] ?? 0
       grade.uniforms.mute.value = mute
-      grade.uniforms.pulse.value = p.solo && !reduced ? 0.45 + 0.55 * look.beat : 0
-      grade.expose(scene, camera, 0.52, p.boost ? 0.3 : 0, low, n, reduced ? 0 : speed * (p.solo ? 1.25 : 0.72))
+      // The whole picture breathes with the drums, in a Solo it shakes.
+      grade.uniforms.pulse.value = reduced ? 0 : p.solo ? 0.35 + 0.65 * beat : 0.16 * beat * (1 - mute)
+      grade.expose(scene, camera, 0.52 + (p.solo ? 0.3 : 0.16) * beat, p.boost ? 0.3 : 0, low, n, reduced ? 0 : speed * (p.solo ? 1.25 : 0.72))
       warn(p)
     }
     // Forget figures that left the road.

@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url'
 const load = async (name) =>
   (await runnerImport(fileURLToPath(new URL('../src/on-air/' + name, import.meta.url)), { configFile: false, logLevel: 'error' }))
     .module
-const { Ride, SOLO, warning } = await load('ride.ts')
+const { Ride, SOLO } = await load('ride.ts')
 const { legs } = await load('levels.ts')
+const { songs } = await load('sound.ts')
 const { Side, starts, speed } = await load('side.ts')
 const { L, R, D, A, B } = await load('road/types.ts')
 const wanted = process.argv.slice(2)
@@ -25,25 +26,24 @@ function careful(late, sloppy) {
   let seed = 7
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   let press = -1,
-    miss = false
+    miss = false,
+    chord = {}
   const seen = new Set()
   return (ride, h) => {
     let k = 0
     const threat = ride.foes.find((f) => f.phase === 'tell' && (f.target === h.id || f.kind === 'kai'))
-    const lvl = ride.setup.level
     if (threat && threat.kind !== 'iskra' && threat.kind !== 'jammer') {
       const mark = threat.id + ':' + threat.phase + (threat.shots ?? 0) + (ride.t - threat.age).toFixed(0)
       if (!seen.has(mark)) {
         seen.add(mark)
         miss = rand() < sloppy
       }
-      const left = warning(threat, lvl) - threat.age
+      const left = ride.left(threat)
       if (!miss && threat.aim !== 9 && left <= 7 + late) press = ride.t
     }
     const wave = ride.things.find((o) => o.kind === 'wave' && !(o.passed & (1 << h.id)) && o.s > h.s)
     if (wave) {
-      const eta = (wave.s - h.s - 0.6) / (h.v - wave.v)
-      if (eta <= 7 + late && rand() > sloppy * 0.3) press = ride.t
+      if (ride.left(wave) <= 7 + late && rand() > sloppy * 0.3) press = ride.t
     }
     const mine = ride.things.find((o) => o.kind === 'mine' && o.live && o.s > h.s && Math.abs(o.x - h.x) < 0.3)
     if (mine) {
@@ -52,6 +52,10 @@ function careful(late, sloppy) {
     }
     if (press === ride.t && !(h.key & B)) k |= B
     if (h.drive >= 100 && !h.solo) return SOLO
+    // The Solo is played on the beat, by the better ones on nearly every one.
+    const near = Math.round(ride.beat)
+    if (chord.beat !== near) chord = { beat: near, at: rand() < sloppy * 1.4 ? undefined : (rand() - 0.5) * 9 }
+    const riff = chord.at !== undefined && (ride.beat - near) * ride.beatTicks >= chord.at && (ride.beat - near) * ride.beatTicks < chord.at + 3
     // Steering: go round what lies ahead, or collect the notes.
     let goal = 0
     const block = ride.things.filter((o) => o.live && (o.kind === 'barrier' || o.kind === 'mine') && o.s > h.s && o.s < h.s + (o.v ? 24 : 62))
@@ -72,6 +76,7 @@ function careful(late, sloppy) {
     }
     if (goal < h.x - 0.04) k |= L
     if (goal > h.x + 0.04) k |= R
+    if (h.solo) k = (k & ~A) | (riff ? A : 0)
     return k
   }
 }
@@ -101,7 +106,7 @@ for (const [name, leg] of Object.entries(legs)) {
   for (const level of [0, 1, 2]) {
     const row = []
     for (const [bot, make] of Object.entries(bots)) {
-      const ride = new Ride(leg, { players: 1, level, tapes: ['graze'], gentle: name.startsWith('pro') })
+      const ride = new Ride(leg, { bpm: songs[leg.song].bpm, players: 1, level, tapes: ['graze'], gentle: name.startsWith('pro') })
       const play = make()
       const count = {}
       let there = 0,
@@ -109,7 +114,8 @@ for (const [name, leg] of Object.entries(legs)) {
       while (!ride.result && ride.t < 60 * 420) {
         ride.tick([play(ride, ride.heroes[0])])
         for (const e of ride.drain()) count[e.type] = (count[e.type] ?? 0) + 1
-        const alive = ride.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave')
+        // Whoever has just been sent is still on the way into the picture.
+        const alive = ride.foes.filter((f) => f.phase !== 'dead' && f.phase !== 'leave' && (f.phase !== 'enter' || f.age > 90))
         if (alive.length) there++
         if (alive.some((f) => inSight(f, ride.heroes[0]))) seen++
       }
@@ -123,7 +129,7 @@ for (const [name, leg] of Object.entries(legs)) {
     }
     // Three friends who do nothing must not win either.
     for (const [bot, make] of Object.entries({ average: bots.average, nothing: bots.nothing })) {
-      const ride = new Ride(leg, { players: 3, level, tapes: ['graze', 'graze', 'graze'], gentle: name.startsWith('pro') })
+      const ride = new Ride(leg, { bpm: songs[leg.song].bpm, players: 3, level, tapes: ['graze', 'graze', 'graze'], gentle: name.startsWith('pro') })
       const play = [make(), make(), make()]
       while (!ride.result && ride.t < 60 * 420) {
         ride.tick(ride.heroes.map((h, i) => play[i](ride, h)))
@@ -136,7 +142,7 @@ for (const [name, leg] of Object.entries(legs)) {
     // The easiest level gets easier after each defeat, but never plays itself.
     if (!level && !name.startsWith('pro'))
       for (const players of [1, 2, 3]) {
-        const ride = new Ride(leg, { players, level, tapes: [], mercy: 9 })
+        const ride = new Ride(leg, { bpm: songs[leg.song].bpm, players, level, tapes: [], mercy: 9 })
         while (!ride.result && ride.t < 60 * 420) ride.tick(ride.heroes.map(() => 0))
         row.push(`${players} nothing, tenth try: ${ride.result ?? 'timeout'} ${(ride.t / 60) | 0}s`)
         if (ride.result !== 'lost') failed++

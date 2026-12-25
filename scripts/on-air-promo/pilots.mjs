@@ -1,16 +1,16 @@
 // Hands for the camera: they play well and calmly, and always the same way.
-// `kit` holds the buttons and `warning` of the game, so that Node can scout a
+// `kit` holds the buttons of the game, so that Node can scout a
 // ride and the browser can film it with one and the same pilot.
 export function rider(kit, { steady = 0.07, solo = true, hunt = true } = {}) {
-  const { L, R, A, B, SOLO, warning } = kit
+  const { L, R, A, B, SOLO } = kit
   let way = 0
   return (ride, h) => {
     let k = 0
     const threat = ride.foes.find((f) => f.phase === 'tell' && (f.target === h.id || f.kind === 'kai'))
     if (threat && threat.kind !== 'iskra' && threat.kind !== 'jammer' && threat.aim !== 9)
-      if (warning(threat, ride.setup.level) - threat.age <= 9) k |= B
+      if (ride.left(threat) <= 9) k |= B
     const wave = ride.things.find((o) => o.kind === 'wave' && !(o.passed & (1 << h.id)) && o.s > h.s)
-    if (wave && (wave.s - h.s - 0.6) / (h.v - wave.v) <= 9) k |= B
+    if (wave && ride.left(wave) <= 9) k |= B
     const mine = ride.things.find((o) => o.kind === 'mine' && o.live && o.s > h.s && Math.abs(o.x - h.x) < 0.3)
     if (mine) {
       const eta = (mine.s - h.s - 1.1) / Math.max(0.05, h.v - mine.v)

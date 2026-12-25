@@ -5,7 +5,7 @@ import { Ride, type Hero, type RideEvent, type Tape } from './ride'
 import { createRideView, type RideView } from './ride-view'
 import { RideHud } from './ride-hud'
 import { away, choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
-import { sound, type Fx } from './sound'
+import { songs, sound, type Fx, type When } from './sound'
 import { ui } from './text'
 import type { LineId } from './voice-lines'
 
@@ -33,6 +33,24 @@ export interface RideResult {
 }
 export class Quit extends Error {}
 
+// Where a sound belongs. What the road does is heard at once, what is music
+// waits for its place in the song: on the beat itself or on the next sixteenth.
+const place: Partial<Record<RideEvent['type'], When>> = {
+  tell: 0,
+  strike: 0,
+  shot: 0,
+  wave: 0,
+  perfect: 'next',
+  full: 'next',
+  solo: 'next',
+  soloEnd: 'next',
+  note: 'next',
+  mine: 'next',
+  phase: 'next',
+  jam: 'next',
+  clear: 'next',
+  ring: 'next',
+}
 const seen = new Set<string>()
 const once = (id: string) => !seen.has(id) && !!seen.add(id)
 // A new story starts with a new pupil.
@@ -83,6 +101,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   const ride = new Ride(leg, {
     players,
     level: options.level,
+    bpm: songs[leg.song].bpm,
     tapes: options.tapes ?? [],
     longSolo: options.longSolo,
     gentle: options.gentle,
@@ -128,6 +147,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
     before = 0,
     debt = 0,
     slow = 0,
+    solos = 0,
     look = { mute: [0], beat: 0 }
   let solo = document.querySelector('#touch .solo')
 
@@ -165,28 +185,42 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       if (e.type === 'say') {
         talk(e.id as LineId)
         if (e.id === 'tut-boost') hint(tr(ui.boostHint), 7, all, players)
+        if (e.id === 'tut-ring') hint(tr(ui.ringHint), 7, all, players)
+        continue
       }
-      else if (!['back', 'soloEnd'].includes(e.type) || players > 1 || e.type === 'soloEnd') sound.hit(e.type as Fx, pan)
       const line = options.first?.[e.type]
       // Coaching is heard once, a rival's remark once per ride.
-      if (line && once(line.startsWith('tut') ? line : id + e.type)) {
-        if (line === 'tut-dodge') slow = 1.9
-        talk(line)
-      }
+      const news = line && once(line.startsWith('tut') ? line : id + e.type)
+      // The very first warning runs at half speed: twice as many beats.
+      const lesson = news && line === 'tut-dodge'
+      if (lesson) slow = (e.power! * 2 * 60) / songs[leg.song].bpm
+      if (news) talk(line)
+      if (e.type === 'tell') sound.hit('tell', pan, (e.power ?? 2) * (lesson ? 2 : 1), 0)
+      // The chord stands on the beat it was meant for.
+      else if (e.type === 'chord') sound.hit('chord', pan, e.power!, e.power! - ride.beat)
+      else if (e.type !== 'back' || players > 1) sound.hit(e.type as Fx, pan, 1, place[e.type])
+      if (['ram', 'kill', 'touch'].includes(e.type) && !ride.heroes[e.hero]?.solo) sound.hit('stab', pan, 1, 'next')
       if (e.type === 'hurt') flat.flash(e.hero)
       if (e.type === 'perfect') {
         const m = (e.hero + 0.5) / players
         flat.pop({ x: m, y: 0.42 }, tr(ui.perfect), '#7df9ff')
       }
+      if (e.type === 'ring') flat.pop({ x: (e.hero + 0.5) / players, y: 0.36 }, tr(ui.ring), '#ffd23f')
+      if (e.type === 'touch' && id === 'iskra' && options.teach && (e.power === 1 || e.power === 3)) talk(e.power === 1 ? 'l1-22' : 'l1-23')
       if (e.type === 'phase' && options.phases?.[e.power! - 1]) talk(options.phases[e.power! - 1])
       const own = [Math.max(0, e.hero)]
       if (e.type === 'jam' && hinted(id + 'jam')) hint(tr(ui.jamHint), 7, all, players)
       if (e.type === 'solo') {
         flat.blink(reduced ? 0 : 0.35)
-        hint('')
+        // Three times it says how a Solo is played.
+        hint(solos++ < 1 || hinted('riff' + solos) ? tr(ui.riffHint) : '', 6, [e.hero], players)
       }
-      if (options.teach || id === 'iskra' || id === 'kai') {
-        if (e.type === 'tell' && e.id === 'drums' && hinted('wave')) hint(tr(ui.waveHint), 6, all, players)
+      // Nobody has to dodge in a Solo.
+      if ((options.teach || id === 'iskra' || id === 'kai') && !(e.type === 'tell' && ride.heroes.some((h) => h.solo))) {
+        if (e.type === 'tell' && e.id === 'drums' && hinted('wave')) {
+          hint(tr(ui.waveHint), 6, all, players)
+          talk('kai-09')
+        }
         else if (e.type === 'tell' && e.hero >= 0 && hinted('dodge')) hint(tr(ui.dodgeHint), 4, own, players)
         else if (e.type === 'tell' && e.hero >= 0 && id === 'kai' && hinted('kai')) hint(tr(ui.kaiHint), 5)
         else if (e.type === 'full' && hinted('solo')) hint(tr(ui.soloHint), 8, own, players)
@@ -238,9 +272,12 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       if (!over && (quit || restart)) return done(quit ? 'quit' : 'again')
       // The very first blow of the game comes in slow motion.
       slow = Math.max(0, slow - dt)
-      debt = Math.min(6 * pace(), debt + dt * 60 * pace() * (slow ? 0.42 : 1))
+      debt = Math.min(6 * pace(), debt + dt * 60 * pace() * (slow ? 0.5 : 1))
       // During the fade at the end the picture stays, but nothing happens any more.
       if (over) return view.draw(dt * 60, look)
+      // The rules keep the beat of what is heard, one frame ahead of it, so that
+      // a sound that belongs on the beat is still in time for it.
+      if (!slow && pace() === 1 && sound.song === leg.song && sound.beat !== undefined) ride.hear(sound.beat + 0.05)
       while (debt >= 1) {
         debt--
         const keys = readKeys(players)

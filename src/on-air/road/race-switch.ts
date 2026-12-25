@@ -12,6 +12,9 @@ export const lip = 20,
   runout = 122
 export const centre = 0.32
 export const grade = 0.09
+// The ring over the jump: its middle, its height above the road and how far
+// beside the middle still counts.
+export const hoop = { x: 0.5, y: 4.97, wide: 0.29 }
 export function roadWorks(race: Race) {
   // Clear a braking zone on both sides. A ramp and a submerged cooling gutter
   // are physical routes, not extra pads stacked on a random obstacle.

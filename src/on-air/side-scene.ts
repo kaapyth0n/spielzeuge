@@ -2,13 +2,13 @@ import { cueGlass, pace, playing, readKeys } from './controls'
 import { airs } from './foley'
 import { picture } from './faces'
 import { A, B, D, U } from './road/types'
-import { BACK, BPM, beatPx, beatTicks, GAP, RAIL, reach, Side, speed, starts, finish, type Cue, type Item, type SideEvent } from './side'
+import { BPM, beatPx, beatTicks, GAP, RAIL, reach, SHIFT, Side, speed, starts, finish, type Cue, type Item, type SideEvent } from './side'
 import { RAIL_POSE, SideBike, SLIDE_POSE, tread } from './side-bike'
 import { away, choose, fade, hint, keys as named, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
 import { Quit, silenced, type RideResult } from './ride-scene'
 import { RideHud } from './ride-hud'
 import type { Ride } from './ride'
-import { sound, type Fx } from './sound'
+import { sound, type Fx, type Pluck } from './sound'
 import { Sprite } from './sprites'
 import { ui } from './text'
 import type { LineId } from './voice-lines'
@@ -30,6 +30,24 @@ type Bit = { x: number; y: number; vx: number; vy: number; age: number; life: nu
 type Boom = { x: number; y: number; age: number; size: number }
 // A ring that was answered: it bursts, or falls into the water.
 type Wave = { x: number; y: number; age: number; color: string; good: boolean; exact: boolean }
+
+// How late the hands, the headphones and the screen of this player usually are,
+// in ticks. Measured while playing, kept on the device.
+const HANDS = 'on-air.hands'
+function hands() {
+  try {
+    return Number(localStorage.getItem(HANDS)) || 0
+  } catch {
+    return 0
+  }
+}
+function remember(shift: number) {
+  try {
+    localStorage.setItem(HANDS, shift.toFixed(2))
+  } catch {
+    // Private mode: measured again next time.
+  }
+}
 
 export interface SideOptions {
   level: 0 | 1 | 2
@@ -67,7 +85,7 @@ export async function sideScene(options: SideOptions): Promise<RideResult & { sc
 }
 
 async function attempt(options: SideOptions, mark: number, told: Set<string>, past?: Side) {
-  const s = new Side(options.level, { mark, until: options.until, longSolo: options.longSolo, past })
+  const s = new Side(options.level, { mark, until: options.until, longSolo: options.longSolo, past, shift: hands() })
   void fade(1, 0.25)
   void sound.prepare('under')
   const canvas = document.createElement('canvas')
@@ -108,7 +126,6 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
     before = 0,
     seen = s.x,
     fall = 0,
-    climbed = 0,
     debt = 0,
     winding = false,
     wound = 0,
@@ -148,24 +165,48 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   function react(events: SideEvent[]) {
     for (const e of events) {
       const fx: Partial<Record<SideEvent['type'], Fx>> = {
-        land: 'land', kick: 'punch', kill: 'kill', hurt: 'hurt', splash: 'splash', stray: 'stray', full: 'full',
-        solo: 'solo', soloEnd: 'soloEnd', down: 'down', ramp: 'jump', smash: 'smash', check: 'mark', rewind: 'rewind',
+        hurt: 'hurt', splash: 'splash', stray: 'stray', full: 'full', solo: 'solo', soloEnd: 'soloEnd',
+        down: 'down', ramp: 'jump', smash: 'smash', kill: 'kill', land: 'land', check: 'mark',
       } // prettier-ignore
-      if (fx[e.type]) sound.hit(fx[e.type]!, 0, e.type === 'land' ? 0.6 : 1)
+      // Whatever goes wrong is heard at once. Everything else waits for its
+      // place in the song, which is at most a sixteenth away.
+      const free = !!s.solo || !!s.glow
+      const when = ['hurt', 'splash', 'stray', 'down'].includes(e.type) || (e.type === 'smash' && !free) ? undefined : ['check', 'land'].includes(e.type) ? 0 : 'next'
+      // The landing after a jump and the blow of a kick were ordered with the press.
+      const ordered = (e.type === 'land' && Math.abs(s.beat - landing) < 0.4) || (e.type === 'kill' && !free)
+      if (fx[e.type] && !ordered) sound.hit(fx[e.type]!, 0, e.type === 'land' ? 0.6 : 1, when)
       if (e.type === 'say') radio(e.id as LineId)
       else if (e.type === 'hit') {
         const c = e.cue!
-        sound.tune(c.note, c.move, e.exact)
+        const ahead = c.beat - s.beat
+        const pluck = plucks.get(c)
+        if (pluck) pluck.open(!!e.exact)
+        else sound.tune(c.note, c.move, e.exact, ahead)
+        if (c.move === 'kick') for (const name of ['punch', 'kill'] as const) sound.hit(name, 0, 1, ahead)
+        if (c.move === 'jump' || c.move === 'gap' || c.move === 'off') {
+          landing = c.beat + 1
+          sound.hit('land', 0, 0.6, ahead + 1)
+        }
+        // The string of the rail begins between two beats and ends on one.
+        if (c.move === 'rail') sound.hold(c.note, ahead + 0.5)
+        if (c.move === 'off') sound.hold(undefined, ahead)
+        if (c.move === 'rail' || c.move === 'off') ringing = c.move === 'rail'
+        measure(c.off)
         waves.push({ ...spot(c), age: 0, color: colors[c.button], good: true, exact: !!e.exact })
       } else if (e.type === 'sweep') {
-        sound.tune(e.cue!.note, 'solo')
+        sound.tune(e.cue!.note, 'solo', false, 'next')
         waves.push({ ...spot(e.cue!), age: 0, color: '#ff5ac8', good: true, exact: false })
       } else if (e.type === 'stray') {
-        if (e.cue) waves.push({ ...spot(e.cue), age: 0, color: '#8a7fa8', good: false, exact: false })
-        if (e.n) flat.pop({ x: 0.36, y: 0.3 }, tr(e.n < 0 ? ui.early : ui.late), '#d9cfee')
-      } else if (e.type === 'grind') sound.hold(e.cue!.note)
-      else if (e.type === 'note') {
-        sound.tune(climb[climbed++ % climb.length] + 12, 'jump')
+        if (e.cue) {
+          if (e.cue.state === 'missed') plucks.get(e.cue)?.close()
+          waves.push({ ...spot(e.cue), age: 0, color: '#8a7fa8', good: false, exact: false })
+        }
+        if (e.n) {
+          measure(e.n)
+          flat.pop({ x: 0.36, y: 0.3 }, tr(e.n < 0 ? ui.early : ui.late), '#d9cfee')
+        }
+      } else if (e.type === 'note') {
+        sound.tune(climb[e.n!] + 12, 'jump', false, (e.x - s.x) / beatPx)
         spray(e.x, e.y, 6, '#8ffcff', 5)
       } else if (e.type === 'kill') {
         booms.push({ x: e.x + 20, y: e.y + 40, age: 0, size: 1 })
@@ -181,8 +222,13 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
         for (let i = 0; i < 34; i++)
           bits.push({ x: e.x + Math.random() * 80 - 40, y: -120, vx: Math.random() * 10 - 2, vy: 8 + Math.random() * 15, age: 0, life: 50, size: 3 + Math.random() * 5, color: '#a9d8ff' })
       } else if (e.type === 'rewind') {
-        // The tape and the song run back together.
-        void sound.wind('under', e.n!, BACK / 60)
+        // The picture runs back, the beat goes on. When she is back, the song
+        // jumps to the same place without losing its step.
+        sound.rewind(e.at! - s.songBeat)
+        sound.leap(e.at!, e.n!)
+        for (const [c, p] of plucks) if (c.beat > s.beat - 0.5) p.close()
+        plucks.clear()
+        landing = -9
         if (told.has('l2-07')) {
           if (!told.has('onBeat')) hint(tr(ui.onBeat), 5)
           told.add('onBeat')
@@ -191,9 +237,12 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
       } else if (e.type === 'land') {
         spray(e.x - 30, 4, 7, '#d9c9ff', 5)
         bike.land(Math.min(4.5, 1 - fall * 0.2))
-      } else if (e.type === 'ramp') climbed = 0
+      } else if (e.type === 'leap') sound.leap(e.at!, e.n!)
       else if (e.type === 'boost') spray(e.x - 40, e.y + 10, 20, '#7df9ff', 9)
-      else if (e.type === 'solo') flat.blink(reduced ? 0 : 0.35)
+      else if (e.type === 'solo') {
+        flat.blink(reduced ? 0 : 0.35)
+        for (const [c, p] of plucks) if (c.beat > s.beat) p.close()
+      }
       else if (e.type === 'done') announce(e.n! + 1, e.n)
       else if (e.type === 'stage') {
         options.onStage?.(e.n!)
@@ -204,10 +253,37 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
       if (e.type === 'solo') hint('')
     }
     // The string sounds only as long as she is on the rail.
-    if (ringing && !s.rail) sound.hold()
-    ringing = !!s.rail
+    if (ringing && !s.holding) {
+      sound.hold()
+      ringing = false
+    }
   }
   let ringing = false
+  // The beat on which the wheels touch the road after a jump.
+  let landing = -9
+  // The notes of the next cues, written down shortly before their beats.
+  const plucks = new Map<Cue, Pluck>()
+  function write() {
+    for (const c of plucks.keys()) if (c.beat < s.beat - 2) plucks.delete(c)
+    if (s.back || s.solo) return
+    for (const c of s.cues) {
+      const ahead = c.beat - s.beat
+      if (ahead > 0.62) break
+      if (ahead < 0 || c.state !== 'ahead' || plucks.has(c)) continue
+      const pluck = sound.pluck(c.note, c.move, ahead)
+      if (pluck) plucks.set(c, pluck)
+    }
+  }
+  // Whoever is always a little late hears or sees the game a little late. The
+  // windows follow the middle of the last presses.
+  const offs: number[] = []
+  function measure(off: number) {
+    offs.push(off)
+    if (offs.length > 25) offs.shift()
+    if (offs.length < 12) return
+    const middle = [...offs].sort((a, b) => a - b)[offs.length >> 1]
+    s.shift += Math.max(-0.25, Math.min(0.25, Math.max(-SHIFT, Math.min(SHIFT, middle)) - s.shift))
+  }
   const glass = window.matchMedia('(pointer: coarse)')
   // There the gauges are at the top, so the picture follows her high flights.
   let rise = 0
@@ -415,7 +491,7 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
     const [early, late] = reach[s.level]
     for (const c of s.cues) {
       if (c.state !== 'ahead') continue
-      const left = s.left(c)
+      const left = s.left(c) + s.shift
       if (left < -late || s.solo) continue
       const k = left / beatTicks
       if (k > 2.6) break
@@ -760,7 +836,7 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   }
   // The picture of a tape that runs back: torn lines and two arrows.
   function rewinding(W: number) {
-    const u = 1 - s.back / BACK
+    const u = 1 - s.back / s.way
     const power = Math.min(1, u * 8, (1 - u) * 6)
     g.fillStyle = `rgba(24,60,120,${0.3 * power})`
     g.fillRect(-20, -20, W + 40, 760)
@@ -811,6 +887,8 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   const gauge = { heroes: [Object.assign(Object.create(null), { id: 0, down: 0 })], boss: undefined, leg: { goal: 'chase', length: until - from }, lead: 0 } as unknown as Ride
 
   sound.hush(0.2)
+  // The radio talks on top of the beat, not instead of it.
+  sound.under = 0.78
   // Without the song, or before it has loaded, the level starts anyway.
   await Promise.race([sound.prepare('under'), wait(6)])
   // The song starts a moment before the bike, to the ear both start together.
@@ -824,9 +902,11 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   teach(s.stage)
   // How many ticks more or less this picture needs to stay with the song.
   function follow(dt: number) {
-    const heard = sound.song === 'under' && pace() === 1 && !s.back && debt >= 0 ? sound.beat : undefined
+    const heard = sound.song === 'under' && pace() === 1 && debt >= 0 ? sound.beat : undefined
     if (heard === undefined || winding) return 0
-    const drift = heard - s.songBeat
+    let drift = heard - s.songBeat
+    // Before a jump the song is somewhere else, but on the same beat.
+    if (sound.leaping || s.songBeat < 0) drift -= Math.round(drift)
     // After a hiccup of the browser the song comes back to her, not she to it.
     // On a device that is always too slow it must not stutter all the time.
     if (Math.abs(drift) > 0.22 && time - wound > 2) {
@@ -864,8 +944,9 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
         s.tick(keys & U ? keys | B : keys)
         react(s.drain())
       }
+      write()
       shake *= 0.03 ** dt
-      sound.loudness(s.volume, !!s.solo)
+      sound.loudness(s.volume, !!s.solo, !!s.back)
       sound.motor(s.ground ? 0.8 : 1.15, !!s.solo)
       document.querySelector('#touch .solo')?.classList.toggle('ready', s.drive >= 100)
       draw(dt)
@@ -881,6 +962,8 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   over = true
   hint('')
   sound.hold()
+  sound.under = 0.5
+  remember(s.shift)
   cueGlass(0, 0)
   playing(false)
   pauser()

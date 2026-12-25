@@ -17,7 +17,7 @@ import { join } from 'node:path'
 const [folder, ...wanted] = process.argv.slice(2)
 if (!folder) throw new Error('Where to? node scripts/on-air-hear.mjs <folder> [effect …]')
 const all =
-  'boost choke dodge perfect hurt kill ram clank tell strike shot full solo soloEnd note smash jump land mine wave down back touch phase jam clear select move back-out step crash cut ignite splash crowd punch stray rewind mark clean motor-0.3 motor-1 motor-boost air-rain air-street air-bridge air-roof air-studio air-garage air-bar'
+  'boost choke dodge perfect hurt kill ram clank tell strike shot full solo soloEnd note smash jump land mine wave down back touch phase jam clear select move back-out step crash cut ignite splash crowd punch stray ring chord fluff stab mark clean motor-0.3 motor-1 motor-boost air-rain air-street air-bridge air-roof air-studio air-garage air-bar'
 const names = wanted.length ? wanted : all.split(' ')
 mkdirSync(folder, { recursive: true })
 const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false, watch: null } })

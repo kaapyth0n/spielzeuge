@@ -14,6 +14,8 @@ const PAD = 0.1
 export const airs: Record<string, Air> = {
   'bg-studio': 'studio',
   'cut-raid': 'studio',
+  'cut-courier': 'studio',
+  'cut-wake': 'studio',
   'bg-garage': 'garage',
   'bg-bar': 'bar',
   'bg-highway': 'rain',
@@ -63,7 +65,7 @@ export class Foley {
   }
 
   // One blow. Never the same recording twice in a row, never the same pitch.
-  blow(name: string, gain: number, pan = 0): boolean {
+  blow(name: string, gain: number, pan = 0, after = 0): boolean {
     const files = Array.from({ length: entries[name]?.files ?? 0 }, (_, i) => i + 1).filter((i) => this.blows.has(`${name}-${i}`))
     if (!files.length) return false
     const fresh = files.length > 1 ? files.filter((i) => i !== this.last.get(name)) : files
@@ -80,7 +82,7 @@ export class Foley {
       p.pan.value = Math.max(-1, Math.min(1, pan))
       g.connect(p).connect(this.fx)
     } else g.connect(this.fx)
-    node.start()
+    node.start(after && this.ctx.currentTime + after)
     return true
   }
 

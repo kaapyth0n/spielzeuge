@@ -9,12 +9,12 @@ import { sideScene } from '/src/on-air/side-scene.ts'
 import { scene } from '/src/on-air/drama.ts'
 import { block, bikeAt, mountBike } from '/src/on-air/block.ts'
 import { lines } from '/src/on-air/voice-lines.ts'
-import { SOLO, warning } from '/src/on-air/ride.ts'
+import { SOLO } from '/src/on-air/ride.ts'
 import { speed, starts } from '/src/on-air/side.ts'
 import { A, B, D, L, R } from '/src/on-air/road/types.ts'
 import { rider, runner } from './pilots.mjs'
 
-const kit = { L, R, A, B, D, SOLO, warning, speed }
+const kit = { L, R, A, B, D, SOLO, speed }
 bindControls(root)
 setLang('ru')
 // The mix is made later: no music and no words on this tape, only what the game

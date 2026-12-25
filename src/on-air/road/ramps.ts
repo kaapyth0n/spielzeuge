@@ -1,7 +1,7 @@
 import { roadMirrors } from './viaduct-mirror'
 import * as T from 'three'
 import { roadFrame } from './viaduct-course'
-import { centre, forks, grade, lip, target } from './race-switch'
+import { forks, grade, hoop, lip, target } from './race-switch'
 import type { Race } from './types'
 
 type Point = [number, number, number]
@@ -119,13 +119,14 @@ export function fixtures(scene: T.Scene, race: Race) {
         stripe(i * 0.12, i * 1.6, j, j + 0.27, 0.039, 0.039, j % 2 ? purple : ice, 4)
       }
     }
-    // Floating pickup has a real opening, depth and pulsing segmented rim.
-    x = -f.sign * centre * 6.3
+    // Floating pickup has a real opening, depth and pulsing segmented rim. It
+    // hangs where the jump leads.
+    x = f.sign * hoop.x * 6.3
     for (let i = 0; i < 48; i++) {
       const angle = Math.PI / 24
       const xy = (j: number, r: number, z: number): Point => [
         r * Math.cos(j * angle),
-        4.97 + r * Math.sin(j * angle),
+        hoop.y + r * Math.sin(j * angle),
         target + z,
       ]
       quad(xy(i, 2.57, 0), xy(i + 1, 2.57, 0), xy(i + 1, 2.57, 0.82), xy(i, 2.57, 0.82), steel)

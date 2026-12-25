@@ -4,9 +4,14 @@ import { SOLO } from './ride'
 // Under the bridge: a beat runner in five stages, seen from the side. The bike
 // rides by itself. Every obstacle has a cue, and every cue stands on the grid
 // of the song: the moment to press is the beat, not the obstacle. A press in
-// time plays a note of the melody, a slip rewinds the tape to the last mark.
-// Only the solo is faster than the song. It runs a whole number of bars ahead,
-// so afterwards every cue is on its beat again.
+// time plays a note of the melody. Whatever else can be heard stands on the grid
+// as well: she lands on the next beat, an enemy bursts on the beat, the notes
+// above a ramp are sixteenths.
+//
+// The song never stops and never changes its tempo. After a slip the picture
+// runs back while the beat goes on, and she lands on a whole beat. There the
+// song jumps to the same place, see `leap` in sound.ts. The solo runs a whole
+// number of bars ahead, and the song follows with the same kind of jump.
 export const BPM = 106.22
 export const beatTicks = 3600 / BPM
 export const speed = 12.9
@@ -52,7 +57,7 @@ export interface Deck {
 export interface SideEvent {
   type:
     | 'jump' | 'land' | 'kick' | 'slide' | 'hit' | 'stray' | 'sweep' | 'kill' | 'smash' | 'hurt' | 'splash' | 'note' | 'full'
-    | 'solo' | 'soloEnd' | 'down' | 'ramp' | 'boost' | 'grind' | 'off' | 'say' | 'check' | 'rewind' | 'stage' | 'done' // prettier-ignore
+    | 'solo' | 'soloEnd' | 'leap' | 'down' | 'ramp' | 'boost' | 'grind' | 'off' | 'say' | 'check' | 'rewind' | 'stage' | 'done' // prettier-ignore
   x: number
   y: number
   id?: string
@@ -62,6 +67,8 @@ export interface SideEvent {
   // Beat, stage or combo. For a stray press: how many ticks it was off its
   // cue, below 0 when it came too early.
   n?: number
+  // For a jump of the song: it happens on this beat and goes on at beat `n`.
+  at?: number
 }
 
 // --- the map ----------------------------------------------------------------
@@ -73,39 +80,41 @@ export interface SideEvent {
 //   slide  p hanging pipe, h hook of a crane
 //   ramp   r flies over the gap by itself, R only with B
 //   rail   [ jump on and hold B, ] let go; between them - and pipes
+// A part is a rhythm of two bars and the same rhythm again with another end,
+// like a line of a song: whoever has heard the first half knows the second.
 // Beats 31, 151, 183, 255 and 287 of the song have no drum, so no cue stands there.
 const stages: { map: string[]; tune: string; loose?: boolean }[] = [
   {
-    map: ['________b___b___b___b___b_b_____', 'g___b___m_m_g___b_b_m___g_g_____', 'b__b__b_g_m_c___b__b__b_g_g_____'],
-    tune: 'aaeecceeddccaabbaaeeccggAAggeeaa',
+    map: ['____b___b_b_b___b___b___b_b_____', 'g___b___m_m_g___g___b___m_m_____', 'b__b__b_g_m_c___b__b__b_g_g_____'],
+    tune: 'aaaaeeeeggeecceeaaaaeeeeddccaaaa',
   },
   {
-    map: ['____k___k___k___k_k_k___kk______', 'f_k_f_k_d_d_f___k_f_k_f_kkf_____', 'fe__k_k_fe__fe__g_k_kkf_f_kk____'],
-    tune: 'eegeccdeeeggAAgeddccddeeggeeccaa',
+    map: ['____k___k_k_k___k___k___kkk_____', 'f_k_f_k_d_d_f___f_k_f_k_kkf_____', 'f__k__k_fe__f___f__k__k_fe______'],
+    tune: 'eeeeggggAAggeeggeeeeggggddccaaaa',
   },
   {
-    map: ['____p___p___p___p_p_p___h_h_____', 'p_b_p_b_h_k_h_k_b_p_b_p_kkp_____', 'b_p_kkb_p_fep___g_p_g_h_kkfe____'],
-    tune: 'aabbaaccddeeddccaabbccddeeccbbaa',
+    map: ['____p___p_p_p___p___p___h_h_____', 'p_b_p_b_h_k_h___p_b_p_b_kkp_____', 'p__b__k_fep_g___p__b__k_fep_____'],
+    tune: 'aacceeccggeeddccaacceeccddbbaaaa',
   },
   {
     map: [
       '____r___r_______R___b___R_______',
-      'r___k_d_c_g_R___h_b_R___kkb_____',
-      'g_g_R___ddf_____R___p_b_kkg_____',
-      'b__b__R___k_p_b_R_e_b_k_p_b_____',
+      'k_d_b___R_______k_d_b___R_______',
+      'g_g_R___ddf_____g_g_R___ddf_____',
+      'b__b__R___k_p_b_b__b__R___k_____',
     ],
-    tune: 'aceAAgegdceAAgecaceACAgeggeedcba',
+    tune: 'aaeeAAeeggeeddeeaaeeAACCAAggeeaa',
     loose: true,
   },
   {
     map: [
-      '____[---]___[-----]_b_b_[-]_____',
-      '[---]_k_[---]_b_p_[-----]_m_____',
-      '[--p--]_b_k_[--h--]_R___kkb_____',
-      'b_k_p_fek_R___[--p--]_k_kkg_____',
-      'fek_b__f__[-h--]_kkfe__R___k____',
+      '____[---]___[---]___[-]_[-]_____',
+      '[---]_k_[-]_b_b_[---]_k_[-]_____',
+      '[--p--]_b_k_b___[--h--]_R_______',
+      'b_k_p_b_[-]_b___b_k_p_b_[-]_____',
+      'fek_b___[-h-]_k_fek_b___R_______',
     ],
-    tune: 'AAggeegACCAAggeeAgegAgegACEECCAA',
+    tune: 'AAAAggggeeggAAggCCCCAAAAggeeAAAA',
   },
 ]
 const LETTERS: Record<string, [Move, Kind?]> = {
@@ -121,24 +130,25 @@ export const PART = 16
 export const starts = stages.reduce((all, s) => [...all, all.at(-1)! + s.map.length * PART], [0])
 export const finish = starts.at(-1)! + 4
 export const stageAt = (beat: number) => Math.max(0, starts.findLastIndex((at, i) => beat >= at && i < stages.length))
-// The song plays this long before the first cue after a slip.
+// The song plays at least so many beats before the first cue after a slip.
 export const LEAD = 2
+// The way back takes a beat or two, until the next whole beat of the song.
+export const BACK = 1
 
 // Everything below counts in ticks after the cue.
-const SPOT: Partial<Record<Kind, number>> = { barrel: 14.7, mine: 14.7, cars: 14.7, fence: 14.7, pipe: 16, hook: 16, biker: 11, drone: 11, eye: 11 }
-const TOUCH: Record<Move, number> = { jump: 10.2, gap: 5.5, kick: 8, slide: 7, ramp: 99, rail: 5.5, off: 5.5 }
+const SPOT: Partial<Record<Kind, number>> = { barrel: 14.7, mine: 14.7, cars: 14.7, fence: 14.7, pipe: 16, hook: 16, biker: 8, drone: 8, eye: 8 }
+const TOUCH: Record<Move, number> = { jump: 10.2, gap: 5.5, kick: 6, slide: 7, ramp: 99, rail: 5.5, off: 5.5 }
 export const GAP = [5.5, 24]
-export const RAIL = { on: 13, off: 5.5, road: 19.5, high: 46, arrive: 27, land: 26 }
-const JUMP = { up: 14.4, land: 29.4 }
+// She is on the rail half a beat after the cue. A jump lands on the next beat.
+export const RAIL = { on: 13, off: 5.5, road: 19.5, high: 46, arrive: 16.9, land: 32 }
+const JUMP = { up: 14.4, land: 32 }
 const RAMP = { up: 13.8, more: 3.8, pull: 0.55, from: 40, edge: 4.6, short: 44, long: 58 }
 const SLIDE = 26
 // Height above the road so many ticks after the ramp, with B.
 const flight = (t: number) => RAMP.from + (RAMP.up + RAMP.more) * t - (RAMP.pull * t * t) / 2
-const flightTicks = 64
+const notesOnRamp = 6
 // The solo speeds up over this part of its time and slows down over the last one.
 const EDGE = 0.16
-// The tape needs so long to run back.
-export const BACK = 44
 // By difficulty: how early and how late a press still counts, what a slip and
 // a needless press cost, how much a hit gives.
 export const reach = [
@@ -151,6 +161,9 @@ const NOISE = [4, 3, 4]
 const GAIN = [4, 4, 3]
 // A press this close to a cue was meant for it.
 const NEAR = 17
+// Some hands, headphones and screens are always a little late. The windows may
+// move that far with them, in ticks.
+export const SHIFT = 3.6
 export const EXACT = 2.5
 
 function chart() {
@@ -190,7 +203,7 @@ export function marksOf(level: 0 | 1 | 2) {
       const at = starts[s] + part * PART
       if (level < 2 || part % 2 === 0) marks.push(at)
       const half = at + PART / 2
-      const busy = cues.some((c) => c.beat < half && ((c.mate && c.mate.beat > half - LEAD - 1) || (c.move === 'ramp' && c.beat > half - LEAD - 2)))
+      const busy = cues.some((c) => c.beat < half && ((c.mate && c.mate.beat > half - LEAD - 2) || (c.move === 'ramp' && c.beat > half - LEAD - 3)))
       if (!level && !busy) marks.push(half)
     }
   return marks
@@ -243,7 +256,12 @@ export class Side {
   mark: number
   stage: number
   result?: 'won' | 'lost'
+  // How late this player usually is.
+  shift = 0
+  // How long the way back is altogether, in ticks.
+  way = 0
   private from = 0
+  private to = 0
   private start = 0
   private pull = 0.98
   // The rail she is flying to, and what is left of the way.
@@ -261,7 +279,7 @@ export class Side {
 
   // `until` is the last stage of a short ride. After a defeat `past` brings along
   // what was already played before the mark.
-  constructor(level: 0 | 1 | 2, options: { mark?: number; until?: number; volume?: number; longSolo?: boolean; past?: Side } = {}) {
+  constructor(level: 0 | 1 | 2, options: { mark?: number; until?: number; volume?: number; longSolo?: boolean; past?: Side; shift?: number } = {}) {
     this.level = level
     this.marks = marksOf(level)
     this.mark = this.marks.findLast((m) => m <= (options.mark ?? 0)) ?? 0
@@ -269,6 +287,7 @@ export class Side {
     this.volume = options.volume ?? 100
     this.long = options.longSolo ? 480 : 360
     this.gain = options.longSolo ? 12 : 8
+    this.shift = Math.max(-SHIFT, Math.min(SHIFT, options.shift ?? 0))
     this.build()
     this.stage = stageAt(this.mark)
     for (const [i, c] of options.past?.cues.entries() ?? []) if (c.beat < this.mark) this.cues[i].state = c.state
@@ -298,8 +317,8 @@ export class Side {
       else if (c.move === 'ramp') {
         lay(c.x + RAMP.edge * speed, c.x + (c.far ? RAMP.long : RAMP.short) * speed)
         // On the way of a rider who pressed B. Without it she passes below most of them.
-        for (let k = 1; k < 7; k++)
-          this.items.push({ kind: 'note', x: c.x + (k * flightTicks * speed) / 7, y: flight((k * flightTicks) / 7) + 50, live: true, gone: 0, cue: c })
+        for (let k = 2; k < 2 + notesOnRamp; k++)
+          this.items.push({ kind: 'note', x: c.x + (k * beatPx) / 4, y: flight((k * beatTicks) / 4) + 50, live: true, gone: 0, cue: c })
       }
     }
     lay((finish + 40) * beatPx, 0)
@@ -311,7 +330,12 @@ export class Side {
   get beat() {
     return this.x / beatPx
   }
-  // Where the song should be, in beats of its file.
+  // Is she on a rail, or about to land on it?
+  get holding() {
+    return !!(this.rail || this.aim)
+  }
+  // Where the song should be, in beats of its file. Below 0 the song is still
+  // somewhere else, on the same beat of a bar.
   get songBeat() {
     return this.t / beatTicks
   }
@@ -333,9 +357,13 @@ export class Side {
   get ahead() {
     for (let i = this.next; i < this.cues.length; i++) {
       const c = this.cues[i]
-      if (c.state === 'ahead' && this.left(c) > -reach[this.level][1]) return c
+      if (c.state === 'ahead' && this.left(c) > -this.late) return c
     }
     return undefined
+  }
+  // How many ticks after a cue a press still counts.
+  private get late() {
+    return reach[this.level][1] + this.shift
   }
   // Notes of a stage: played and in total. A slip counts like one more note
   // that was missed, so only a clean ride makes 100 percent.
@@ -367,8 +395,7 @@ export class Side {
   // --- the rules ---
 
   // Starts, or starts again, a little before the mark.
-  private land() {
-    const at = Math.max(0, this.mark - LEAD)
+  private land(at = Math.max(0, this.mark - LEAD)) {
     this.x = at * beatPx
     this.t = at * beatTicks
     this.y = this.vy = this.kick = this.slide = this.hit = this.solo = this.next = 0
@@ -378,7 +405,7 @@ export class Side {
     this.safe = 0
     for (const c of this.cues) {
       if (c.beat >= this.mark) c.state = 'ahead'
-      else if (c.state === 'ahead' || c.beat >= at) c.state = c.state === 'hit' ? 'hit' : 'missed'
+      else if (c.state === 'ahead') c.state = 'missed'
     }
     for (const o of this.items) {
       o.live = (o.cue?.beat ?? o.x / beatPx) >= this.mark
@@ -422,9 +449,15 @@ export class Side {
       return
     }
     this.drive = Math.max(0, this.drive - 25)
+    // The song goes on. She is back on a whole beat of it, and the mark comes
+    // on the first or third beat of a bar, as always.
+    const now = this.songBeat
+    const down = Math.ceil(now + BACK)
+    const cue = 2 * Math.ceil((down + LEAD) / 2)
     this.from = this.x
-    this.back = BACK
-    this.emit('rewind', { n: Math.max(0, this.mark - LEAD) })
+    this.to = this.mark - (cue - down)
+    this.back = this.way = Math.round((down - now) * beatTicks)
+    this.emit('rewind', { n: this.to, at: down })
   }
   private leap(y: number, ticks: number) {
     // The arc always comes down on the same beat, a little early or late press
@@ -441,7 +474,7 @@ export class Side {
   // A button went down, or B went up on a rail.
   private press(button: number, up = false) {
     if (this.solo) return
-    const [early, late] = reach[this.level]
+    const [early, late] = reach[this.level].map((n, i) => (i ? n + this.shift : n - this.shift))
     let cue: Cue | undefined,
       off = NEAR
     for (let i = this.next; i < this.cues.length; i++) {
@@ -480,7 +513,7 @@ export class Side {
   private play(c: Cue, off: number) {
     c.state = 'hit'
     c.off = off
-    const exact = Math.abs(off) <= EXACT
+    const exact = Math.abs(off - this.shift) <= EXACT
     this.combo++
     if (exact) this.exacts++
     this.praise(exact ? 8 : 6, GAIN[this.level] + (exact ? 1 : 0))
@@ -534,15 +567,16 @@ export class Side {
     if (this.hit) this.hit--
     if (this.back) {
       this.back--
+      // The song does not wait.
+      this.t++
       // A moment of shock, then the whole way back.
-      const u = Math.min(1, (BACK - this.back) / (BACK - 12))
-      const to = Math.max(0, this.mark - LEAD) * beatPx
-      if (BACK - this.back > 12) {
-        const k = (BACK - this.back - 12) / (BACK - 12)
-        this.x = this.from + (to - this.from) * k * k * (3 - 2 * k)
+      const gone = this.way - this.back
+      if (gone > 9) {
+        const k = (gone - 9) / (this.way - 9)
+        this.x = this.from + (this.to * beatPx - this.from) * k * k * (3 - 2 * k)
         this.y *= 0.86
-      } else if (this.y > 0) this.y = Math.max(0, this.y - 6 * u)
-      if (!this.back) this.land()
+      } else if (this.y > 0) this.y = Math.max(0, this.y - 3)
+      if (!this.back) this.land(this.to)
       return
     }
     this.t++
@@ -564,6 +598,10 @@ export class Side {
       if (!this.solo) {
         this.glow = Math.round(beatTicks * 1.5)
         this.emit('soloEnd')
+        // The song catches up on its next beat.
+        const at = Math.ceil(this.songBeat + 0.2)
+        this.emit('leap', { at, n: at + this.gain })
+        this.t += this.gain * beatTicks
       }
     } else if (this.glow) {
       // The track of light holds until there is road below again.
@@ -608,7 +646,7 @@ export class Side {
       // A tap is not enough: B has to be down soon after the wheels touch.
       this.loosely = keys & B ? 0 : this.loosely + 1
       if (this.level && this.loosely > 8) return this.drop()
-      if ((this.x - off.x) / speed > Math.max(RAIL.off, reach[this.level][1] + 0.5)) {
+      if ((this.x - off.x) / speed > Math.max(RAIL.off, this.late + 0.5)) {
         if (off.state === 'ahead') off.state = 'missed'
         this.rail = undefined
         this.ground = false
@@ -667,12 +705,12 @@ export class Side {
   }
   // Is there road? The wheels hold on for a moment behind the edge.
   private solid() {
-    const more = Math.max(0, reach[this.level][1] + 0.5 - GAP[0]) * speed
+    const more = Math.max(0, this.late + 0.5 - GAP[0]) * speed
     return this.decks.some((d) => this.x > d.from - 8 && this.x < d.to + more)
   }
   // Cues that nobody answered.
   private pass() {
-    const late = reach[this.level][1] + 0.5
+    const late = this.late + 0.5
     for (let i = this.next; i < this.cues.length; i++) {
       const c = this.cues[i]
       const d = (this.x - c.x) / speed
@@ -704,7 +742,7 @@ export class Side {
       if (Math.abs(dx) < 62 && Math.abs(this.y + 50 - o.y) < 84) {
         o.live = false
         this.praise(1, 0.5)
-        this.emit('note', { x: o.x, y: o.y })
+        this.emit('note', { x: o.x, y: o.y, n: Math.round((o.x - o.cue!.x) / (beatPx / 4)) - 2 })
       }
       return
     }
@@ -713,7 +751,7 @@ export class Side {
     if ((this.solo || this.glow) && this.beat >= this.mark && dx < 120) {
       o.live = false
       this.emit(foe ? 'kill' : 'smash', { x: this.place(o), y: o.y })
-    } else if (foe && o.cue!.state === 'hit' && dx / speed <= 8) {
+    } else if (foe && o.cue!.state === 'hit' && this.x >= o.cue!.x) {
       o.live = false
       this.emit('kill', { x: this.place(o), y: o.y })
     }
