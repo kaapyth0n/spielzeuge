@@ -1,3 +1,4 @@
+import './no-zoom'
 import '@fontsource/andika/cyrillic-400.css'
 import '@fontsource/andika/cyrillic-700.css'
 import '@fontsource/andika/latin-400.css'

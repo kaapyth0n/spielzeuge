@@ -1,3 +1,4 @@
+import '../no-zoom'
 import { DockRadio, dockCard, dockResult, dockHelp, lightPad } from './dock-radio'
 import { dockTip } from './dock-coach'
 import { canalRoute, topTip } from './canal-guide'

@@ -1,3 +1,4 @@
+import './no-zoom'
 import { servingArt } from './devochka-bowls.ts'
 import {
   hasMeal,

@@ -40,7 +40,7 @@ Run `npm run voices:listen -- <game>` to audition the local pack. [Мастер�
 
 Add quiet sound effects. A visible sound toggle must mute both speech and effects, save the preference and stop pending audio. Changing language must cancel speech in the old language. Delayed feedback must use the current language.
 
-Verify all three languages, audible narration, effects, mute, saved preferences and mobile controls before considering a new game complete.
+Verify all three languages, audible narration, effects, mute, saved preferences and mobile controls before considering a new game complete. Its page needs `user-scalable=no` in the viewport tag and `import './no-zoom'` in the main script: otherwise iPadOS zooms in when one finger rests on the screen and another taps twice (`src/no-zoom.test.ts` checks this).
 
 **Пазлы со зверятами** — real photograph puzzles with 2, 3 and 4 large pieces: pets, farm families and wild families. [Details and checks](docs/puzzles.md); [photo credits](public/puzzles/CREDITS.md).
 

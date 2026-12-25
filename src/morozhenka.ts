@@ -1,3 +1,4 @@
+import './no-zoom'
 import '@fontsource/pt-serif/cyrillic-400.css'
 import '@fontsource/pt-serif/cyrillic-700.css'
 import '@fontsource/pt-serif/latin-400.css'

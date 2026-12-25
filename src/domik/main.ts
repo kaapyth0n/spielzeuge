@@ -1,3 +1,4 @@
+import '../no-zoom'
 import './style.css'
 import './play.css'
 import { isLang, loadLang, saveLang, type Lang } from '../languages.ts'

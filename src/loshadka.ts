@@ -10,6 +10,7 @@
  * Each screen renders its skeleton once; picks only update the stage pony, the pressed cells,
  * the star slots and the Готово button, so the strips keep their scroll positions.
  */
+import './no-zoom'
 import '@fontsource/balsamiq-sans/cyrillic-400.css'
 import '@fontsource/balsamiq-sans/latin-400.css'
 import '@fontsource/balsamiq-sans/cyrillic-700.css'

@@ -1,3 +1,4 @@
+import '../no-zoom'
 import '@fontsource/nunito/cyrillic-900.css'
 import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/cyrillic-700.css'

@@ -2,6 +2,7 @@
  * Тамагочи Связь — Matryona's game. This file is the frame around the canvas:
  * sizing, the game loop, fingers, language, sound and the three corner buttons.
  */
+import './no-zoom'
 import '@fontsource/nunito/cyrillic-900.css'
 import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/latin-ext-900.css'

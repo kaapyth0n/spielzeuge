@@ -1,3 +1,4 @@
+import '../no-zoom'
 import './style.css'
 import { LANGS, LANG_LABEL } from '../languages'
 import { bindControls, letter } from './controls'
