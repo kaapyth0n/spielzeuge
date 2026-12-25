@@ -466,7 +466,7 @@ export const takes = [
     id: 'l2-05',
     speaker: 'nika',
     direction: 'Excited, listening hard, then a quick warning.',
-    ru: 'Слышу барабан сквозь железо! Голову ниже, там тесно.',
+    ru: 'Слышу барабан сквозь железо! Голову ниже — там тесно.',
     de: 'Ich höre die Trommel durch das Eisen! Kopf runter, da wird es eng.',
     en: 'I can hear the drum right through the iron! Head down, it gets tight.',
   },
