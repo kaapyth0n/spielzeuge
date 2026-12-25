@@ -415,6 +415,7 @@ export async function block(options: BlockOptions): Promise<string> {
 
   await wait(0.1)
   void fade(0, 0.5)
+  sound.air('street')
   await wait(0.3)
   playing(true)
   busy = false

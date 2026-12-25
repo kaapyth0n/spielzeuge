@@ -6,10 +6,11 @@ import { bendOf, clearSeats, padless, padMask, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { A, B } from './road/types'
+import { airs, entries, loudness } from './foley'
 import { copyOf, fresh, keepScore, readSave, store } from './save'
 import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, Side, speed, starts, type Cue } from './side'
 import { flutter } from './side-bike'
-import { songs } from './sound'
+import { recorded, songs } from './sound'
 import { takes } from './voice-lines'
 import { keepWhole } from './zoom'
 
@@ -499,6 +500,27 @@ describe('music', () => {
     for (const beat of Object.values(marks)) expect(beat).toBeLessThan(loop[1] * 4)
     // Sung lines are four bars long and start with a pickup.
     expect((marks.chorus - (loop[0] * 4 - 1)) % 16).toBe(0)
+  })
+})
+
+describe('recorded sounds', () => {
+  const there = Object.keys(import.meta.glob('/public/on-air/sounds/*.mp3')).map((f) => f.split('/').pop())
+  it('has exactly the files that its table lists', () => {
+    const listed = Object.entries(entries).flatMap(([name, e]) => Array.from({ length: e.files }, (_, i) => `${name}-${i + 1}.mp3`))
+    expect(there.sort()).toEqual(listed.sort())
+  })
+  it('finds a recording for every effect that is said to have one', () => {
+    const names = Object.entries(recorded).flatMap(([fx, r]) => [r.as ?? fx, ...(r.plus ? [r.plus] : [])])
+    expect(names.filter((n) => !entries[n] || entries[n].loop)).toEqual([])
+  })
+  it('knows the length of every loop and the pitch of both engines', () => {
+    for (const name of [...Object.keys(loudness).map((a) => 'amb-' + a), 'engine-low', 'engine-high', 'road']) expect(entries[name].loop, name).toBeGreaterThan(5)
+    for (const name of ['engine-low', 'engine-high']) expect(entries[name].hz, name).toBeGreaterThan(15)
+  })
+  it('gives an air only to pictures that exist, and uses every air', () => {
+    expect(Object.keys(airs).filter((n) => !files.has(n + '.webp'))).toEqual([])
+    const played = new Set([...Object.values(airs), ...[...source.matchAll(/sound\.air\('(\w+)'\)/g)].map((m) => m[1])])
+    expect([...played].sort()).toEqual(Object.keys(loudness).sort())
   })
 })
 

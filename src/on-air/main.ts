@@ -237,6 +237,7 @@ for (;;) {
   bars(false)
   root.classList.remove('riding', 'many')
   sound.motor(0, false, false)
+  sound.air()
   sound.whisper(0)
   sound.hush(0.4)
   document.querySelectorAll('#stage > *, #hud > *').forEach((el) => el.remove())

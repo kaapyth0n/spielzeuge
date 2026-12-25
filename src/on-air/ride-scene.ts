@@ -44,6 +44,7 @@ export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>, 
   back.className = 'silenced'
   await picture('cut-silent').catch(() => undefined)
   stage.append(back)
+  sound.air()
   void fade(0, 1.2, '#cfe6ee')
   const answer = await choose(
     [
@@ -276,6 +277,8 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   if (!options.beside) void sound.play(leg.song as never)
   await wait(0.12)
   void fade(0, 0.5)
+  // The road under the wheels is all one hears here.
+  sound.air()
   Object.assign(window, { ride, view })
   const end = await finish
   over = true

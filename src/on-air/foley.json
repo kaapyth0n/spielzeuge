@@ -1,0 +1,138 @@
+{
+ "amb-bar": {
+  "files": 1,
+  "loop": 14.4648,
+  "v": "f7b532"
+ },
+ "amb-bridge": {
+  "files": 1,
+  "loop": 12.2125,
+  "v": "facabd"
+ },
+ "amb-garage": {
+  "files": 1,
+  "loop": 16.0197,
+  "v": "49a68c"
+ },
+ "amb-rain": {
+  "files": 1,
+  "loop": 18.2,
+  "v": "14e785"
+ },
+ "amb-roof": {
+  "files": 1,
+  "loop": 12.1748,
+  "v": "332921"
+ },
+ "amb-street": {
+  "files": 1,
+  "loop": 12.3719,
+  "v": "0293be"
+ },
+ "amb-studio": {
+  "files": 1,
+  "loop": 12.4817,
+  "v": "0db13f"
+ },
+ "boost": {
+  "files": 1,
+  "v": "4d10f8"
+ },
+ "choke": {
+  "files": 2,
+  "v": "16ff40"
+ },
+ "clank": {
+  "files": 3,
+  "v": "c4699e"
+ },
+ "crash": {
+  "files": 1,
+  "v": "44d15a"
+ },
+ "crowd": {
+  "files": 1,
+  "v": "ab393c"
+ },
+ "dodge": {
+  "files": 2,
+  "v": "335082"
+ },
+ "down": {
+  "files": 1,
+  "v": "bd5596"
+ },
+ "engine-high": {
+  "files": 1,
+  "loop": 8.2641,
+  "hz": 52.6,
+  "v": "f3b4f0"
+ },
+ "engine-low": {
+  "files": 1,
+  "loop": 8.3673,
+  "hz": 23.8,
+  "v": "dc6a08"
+ },
+ "hurt": {
+  "files": 3,
+  "v": "e79da7"
+ },
+ "ignite": {
+  "files": 1,
+  "v": "c0eed4"
+ },
+ "jam": {
+  "files": 1,
+  "v": "ab1b7d"
+ },
+ "jump": {
+  "files": 1,
+  "v": "5a3f96"
+ },
+ "kill": {
+  "files": 3,
+  "v": "39a58e"
+ },
+ "land": {
+  "files": 2,
+  "v": "684cb2"
+ },
+ "nitro": {
+  "files": 2,
+  "v": "ae3f30"
+ },
+ "ram": {
+  "files": 2,
+  "v": "0d4b76"
+ },
+ "road": {
+  "files": 1,
+  "loop": 6.2386,
+  "v": "3f9b6a"
+ },
+ "shot": {
+  "files": 1,
+  "v": "67e188"
+ },
+ "smash": {
+  "files": 3,
+  "v": "20a44b"
+ },
+ "splash": {
+  "files": 2,
+  "v": "354f94"
+ },
+ "steps": {
+  "files": 6,
+  "v": "428f8b"
+ },
+ "strike": {
+  "files": 2,
+  "v": "763457"
+ },
+ "wave": {
+  "files": 1,
+  "v": "910b95"
+ }
+}

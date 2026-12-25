@@ -1,6 +1,7 @@
 import { VoiceTrack } from '../voice-track'
 import type { Lang } from '../languages'
 import type { LineId } from './voice-lines'
+import { Foley, type Air } from './foley'
 
 // Everything audible. The music is the health of the rider: `mute` 0 is the
 // full song, 1 is only the Signal. Songs made of stems can lose and regain
@@ -40,6 +41,34 @@ export type Fx =
   | 'boost' | 'choke' | 'dodge' | 'perfect' | 'hurt' | 'kill' | 'ram' | 'clank' | 'tell' | 'strike' | 'shot'
   | 'full' | 'solo' | 'soloEnd' | 'note' | 'smash' | 'jump' | 'land' | 'mine' | 'wave' | 'down' | 'back'
   | 'punch' | 'stray' | 'rewind' | 'mark' | 'clean' | 'touch' | 'phase' | 'jam' | 'clear' | 'select' | 'move' | 'back-out' | 'step' | 'door' | 'crash' | 'cut' | 'ignite' | 'tick'
+  | 'splash' | 'crowd'
+
+// What has a recording, how loud it is and what the synthesizer adds below it.
+// Notes stay synthetic: they have to fit the key of the song.
+// `node scripts/on-air-hear.mjs <folder>` measures the result.
+export const recorded: Partial<Record<Fx, { as?: string; gain: number; thud?: number; plus?: string }>> = {
+  boost: { gain: 0.19, plus: 'nitro' },
+  choke: { gain: 0.91 },
+  dodge: { gain: 0.44 },
+  hurt: { gain: 0.81, thud: 0.5 },
+  kill: { gain: 0.50, thud: 0.6 },
+  ram: { gain: 0.55, thud: 0.3 },
+  touch: { as: 'ram', gain: 0.43, thud: 0.3 },
+  clank: { gain: 0.65 },
+  strike: { gain: 0.55 },
+  shot: { gain: 0.39 },
+  smash: { gain: 0.70, thud: 0.3 },
+  splash: { gain: 0.70, thud: 0.4 },
+  crash: { gain: 0.75, thud: 0.8 },
+  jump: { gain: 0.22 },
+  land: { gain: 0.62, thud: 0.3 },
+  wave: { gain: 0.60, thud: 0.8 },
+  down: { gain: 0.51 },
+  jam: { gain: 0.68 },
+  step: { as: 'steps', gain: 0.48 },
+  ignite: { gain: 0.55 },
+  crowd: { gain: 0.44 },
+}
 
 // Notes and hits stay in the key of the song that is playing.
 const scale = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84]
@@ -75,8 +104,9 @@ export class Sound {
   // The game is paused on purpose, so a stray click must not wake the sound.
   private held = false
   private engine?: { osc: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode; wind: GainNode }
+  private foley?: Foley
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>()
-  private readonly track = new VoiceTrack('on-air', '3')
+  private readonly track = new VoiceTrack('on-air', '4')
   private readonly bytes = new Uint8Array(1024)
   private readonly freq = new Uint8Array(512)
   private step = 0
@@ -142,6 +172,9 @@ export class Sound {
     this.speech = ctx.createGain()
     this.speech.gain.value = 1.35
     this.speech.connect(this.master)
+    const air = ctx.createGain()
+    air.connect(this.master)
+    this.foley = new Foley(ctx, this.fx, air)
     this.meter = ctx.createAnalyser()
     this.meter.fftSize = 1024
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
@@ -633,6 +666,12 @@ export class Sound {
   }
   private strike(name: Fx, pan: number, power: number) {
     if (!this.ctx || this.ctx.state !== 'running') return
+    const real = recorded[name]
+    if (real && this.foley?.blow(real.as ?? name, real.gain * power, pan)) {
+      if (real.plus) this.foley.blow(real.plus, real.gain * 0.6, pan)
+      if (real.thud) this.osc('sine', 150, 38, 0.34, real.thud * power, pan)
+      return
+    }
     const o = this.osc.bind(this),
       n = this.hiss.bind(this)
     if (name === 'boost') {
@@ -655,7 +694,7 @@ export class Sound {
       this.thud(1, pan)
       n(1600, 70, 0.9, 0.85, 0.4, pan, 0.02, 'lowpass')
       for (let i = 0; i < 5; i++) o('square', 900 + Math.random() * 1900, 500, 0.09, 0.05, pan, 0.05 + Math.random() * 0.3)
-    } else if (name === 'smash' || name === 'crash') {
+    } else if (name === 'smash' || name === 'crash' || name === 'splash') {
       this.thud(name === 'crash' ? 1.2 : 0.8, pan)
       n(3800, 260, name === 'crash' ? 1.6 : 0.5, 0.65, 0.5, pan)
     } else if (name === 'ram' || name === 'touch') {
@@ -704,7 +743,7 @@ export class Sound {
     } else if (name === 'clear') {
       n(400, 7000, 0.5, 0.3, 0.8)
       for (const [i, k] of [57, 64, 69, 76].entries()) o('sawtooth', hz(k), hz(k), 0.5, 0.11, 0, i * 0.055)
-    } else if (name === 'mine') o('square', 1250, 1250, 0.05, 0.1, pan)
+    } else if (name === 'mine') o('square', 1250, 1250, 0.07, 0.9, pan)
     else if (name === 'wave') {
       this.osc('sine', 210, 44, 0.5, 1, 0)
       n(1900, 200, 0.28, 0.6, 0.5)
@@ -806,10 +845,19 @@ export class Sound {
     }
   }
 
+  // The air of a place: rain, a neon sign, water under the bridge.
+  air(name?: Air) {
+    this.foley?.breathe(name)
+  }
+
   // The motorcycle. One call per frame, silence stops it.
   motor(speed: number, boost: boolean, on = true) {
     if (!this.ctx) return
     const ctx = this.ctx
+    // Five gears make the pitch climb and fall back.
+    const g = Math.min(4.99, Math.max(0, speed * 3.2))
+    const pitch = 46 + 9 * Math.floor(g) + 34 * (g % 1) + (boost ? 26 : 0)
+    if (!this.engine && this.foley?.motor(on ? { pitch, speed, boost } : undefined)) return
     if (!on) {
       if (this.engine) {
         const e = this.engine
@@ -854,9 +902,6 @@ export class Sound {
     }
     const { osc, gain, filter, wind } = this.engine
     const t = ctx.currentTime
-    // Five gears make the pitch climb and fall back.
-    const g = Math.min(4.99, Math.max(0, speed * 3.2))
-    const pitch = 46 + 9 * Math.floor(g) + 34 * (g % 1) + (boost ? 26 : 0)
     for (const [i, k] of [1, 1.498, 2.02].entries()) osc[i].frequency.setTargetAtTime(pitch * k, t, 0.05)
     filter.frequency.setTargetAtTime(330 + 700 * speed + (boost ? 900 : 0), t, 0.08)
     gain.gain.setTargetAtTime(boost ? 0.17 : 0.1, t, 0.07)

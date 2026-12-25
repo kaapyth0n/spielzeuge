@@ -1,4 +1,5 @@
 import { cueGlass, pace, playing, readKeys } from './controls'
+import { airs } from './foley'
 import { picture } from './faces'
 import { A, B, D, U } from './road/types'
 import { BACK, BPM, beatPx, beatTicks, GAP, RAIL, reach, Side, speed, starts, finish, type Cue, type Item, type SideEvent } from './side'
@@ -147,7 +148,7 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   function react(events: SideEvent[]) {
     for (const e of events) {
       const fx: Partial<Record<SideEvent['type'], Fx>> = {
-        land: 'land', kick: 'punch', kill: 'kill', hurt: 'hurt', splash: 'smash', stray: 'stray', full: 'full',
+        land: 'land', kick: 'punch', kill: 'kill', hurt: 'hurt', splash: 'splash', stray: 'stray', full: 'full',
         solo: 'solo', soloEnd: 'soloEnd', down: 'down', ramp: 'jump', smash: 'smash', check: 'mark', rewind: 'rewind',
       } // prettier-ignore
       if (fx[e.type]) sound.hit(fx[e.type]!, 0, e.type === 'land' ? 0.6 : 1)
@@ -196,6 +197,7 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
       else if (e.type === 'done') announce(e.n! + 1, e.n)
       else if (e.type === 'stage') {
         options.onStage?.(e.n!)
+        sound.air(airs[places[e.n!]])
         teach(e.n!)
       }
       if (e.type === 'full') hint(tr(ui.soloHint), 5)
@@ -816,6 +818,7 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   void sound.wind('under', s.songBeat, START)
   debt = -START * 60
   void fade(0, 0.4)
+  sound.air(airs[places[s.stage]])
   announce(s.stage)
   options.onStage?.(s.stage)
   teach(s.stage)

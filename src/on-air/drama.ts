@@ -2,6 +2,7 @@ import { pads } from './controls'
 import { drawn, Face, loadFace, picture, type Drawn } from './faces'
 import { choose, fade, lang, reduced, say, silence, skipper, speaker, stage, tr, wait } from './shell'
 import { sound } from './sound'
+import { airs } from './foley'
 import { lines, type LineId, type Speaker } from './voice-lines'
 
 // Drawn cinema. A scene is a list of steps: a shot with a slow camera, people
@@ -136,8 +137,10 @@ export class Drama {
         skipper()
         await s.run()
         this.arm()
-      } else if ('art' in s) await this.shot(s)
-      else if (!('say' in s) && 'mood' in s) {
+      } else if ('art' in s) {
+        sound.air(airs[s.art])
+        await this.shot(s)
+      } else if (!('say' in s) && 'mood' in s) {
         for (const [who, mood] of Object.entries(s.mood) as [Drawn, number][]) this.actors.get(who)?.face.feel(mood)
       } else if ('ask' in s) {
         this.skipping = false

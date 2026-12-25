@@ -512,6 +512,7 @@ export const takes = [
     ru: 'И уснуть, как все? Нет. Мои ребята не спят, пока бьёт барабан.',
     de: 'Und einschlafen wie alle? Nein. Meine Leute bleiben wach, solange die Trommel schlägt.',
     en: 'And fall asleep like everyone else? No. My people stay awake as long as the drum beats.',
+    spoken: { ru: 'И уснуть, как фсе́? Нет. Мои ребята не спят, пока бьёт барабан.' },
   },
   {
     id: 'kai-04',

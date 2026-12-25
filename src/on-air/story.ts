@@ -415,6 +415,7 @@ async function evening(save: Save) {
   await card(tr(ui.chapterOne), tr(ui.drumsBack), 2.6)
   await scene([
     { art: 'cut-drums', from: [0.76, 0.86, 2], to: [0.5, 0.5, 1.03], time: 8 },
+    { run: () => sound.hit('crowd') },
     { wait: 1.2 },
     { say: 'city-01', radio: true },
     { wait: 1.6 },
