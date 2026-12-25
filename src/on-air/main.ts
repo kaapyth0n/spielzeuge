@@ -8,9 +8,11 @@ import { sound } from './sound'
 import { copyOf, fresh, loadSave, order, store, type Save, type SceneId } from './save'
 import { pickTape, play } from './story'
 import { names, ui } from './text'
+import { keepWhole } from './zoom'
 import type { LegId } from './levels'
 
 bindControls(root)
+keepWhole()
 let save: Save | undefined = loadSave()
 
 async function settings() {

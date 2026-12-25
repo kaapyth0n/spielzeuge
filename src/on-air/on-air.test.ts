@@ -9,6 +9,7 @@ import { copyOf, fresh, readSave, store } from './save'
 import { beatPx, beats, BPM, Side } from './side'
 import { songs } from './sound'
 import { takes } from './voice-lines'
+import { keepWhole } from './zoom'
 
 const source = Object.entries(import.meta.glob<string>('./*.ts', { query: '?raw', import: 'default', eager: true }))
   .filter(([f]) => !f.endsWith('.test.ts') && f !== './voice-lines.ts')
@@ -283,5 +284,47 @@ describe('music', () => {
     for (const beat of Object.values(marks)) expect(beat).toBeLessThan(loop[1] * 4)
     // Sung lines are four bars long and start with a pickup.
     expect((marks.chorus - (loop[0] * 4 - 1)) % 16).toBe(0)
+  })
+})
+
+describe('page zoom', () => {
+  // `obeys` is Safari, which returns to the full picture as soon as zoom is forbidden.
+  function page(obeys: boolean) {
+    vi.useFakeTimers()
+    const usual = 'width=device-width',
+      log: string[] = []
+    let changed = () => {}
+    const view = { scale: 1, addEventListener: (_: string, f: unknown) => (changed = f as () => void) }
+    const meta = {
+      get content() {
+        return log.at(-1) ?? usual
+      },
+      set content(text: string) {
+        log.push(text)
+        if (obeys && text.includes('maximum-scale=1')) view.scale = 1
+      },
+    }
+    keepWhole(view as unknown as VisualViewport, meta)
+    const zoom = (scale: number) => ((view.scale = scale), changed(), vi.advanceTimersByTime(5000), vi.clearAllTimers())
+    return { view, log, usual, zoom }
+  }
+  it('is undone every time, and the page keeps its own settings', () => {
+    const { view, log, usual, zoom } = page(true)
+    expect(log).toEqual([])
+    for (let n = 1; n < 9; n++) {
+      zoom(1.6)
+      expect(view.scale).toBe(1)
+      expect(log).toHaveLength(n * 2)
+      expect(log.at(-1)).toBe(usual)
+      zoom(1)
+    }
+    vi.useRealTimers()
+  })
+  it('is left alone where the browser does not obey', () => {
+    const { log, usual, zoom } = page(false)
+    for (let n = 0; n < 5; n++) zoom(1.5)
+    expect(log).toHaveLength(8)
+    expect(log.at(-1)).toBe(usual)
+    vi.useRealTimers()
   })
 })

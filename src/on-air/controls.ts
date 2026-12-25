@@ -217,4 +217,7 @@ export function bindControls(root: HTMLElement) {
       })
   }
   panel.addEventListener('contextmenu', (e) => e.preventDefault())
+  // With one thumb resting on the stick, Safari takes two quick taps on A for a
+  // double tap and zooms in, in spite of `touch-action: none`. This stops it.
+  panel.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
 }
