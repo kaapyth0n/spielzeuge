@@ -1,3 +1,4 @@
+import type { Finale } from './finale'
 import * as T from 'three'
 import atlas from './atlas.json'
 import wind from './wind.json'
@@ -35,7 +36,7 @@ function load(name: string) {
   return t
 }
 const drawings = () => {
-  const names = [...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'ride-jammer', 'fx-boom'])]
+  const names = [...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-fall', 'ride-still', 'ride-jammer', 'fx-boom'])]
   return [...names, ...names.flatMap((n) => windName(n) ?? [])]
 }
 export const loadRideArt = () => Promise.all(drawings().map(load))
@@ -344,7 +345,7 @@ class Glow {
 const scale = new T.Vector3()
 
 type Spark = { p: T.Vector3; v: T.Vector3; life: number; max: number; size: number; color: number }
-type Boom = { cel: Cel; s: number; x: number; h: number; v: number; age: number; size: number }
+type Boom = { cel: Cel; s: number; x: number; h: number; v: number; age: number; size: number; hold?: boolean }
 type Ring = { s: number; x: number; v: number; age: number; color: number; size: number; h?: number }
 
 // A blow that is about to land, in the picture of one rider. `left` runs
@@ -418,7 +419,9 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     cel.mesh.quaternion.copy(face)
     // A back right in front of the lens would cover the road, so whoever
     // drives past the camera melts away.
-    cel.mesh.material.opacity = T.MathUtils.smoothstep(cel.mesh.position.distanceTo(camera.position), 2.6, 4.4)
+    // In the last picture of a duel she stands there on purpose.
+    const near = ride.finale?.man ? 1.2 : 2.6
+    cel.mesh.material.opacity = T.MathUtils.smoothstep(cel.mesh.position.distanceTo(camera.position), near, near + 1.8)
     if (tilt) cel.mesh.rotateZ(tilt)
   }
   function lying(s: number) {
@@ -441,11 +444,12 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       })
     }
   }
-  function boom(s: number, x: number, h: number, v: number, size: number) {
+  // `hold`: the fire stays with what is burning.
+  function boom(s: number, x: number, h: number, v: number, size: number, hold = false) {
     const cel = new Cel('fx-boom', maps.get('fx-boom')!)
     cel.mesh.renderOrder = 8
     scene.add(cel.mesh)
-    booms.push({ cel, s, x, h, v, age: 0, size })
+    booms.push({ cel, s, x, h, v, age: 0, size, hold })
   }
 
   // The rules only say what happened. Everything here is decoration.
@@ -491,6 +495,27 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
         burst(h.s + 1, h.x, h.flight + 1, v, 44, 0xffd23f, 1.8)
         for (const [i, color] of [0xffd23f, 0xff4fd0, 0x59f2ff].entries())
           waves.push({ s: h.s + 2 + i * 3, x: e.x, v: v * 1.12, age: -i * 5, color, size: 12, h: h.flight + 0.9 })
+      } else if (e.type === 'final') {
+        shake = 1.2
+        burst(e.s, e.x, 1, v, e.id === 'kai' ? 46 : 16, e.id === 'kai' ? 0xfff0c8 : 0xff8ad8, 1.7)
+        for (const [i, color] of [0xffffff, 0xff4fd0].entries()) waves.push({ s: e.s, x: e.x, v, age: -i * 4, color, size: 12 })
+      } else if (e.type === 'blast' && e.id === 'iskra') {
+        waves.push({ s: e.s, x: e.x, v, age: 0, color: 0xff8ad8, size: 6 })
+        burst(e.s, e.x, 1.4, v, 10, 0xffb0e4, 0.8)
+      } else if (e.type === 'blast') {
+        // One loudspeaker after the other, left and right in turn.
+        const x = e.x + (e.power! % 2 ? -0.1 : 0.1)
+        shake = Math.max(shake, 0.7)
+        boom(e.s - 0.2, x, -0.1, v, 0.42, true)
+        burst(e.s, x, 0.6, v, 30, 0x7de9ff, 1.5)
+        waves.push({ s: e.s, x, v, age: 0, color: e.power! % 2 ? 0xff40bd : 0x59f2ff, size: 6 })
+      } else if (e.type === 'fall') {
+        shake = 1.4
+        // Behind him, so that one sees him fly.
+        boom(e.s + 2.5, e.x, -0.1, v, 0.95, true)
+        boom(e.s + 2, e.x - 0.16, 0.4, v, 0.5, true)
+        burst(e.s, e.x, 0.9, v, 70, 0xffa24a, 2.2)
+        for (const [i, color] of [0xff4fd0, 0x59f2ff].entries()) waves.push({ s: e.s + 2, x: e.x, v, age: -i * 6, color, size: 13 })
       } else if (e.type === 'boost') rig[h.id].kick = Math.max(rig[h.id].kick, 0.7)
       else if (e.type === 'shot') {
         burst(e.s, e.x, 0.1, v, 14, 0xff4a4a)
@@ -569,7 +594,39 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     if (aura) glow.add(spot(point, s - 0.2, x, h + 1), face, 3.1, 3.1, aura, 0.34)
   }
 
+  // Kai and his motorcycle after the fall, each on its own way along the road.
+  function wreck(end: Finale) {
+    const { man, bike } = end
+    if (!man || !bike) return
+    const size = 0.0042
+    const slide = 1 - end.calm
+    const low = figure('bike', 'ride-fall')
+    low.frame(bike.pose === 2 ? 5 : 4, false, size * 1.12)
+    stand(low, bike.s, bike.x, bike.h, bike.turn)
+    shade.add(spot(point, bike.s, bike.x, 0.03), lying(bike.s), 3, 3, 0x05020f, 0.95)
+    glow.add(spot(point, bike.s - 0.2, bike.x, bike.h + 0.9), face, 1.1, 0.6, 0xff7a1e, 0.5 + 0.3 * Math.sin(clock * 0.7) * slide)
+    const him = figure('man', 'ride-fall')
+    him.frame(man.pose, end.lean > 0, size)
+    // The burning machine and the morning stand behind him.
+    glow.add(spot(point, man.s + 0.7, man.x, 0.95), face, 4.6, 3.6, 0xff4f8e, 0.42 * end.calm)
+    glow.add(spot(point, man.s, man.x, 0.05), lying(man.s), 5, 3.4, 0xffd9b0, 0.3 * end.calm)
+    stand(him, man.s, man.x, man.h, man.turn)
+    shade.add(spot(point, man.s, man.x, 0.03), lying(man.s), 2.4 - Math.min(1, man.h), 1.7, 0x05020f, 0.95)
+    // Steel on asphalt, as long as anything moves.
+    if (slide > 0.06 && end.flow) {
+      if (bike.h < 0.1) burst(bike.s - 0.3, bike.x + (Math.random() - 0.5) * 0.12, 0.08, 0.5 * slide, Math.ceil(5 * slide * end.flow), 0xffb04a, 0.9 * slide + 0.2)
+      if (man.pose === 1) burst(man.s - 0.2, man.x - 0.08, 0.05, 0.4 * slide, 1, 0xffe0a0, 0.5)
+    }
+    // Smoke rises from the torn loudspeakers.
+    for (let i = 0; i < 7; i++) {
+      const k = (((clock * 0.011 + i / 7) % 1) + 1) % 1
+      const x = bike.x + (i % 2 ? 0.1 : -0.12) + 0.05 * Math.sin(k * 5 + i)
+      shade.add(spot(point, bike.s + 0.2, x, bike.h + 0.7 + k * 2.6), face, 0.5 + k * 1.7, 0.5 + k * 1.7, 0x6a5f86, 0.34 * Math.sin(k * Math.PI) * end.calm)
+    }
+  }
+
   function foe(f: Foe) {
+    if (f.kind === 'kai' && ride.finale?.man) return
     const name = f.kind === 'van' || f.kind === 'drone' ? 'ride-still' : 'ride-' + f.kind
     const cel = figure('f' + f.id, name)
     const { phase } = f
@@ -718,6 +775,21 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       .set(r.x * half + (Math.random() - 0.5) * tremble, r.y + (Math.random() - 0.5) * tremble, 0)
       .applyMatrix4(roadFrame(race, h.s - r.back * wide))
     aim.set(h.x * half * 0.7, 1.32 + h.flight * 0.8, 0).applyMatrix4(roadFrame(race, h.s + 13))
+    const end = ride.finale
+    if (end?.kind === 'away') {
+      // She is gone, and the camera is left behind.
+      r.back += end.t * 0.0065 * dt
+    } else if (end?.man) {
+      // Down over her shoulder, and there he kneels.
+      const k = end.calm
+      const slim = camera.aspect < 1.3
+      const mid = (end.man.x + h.x) / 2
+      eye.set(T.MathUtils.lerp(r.x, mid, k) * half + (Math.random() - 0.5) * tremble, T.MathUtils.lerp(r.y, 1.45, k), 0)
+      eye.applyMatrix4(roadFrame(race, h.s - T.MathUtils.lerp(r.back * wide, 3, k)))
+      point.set(T.MathUtils.lerp(end.man.x, mid, slim ? 0.15 : 0.8) * half, 1.3, 0).applyMatrix4(roadFrame(race, end.man.s))
+      aim.lerp(point, Math.min(1, k * 1.5))
+      r.fov += ((slim ? 44 : 35) - r.fov) * ease * k
+    }
     camera.position.copy(eye)
     camera.up.copy(up.setFromMatrixColumn(base, 1))
     camera.lookAt(aim)
@@ -783,6 +855,8 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   }
   // `ahead` is the fraction of a tick since the last one, for smooth 120 Hz.
   function draw(dt: number, look: { mute: number[]; beat: number }) {
+    // The night of the duel is over: behind him the sky turns red.
+    if (ride.finale?.man && race.mood) race.mood = { ...race.mood, dawn: [ride.finale.calm * 0.85, ride.finale.calm * 0.85] }
     clock = ride.t
     beat = reduced ? 0 : look.beat
     shake *= 0.88 ** dt
@@ -804,7 +878,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       const b = booms[i]
       b.age += dt
       b.s += b.v * dt
-      b.v *= 0.95 ** dt
+      b.v *= (b.hold ? 0.985 : 0.95) ** dt
       if (b.age > 47) {
         b.cel.dispose()
         booms.splice(i, 1)
@@ -834,6 +908,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       for (const cel of cels.values()) cel.mesh.visible = false
       for (const o of ride.things) thing(o)
       for (const f of ride.foes) foe(f)
+      if (ride.finale) wreck(ride.finale)
       for (const o of ride.heroes) hero(o)
       for (const s of sparks) glow.add(s.p, face, s.size, s.size * 2.2, s.color, 1.5 * (1 - s.life / s.max))
       for (const b of booms) {
@@ -867,6 +942,9 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       world.reflect(renderer, camera)
       const mute = look.mute[p.id] ?? 0
       grade.uniforms.mute.value = mute
+      // The last blow and the fall: for a few frames only ink and paper.
+      const end = ride.finale
+      grade.uniforms.struck.value = !reduced && end?.kind === 'kai' && end.t < 6 ? 1 : 0
       // The whole picture breathes with the drums, in a Solo it shakes.
       grade.uniforms.pulse.value = reduced ? 0 : p.solo ? 0.35 + 0.65 * beat : 0.16 * beat * (1 - mute)
       grade.expose(scene, camera, 0.52 + (p.solo ? 0.3 : 0.16) * beat, p.boost ? 0.3 : 0, low, n, reduced ? 0 : speed * (p.solo ? 1.25 : 0.72))

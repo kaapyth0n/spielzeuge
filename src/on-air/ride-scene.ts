@@ -4,7 +4,8 @@ import { legs, type LegId, type RideLeg } from './levels'
 import { Ride, type Hero, type RideEvent, type Tape } from './ride'
 import { createRideView, type RideView } from './ride-view'
 import { RideHud } from './ride-hud'
-import { away, choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
+import { airs } from './foley'
+import { away, bars, choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
 import { songs, sound, type Fx, type When } from './sound'
 import { ui } from './text'
 import type { LineId } from './voice-lines'
@@ -152,7 +153,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   let solo = document.querySelector('#touch .solo')
 
   async function pause() {
-    if (paused || over || quit || restart || (ride.result && !options.beside)) return
+    if (paused || over || quit || restart || (ride.result === 'lost' && !options.beside)) return
     paused = true
     playing(false)
     sound.suspend()
@@ -186,6 +187,10 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         talk(e.id as LineId)
         if (e.id === 'tut-boost') hint(tr(ui.boostHint), 7, all, players)
         if (e.id === 'tut-ring') hint(tr(ui.ringHint), 7, all, players)
+        continue
+      }
+      if (ride.finale && ['final', 'blast', 'fall'].includes(e.type)) {
+        bow(e, pan)
         continue
       }
       const line = options.first?.[e.type]
@@ -226,6 +231,28 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         else if (e.type === 'full' && hinted('solo')) hint(tr(ui.soloHint), 8, own, players)
         else if (e.type === 'perfect' && id !== 'kai' && ride.foes.some((f) => f.phase === 'stagger') && hinted('ram')) hint(tr(ui.ramHint), 4)
       }
+    }
+  }
+
+  // The victory is shown before the story goes on, see finale.ts.
+  function bow(e: RideEvent, pan: number) {
+    const kai = e.id === 'kai'
+    if (e.type === 'final') {
+      hint('')
+      // Whatever somebody was saying, it is over now.
+      silence()
+      sound.hit(kai ? 'final' : 'touch', pan)
+      if (!kai) {
+        if (!reduced) flat.blink(0.3)
+        flat.title(tr(ui.caught))
+      }
+    } else if (e.type === 'blast') sound.hit(kai ? 'blast' : 'stab', pan, e.power!, 0)
+    else {
+      sound.hit('fall', pan, 1, 0)
+      sound.halt(0)
+      bars(true)
+      flat.title(tr(ui.knockout), tr(ride.heroes.some((h) => h.hurts) ? ui.beaten : ui.flawless), 0.5)
+      sound.air(airs['cut-kai'])
     }
   }
 
@@ -283,7 +310,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         const keys = readKeys(players)
         // Start on a gamepad opens the pause menu from in there.
         if (paused) return
-        ride.tick(keys, readSteer(players))
+        if (!ride.result || !options.beside) ride.tick(keys, readSteer(players))
         react(ride.drain())
       }
       const due = timers.filter((t) => (t.left -= dt * pace()) <= 0)
@@ -301,13 +328,13 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
       const grey = (h: Hero) => Math.max(ride.jammed && !h.solo ? 0.3 : 0, (1 - h.volume / 55) * 0.92)
       look = {
         mute: ride.heroes.map((h) => (options.beside ? Math.min(1, ride.t / 500) : grey(h))),
-        beat: (1 - sound.phase()) ** 3,
+        beat: ride.finale?.man ? 0 : (1 - sound.phase()) ** 3,
       }
-      view.draw(dt * 60 * pace(), look)
-      flat.draw(ride, view.marks, dt, { bare: !!options.beside })
+      view.draw(dt * 60 * pace() * (ride.finale?.flow ?? 1), look)
+      flat.draw(ride, view.marks, dt, { bare: !!options.beside || ride.finale?.kind === 'kai' })
       // The little play decides when its ride is over.
       if (ended) done('won')
-      else if (ride.result && !options.beside) done(ride.result)
+      else if (!options.beside && (ride.result === 'lost' || ride.finale?.over)) done(ride.result!)
     }
     raf = requestAnimationFrame(loop)
   })
@@ -338,6 +365,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
     await chain.then(() => undefined)
   }
   await beside
+  if (ride.finale) bars(false)
   cancelAnimationFrame(raf)
   window.removeEventListener('resize', size)
   view.canvas.remove()
@@ -350,7 +378,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   const h = ride.heroes
   const result: RideResult = {
     won: end === 'won',
-    seconds: ride.t / 60,
+    seconds: (ride.finale?.since ?? ride.t) / 60,
     perfects: h.reduce((n, o) => n + o.perfects, 0),
     hurts: h.reduce((n, o) => n + o.hurts, 0),
     riders: h.map(({ perfects, kills, hurts }) => ({ perfects, kills, hurts })),

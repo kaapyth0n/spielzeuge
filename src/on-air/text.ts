@@ -89,6 +89,11 @@ export const ui = {
     'Ramp and ring: full gas, Drive and volume'
   ),
   ring: t('УСИЛИТЕЛЬ!', 'VERSTÄRKER!', 'AMPLIFIER!'),
+  // The end of a duel, as in the arcade.
+  knockout: t('K.O.', 'K.O.', 'K.O.'),
+  beaten: t('Кай повержен', 'Kai ist besiegt', 'Kai is down'),
+  flawless: t('Чистая победа', 'Makelloser Sieg', 'Flawless victory'),
+  caught: t('ПОЙМАНА!', 'ERWISCHT!', 'GOTCHA!'),
   ramHint: t('Сбит с толку? Тарань с газом!', 'Er taumelt? Mit Vollgas rammen!', 'Off balance? Ram with full throttle!'),
   touchHint: t('Искра бросает мины. Догони её с газом: {A}', 'Iskra wirft Minen. Hol sie mit Vollgas ein: {A}', 'Iskra drops mines. Catch her at full throttle: {A}'),
   broken: t(

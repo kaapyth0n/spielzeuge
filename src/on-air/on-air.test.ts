@@ -10,6 +10,7 @@ import { airs, entries, loudness } from './foley'
 import { copyOf, fresh, keepScore, readSave, store } from './save'
 import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, SHIFT, beatPx, Side, speed, starts, type Cue } from './side'
 import { flutter } from './side-bike'
+import { respect } from './finale'
 import { recorded, songs } from './sound'
 import { takes } from './voice-lines'
 import { keepWhole } from './zoom'
@@ -18,6 +19,34 @@ const source = Object.entries(import.meta.glob<string>('./*.ts', { query: '?raw'
   .filter(([f]) => !f.endsWith('.test.ts') && f !== './voice-lines.ts')
   .map(([, text]) => text)
   .join('\n')
+// Ends a ride at once and watches what is shown before the picture changes.
+function ending(id: 'kai' | 'iskra' | 'kai-1', players: number, at: number, press?: (t: number) => number) {
+  const ride = new Ride(legs[id], { players, level: 1, tapes: ['graze', 'graze', 'graze'], bpm: songs[legs[id].song].bpm })
+  while (ride.t < at && !ride.result) {
+    for (const h of ride.heroes) Object.assign(h, { volume: 100, down: 0 })
+    ride.tick(Array(players).fill(A))
+  }
+  if (ride.boss) Object.assign(ride.boss, { hp: 0.001, phase: 'stagger' })
+  while (!ride.result && ride.t < at + 4000) {
+    const [h] = ride.heroes
+    h.volume = 100
+    if (ride.boss) Object.assign(h, { s: ride.boss.s - 1, x: ride.boss.x, v: 1.4, air: 0, flight: 0, hit: 0, down: 0 })
+    else h.s = legs[id].length + 1
+    ride.tick(Array(players).fill(A))
+  }
+  ride.drain()
+  const seen: { type: string; beat: number }[] = []
+  let ticks = 0,
+    jump = 0
+  while (!ride.finale?.over && ticks < 1000) {
+    const before = ride.heroes.map((h) => h.s)
+    ride.tick(Array(players).fill(press?.(ticks) ?? 0))
+    ticks++
+    seen.push(...ride.drain().map((e) => ({ type: e.type, beat: ride.beat })))
+    ride.heroes.forEach((h, i) => (jump = Math.max(jump, Math.abs(h.s - before[i]))))
+  }
+  return { ride, seen, ticks, jump }
+}
 const files = new Set(Object.keys(import.meta.glob('/public/on-air/art/*.webp')).map((f) => f.split('/').pop()))
 
 describe('save', () => {
@@ -94,6 +123,55 @@ describe('script', () => {
 })
 
 describe('rules', () => {
+  it('shows that Kai is beaten before the picture changes', () => {
+    for (const players of [1, 2, 3])
+      for (const at of [240, 1501, 2333, 3000]) {
+        const { ride, seen, ticks, jump } = ending('kai', players, at)
+        const name = `${players} riders, tick ${at}`
+        expect(ride.result, name).toBe('won')
+        // Long enough to see it, short enough for the tenth time.
+        expect(ticks / 60, name).toBeGreaterThan(4.5)
+        expect(ticks / 60, name).toBeLessThan(7.5)
+        // Loudspeakers burst on the beat, he falls on the first or third of a bar.
+        const falls = seen.filter((e) => e.type === 'fall')
+        expect(falls, name).toHaveLength(1)
+        expect(Math.floor(falls[0].beat) % 2, name).toBe(0)
+        for (const e of seen.filter((o) => o.type === 'blast' || o.type === 'fall')) expect(e.beat % 1, name).toBeLessThan(0.05)
+        expect(seen.filter((e) => e.type === 'blast').length, name).toBeGreaterThan(0)
+        // He kneels, she stands behind him, nobody has leapt there.
+        const { man, bike } = ride.finale!
+        expect(man!.pose, name).toBe(3)
+        expect(man!.h, name).toBe(0)
+        expect(bike!.s, name).toBeGreaterThan(man!.s + 3)
+        expect(man!.s - ride.heroes[0].s, name).toBeCloseTo(respect, 0)
+        expect(jump, name).toBeLessThanOrEqual(2)
+        for (const h of ride.heroes) {
+          expect(h.v, name).toBeLessThan(0.1)
+          expect(h.flight, name).toBe(0)
+        }
+      }
+  })
+  it('lets nobody get hurt after the victory, and a button goes on', () => {
+    for (const id of ['kai', 'iskra', 'kai-1'] as const) {
+      const { ride, seen } = ending(id, 3, 1501)
+      expect(ride.result).toBe('won')
+      expect(ride.finale!.over).toBe(true)
+      expect(seen.filter((e) => ['hurt', 'down', 'wave', 'mine', 'tell'].includes(e.type))).toEqual([])
+    }
+    // Held keys are not an answer, and nobody can skip the fall itself.
+    const all = ending('kai', 1, 1501).ticks
+    expect(ending('kai', 1, 1501, () => A).ticks).toBe(all)
+    const quick = ending('kai', 1, 1501, (t) => (t % 20 < 4 ? A : 0)).ticks
+    expect(quick).toBeLessThan(all - 90)
+    expect(quick).toBeGreaterThan(150)
+  })
+  it('does not go on after a defeat', () => {
+    const ride = new Ride(legs.kai, { players: 1, level: 1, tapes: ['graze'] })
+    ride.result = 'lost'
+    ride.tick([A])
+    expect(ride.t).toBe(0)
+    expect(ride.finale).toBeUndefined()
+  })
   it('never shakes an opponent to and fro', () => {
     // Riders who hug the edge or keep swinging, with bursts of gas: that is
     // where enemies hang at the limit behind the wheel or push each other.

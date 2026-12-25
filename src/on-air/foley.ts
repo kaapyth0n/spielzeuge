@@ -28,6 +28,7 @@ export const airs: Record<string, Air> = {
   'bg-roof': 'roof',
   'cut-listen': 'roof',
   'cut-dance': 'roof',
+  'cut-kai': 'roof',
 }
 export const loudness: Record<Air, number> = { rain: 0.310, street: 0.098, bridge: 0.186, roof: 0.057, studio: 0.044, garage: 0.123, bar: 0.044 }
 

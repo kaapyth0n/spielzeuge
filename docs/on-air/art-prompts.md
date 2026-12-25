@@ -539,6 +539,31 @@ Change ONLY this, in all six portraits:
 Every expression stays recognisable: calm stays calm, a smirk stays a smirk, laughter stays cheerful, anger stays angry. Do not move, redraw or restyle anything else. No text, no grid lines, no borders.
 ```
 
+## ride-fall
+
+Лист `ride-kai` на зелёном фоне и `cut-kai` посланы как образцы. Подошёл первый дубль Codex.
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+ref-ride-kai.png shows a rider from the same game: Kai, a big man with a wild dark blue mane with a silver streak, long purple leather coat with a belt, black boots and gloves, on a heavy black and purple 1980s cyberpunk motorcycle with two round loudspeakers with cyan rims beside the rear wheel. ref-cut-kai.png shows his face from the front. Match the drawing style, line weight, colours, costume and motorcycle exactly.
+
+Draw a sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells, every figure completely inside its own cell with free space around it, nothing crosses into another cell. Camera slightly above the road, looking along the road. This is the moment after he has lost a duel. No blood, no wounds: a comic-book style defeat.
+
+Cells, left to right, top to bottom:
+1 KAI ALONE, no motorcycle: thrown off, flying backwards through the air, arms and legs spread, coat and hair whirling, seen from behind.
+2 KAI ALONE, no motorcycle: sliding along the asphalt on one knee and one hand, turned towards the viewer, boots braking, coat blown to one side, teeth clenched.
+3 KAI ALONE, no motorcycle: kneeling on one knee, facing the viewer, exhausted, head bowed so that the hair hides his eyes, one fist on the ground, coat spread on the ground around him.
+4 KAI ALONE, no motorcycle: the same kneeling pose at the same scale, but now he looks up at the viewer with a tired, respectful crooked smile and raises one open hand in surrender.
+5 THE MOTORCYCLE ALONE, no rider: lying on its side, sliding along the road, seen from behind and slightly above, sparks under it, one loudspeaker torn open.
+6 THE MOTORCYCLE ALONE, no rider: lying still on its side at the same scale and angle as in cell 5, both loudspeakers torn, cones hanging out, cables loose, a little thin grey smoke.
+
+Kai in cells 1 to 4 has the same scale. The lowest point of the figures in cells 2, 3, 4, 5 and 6 is at the same height in the cell.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
 ## ride-gang
 
 ```text

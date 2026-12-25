@@ -1,5 +1,6 @@
 import { A, B, L, R, driver, rng, type Driver, type Race } from './road/types'
 import { bend, half } from './road/viaduct-course'
+import { Finale } from './finale'
 import { forks, hoop, lip, runout, grade, target } from './road/race-switch'
 
 // The rules of every ride, in 60 Hz ticks and without any drawing. The same
@@ -67,6 +68,10 @@ export type EventName =
   | 'ring'
   | 'chord'
   | 'fluff'
+  // After the victory, see finale.ts.
+  | 'final'
+  | 'blast'
+  | 'fall'
 export interface RideEvent {
   type: EventName
   hero: number
@@ -228,6 +233,8 @@ export class Ride {
   // Slow motion after a perfect dodge. Only with a single rider.
   slow = 0
   result?: 'won' | 'lost'
+  // The victory is won, and the ride goes on for its last picture.
+  finale?: Finale
   // STILL is drowning out the music on this stretch.
   jammed = false
   // The leader's distance. Beats are placed along it.
@@ -309,18 +316,23 @@ export class Ride {
     const bar = d - 4 * Math.round(d / 4)
     const near = d - Math.round(d)
     const waiting =
-      this.foes.some((f) => f.phase === 'tell' || f.aim === 9) || this.things.some((o) => o.kind === 'wave') || this.heroes.some((h) => h.solo)
+      !!this.result || this.foes.some((f) => f.phase === 'tell' || f.aim === 9) || this.things.some((o) => o.kind === 'wave') || this.heroes.some((h) => h.solo)
     if (!waiting && Math.abs(bar) > 0.3) this.beat += bar
     else this.beat += clamp(near * 0.12, -0.02, 0.02)
   }
 
   // `steer` is how far each stick is pushed. Without it L and R steer fully.
   tick(keys: number[], steer: (number | undefined)[] = []) {
-    if (this.result) return
+    if (this.result === 'lost') return
     this.t++
     this.race.t = this.t
     // The song has no slow motion.
     this.beat += 1 / this.beatTicks
+    if (this.result) {
+      this.finale ??= new Finale(this)
+      this.finale.tick(keys)
+      return
+    }
     const count = Math.floor(this.beat)
     this.tock = count > this.count
     if (this.tock || count < this.count - 1) this.count = count

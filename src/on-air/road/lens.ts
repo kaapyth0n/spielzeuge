@@ -37,6 +37,7 @@ uniform float burst;
 uniform float velocity;
 uniform float mute;
 uniform float pulse;
+uniform float struck;
 uniform sampler2D deepField;
 uniform sampler2D worldDepth;
 uniform vec3 focus; // camera clipping planes and end of the dialogue stage
@@ -86,6 +87,8 @@ void main() {
     c.b=mix(c.b,texture2D(frame,v+side).b*1.18,.75*pulse);
     c+=vec3(.13,.01,.16)*edge*pulse;
   }
+  // The frame of a last blow, as in a comic: ink on paper, turned inside out.
+  if(struck>0.) c=mix(c,mix(vec3(1.,.95,.90),vec3(.045,.0,.13),smoothstep(.03,.26,dot(c,vec3(.24,.62,.14)))),struck);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`
@@ -112,6 +115,7 @@ export function lens(renderer: T.WebGLRenderer, samples = 4, stencilBuffer = fal
     velocity: { value: 0 },
     mute: { value: 0 },
     pulse: { value: 0 },
+    struck: { value: 0 },
     focus: { value: new T.Vector3() },
     worldDepth: { value: keep.texture as T.Texture },
     deepField: { value: soft.texture },

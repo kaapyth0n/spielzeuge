@@ -45,7 +45,7 @@ export type Fx =
   | 'boost' | 'choke' | 'dodge' | 'perfect' | 'hurt' | 'kill' | 'ram' | 'clank' | 'tell' | 'strike' | 'shot'
   | 'full' | 'solo' | 'soloEnd' | 'note' | 'smash' | 'jump' | 'land' | 'mine' | 'wave' | 'down' | 'back'
   | 'punch' | 'stray' | 'mark' | 'clean' | 'touch' | 'phase' | 'jam' | 'clear' | 'select' | 'move' | 'back-out' | 'step' | 'door' | 'crash' | 'cut' | 'ignite' | 'tick'
-  | 'splash' | 'crowd' | 'ring' | 'chord' | 'fluff' | 'stab'
+  | 'splash' | 'crowd' | 'ring' | 'chord' | 'fluff' | 'stab' | 'final' | 'blast' | 'fall'
 
 // What has a recording, how loud it is and what the synthesizer adds below it.
 // Notes stay synthetic: they have to fit the key of the song.
@@ -493,6 +493,19 @@ export class Sound {
       old.bus.disconnect()
     }, fade * 1000 + 120)
   }
+  // The song breaks off right on a beat, and what is meant for that beat can
+  // still be heard.
+  halt(when: When) {
+    const { ctx, now } = this
+    if (!ctx || !now) return
+    const wait = this.due(when)
+    now.bus.gain.setTargetAtTime(0, ctx.currentTime + wait, 0.012)
+    this.now = undefined
+    setTimeout(() => {
+      for (const s of now.sources) s.node.stop()
+      now.bus.disconnect()
+    }, wait * 1000 + 200)
+  }
   // Position inside the current beat, 0 right on it.
   phase() {
     const beat = this.beat ?? performance.now() / 500
@@ -860,6 +873,22 @@ export class Sound {
       this.strum([1, 1.498, 2, 2.997, 4].map((k) => f * k), run * 7.4)
       n(2600, 900, 0.07, 0.3, 1.2, pan)
       o('sine', 120, 46, 0.22, 0.42)
+    } else if (name === 'final') {
+      // The last blow: the air goes out of the world for a moment.
+      this.thud(1.3, pan)
+      n(6400, 180, 0.9, 0.6, 0.5, pan)
+      o('sine', 74, 31, 1.1, 0.7)
+    } else if (name === 'blast') {
+      // A loudspeaker bursts on the beat, one step higher every time.
+      this.foley?.blow('smash', 0.5, pan, this.after)
+      const f = hz([57, 60, 62, 64, 65, 67][Math.min(5, power - 1)] + key)
+      this.strum([1, 1.498, 2, 2.997].map((k) => f * k), run * 6)
+    } else if (name === 'fall') {
+      // The last chord of the song, and it is allowed to ring.
+      this.foley?.blow('crash', 0.8, pan, this.after)
+      this.thud(1.4, pan)
+      const f = hz(45 + key)
+      this.strum([1, 1.498, 2, 2.997, 4].map((k) => f * k), 3.4)
     } else if (name === 'stab') {
       // Under a hit on the road: its place in the song.
       const f = hz(57 + key)

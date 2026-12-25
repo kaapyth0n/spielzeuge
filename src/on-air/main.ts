@@ -67,6 +67,8 @@ async function friends() {
     longSolo: mine.longSolo,
     phases: road === 'kai' ? ['kai-two', 'kai-three'] : undefined,
   })
+  // Kai's song has broken off with him.
+  if (!sound.song) theme()
   // Everybody gets a portrait and an own score.
   const score = (o: { perfects: number; kills: number; hurts: number }) => o.perfects * 2 + o.kills * 3 - o.hurts
   const riders = result.riders ?? []

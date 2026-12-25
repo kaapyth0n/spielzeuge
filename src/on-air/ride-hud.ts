@@ -19,6 +19,7 @@ export class RideHud {
   private portrait = 0
   private last?: Drawn
   private white = 0
+  private big?: { text: string; under?: string; age: number }
   constructor(players: number) {
     this.shown = Array.from({ length: players }, () => ({ volume: 100, drive: 0, flash: 0 }))
     hud.append(this.canvas)
@@ -35,6 +36,10 @@ export class RideHud {
   }
   flash(hero: number) {
     if (this.shown[hero]) this.shown[hero].flash = 1
+  }
+  // Two words over the whole picture. They stay until the ride is gone.
+  title(text: string, under?: string, after = 0) {
+    this.big = { text, under, age: -after }
   }
   blink(power = 1) {
     this.white = power
@@ -79,11 +84,52 @@ export class RideHud {
       this.words(p.text, 0, 0, H * 0.058, p.color, 'center')
       g.restore()
     }
+    if (this.big) this.sign(this.big, W, H, dt)
     if (this.white > 0.01) {
       this.white *= 0.03 ** dt
       g.fillStyle = `rgba(230,250,255,${Math.min(1, this.white)})`
       g.fillRect(0, 0, W, H)
     }
+  }
+
+  // The end of a duel in chrome, like on the arcade machines: it falls onto the
+  // picture, moves up to make room, and then the line below slides in.
+  private sign(b: { text: string; under?: string; age: number }, W: number, H: number, dt: number) {
+    b.age += dt
+    if (b.age < 0) return
+    const { g } = this
+    const k = Math.min(1, b.age / 0.13)
+    // Big at first, then it makes room for the one who kneels.
+    const u = Math.max(0, Math.min(1, (b.age - 1) / 0.5))
+    const room = b.under ? (reduced ? 1 : u * u * (3 - 2 * u)) : 0
+    const size = (1 - 0.36 * room) * Math.min(H * (b.under ? 0.3 : 0.15), (W * (b.under ? 0.5 : 0.8)) / Math.max(2, b.text.length * 0.55))
+    const jolt = reduced ? 0 : Math.max(0, 1 - Math.abs(b.age - 0.2) / 0.16) * H * 0.012
+    g.save()
+    g.translate(W / 2 + (Math.random() - 0.5) * jolt, H * (b.under ? 0.29 - 0.075 * room : 0.3) + (Math.random() - 0.5) * jolt)
+    g.transform(1, 0, -0.16, 1, 0, 0)
+    if (!reduced) g.scale(3 - 2 * k, 3 - 2 * k)
+    g.globalAlpha = k * (b.under ? 1 : Math.max(0, Math.min(1, (2.2 - b.age) * 3)))
+    g.font = `900 ${size}px ${wide}`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineJoin = 'round'
+    // Sky above, sunset below, and a hard line where they meet.
+    const sky = g.createLinearGradient(0, -size * 0.38, 0, size * 0.38)
+    for (const [at, color] of [[0, '#2c7bff'], [0.34, '#aef4ff'], [0.49, '#ffffff'], [0.5, '#5a1a8c'], [0.62, '#ff3fae'], [1, '#ffd36b']] as const) sky.addColorStop(at, color)
+    g.lineWidth = size * 0.17
+    g.strokeStyle = 'rgba(9,3,24,.92)'
+    g.strokeText(b.text, 0, size * 0.03)
+    g.lineWidth = size * 0.06
+    g.strokeStyle = '#ff5cd6'
+    g.strokeText(b.text, 0, 0)
+    g.fillStyle = sky
+    g.fillText(b.text, 0, 0)
+    if (b.under) {
+      const u = Math.max(0, Math.min(1, (b.age - 1.35) / 0.22))
+      g.globalAlpha = u
+      this.words(b.under, (1 - u) * (reduced ? 0 : -W * 0.12), size * 0.68, H * 0.056, '#aef4ff', 'center')
+    }
+    g.restore()
   }
 
   private words(text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', weight = 900) {
