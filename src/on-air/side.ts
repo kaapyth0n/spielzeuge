@@ -201,7 +201,7 @@ export class Side {
     if (this.kick) this.kick--
     else if (this.rest) this.rest--
     this.jumped++
-    if (this.drive >= 100 && !this.solo && (press & SOLO || (press & (A | B) && (keys & (A | B)) === (A | B)))) {
+    if (this.drive >= 100 && !this.solo && press & SOLO) {
       this.solo = this.long
       this.emit('solo')
     }

@@ -1,0 +1,16 @@
+:root { --ink: #0b0618; --pink: #ff3fa8; --sun: #ffb648; --paper: #f6eeff; }
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; background: linear-gradient(rgba(11, 6, 24, 0.8), rgba(11, 6, 24, 0.94)), url(/on-air/art/bg-title.webp) center / cover fixed var(--ink); color: var(--paper); font: 500 19px/1.45 'Avenir Next', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 32px 22px 64px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
+a { color: var(--sun); display: inline-block; padding: 10px 0; }
+h1 { font: 900 italic 42px/1.05 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; text-transform: uppercase; margin-bottom: 12px; }
+ol { margin: 24px 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; }
+li { counter-increment: step; position: relative; padding: 16px 18px 16px 62px; background: rgba(20, 8, 48, 0.86); border-left: 4px solid var(--pink); }
+li::before { content: counter(step); position: absolute; left: 20px; top: 9px; font: 900 italic 30px/1.2 'Avenir Next Condensed', 'Arial Narrow', Arial, sans-serif; color: var(--sun); }
+code { display: block; margin: 12px 0; padding: 12px 14px; background: #04010b; font: 16px/1.45 ui-monospace, 'DejaVu Sans Mono', Menlo, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+button { min-height: 48px; padding: 8px 18px; font: inherit; font-weight: 700; color: var(--paper); background: rgba(255, 255, 255, 0.12); border: 0; cursor: pointer; }
+button.copy, button[aria-pressed='true'] { background: #c4176f; }
+button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+nav { display: flex; gap: 6px; }
+.small { font-size: 17px; opacity: 0.88; }

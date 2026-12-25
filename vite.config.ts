@@ -10,6 +10,7 @@ export default defineConfig({
         domik: resolve(__dirname, 'domik/index.html'),
         kvisti: resolve(__dirname, 'kvisti/index.html'),
         onAir: resolve(__dirname, 'on-air/index.html'),
+        onAirDeck: resolve(__dirname, 'on-air/deck/index.html'),
         deadAir: resolve(__dirname, 'dead-air/index.html'),
         main: resolve(__dirname, 'index.html'),
         devochka: resolve(__dirname, 'devochka/index.html'),

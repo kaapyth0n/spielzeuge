@@ -59,15 +59,16 @@ export const ui = {
   boostHint: t('Держи {A}: газ', 'Halte {A}: Gas', 'Hold {A}: throttle'),
   steerHint: t('Рули стрелками', 'Lenke mit den Pfeilen', 'Steer with the arrows'),
   steerDeck: t(
-    'Рули стрелками. На Steam Deck сначала зажми ☰',
-    'Lenke mit den Pfeilen. Auf dem Steam Deck erst ☰ halten',
-    'Steer with the arrows. On a Steam Deck, hold ☰ first'
+    'Рули стрелками. На Steam Deck включи геймпад, подсказка на паузе',
+    'Lenke mit den Pfeilen. Steam Deck: Gamepad einschalten, Hilfe in der Pause',
+    'Steer with the arrows. On a Steam Deck, turn on the gamepad: see the pause menu'
   ),
   padless: t(
-    'Геймпад пока не виден. На Steam Deck нажми крестовину. Если надпись не пропала, зажми ☰ справа на пару секунд.',
-    'Noch kein Gamepad erkannt. Drück auf dem Steam Deck das Steuerkreuz. Bleibt der Hinweis, halte rechts ☰ zwei Sekunden lang.',
-    'No gamepad found yet. On a Steam Deck, press the D-pad. If this note stays, hold ☰ on the right for two seconds.'
+    'Геймпад пока не виден. На Steam Deck нажми крестовину. Не помогло? На рабочем столе зажми ☰ на две секунды, а в игровом режиме выбери в Steam раскладку геймпада.',
+    'Noch kein Gamepad erkannt. Drück auf dem Steam Deck das Steuerkreuz. Hilft das nicht: auf dem Desktop ☰ zwei Sekunden halten, im Spielmodus in Steam ein Gamepad-Layout wählen.',
+    'No gamepad found yet. On a Steam Deck, press the D-pad. No luck? On the desktop, hold ☰ for two seconds. In Gaming Mode, choose a gamepad layout in Steam.'
   ),
+  deckPage: t('Как играть из Steam', 'So spielst du aus Steam', 'How to play from Steam'),
   steerPad: t('Рули стиком', 'Lenke mit dem Stick', 'Steer with the stick'),
   steerTouch: t('Рули левым кругом', 'Lenke mit dem linken Kreis', 'Steer with the left circle'),
   dodgeHint: t('{B}, когда кольцо сожмётся', '{B}, wenn der Ring sich schließt', '{B} when the ring closes'),

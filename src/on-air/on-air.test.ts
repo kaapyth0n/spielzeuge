@@ -2,9 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import atlas from './atlas.json'
-import { bendOf, clearSeats, padless, seat } from './controls'
+import { bendOf, clearSeats, padless, padMask, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
+import { A, B } from './road/types'
 import { copyOf, fresh, readSave, store } from './save'
 import { beatPx, beats, BPM, Side } from './side'
 import { songs } from './sound'
@@ -212,6 +213,20 @@ describe('rules', () => {
     }
     if (warned) expect(vans).toBeGreaterThan(1)
   })
+  it('starts the solo only with its own button, not with a dodge at full throttle', () => {
+    const ride = new Ride(legs['pro-1'], { players: 1, level: 1, tapes: [], gentle: true })
+    const side = new Side(1)
+    for (const keys of [A, A | B, A, A | B, B, A | B]) {
+      ride.heroes[0].drive = side.drive = 100
+      ride.tick([keys])
+      side.tick(keys)
+    }
+    expect([ride.heroes[0].solo, side.solo]).toEqual([0, 0])
+    expect(ride.heroes[0].dodge + ride.heroes[0].rest).toBeGreaterThan(0)
+    ride.tick([A | SOLO])
+    side.tick(A | SOLO)
+    expect(Math.min(ride.heroes[0].solo, side.solo)).toBeGreaterThan(0)
+  })
   it('gives the same ride for the same keys', () => {
     const run = () => {
       const ride = new Ride(legs.kai, { players: 3, level: 1, tapes: ['graze', 'ram', 'graze'] })
@@ -254,6 +269,14 @@ describe('gamepads', () => {
     expect(padless(deck, 1)).toBe(false)
     for (const other of ['(iPad; CPU OS 18_7 like Mac OS X)', '(Linux; Android 16; Pixel 9)', '(Windows NT 10.0; Win64; x64)', '(Macintosh; Intel Mac OS X 10_15_7)'])
       expect(padless(`Mozilla/5.0 ${other}`, 0)).toBe(false)
+  })
+  it('play the solo with Y, even where Firefox takes Steam’s X for Y', () => {
+    const press = (id: string, ...down: number[]) =>
+      padMask({ id, index: 9, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) } as unknown as Gamepad)
+    const chrome = 'Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)'
+    const firefox = '28de-11ff-Microsoft X-Box 360 pad 0'
+    expect([press(chrome, 1), press(chrome, 2), press(chrome, 3)]).toEqual([B, B, SOLO])
+    expect([press(firefox, 1), press(firefox, 2), press(firefox, 3)]).toEqual([B, SOLO, SOLO])
   })
   it('all steer the only rider', () => {
     clearSeats()

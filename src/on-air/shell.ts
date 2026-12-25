@@ -171,6 +171,8 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
     }
     box.append(list)
     const lost = Object.assign(document.createElement('p'), { className: 'padless', textContent: tr(ui.padless), hidden: !padless() })
+    // Only the title has the link: elsewhere it would throw away the ride.
+    if (options.kind === 'title') lost.append(' ', Object.assign(document.createElement('a'), { href: '/on-air/deck/', textContent: tr(ui.deckPage) }))
     if (options.pad) box.append(lost)
     menu.replaceChildren(box)
     const all = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]

@@ -38,10 +38,15 @@ export function pads(): Gamepad[] {
   }
 }
 // On its desktop a Steam Deck is a mouse and a keyboard until somebody holds its
-// Menu button: X then opens a keyboard on the screen and takes the stick away.
+// Menu button: X then opens a keyboard on the screen and takes the stick away. In
+// Gaming Mode the layout in Steam decides, and a browser from Flatpak sees only a
+// pad that is switched on later, unless it may read /run/udev (see deck.sh).
 // The browser only tells that this is a Linux PC and that it sees no gamepad.
 export const padless = (agent = navigator.userAgent, seen = pads().length) => !seen && /X11;.*Linux/.test(agent)
-function padMask(p: Gamepad) {
+// Firefox swaps X and Y on the gamepad that Steam makes up (28de:11ff): it knows
+// their order only from the drivers of real Xbox pads. There both play the solo.
+export const mixed = (id: string) => /^28de-11ff-/.test(id)
+export function padMask(p: Gamepad) {
   const old = (stale.get(p.index) ?? 0) & buttons(p)
   stale.set(p.index, old)
   const down = buttons(p) & ~old
@@ -53,8 +58,8 @@ function padMask(p: Gamepad) {
     (on(12) || y < -0.45 ? U : 0) |
     (on(13) || y > 0.45 ? D : 0) |
     (on(0) || on(7) ? A : 0) |
-    (on(1) || on(2) || on(6) ? B : 0) |
-    (on(3) || on(4) || on(5) ? SOLO : 0)
+    (on(1) || on(6) || (on(2) && !mixed(p.id)) ? B : 0) |
+    (on(3) || on(4) || on(5) || (on(2) && mixed(p.id)) ? SOLO : 0)
   )
 }
 // A stick is not two buttons: a little push steers a little. The middle stays

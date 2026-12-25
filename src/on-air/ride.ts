@@ -318,7 +318,8 @@ export class Ride {
     if (h.flash > 0) h.flash--
     if (h.choke > 0) h.choke--
 
-    if (h.drive >= 100 && !h.solo && (press & SOLO || (press & (A | B) && (input & (A | B)) === (A | B)))) {
+    // Only its own button: A is held all the time, so A+B would turn a dodge into a solo.
+    if (h.drive >= 100 && !h.solo && press & SOLO) {
       h.solo = this.setup.longSolo ? 480 : 360
       h.gas = 100
       h.choke = 0
@@ -338,7 +339,7 @@ export class Ride {
     // an early press makes the pause longer.
     if (h.dodge > 0) h.dodge--
     else if (h.rest > 0) h.rest--
-    if (press & B && !(h.solo && press & A)) {
+    if (press & B) {
       if (!h.dodge && !h.rest) {
         const close = this.foes.find((f) => f.phase === 'tell' && f.target === h.id && f.kind !== 'drone')
         h.dodge = dodgeLength
