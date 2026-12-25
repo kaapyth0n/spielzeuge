@@ -195,6 +195,27 @@ flatpak override --user --filesystem=/run/udev:ro org.mozilla.firefox
 
 Шаги для Chrome взяты из [статьи GamingOnLinux](https://www.gamingonlinux.com/2022/03/chrome-on-steam-deck-now-supports-the-deck-controller-with-geforce-now-working/page=1/) 2022 года. На настоящем Steam Deck игра с рабочего стола в целом работает (отзыв от 25.12.2026). Ярлык из игрового режима там тоже запустился, и геймпад в нём виден (25.12.2026). Обложка на настоящем Steam ещё не проверена: скрипт прогнан с поддельными Flatpak и Steam, а формат файлов взят из [кода SteamTinkerLaunch](https://github.com/sonic2kk/steamtinkerlaunch/blob/master/steamtinkerlaunch).
 
+## Ролик
+
+Минутный русский ролик снимается из самой игры, 1920×1080, 60 кадров/с. Нужны Chromium, ffmpeg и `uv`.
+
+```sh
+node scripts/on-air-promo.mjs --look           # по шесть маленьких кадров каждого плана
+node scripts/on-air-promo.mjs                  # снять всё, свести звук и склеить
+node scripts/on-air-promo.mjs mine last        # переснять два плана
+node scripts/on-air-promo.mjs --cut            # только звук и склейка
+```
+
+Готовый файл — `tmp/on-air-promo/dead-air-promo.mp4`. Порядок планов, реплики и титры записаны в [edit.mjs](../../scripts/on-air-promo/edit.mjs), сведение в [mix.py](../../scripts/on-air-promo/mix.py). Планы погони начинаются с номера шага, а мотоцикл ведёт бот. Если поменялись правила, трасса или соперники, найди шаги заново: `node scripts/on-air-promo/scout.mjs pro-1`. Приёмы описаны в [рецепте](../../best-practices/trailer.md).
+
+Копия полегче для мессенджера:
+
+```sh
+cd tmp/on-air-promo
+ffmpeg -i dead-air-promo.mp4 -c:v libx264 -preset medium -b:v 6000k -maxrate 11M -bufsize 16M \
+  -pix_fmt yuv420p -c:a copy -movflags +faststart dead-air-promo-light.mp4
+```
+
 ## Проверки
 
 ```bash
