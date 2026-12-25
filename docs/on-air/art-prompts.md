@@ -172,6 +172,21 @@ Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp 
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
 ```
 
+## cut-courier
+
+Нарисовал Grok.
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-vega.png. Look at it first and pass it to the generator as reference image.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The reference shows Vega, an adult woman of 28 with a shaggy turquoise mullet and long bangs. A comic and slightly eerie moment: Vega stands in an open doorway at the end of a dark stairwell, seen from inside a room, as a perfectly tidy delivery courier: neat pale beige uniform shirt buttoned to the top, pressed beige trousers, beige cap on her turquoise hair, no make-up, eyes half closed, a gentle empty blissful smile. She politely holds out a pair of soft grey felt slippers on top of a small plain cardboard box with both hands. Cold pale cyan light from behind her, faint pale rings of light in the air. In the dark foreground at the edge of the frame a warm orange lamp. Keep her face in the upper half; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
 ## cut-dance
 
 ```text
@@ -269,6 +284,21 @@ Canvas: 16:9 landscape.
 Reference images in this directory: ref-ride.png. Look at them first and pass them to the generator as reference images.
 
 Full bleed landscape illustration, a single cinematic animation cel, 16:9. The reference shows Vega and her motorcycle from behind. A wide harbour avenue at night, all neon has just gone out, everything is pale cyan. Hundreds of adult passers-by and drivers stand completely still beside their cars, all with the same gentle empty smile, eyes half closed. In the middle Vega in a white helmet and scarlet jacket, seen from behind, kneels beside her fallen motorcycle on the wet road. In the sky pale rings of light spread from a smooth white tower. Keep the main faces in the upper two thirds; the bottom fifth stays calm and dark for subtitles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## cut-wake
+
+Нарисовал Grok.
+
+```text
+Canvas: 16:9 landscape.
+
+Reference images in this directory: face-vega.png, face-nika.png, bg-studio.png. Look at them first and pass them to the generator as reference images.
+
+Full bleed landscape illustration, a single cinematic animation cel, 16:9. The references show Vega (shaggy turquoise mullet), Nika (long black and violet hair with a fringe, red glasses) and the pirate radio studio. A comic, warm moment: Nika, wearing a scarlet leather biker jacket that is a little too big for her, has just put big studio headphones on Vega's head from the front and holds them with both hands, laughing with relief, her face close to Vega's. Vega wears a neat pale beige courier uniform with a beige cap falling off, her eyes are wide open in shock, mouth open, turquoise hair flying up, bright magenta and orange sound waves burst out of the headphones and push away the pale cyan light. Behind them the whole studio is stacked to the ceiling with hundreds of identical plain cardboard shoe boxes, grey felt slippers spill out of some of them. Both are adult women. Painted right to the bottom edge of the canvas: NO bar, NO empty strip, NO letterbox. Both faces are in the upper two thirds; the desk and the floor at the bottom are simply darker.
 
 Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Dramatic lighting, fine expressive anime faces, correct adult anatomy, everybody fully clothed.
 No text, no letters, no logos, no watermark, no borders.
