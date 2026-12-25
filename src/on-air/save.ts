@@ -11,8 +11,13 @@ export interface Save {
   drums: boolean
   longSolo: boolean
   answers: Record<string, number>
+  // Under the bridge: the stage she has reached, and the best percentage of the
+  // melody per stage.
+  side: { at: number; best: number[] }
   finished?: boolean
 }
+const STAGES = 5
+const whole = (n: unknown, most: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(most, Math.floor(n))) : 0)
 const KEY = 'on-air.save'
 
 export const fresh = (level: 0 | 1 | 2 = 1): Save => ({
@@ -23,6 +28,7 @@ export const fresh = (level: 0 | 1 | 2 = 1): Save => ({
   drums: false,
   longSolo: false,
   answers: {},
+  side: { at: 0, best: Array(STAGES).fill(0) },
 })
 
 // Whatever is in the storage, the game gets a complete and valid save.
@@ -44,6 +50,8 @@ export function readSave(text: string | null): Save | undefined {
     drums: raw.drums === true,
     longSolo: raw.longSolo === true,
     answers: raw.answers && typeof raw.answers === 'object' && !Array.isArray(raw.answers) ? raw.answers : {},
+    // Saves from before the runner have none of this.
+    side: { at: whole(raw.side?.at, STAGES - 1), best: Array.from({ length: STAGES }, (_, i) => whole(raw.side?.best?.[i], 100)) },
     finished: raw.finished === true,
   }
 }
@@ -55,12 +63,18 @@ export function loadSave() {
   }
 }
 // An old scene or a ride with friends plays with a copy. Nothing that happens
-// there is written down.
-const copies = new WeakSet<Save>()
+// there is written down, except for a better score.
+const copies = new WeakMap<Save, Save>()
 export function copyOf(save: Save): Save {
-  const copy = { ...save, open: [...save.open], answers: { ...save.answers } }
-  copies.add(copy)
+  const copy = { ...save, open: [...save.open], answers: { ...save.answers }, side: { at: 0, best: [...save.side.best] } }
+  copies.set(copy, save)
   return copy
+}
+export function keepScore(save: Save, stage: number, percent: number) {
+  const real = copies.get(save) ?? save
+  if (percent <= real.side.best[stage]) return
+  save.side.best[stage] = real.side.best[stage] = percent
+  store(real)
 }
 export function store(save: Save) {
   if (copies.has(save)) return

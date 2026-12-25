@@ -39,7 +39,7 @@ const once = (id: string) => !seen.has(id) && !!seen.add(id)
 export const forget = () => seen.clear()
 
 // The Signal has caught her. The city smiles until somebody tries again.
-export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>) {
+export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>, advice = tr(ui.silentHint)) {
   const back = document.createElement('div')
   back.className = 'silenced'
   await picture('cut-silent').catch(() => undefined)
@@ -51,7 +51,7 @@ export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>) 
       ...(options.level ? [{ label: tr(ui.easier), value: 'easier' }] : []),
       { label: tr(ui.menu), value: 'menu' },
     ],
-    { kind: 'panel', title: tr(ui.silent), text: tr(ui.silentHint) }
+    { kind: 'panel', title: tr(ui.silent), text: advice }
   )
   // A last word still being spoken does not belong to the next attempt.
   silence()

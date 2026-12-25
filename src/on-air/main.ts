@@ -7,7 +7,7 @@ import { bars, choose, fade, hint, lang, pauser, root, setLang, silence, skipper
 import { forget, Quit, rideScene } from './ride-scene'
 import { sound } from './sound'
 import { copyOf, fresh, loadSave, order, store, type Save, type SceneId } from './save'
-import { pickTape, play } from './story'
+import { pickTape, play, practise } from './story'
 import { names, ui } from './text'
 import { keepWhole } from './zoom'
 import type { LegId } from './levels'
@@ -95,6 +95,25 @@ async function friends() {
   return true
 }
 
+// The runner under the bridge has five stages. Each one that she has reached can
+// be ridden by itself.
+function stages(save: Save) {
+  const past = save.finished || order.indexOf(save.at) > order.indexOf('under')
+  return choose(
+    [
+      { label: tr(ui.fromStart), value: 'all' },
+      ...ui.stages.map((name, i) => ({
+        label: `${i + 1}. ${tr(name)}`,
+        note: save.side.best[i] ? `♪ ${save.side.best[i]} %` : undefined,
+        value: String(i + 1),
+        off: !past && i > save.side.at && !save.side.best[i],
+      })),
+      { label: tr(ui.back), value: '' },
+    ],
+    { kind: 'panel', title: tr(ui.under), cancel: '' }
+  )
+}
+
 let title: Drama | undefined
 async function openTitle() {
   document.querySelector('#logo')?.remove()
@@ -175,7 +194,10 @@ async function menu() {
         { kind: 'panel', title: tr(ui.episodes), cancel: '' }
       )
       if (!id) continue
+      const stage = id === 'under' ? await stages(save!) : 'all'
+      if (!stage) continue
       await closeTitle()
+      if (stage !== 'all') return practise(save!, Number(stage) - 1)
       return play(save!, id as SceneId)
     } else if (pick === 'new') {
       if (going) {

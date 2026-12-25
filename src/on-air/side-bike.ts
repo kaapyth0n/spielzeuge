@@ -6,9 +6,17 @@ import marked from './wind.json'
 // springs give and the exhausts burn. The drawings are the six poses of
 // side-vega; `scripts/on-air-wind.py side` marked on them what moves.
 type Pose = { roots: number[][]; wheels: number[][]; hair: number[] }
-const poses = marked['side-vega'] as Pose[]
-const frames = atlas['side-vega'].frames
+const sheets = (['side-vega', 'side-moves'] as const).map((name) => ({ name, poses: marked[name] as Pose[], frames: atlas[name].frames }))
+const frames = sheets[0].frames
 const SOLO_POSE = 1
+// The poses of the second sheet follow those of the first one.
+export const SLIDE_POSE = 6
+export const RAIL_POSE = 7
+const pose = (frame: number) => {
+  const n = frame < frames.length ? 0 : 1
+  const at = frame - n * frames.length
+  return { sheet: n, frame: sheets[n].frames[at], ...sheets[n].poses[at] }
+}
 // The hair repeats after so many pictures. One is shown per tick at full speed.
 const LOOP = 24
 const COLUMNS = 6
@@ -109,14 +117,14 @@ function pixels(img: HTMLImageElement) {
   return g.getImageData(0, 0, img.naturalWidth, img.naturalHeight)
 }
 
-type Parts = { body: HTMLCanvasElement; fire: HTMLCanvasElement; hair: HTMLCanvasElement[]; wheel: HTMLImageElement }
+type Parts = { body: HTMLCanvasElement[]; fire: HTMLCanvasElement; hair: HTMLCanvasElement[]; wheel: HTMLImageElement }
 let parts: Promise<Parts | undefined> | undefined
 
 // Cuts the drawings up once per visit.
 async function cut(): Promise<Parts | undefined> {
-  const [img, marksImg, wheel] = await Promise.all([picture('side-vega'), picture('side-vega-wind'), picture('side-wheel')])
-  const sheet = pixels(img),
-    marks = pixels(marksImg)
+  const [wheel, ...drawn] = await Promise.all([picture('side-wheel'), ...sheets.flatMap(({ name }) => [picture(name), picture(name + '-wind')])])
+  const sheet = pixels(drawn[0]),
+    marks = pixels(drawn[1])
   // A browser may hand out noise instead of the picture, to stop websites from
   // recognising a visitor. Then she keeps her still drawing.
   const [x0, y0, w0, h0] = frames[0]
@@ -148,20 +156,32 @@ async function cut(): Promise<Parts | undefined> {
     }
   b.putImageData(solid, 0, 0)
   f.putImageData(flames, 0, 0)
+  const more = pixels(drawn[2]),
+    moreMarks = pixels(drawn[3])
+  const [second, s] = sheetOf(more.width, more.height)
+  const rest = s.createImageData(more.width, more.height)
+  for (let at = 0; at < more.data.length; at += 4) {
+    if (moreMarks.data[at + 2] > 200) continue
+    const shade = 1 - (0.62 * moreMarks.data[at]) / 255
+    for (let c = 0; c < 3; c++) rest.data[at + c] = more.data[at + c] * shade
+    rest.data[at + 3] = (more.data[at + 3] * moreMarks.data[at + 1]) / 255
+  }
+  s.putImageData(rest, 0, 0)
   const hair: HTMLCanvasElement[] = []
   const phases = Array.from({ length: LOOP }, (_, i) => i / LOOP)
-  for (const pose of poses) {
-    const w = pose.hair[2] + 2 * ROOM,
-      h = pose.hair[3] + 2 * ROOM
-    const [canvas, g] = sheetOf(w * COLUMNS, h * (LOOP / COLUMNS))
-    const out = g.createImageData(canvas.width, canvas.height)
-    flutter(sheet, marks, pose, out, phases, (n) => [(n % COLUMNS) * w, Math.floor(n / COLUMNS) * h])
-    g.putImageData(out, 0, 0)
-    hair.push(canvas)
-    // Let the loading picture move between two poses.
-    await new Promise((done) => setTimeout(done))
-  }
-  return { body, fire, hair, wheel }
+  for (const [n, { poses }] of sheets.entries())
+    for (const pose of poses) {
+      const w = pose.hair[2] + 2 * ROOM,
+        h = pose.hair[3] + 2 * ROOM
+      const [canvas, g] = sheetOf(w * COLUMNS, h * (LOOP / COLUMNS))
+      const out = g.createImageData(canvas.width, canvas.height)
+      flutter(n ? more : sheet, n ? moreMarks : marks, pose, out, phases, (i) => [(i % COLUMNS) * w, Math.floor(i / COLUMNS) * h])
+      g.putImageData(out, 0, 0)
+      hair.push(canvas)
+      // Let the loading picture move between two poses.
+      await new Promise((done) => setTimeout(done))
+    }
+  return { body: [body, second], fire, hair, wheel }
 }
 
 // Marks on the rubber show that a tyre rolls, wherever nothing covers it.
@@ -183,7 +203,7 @@ export function tread(g: CanvasRenderingContext2D, x: number, y: number, r: numb
 
 export class SideBike {
   readonly ready: Promise<unknown>
-  private still?: HTMLImageElement
+  private still: HTMLImageElement[] = []
   private parts?: Parts
   private time = Math.random() * 60
   private phase = 0
@@ -193,7 +213,7 @@ export class SideBike {
   private push = 0
   private veil?: readonly [HTMLCanvasElement, CanvasRenderingContext2D]
   constructor() {
-    this.ready = Promise.all([picture('side-vega').then((i) => (this.still = i)), (parts ??= cut()).then((p) => (this.parts = p))])
+    this.ready = Promise.all([...sheets.map(({ name }, n) => picture(name).then((i) => (this.still[n] = i))), (parts ??= cut()).then((p) => (this.parts = p))])
     // A lost picture may be asked for again.
     this.ready.catch(() => (parts = undefined))
   }
@@ -218,33 +238,36 @@ export class SideBike {
     this.push -= force
   }
   draw(g: CanvasRenderingContext2D, frame: number, x: number, y: number, scale: number, look: { turn?: number; up?: number; fire?: boolean } = {}) {
-    const f = frames[frame]
-    if (!this.still) return
+    const { sheet, frame: f } = pose(frame)
+    const still = this.still[sheet]
+    if (!still) return
     const [sx, sy, w, h, foot] = f
     g.save()
     g.translate(x, y)
     if (look.turn) g.rotate(look.turn)
     g.scale(scale, scale * (look.up ?? 1))
     g.translate(-foot, -h)
-    if (!this.parts) g.drawImage(this.still, sx, sy, w, h, 0, 0, w, h)
+    if (!this.parts) g.drawImage(still, sx, sy, w, h, 0, 0, w, h)
     else if (g.globalAlpha > 0.99) this.compose(g, this.parts, frame, look.fire)
     else {
       // See-through as one picture, not layer by layer.
       const pad = 60,
         k = 0.75
-      const [canvas, v] = (this.veil ??= sheetOf(540 * k, 440 * k))
+      const [canvas, v] = (this.veil ??= sheetOf(620 * k, 440 * k))
       v.setTransform(1, 0, 0, 1, 0, 0)
       v.clearRect(0, 0, canvas.width, canvas.height)
       v.setTransform(k, 0, 0, k, pad * k, pad * k)
       this.compose(v, this.parts, frame, look.fire)
-      g.drawImage(canvas, -pad, -pad, 540, 440)
+      g.drawImage(canvas, -pad, -pad, 620, 440)
     }
     g.restore()
   }
-  private compose(g: CanvasRenderingContext2D, { body, fire, hair, wheel }: Parts, frame: number, burning?: boolean) {
-    const [sx, sy, w, h] = frames[frame]
-    const { wheels, roots, hair: box } = poses[frame]
-    const [[ax, ay], [bx, by]] = wheels
+  private compose(g: CanvasRenderingContext2D, { body: bodies, fire, hair, wheel }: Parts, frame: number, burning?: boolean) {
+    const { sheet, frame: cell, wheels, roots, hair: box } = pose(frame)
+    const [sx, sy, w, h] = cell
+    const body = bodies[sheet]
+    // Nothing turns while the bike lies on its side.
+    const [[ax, ay], [bx, by]] = wheels.length ? wheels : [[0, 0], [1, 0]] // prettier-ignore
     const pitch = Math.atan2(by - ay, bx - ax)
     for (const [x, y, r] of wheels) {
       g.save()
@@ -255,7 +278,7 @@ export class SideBike {
     }
     // Everything above the seat moves with the springs, everything below the
     // axles does not, and what is between them gives way.
-    const lift = clamp(this.lift, 7)
+    const lift = wheels.length ? clamp(this.lift, 7) : 0
     const top = h - 150,
       low = h - 62
     if (Math.abs(lift) < 0.15) g.drawImage(body, sx, sy, w, h, 0, 0, w, h)
@@ -276,7 +299,7 @@ export class SideBike {
     g.rotate(this.lean + 0.06 * Math.sin(this.time * 0.11) + 0.035 * Math.sin(this.time * 0.187))
     g.drawImage(hair[frame], (n % COLUMNS) * hw, Math.floor(n / COLUMNS) * hh, hw, hh, box[0] - ROOM - rx, box[1] - ROOM - ry, hw, hh)
     g.restore()
-    if (!burning) return
+    if (!burning || !wheels.length) return
     const [fx, fy] = frames[SOLO_POSE]
     for (const [i, [px, py]] of PIPES.entries()) {
       const t = this.time + i * 2.3

@@ -1,7 +1,7 @@
 import { loadLang, saveLang, type Lang } from '../languages'
 import { lines, type LineId, type Speaker } from './voice-lines'
 import { names, ui } from './text'
-import { label, padless, pads } from './controls'
+import { label, padless, pads, type Button } from './controls'
 import { sound } from './sound'
 
 // The frame around the game: captions, choices, black screens, pause.
@@ -108,7 +108,7 @@ export async function card(small: string, big: string, seconds = 2.3) {
   await wait(0.35)
 }
 export const keys = (text: string, rider = 0, count = 1) =>
-  text.replace(/\{([ABS])\}/g, (_, k: 'A' | 'B' | 'S') => label(k, rider, count))
+  text.replace(/\{([ABSD])\}/g, (_, k: Button) => label(k, rider, count))
 let hintTimer = 0
 // `riders` are those the hint is for: each of them has other keys.
 export function hint(text: string, seconds = 5, riders = [0], count = 1) {
@@ -116,12 +116,12 @@ export function hint(text: string, seconds = 5, riders = [0], count = 1) {
   clearInterval(hintTimer)
   el.classList.toggle('on', !!text)
   if (!text) return
-  const labels = () => riders.flatMap((r) => (['A', 'B', 'S'] as const).map((k) => label(k, r, count))).join()
+  const labels = () => riders.flatMap((r) => (['A', 'B', 'S', 'D'] as const).map((k) => label(k, r, count))).join()
   const write = () => el.replaceChildren(
-    ...text.split(/(\{[ABS]\})/).flatMap((part): Node[] => {
-      const k = /^\{([ABS])\}$/.exec(part)
+    ...text.split(/(\{[ABSD]\})/).flatMap((part): Node[] => {
+      const k = /^\{([ABSD])\}$/.exec(part)
       if (!k) return [document.createTextNode(part)]
-      const names = new Set(riders.map((r) => label(k[1] as 'A' | 'B' | 'S', r, count)))
+      const names = new Set(riders.map((r) => label(k[1] as Button, r, count)))
       return [...names].map((name) => Object.assign(document.createElement('kbd'), { textContent: name }))
     })
   )

@@ -6,8 +6,8 @@ import { bendOf, clearSeats, padless, padMask, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { A, B } from './road/types'
-import { copyOf, fresh, readSave, store } from './save'
-import { beatPx, beats, beatTicks, BPM, Side, speed } from './side'
+import { copyOf, fresh, keepScore, readSave, store } from './save'
+import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, Side, speed, starts, type Cue } from './side'
 import { flutter } from './side-bike'
 import { songs } from './sound'
 import { takes } from './voice-lines'
@@ -27,7 +27,24 @@ describe('save', () => {
   it('survives damaged storage', () => {
     for (const bad of [null, '', '{', '[]', '7', '{"at":"moon"}']) expect(readSave(bad)).toBeUndefined()
     const odd = readSave('{"at":"under","open":"all","level":9,"tape":5,"answers":[1]}')
-    expect(odd).toMatchObject({ at: 'under', open: ['prologue', 'under'], level: 1, tape: 'graze', answers: {} })
+    expect(odd).toMatchObject({ at: 'under', open: ['prologue', 'under'], level: 1, tape: 'graze', answers: {}, side: { at: 0, best: [0, 0, 0, 0, 0] } })
+    const stages = readSave('{"at":"under","side":{"at":77,"best":[50,"x",200,-3]}}')
+    expect(stages?.side).toEqual({ at: 4, best: [50, 0, 100, 0, 0] })
+  })
+  it('keeps the best score of a stage, also from a replay', () => {
+    const written: string[] = []
+    vi.stubGlobal('localStorage', { setItem: (_: string, text: string) => written.push(text) })
+    const save = { ...fresh(), at: 'evening' as const, side: { at: 3, best: [0, 80, 0, 0, 0] } }
+    const copy = copyOf(save)
+    // A replay starts at the first stage, whatever the story remembers.
+    expect(copy.side.at).toBe(0)
+    copy.side.at = 2
+    keepScore(copy, 1, 70)
+    expect(written).toHaveLength(0)
+    keepScore(copy, 1, 95)
+    expect(save.side).toEqual({ at: 3, best: [0, 95, 0, 0, 0] })
+    expect(readSave(written.at(-1)!)).toEqual(readSave(JSON.stringify(save)))
+    vi.unstubAllGlobals()
   })
   it('keeps a replayed scene out of the story', () => {
     const written: string[] = []
@@ -144,58 +161,140 @@ describe('rules', () => {
     while (!ride.result && ride.t < 12000) ride.tick([0])
     expect(ride.result).toBe('won')
   })
-  it('starts again at the last checkpoint under the bridge', () => {
-    const side = new Side(0, 1)
-    expect(side.beat).toBeCloseTo(64)
-    expect(side.beat).toBeLessThan(beats)
-  })
-  it('lands every ramp under the bridge on the road', () => {
-    const ramps = new Side(1).items.filter((o) => o.kind === 'ramp')
-    expect(ramps.length).toBeGreaterThan(3)
-    for (const ramp of ramps) {
-      const side = new Side(1)
-      side.x = ramp.x - 60
-      const seen: string[] = []
-      while (side.x < ramp.x + beatPx * 1.95) {
-        side.tick(0)
-        seen.push(...side.drain().map((e) => e.type))
-      }
-      expect(seen, `ramp at beat ${Math.round(ramp.x / beatPx)}`).toContain('land')
-      expect(seen).not.toContain('splash')
+  // Answers every cue, each one `off` ticks after its beat.
+  const player = (off: (c: Cue) => number | undefined = () => 0) => (s: Side) => {
+    let keys = 0
+    if (s.back) return keys
+    for (const c of s.cues) {
+      // Where she will be when this press counts.
+      const d = (s.x - c.x) / speed + 1
+      if (d > 40) continue
+      if (d < -40) break
+      if (c.move === 'rail' && c.state === 'hit' && !s.rail && d > 0 && d < 30) keys |= B
+      if (c.state === 'ahead' && c.move !== 'off' && Math.abs(d - (off(c) ?? 99)) <= 0.5) keys |= c.button
+    }
+    const end = s.rail?.mate
+    if (end && (s.x - end.x) / speed + 1.5 < (off(end) ?? 99)) keys |= B
+    return keys
+  }
+  const run = (s: Side, play: (s: Side) => number, until = Infinity) => {
+    const seen: ReturnType<Side['drain']> = []
+    while (!s.result && s.clock < 24_000 && s.beat < until) {
+      s.tick(play(s))
+      seen.push(...s.drain())
+    }
+    return seen
+  }
+  it('introduces one new move per stage under the bridge and mixes in the old ones', () => {
+    const { cues } = new Side(1)
+    const known = new Set<string>()
+    for (const [stage, news] of [['jump', 'gap'], ['kick'], ['slide'], ['ramp'], ['rail', 'off']].entries()) {
+      const mine = cues.filter((c) => c.stage === stage)
+      expect(new Set(mine.map((c) => c.move).filter((m) => !known.has(m)))).toEqual(new Set(news))
+      // First the new move by itself, and time to look at it.
+      expect(news).toContain(mine[0].move)
+      expect(mine[0].beat - starts[stage]).toBeGreaterThanOrEqual(2)
+      if (stage) expect(mine.filter((c) => !news.includes(c.move)).length).toBeGreaterThan(8)
+      news.forEach((m) => known.add(m))
+    }
+    // On the grid of the song, at most two per beat, and a rest before every part.
+    for (const [i, c] of cues.entries()) {
+      expect(c.beat % 0.5).toBe(0)
+      if (i) expect(c.beat - cues[i - 1].beat).toBeGreaterThanOrEqual(0.5)
+      expect(c.beat % PART).toBeLessThan(PART - LEAD)
+      expect(c.note, `note at ${c.beat}`).toBeGreaterThan(60)
     }
   })
-  it('gives every note over a ramp to a rider who presses B on it', () => {
-    const ramps = new Side(1).items.filter((o) => o.kind === 'ramp')
-    // From ten ticks before the ramp to ten ticks after it, and never.
-    const fly = (ramp: (typeof ramps)[number], press?: number) => {
-      const side = new Side(1)
-      side.x = ramp.x - 30 * speed
-      const mine = side.items.filter((o) => o.kind === 'note' && o.x > ramp.x && o.x < ramp.x + beatPx * 2)
-      const seen: string[] = []
-      while (side.x < ramp.x + beatPx * 2.4) {
-        side.tick(Math.round((side.x - ramp.x) / speed) === press ? B : 0)
-        seen.push(...side.drain().map((e) => e.type))
-      }
-      return { notes: mine.filter((o) => !o.live).length, of: mine.length, seen }
+  it('plays every note of the melody for a rider on the beat', () => {
+    for (const level of [0, 1, 2] as const) {
+      const side = new Side(level)
+      const seen = run(side, player())
+      expect([side.result, side.slips]).toEqual(['won', 0])
+      expect(seen.filter((e) => e.type === 'hit' && e.exact)).toHaveLength(side.cues.length)
+      for (const stage of [0, 1, 2, 3, 4]) expect(side.score(stage).percent).toBe(100)
+      // With B on every ramp she flies through all six notes above it.
+      expect(seen.filter((e) => e.type === 'note')).toHaveLength(6 * side.cues.filter((c) => c.move === 'ramp').length)
     }
-    for (const ramp of ramps) {
-      const plain = fly(ramp)
-      expect(plain.of).toBe(6)
-      expect(plain.notes).toBeLessThan(5)
-      expect(plain.seen).not.toContain('boost')
-      for (const press of [-10, -5, -2, 1, 5, 9]) {
-        const high = fly(ramp, press)
-        expect(high.notes, `beat ${Math.round(ramp.x / beatPx)}, B at ${press}`).toBe(6)
-        expect(high.seen.filter((e) => e === 'boost')).toHaveLength(1)
-        expect(high.seen).toContain('land')
-        expect(high.seen).not.toContain('splash')
+  })
+  it('gets over everything with a press at the edge of the window, and over nothing without one', () => {
+    for (const level of [0, 1, 2] as const) {
+      const [early, late] = reach[level]
+      for (const cue of new Side(level).cues) {
+        // A rail begins and ends with a cue, so the pair is tried together.
+        if (cue.move === 'off') continue
+        const mark = marksOf(level).findLast((m) => m <= cue.beat)!
+        for (const off of [0.6 - early, late - 0.6]) {
+          const side = new Side(level, { mark })
+          run(side, player((c) => (c.beat === cue.beat || c.beat === cue.mate?.beat ? off : 0)), (cue.mate ?? cue).beat + 2.2)
+          expect(side.slips, `level ${level}, ${cue.move} at beat ${cue.beat}, ${off} ticks`).toBe(0)
+        }
+        // The short ramp carries over the water by itself, only without the notes.
+        if (cue.move === 'ramp' && !cue.far) continue
+        const side = new Side(level, { mark })
+        const play = player((c) => (c.beat === cue.beat ? undefined : 0))
+        while (!side.slips && side.beat < cue.beat + 2.2) side.tick(play(side))
+        expect(side.slips, `level ${level}, no ${cue.move} at beat ${cue.beat}`).toBe(1)
       }
     }
   })
-  it('is faster in the solo and still ends it on the beat of the song', () => {
+  it('takes the tape back to a near mark, never farther than nine seconds on the normal level', () => {
+    for (const level of [0, 1, 2] as const) {
+      const marks = marksOf(level)
+      for (const start of starts.slice(0, -1)) expect(marks).toContain(start)
+      // From the cue she missed to the bar where the song goes on.
+      const back = new Side(level).cues.map((c) => ((c.beat - marks.findLast((m) => m <= c.beat)! + LEAD) * 60) / BPM)
+      if (level < 2) expect(Math.max(...back)).toBeLessThan(9)
+    }
+    expect(marksOf(0).length).toBeGreaterThan(marksOf(1).length)
+    expect(marksOf(2).length).toBeLessThan(marksOf(1).length)
+    const side = new Side(1, { mark: starts[1] })
+    let slipped = 0
+    while (!side.back) {
+      side.tick(0)
+      slipped = side.beat
+    }
+    expect(side.drain().find((e) => e.type === 'rewind')?.n).toBe(starts[1] - LEAD)
+    while (side.back) side.tick(0)
+    expect(side.beat).toBeCloseTo(starts[1] - LEAD, 5)
+    expect(side.songBeat).toBeCloseTo(side.beat, 5)
+    expect(slipped).toBeGreaterThan(side.beat)
+    // Everything is there again, and the ride goes on as if nothing had happened.
+    run(side, player())
+    expect(side.result).toBe('won')
+    expect(side.score(1)).toMatchObject({ slips: 1, got: side.score(1).of })
+    expect(side.score(1).percent).toBeLessThan(100)
+  })
+  it('only costs volume on the easy level, except in the water', () => {
+    const blow = new Side(0, { mark: starts[1] })
+    const seen = run(blow, () => 0, starts[1] + 5)
+    expect(seen.some((e) => e.type === 'hurt')).toBe(true)
+    expect(seen.some((e) => e.type === 'rewind')).toBe(false)
+    const gap = blow.cues.find((c) => c.move === 'gap')!
+    const wet = new Side(0, { mark: gap.beat })
+    expect(run(wet, () => 0, gap.beat + 2).map((e) => e.type)).toEqual(expect.arrayContaining(['splash', 'rewind']))
+  })
+  it('goes on after a defeat with what was already played', () => {
+    const first = new Side(1)
+    run(first, player(), 40)
+    run(first, () => 0)
+    expect(first.result).toBe('lost')
+    const second = new Side(1, { mark: first.mark, past: first })
+    run(second, player())
+    expect(second.score(0)).toMatchObject({ got: second.score(0).of, slips: first.tries[0] })
+  })
+  it('ends a ride of a single stage where the next one begins', () => {
+    for (const stage of [0, 1, 2, 3, 4]) {
+      const side = new Side(1, { mark: starts[stage], until: stage })
+      run(side, player())
+      expect(side.result).toBe('won')
+      expect(side.beat).toBeCloseTo(starts[stage + 1], 0)
+      expect(side.score(stage).percent).toBe(100)
+    }
+  })
+  it('is faster in the solo, plays the melody itself and still ends on the beat of the song', () => {
     for (const long of [false, true])
-      for (const at of [6, 21.4, 70.7, 101.3, 150.2]) {
-        const side = new Side(1, 0, 100, long)
+      for (const at of [6, 21.4, 70.7, 101.3, 150.2, 230.6]) {
+        const side = new Side(1, { longSolo: long })
         const ticks = Math.round(at * beatTicks)
         side.t = ticks
         side.x = ticks * speed
@@ -211,8 +310,14 @@ describe('rules', () => {
         }
         expect(fastest).toBeGreaterThan(1.8)
         expect(fastest).toBeLessThan(2.1)
-        expect(side.beat - side.t / beatTicks).toBeCloseTo(long ? 12 : 8, 1)
+        expect(side.beat - side.songBeat).toBeCloseTo(long ? 12 : 8, 1)
+        const swept = side.cues.filter((c) => c.beat > at + 1 && c.beat < side.beat - 0.2)
+        expect(swept.length).toBeGreaterThan(5)
+        expect(new Set(swept.map((c) => c.state))).toEqual(new Set(['swept']))
+        // The light holds until there is road below and time for the next cue.
+        while (side.glow) side.tick(0)
         expect(side.deckAt(side.x), 'road below').toBeTruthy()
+        expect([side.slips, side.volume]).toEqual([0, 100])
       }
   })
   it('waves the hair in a loop without a seam', () => {
@@ -368,15 +473,15 @@ describe('music', () => {
     }
   })
   it('carries the level under the bridge from the first beat to the last', () => {
-    const { bpm, first, file, gain } = songs.under
-    expect([bpm, first]).toEqual([BPM, 0])
+    const { bpm, first, file, gain, tape } = songs.under
+    expect([bpm, first, tape]).toEqual([BPM, 0, 76])
     // 160 kbit/s, see scripts/on-air-music.py. The song must not start over on the way.
     const seconds = readFileSync(new URL(`../../public${file}`, import.meta.url)).length / 20_000
-    expect(seconds).toBeGreaterThan((beats * 60) / BPM + 5)
+    expect(seconds).toBeGreaterThan((finish * 60) / BPM + 5)
     expect(gain).toBe(songs.chase.gain)
     // The only beats without a kick, `pulse` in the script checks the others.
-    const met = new Side(1).items.filter((o) => o.kind !== 'note').map((o) => Math.round(o.x / beatPx))
-    for (const beat of [31, 151, 183, 255]) expect(met).not.toContain(beat)
+    const met = new Side(1).cues.map((c) => c.beat)
+    for (const beat of [31, 151, 183, 255, 287]) expect(met).not.toContain(beat)
   })
   it('has the stress of every Russian line written down for the ear script', () => {
     const lines = readFileSync(new URL('../../scripts/on-air-stress.txt', import.meta.url), 'utf8').split('\n') as string[]

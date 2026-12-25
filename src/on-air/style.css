@@ -3,6 +3,7 @@
   --pink: #ff3fa8;
   --cyan: #58f0ff;
   --sun: #ffb648;
+  --lime: #9dff5a;
   --paper: #f6eeff;
   --wide: 'Avenir Next Condensed', 'Roboto Condensed', 'Bahnschrift SemiCondensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
   --text: 'Avenir Next', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -12,6 +13,7 @@ html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(
 body { touch-action: none; user-select: none; -webkit-user-select: none; }
 #game, #stage, #hud, #fade, #bars, #menu, #card, #turn { position: fixed; inset: 0; }
 .silenced { position: absolute; inset: 0; background: url(/on-air/art/cut-silent.webp) center / cover; filter: saturate(0.35) brightness(0.8); animation: drift 14s ease-out both; }
+.passed { position: absolute; inset: 0; background: center / cover; filter: brightness(0.6); animation: drift 14s ease-out both; }
 @keyframes drift { from { transform: scale(1.16); } to { transform: scale(1.02); } }
 #stage canvas, #hud canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #hud, #bars, #card { pointer-events: none; }
@@ -118,7 +120,12 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #touch .pads .b { left: 0; bottom: 6%; color: var(--cyan); }
 #touch .pads .solo { right: 4%; top: 0; width: 38%; font-size: 15px; color: var(--pink); opacity: 0.35; }
 #touch .pads .solo.ready { opacity: 1; box-shadow: 0 0 26px var(--pink); }
-#touch .pads .down { background: rgba(255, 255, 255, 0.35); }
+/* Side view: a slide instead of the stick, and the button that is due glows. */
+#touch .slide { display: none; }
+#touch.runner .stick { display: none; }
+#touch.runner .slide { display: block; position: absolute; pointer-events: auto; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: min(30vh, 150px); aspect-ratio: 1; border-radius: 50%; font: 900 34px/1 var(--wide); color: var(--lime); background: rgba(20, 8, 48, 0.44); border: 3px solid; }
+#touch.runner [data-bit] { box-shadow: 0 0 calc(44px * var(--near, 0)) calc(9px * var(--near, 0)) currentColor, inset 0 0 calc(60px * var(--near, 0)) currentColor; }
+#touch .slide.down, #touch .pads .down { background: rgba(255, 255, 255, 0.35); }
 
 #turn { z-index: 60; display: none; place-content: center; background: var(--ink); font: 800 24px/1.3 var(--wide); text-align: center; padding: 24px; }
 @media (orientation: portrait) and (max-width: 700px) { #turn { display: grid; } }

@@ -291,7 +291,7 @@ def under(src):
     x = np.stack([ndimage.map_coordinates(c, [pos], order=5, mode="nearest").astype(np.float32) for c in x])
     save("under", tame(trim(x) * 10 ** ((-16 - loudness(x)) / 20)), "160k")
     # Pickups before a drop. The level has nothing on these beats.
-    pulse(OUT / "under.mp3", level, 264, [31, 151, 183, 255])
+    pulse(OUT / "under.mp3", level, 292, [31, 151, 183, 255, 287])
 
 
 def pulse(path, bpm, count, free):

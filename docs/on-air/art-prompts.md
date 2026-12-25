@@ -46,12 +46,42 @@ Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp 
 No text, no letters, no logos, no watermark, no borders.
 ```
 
+## bg-pipes
+
+Образец: `bg-under`. Генератор нарисовал тёмную рамку слева и справа, её отрезает `TRIM` в [on-air-art.py](../../scripts/on-air-art.py).
+
+```text
+Canvas: as wide as possible, at least 2:1 landscape.
+
+The reference is the back layer of the first part of a side-scrolling game level under a gigantic motorway. Draw the back layer of a LATER part of the same place in the same style, line and brightness.
+
+Ultra wide landscape panorama, side view. The works under the motorway: rows of huge rusty steam pipes and valves run through the picture at the top and in the distance, teal steam drifts between dark concrete pillars standing in black water, small warm work lamps, a tangle of cables. Teal and rust are the main colours. The middle of the picture stays calm and dark. No foreground, no platforms, no people. The left and right edges match so that the picture can repeat.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
 ## bg-roof
 
 ```text
 Canvas: 16:9 landscape.
 
 Full bleed landscape illustration, a single cinematic animation cel, 16:9. Empty background for dialogue scenes: NO people, no figures. Flat roof of an old tower at night with a big rusty radio antenna, two folding chairs, an old blanket, a small tape recorder with one glowing orange lamp, strings of dead light bulbs, a view over the whole flooded harbour city where the first windows are lighting up in pink and amber, huge moon, stars.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-storm
+
+Образец: `bg-under`.
+
+```text
+Canvas: as wide as possible, at least 2:1 landscape.
+
+The reference is the back layer of the first part of a side-scrolling game level under a gigantic motorway. Draw the back layer of a LATER part of the same place in the same style, line and brightness.
+
+Ultra wide landscape panorama, side view. A ruined drawbridge at night in a thunderstorm: broken spans and leaning steel towers far away, torn cables, slanted rain, one pale lightning far behind the clouds, black water with white crests, orange sparks from a short circuit. Deep blue and cold violet with a little orange. The middle of the picture stays calm. No foreground, no platforms, no people. The left and right edges match so that the picture can repeat.
 
 Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
 No text, no letters, no logos, no watermark, no borders.
@@ -80,6 +110,21 @@ The references show Vega (turquoise hair), Nika (black and violet hair, red glas
 Composition: a huge striped setting sun, orange to magenta, over a flooded neon port city with cranes and one tall white radio tower. In the foreground on the right third Vega sits on her white and red motorcycle in three-quarter view, no helmet, scarlet leather jacket with a white stripe, looking at the viewer with a small confident smile, wet road reflecting pink and cyan light. Behind her, very large and half transparent in the violet sky in the middle, the face of Nika with red glasses pushed up, eyes half closed, speaking softly into a studio microphone; sound waves spread from the microphone across the whole sky. The LEFT THIRD is calm dark violet sky and sea with nothing important in it: a menu will be placed there. Both are adult women, clothed.
 
 Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+## bg-tower
+
+Образец: `bg-under`.
+
+```text
+Canvas: as wide as possible, at least 2:1 landscape.
+
+The reference is the back layer of the first part of a side-scrolling game level under a gigantic motorway. Draw the back layer of a LATER part of the same place in the same style, line and brightness.
+
+Ultra wide landscape panorama, side view, now high above the water, above the motorway. In the middle distance stands the drum tower of a motorcycle gang: a colossal tower built of loudspeakers and giant taiko drums, rings of magenta and warm orange light spread from it like sound waves through violet clouds, sparks and embers rise, the flooded city lies small and dark far below. Hot magenta and orange, the most exciting picture of the level. The lower third stays calm. No foreground, no platforms, no people. The left and right edges match so that the picture can repeat.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, deep perspective, readable light, large calm areas for text at the bottom.
 No text, no letters, no logos, no watermark, no borders.
 ```
 
@@ -589,6 +634,40 @@ Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp 
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
 ```
 
+## side-bits
+
+Образец: `side-gang`. Первый круглый знак с катушкой напоминал знак радиации, поэтому лист перерисован с кассетой: второй заказ.
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The reference shows pieces of level for a side-scrolling video game. Draw six NEW pieces for the same game in exactly the same style, line and palette, strict side view, no perspective: a strict grid of 3 columns and 2 rows, six equal cells, one object per cell, free space around every object, nothing touches the edges of its cell:
+1 a long straight piece of an old elevated monorail track: one thick horizontal riveted steel beam with a perfectly flat shiny top edge, slightly rusty, small violet lamps along its side, cut off straight at both ends so that copies can stand in a row
+2 a slim lamp post with a big round neon sign on top: a glowing cyan reel of magnetic tape, the marker of a checkpoint
+3 a heavy crane hook block with a big steel hook, yellow and black warning stripes, hanging down from two vertical steel chains that leave the cell at the top
+4 a low street barricade of welded steel spikes and scrap car doors with orange graffiti flames without letters, twice as wide as high
+5 a sleek white round corporate surveillance drone with one cold cyan eye looking to the LEFT, two small rotors
+6 a steel bumper post with a big red signal lamp, the end of a railway track
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The reference is a finished sheet for a side-scrolling video game. Draw the same sheet again, with every object in the same place, size and style, and change ONLY object 2, whose round sign looked like a warning of radiation. A strict grid of 3 columns and 2 rows, six equal cells, one object per cell, free space around every object:
+1 a long straight piece of an old elevated monorail track: one thick horizontal riveted steel beam with a perfectly flat shiny top edge, slightly rusty, small violet lamps along its side, cut off straight at both ends so that copies can stand in a row
+2 a slim lamp post with a big rectangular neon sign on top in the shape of an audio COMPACT CASSETTE, wide and flat with two small round reels side by side, glowing cyan outline, dark body: the marker of a checkpoint
+3 a heavy crane hook block with a big steel hook, yellow and black warning stripes, hanging down from two vertical steel chains that leave the cell at the top
+4 a low street barricade of welded steel spikes and scrap car doors with orange graffiti flames without letters, twice as wide as high
+5 a sleek white round corporate surveillance drone with one cold cyan eye looking to the LEFT, two small rotors
+6 a steel bumper post with a big red signal lamp, the end of a railway track
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
 ## side-gang
 
 ```text
@@ -600,6 +679,23 @@ The reference shows gang bikers from behind. Draw the same man and black chopper
 
 Sprite sheet for a video game: a strict grid of 3 columns and 2 rows, six equal cells. Man in a black helmet with orange flames, purple leather vest, muscular bare arms, steel chain.
 Poses, left to right, top to bottom: 1 riding to the LEFT; 2 riding to the LEFT, chain raised high, about to strike; 3 riding to the LEFT, chain striking forward to the LEFT, fully extended; 4 thrown off the bike by a hit; 5 a black and white hovering gang drone with an orange lightning bolt, side view; 6 a round metal road mine with a blinking red light, side view.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+## side-moves
+
+Образец: `side-vega`.
+
+```text
+Canvas: 2:1 landscape, 1536x768.
+
+The reference is a sprite sheet of one rider, Vega, on her white and red motorcycle in strict side view, riding to the RIGHT. Draw the same rider and exactly the same motorcycle in two NEW poses, same line, same colours, same scale as the lower middle figure of the reference. A strict grid of 2 columns and 1 row, one figure per cell, free space around each figure, nothing touches the edges of its cell.
+
+Rider: glossy scarlet leather jacket with a white stripe, black trousers and boots, white full-face helmet with a red stripe, long turquoise hair streaming behind her to the LEFT.
+Left cell: LOW SLIDE under an obstacle. The motorcycle is laid over extremely low, tipped away from the viewer so far that it almost lies on its side, both wheels point at the viewer at the bottom and still touch the ground line, front wheel to the RIGHT. Vega lies flat along the bike, helmet pressed down behind the windscreen, one boot stretched forward skimming the ground. The whole figure is very flat and long: its total height is only HALF of the normal riding figure. Orange sparks spray to the LEFT from under the bike.
+Right cell: BALANCING on a rail. The motorcycle is level, both wheels exactly on the same horizontal line, Vega stands crouched on the footpegs, knees bent, body leaning a little back, one hand on the handlebar, the other arm stretched out behind her to the LEFT for balance.
 
 Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.

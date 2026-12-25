@@ -24,9 +24,11 @@ from scipy import ndimage as nd
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/on-air/art"
 INDEX = ROOT / "src/on-air/atlas.json"
-GRID = {"walk-": (4, 2), "fx-": (4, 2), "crowd": (4, 2)}
+GRID = {"side-moves": (2, 1), "walk-": (4, 2), "fx-": (4, 2), "crowd": (4, 2)}
 # Largest side of a frame in the game. Close-ups keep more pixels.
-SCALE = {"side-": 0.8, "walk-": 1.0, "npc": 1.0, "crowd": 0.62, "deck": 1.0, "ride-": 0.86, "fx-": 0.75, "mount-": 1.0}
+# Left and right column of a picture that was painted with a dark frame.
+TRIM = {"bg-pipes": (118, 2053)}
+SCALE = {"side-moves": 0.535, "side-": 0.8, "walk-": 1.0, "npc": 1.0, "crowd": 0.62, "deck": 1.0, "ride-": 0.86, "fx-": 0.75, "mount-": 1.0}
 
 
 # Where the eyes (below the brows) and the mouth sit in a 512 px portrait.
@@ -248,6 +250,8 @@ def main():
             index[name] = {"w": img.width, "h": img.height}
         elif name.startswith(("bg-", "cut-", "cover")):
             img = Image.open(path).convert("RGB")
+            if name in TRIM:
+                img = img.crop((TRIM[name][0], 0, TRIM[name][1], img.height))
             img.save(OUT / f"{name}.webp", quality=86, method=6)
             index[name] = {"w": img.width, "h": img.height}
         else:

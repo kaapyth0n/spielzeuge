@@ -119,10 +119,12 @@ void (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<typeof
   .catch(() => undefined)
 export const padded = (rider = 0, count = 1) =>
   count === 1 ? pads().length > 0 : here().some((p) => seat(p, count, here()) === rider)
-export function label(button: 'A' | 'B' | 'S', rider = 0, count = 1) {
-  const bit = { A, B, S: SOLO }[button]
-  if (padded(rider, count)) return { A: 'A', B: 'B', S: 'Y' }[button]
-  if (!rider && touchUi()) return { A: 'A', B: 'B', S: 'SOLO' }[button]
+export type Button = 'A' | 'B' | 'S' | 'D'
+export function label(button: Button, rider = 0, count = 1) {
+  const bit = { A, B, S: SOLO, D }[button]
+  if (padded(rider, count)) return { A: 'A', B: 'B', S: 'Y', D: '▼' }[button]
+  if (!rider && touchUi()) return { A: 'A', B: 'B', S: 'SOLO', D: '▼' }[button]
+  if (button === 'D' && !rider) return '↓'
   return letter(Object.entries(rows[rider]).find(([, b]) => b === bit)![0])
 }
 export function letter(code: string) {
@@ -164,6 +166,15 @@ export function readKeys(count: number) {
   }
   return masks
 }
+// Lights up the button on the glass that is due. `near` runs from 0 to 1.
+export function cueGlass(bit: number, near: number) {
+  for (const b of document.querySelectorAll<HTMLElement>('#touch [data-bit]')) {
+    const now = Number(b.dataset.bit) === bit ? Math.round(near * 10) / 10 : 0
+    if (b.dataset.near === String(now)) continue
+    b.dataset.near = String(now)
+    b.style.setProperty('--near', String(now))
+  }
+}
 // Lets go of everything, on the screen as well.
 function release() {
   held.clear()
@@ -174,8 +185,10 @@ function release() {
   for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down')
   document.querySelector<HTMLElement>('#touch .stick i')?.style.removeProperty('transform')
 }
-export function playing(on: boolean) {
+// The runner needs no steering: a big button for the slide replaces the stick.
+export function playing(on: boolean, runner = false) {
   live = on
+  document.querySelector('#touch')?.classList.toggle('runner', runner)
   release()
   for (const p of pads()) stale.set(p.index, buttons(p))
   showGlass()
@@ -200,7 +213,7 @@ export function bindControls(root: HTMLElement) {
 
   const panel = document.createElement('div')
   panel.id = 'touch'
-  panel.innerHTML = `<div class="stick"><i></i></div><div class="pads">
+  panel.innerHTML = `<div class="stick"><i></i></div><button data-bit="${D}" class="slide" tabindex="-1">▼</button><div class="pads">
     <button data-bit="${SOLO}" class="solo" tabindex="-1">SOLO</button>
     <button data-bit="${B}" class="b" tabindex="-1">B</button>
     <button data-bit="${A}" class="a" tabindex="-1">A</button></div>`

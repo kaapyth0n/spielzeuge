@@ -454,6 +454,38 @@ export const takes = [
     en: "Still alive? Then I'm wearing a dress.",
     spoken: { ru: 'Ты ещё жива́? Тогда я надену платье.' },
   },
+  {
+    id: 'l2-04',
+    speaker: 'kai',
+    direction: 'Amused, loud, teasing order to his gang over the radio.',
+    ru: 'Под мост без приглашения? Парни, встретьте Вегу как следует!',
+    de: 'Unter die Brücke, ohne Einladung? Jungs, begrüßt Vega anständig!',
+    en: 'Under the bridge without an invitation? Boys, give Vega a proper welcome!',
+  },
+  {
+    id: 'l2-05',
+    speaker: 'nika',
+    direction: 'Excited, listening hard, then a quick warning.',
+    ru: 'Слышу барабан сквозь железо! Голову ниже, там тесно.',
+    de: 'Ich höre die Trommel durch das Eisen! Kopf runter, da wird es eng.',
+    en: 'I can hear the drum right through the iron! Head down, it gets tight.',
+  },
+  {
+    id: 'l2-06',
+    speaker: 'vega',
+    direction: 'Dry, ironic, tense underneath.',
+    ru: 'Мост падает. Хорошо, что мне вперёд.',
+    de: 'Die Brücke stürzt ein. Gut, dass ich nach vorn muss.',
+    en: "The bridge is coming down. Good thing I'm going forward.",
+  },
+  {
+    id: 'l2-07',
+    speaker: 'vega',
+    direction: 'Calm, focused, through clenched teeth.',
+    ru: 'Отматываю. Ещё раз, с того же такта.',
+    de: 'Ich spule zurück. Noch mal, vom selben Takt.',
+    en: 'Rewinding. Same bar, one more time.',
+  },
 
   // Kai.
   {

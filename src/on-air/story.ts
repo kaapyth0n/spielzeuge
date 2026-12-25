@@ -1,11 +1,11 @@
 import { block, bikeAt, mountBike, type Spot } from './block'
 import { scene, type Step } from './drama'
-import { card, choose, fade, tr, wait, bars } from './shell'
+import { card, choose, fade, stage as stageOf, tr, wait, bars } from './shell'
 import { rideScene, type RideOptions } from './ride-scene'
-import { sideScene } from './side-scene'
+import { places, sideScene } from './side-scene'
 import { songs, sound } from './sound'
 import { names, ui } from './text'
-import { copyOf, order, store, type Save, type SceneId } from './save'
+import { copyOf, keepScore, order, store, type Save, type SceneId } from './save'
 
 // --- prologue ---------------------------------------------------------------
 
@@ -301,8 +301,61 @@ async function highway(save: Save) {
 }
 
 async function under(save: Save) {
+  void sound.prepare('under')
   await card(tr(ui.chapterOne), tr(ui.under))
-  await sideScene({ level: save.level, longSolo: save.longSolo, onLevel: (level) => ((save.level = level), store(save)) })
+  await sideScene({
+    ...rider(save),
+    // Whoever left in the middle goes on at the stage she had reached.
+    from: save.side.at,
+    onStage: (at) => {
+      save.side.at = at
+      store(save)
+    },
+  })
+  save.side.at = 0
+  store(save)
+}
+const rider = (save: Save) => ({
+  level: save.level,
+  longSolo: save.longSolo,
+  onLevel: (level: 0 | 1 | 2) => {
+    save.level = level
+    store(save)
+  },
+  onScore: (stage: number, percent: number) => keepScore(save, stage, percent),
+})
+// One stage of the runner by itself, from the menu, as often as she likes.
+export async function practise(save: Save, stage: number) {
+  for (;;) {
+    void sound.prepare('under')
+    const { scores } = await sideScene({ ...rider(save), from: stage, until: stage })
+    const { got, of, percent } = scores[stage]
+    void sound.play('base', { night: 1, beat: save.drums ? 1 : 0 }, 1.5)
+    sound.loudness(100)
+    const back = document.createElement('div')
+    back.className = 'passed'
+    back.style.backgroundImage = `url(/on-air/art/${places[stage]}.webp)`
+    stageOf.append(back)
+    void fade(0, 0.4)
+    const next = stage + 1 < ui.stages.length
+    const pick = await choose(
+      [
+        ...(next ? [{ label: tr(ui.nextStage), note: tr(ui.stages[stage + 1]), value: 'next' }] : []),
+        { label: tr(ui.retry), value: 'again' },
+        { label: tr(ui.menu), value: 'menu' },
+      ],
+      {
+        kind: 'panel',
+        title: `${tr(ui.stages[stage])}${percent === 100 ? ' · ' + tr(ui.clean) : ''}`,
+        text: `${tr(ui.melody)}: ${got}/${of} · ${percent} %. ${tr(ui.best)}: ${save.side.best[stage]} %`,
+        cancel: 'menu',
+      }
+    )
+    await fade(1, 0.25)
+    back.remove()
+    if (pick === 'menu') return
+    if (pick === 'next') stage++
+  }
 }
 
 async function kai(save: Save) {

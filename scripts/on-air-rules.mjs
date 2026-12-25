@@ -5,7 +5,9 @@
 // A careful rider has to win, and a rider who leans on one button has to
 // lose or at least pay for it. Enemies have to stay in the picture, too: a
 // fight against somebody behind the camera is no fight. Prints one table row
-// per leg, level and bot. `under` is the side-scrolling level.
+// per leg, level and bot. `under` is the beat runner below the bridge: there a
+// precise bot has to pass every stage, and one that is 100 to 150 ms late must
+// not, except on the easiest level.
 import { runnerImport } from 'vite'
 import { fileURLToPath } from 'node:url'
 
@@ -14,8 +16,8 @@ const load = async (name) =>
     .module
 const { Ride, SOLO, warning } = await load('ride.ts')
 const { legs } = await load('levels.ts')
-const { Side, beats, speed, kickPx } = await load('side.ts')
-const [L, R, A, B] = [1, 2, 16, 32]
+const { Side, starts, speed } = await load('side.ts')
+const { L, R, D, A, B } = await load('road/types.ts')
 const wanted = process.argv.slice(2)
 
 // Reacts `late` ticks after a warning starts, like a person who has seen it.
@@ -143,72 +145,79 @@ for (const [name, leg] of Object.entries(legs)) {
   }
 }
 
-// Under the bridge every obstacle has its beat, so the bots only need eyes.
-function sideBot(sloppy) {
-  let seed = 3,
-    hold = 0
+// Under the bridge every cue has its beat. A bot answers each of them `mean` ticks
+// (one is 16.7 ms) after it, give or take `spread`, and forgets some.
+function sideBot({ mean = 0, spread = 0, most = 99, lapse = 0, seed = 5, solo = false }) {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const slips = new Map()
-  const slip = (o) => {
-    if (!slips.has(o)) slips.set(o, rand() < sloppy ? Math.round((rand() - 0.4) * 16) : 0)
-    return slips.get(o)
+  const bell = () => Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand())
+  const plan = new Map()
+  const when = (c) => {
+    if (!plan.has(c)) plan.set(c, rand() < lapse ? null : mean + Math.max(-most, Math.min(most, bell() * spread)))
+    return plan.get(c)
   }
+  // Where she will be when this press counts.
+  const after = (s, c) => (s.x - c.x) / speed + 1
   return (s) => {
+    if (s.back) return plan.clear(), 0
+    if (solo && s.drive >= 100 && !s.solo) return SOLO
     let k = 0
-    if (hold > 0) {
-      hold--
-      k |= B
+    for (const c of s.cues) {
+      const d = after(s, c)
+      if (c.move === 'off' || Math.abs(d) > 30) continue
+      // B stays down until she is on the rail.
+      if (c.move === 'rail' && c.state === 'hit' && !s.rail && d > 0 && d < 30) k |= B
+      if (c.state !== 'ahead') continue
+      const at = when(c)
+      if (at !== null && d >= at && d < at + 1.01) k |= c.button
     }
-    if (s.drive >= 100 && !s.solo) return SOLO
-    for (const o of s.items) {
-      if (!o.live || o.met || ['note', 'ramp', 'pipe'].includes(o.kind)) continue
-      const dx = s.place(o) - s.x
-      if (dx < 0) continue
-      if (o.kind === 'biker' || o.kind === 'drone') {
-        if (dx < kickPx - 14 + slip(o) * 0.7 * speed) k |= A
-      } else {
-        const high = o.kind === 'cars'
-        const reach = (high ? 84 : o.kind === 'mine' ? 60 : 70) / speed + (high ? 9 : 5)
-        if (s.ground && (o.x - s.x) / speed < reach + slip(o)) {
-          k |= B
-          hold = high ? 16 : 4
-        }
-      }
-    }
-    // On the ramp: higher, for the notes.
-    const ramp = s.items.find((o) => o.kind === 'ramp' && !o.gone && o.x > s.x)
-    if (ramp && s.ground && (ramp.x - s.x) / speed < 5 + slip(ramp)) return k | (s.t % 2 ? B : 0)
-    const deck = s.ground && !hold && s.deckAt(s.x)
-    if (deck && deck.to - s.x < (3.5 + slip(deck) * 0.35) * speed && !s.decks.some((q) => q !== deck && q.from - deck.to < 20 && q.from >= deck.to - 1)) {
-      k |= B
-      hold = 14
-    }
+    if (s.rail && after(s, s.rail.mate) < (when(s.rail.mate) ?? -12)) k |= B
     return k
   }
 }
+const mash = (keys, length) => () => (s) => (s.clock % length < length / 2 ? keys : 0)
+// What has to happen on each level: + always wins, - always loses, . may do either.
 const sideBots = {
-  careful: () => sideBot(0.05),
-  average: () => sideBot(0.45),
-  beginner: () => sideBot(0.8),
-  'hold A': () => () => A,
-  'mash A': () => (s) => (s.t % 8 < 4 ? A : 0),
-  'mash B': () => (s) => (s.t % 8 < 4 ? B : 0),
-  'mash A+B': () => (s) => (s.t % 10 < 5 ? A | B : 0),
-  nothing: () => () => 0,
+  precise: ['+++', () => sideBot({ spread: 1.2, most: 3 })],
+  person: ['++.', () => sideBot({ mean: 0.5, spread: 3, lapse: 0.03 })],
+  beginner: ['+..', () => sideBot({ mean: 1, spread: 5, lapse: 0.12 })],
+  '100 ms late': ['+--', () => sideBot({ mean: 6, spread: 0.5, most: 0.9 })],
+  '125 ms late': ['+--', () => sideBot({ mean: 7.5, spread: 0.5, most: 0.9 })],
+  '150 ms late': ['+--', () => sideBot({ mean: 9, spread: 0.5, most: 0.9 })],
+  'hold B': ['---', () => () => B],
+  'hold all': ['---', () => () => A | B | D],
+  'mash A': ['---', mash(A, 8)],
+  'mash B': ['---', mash(B, 8)],
+  'mash A+B': ['---', mash(A | B, 10)],
+  'all on every beat': ['---', () => (s) => (s.songBeat % 1 < 0.3 ? A | B | D : 0)],
+  nothing: ['---', () => () => 0],
+}
+function ride(level, play, options) {
+  const s = new Side(level, options)
+  while (!s.result && s.clock < 60 * 400) {
+    s.tick(play(s))
+    s.drain()
+  }
+  return s
 }
 if (!wanted.length || wanted.includes('under'))
   for (const level of [0, 1, 2]) {
     const row = []
-    for (const [bot, make] of Object.entries(sideBots)) {
-      const s = new Side(level)
-      const play = make()
-      while (!s.result) {
-        s.tick(play(s))
-        s.drain()
-      }
-      row.push(`${bot}: ${s.result} beat ${s.beat | 0}/${beats} ${(s.t / 60) | 0}s vol${s.volume | 0} hit${s.hurts} pf${s.perfects}`)
-      if (bot === 'careful' && s.result !== 'won') failed++
-      if (!['careful', 'average', 'beginner'].includes(bot) && s.result === 'won') failed++
+    for (const [bot, [want, make]] of Object.entries(sideBots)) {
+      const out = starts.slice(0, -1).map((mark, until) => {
+        const s = ride(level, make(), { mark, until })
+        const wish = { '+': 'won', '-': 'lost' }[want[level]] ?? s.result
+        // Nobody rides on for ever.
+        if (!s.result || s.result !== wish) failed++
+        if (bot === 'precise' && s.slips) failed++
+        return `${s.result === wish ? '' : '!!! '}${s.result ?? 'timeout'} ${(s.clock / 60) | 0}s slips ${s.slips} ${s.score(until).percent}%`
+      })
+      row.push(`${bot.padEnd(18)}${out.map((o) => o.padEnd(26)).join('')}`)
+    }
+    // All five in one go, with every solo she can get.
+    for (const longSolo of [false, true]) {
+      const s = ride(level, sideBot({ spread: 1.2, most: 3, solo: true }), { longSolo })
+      if (s.result !== 'won' || s.slips) failed++
+      row.push(`all five, ${longSolo ? 'long ' : ''}solo: ${s.result} ${(s.clock / 60) | 0}s slips ${s.slips}`)
     }
     console.log(`under L${level}\n  ` + row.join('\n  '))
   }

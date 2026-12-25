@@ -43,6 +43,11 @@ export const ui = {
   again: t('Начать участок заново', 'Abschnitt neu starten', 'Restart this stretch'),
   menu: t('В меню', 'Zum Menü', 'Main menu'),
   silent: t('Сигнал догнал', 'Das Signal hat dich', 'The Signal got you'),
+  silentSide: t(
+    'Громкость упала до нуля. Каждая нота в такт возвращает музыку.',
+    'Die Lautstärke ist auf null. Jede Note im Takt bringt Musik zurück.',
+    'Your volume dropped to zero. Every note on the beat brings music back.'
+  ),
   silentHint: t(
     'Громкость упала до нуля. Уклоняйся в последний момент: это возвращает музыку.',
     'Die Lautstärke ist auf null. Weich im letzten Moment aus, das bringt die Musik zurück.',
@@ -87,8 +92,30 @@ export const ui = {
     'Dodge at the last moment to open him up. Then ram!'
   ),
   waveHint: t('Удар барабана: {B} на каждую волну', 'Trommelschlag: {B} bei jeder Welle', 'Drum hit: {B} on every wave'),
-  rampHint: t('{B} на трамплине: выше, к нотам', '{B} auf der Rampe: höher, zu den Noten', '{B} on the ramp: higher, to the notes'),
-  jumpHint: t('{B}: прыжок. {A}: удар', '{B}: Sprung. {A}: Tritt', '{B}: jump. {A}: kick'),
+  // The runner under the bridge: its stages and what each of them teaches.
+  stages: [
+    t('Съезд', 'Abfahrt', 'The off-ramp'),
+    t('Люди Кая', 'Kais Leute', "Kai's people"),
+    t('Трубы', 'Rohre', 'Pipes'),
+    t('Шаткий мост', 'Wackelbrücke', 'The shaky bridge'),
+    t('Рельс', 'Schiene', 'The rail'),
+  ],
+  stageHints: [
+    t('{B}: прыжок. Жми, когда кольцо сожмётся', '{B}: Sprung. Drück, wenn der Ring sich schließt', '{B}: jump. Press when the ring closes'),
+    t('{A}: удар', '{A}: Tritt', '{A}: kick'),
+    t('{D}: подкат', '{D}: Rutschen', '{D}: slide'),
+    t('{B} на краю трамплина: полёт', '{B} am Rand der Rampe: Flug', '{B} at the edge of the ramp: fly'),
+    t('Рельс: {B} и держи. Отпусти в конце', 'Schiene: {B} halten. Am Ende loslassen', 'Rail: hold {B}. Let go at the end'),
+  ],
+  onBeat: t('Жми в такт: ровно когда кольцо сожмётся', 'Drück im Takt: genau wenn der Ring sich schließt', 'Press on the beat: just as the ring closes'),
+  exact: t('ТОЧНО', 'GENAU', 'SPOT ON'),
+  early: t('РАНО', 'ZU FRÜH', 'TOO EARLY'),
+  late: t('ПОЗДНО', 'ZU SPÄT', 'TOO LATE'),
+  clean: t('Чисто!', 'Sauber!', 'Clean!'),
+  melody: t('Мелодия', 'Melodie', 'Melody'),
+  best: t('Лучшее', 'Bestwert', 'Best'),
+  fromStart: t('С самого начала', 'Ganz von vorn', 'From the start'),
+  nextStage: t('Следующий уровень', 'Nächstes Level', 'Next level'),
   walkPad: t('Иди стиком, {A}: поговорить или сесть', 'Geh mit dem Stick, {A}: reden oder aufsteigen', 'Walk with the stick, {A}: talk or get on'),
   walkHint: t('Иди стрелками или нажми на место', 'Geh mit den Pfeilen oder tippe auf eine Stelle', 'Walk with the arrows or tap a place'),
   talk: t('Поговорить', 'Reden', 'Talk'),
