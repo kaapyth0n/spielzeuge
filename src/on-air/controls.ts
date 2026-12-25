@@ -14,6 +14,8 @@ const touch = new Map<number, number>()
 // Short taps between two ticks must not get lost, whoever pressed them.
 const taps = new Set<string>()
 const tapped = new Map<number, number>()
+// How far the stick on the glass is pushed to the side, while a thumb is on it.
+let thumb: number | undefined
 const start = new Set<number>()
 let live = false
 // The round buttons on the glass. They go when the first player picks up a
@@ -54,6 +56,26 @@ function padMask(p: Gamepad) {
     (on(1) || on(2) || on(6) ? B : 0) |
     (on(3) || on(4) || on(5) ? SOLO : 0)
   )
+}
+// A stick is not two buttons: a little push steers a little. The middle stays
+// quiet, and small angles are finer than large ones.
+export function bendOf(x: number) {
+  const push = Math.min(1, Math.max(0, (Math.abs(x) - 0.1) / 0.82))
+  return push ? Math.sign(x) * push ** 1.4 : 0
+}
+// The steering of each rider from -1 to 1. Undefined means keys, a d-pad or
+// nothing at all: then L and R in the mask decide.
+export function readSteer(count: number) {
+  const steer: (number | undefined)[] = Array.from({ length: count }, () => undefined)
+  if (import.meta.env.DEV && (window as unknown as { pilot?: unknown }).pilot) return steer
+  for (const p of pads()) {
+    const rider = seat(p.index, count, here(), buttons(p) > 0)
+    const cross = p.buttons[14]?.pressed || p.buttons[15]?.pressed
+    const push = bendOf(p.axes[0] ?? 0)
+    if (rider >= 0 && !cross && push) steer[rider] = push
+  }
+  if (thumb !== undefined) steer[0] = bendOf(thumb)
+  return steer
 }
 // With fewer pads than people the first player keeps the keyboard. A pad that
 // drops out for a moment finds its seat again and moves nobody else. A new pad
@@ -143,6 +165,7 @@ function release() {
   touch.clear()
   taps.clear()
   tapped.clear()
+  thumb = undefined
   for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down')
   document.querySelector<HTMLElement>('#touch .stick i')?.style.removeProperty('transform')
 }
@@ -185,6 +208,7 @@ export function bindControls(root: HTMLElement) {
       dy = (e.clientY - box.top) / box.height - 0.5
     const k = Math.min(1, 0.42 / Math.max(0.01, Math.hypot(dx, dy)))
     knob.style.transform = `translate(${dx * k * box.width}px,${dy * k * box.height}px)`
+    thumb = Math.max(-1, Math.min(1, dx / 0.42))
     touch.set(e.pointerId, (dx < -0.13 ? L : dx > 0.13 ? R : 0) | (dy < -0.24 ? U : dy > 0.24 ? D : 0))
   }
   stick.addEventListener('pointerdown', (e) => {
@@ -195,6 +219,7 @@ export function bindControls(root: HTMLElement) {
   stick.addEventListener('pointermove', (e) => touch.has(e.pointerId) && move(e))
   const lift = (e: PointerEvent) => {
     touch.delete(e.pointerId)
+    thumb = undefined
     knob.style.transform = ''
   }
   stick.addEventListener('pointerup', lift)

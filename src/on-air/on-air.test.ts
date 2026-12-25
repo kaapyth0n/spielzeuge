@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import atlas from './atlas.json'
-import { clearSeats, padless, seat } from './controls'
+import { bendOf, clearSeats, padless, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { copyOf, fresh, readSave, store } from './save'
@@ -110,6 +110,24 @@ describe('rules', () => {
       }
     expect(watched).toBeGreaterThan(10_000)
     expect(shaking / watched).toBeLessThan(0.001)
+  })
+  it('steers as far as the stick is pushed', () => {
+    expect([0, 0.08, -0.09].map(bendOf).map(Math.abs)).toEqual([0, 0, 0])
+    expect(bendOf(0.95)).toBe(1)
+    expect(bendOf(-1)).toBe(-1)
+    expect(bendOf(0.4)).toBeGreaterThan(0.1)
+    expect(bendOf(0.4)).toBeLessThan(0.4)
+    const after = (steer: number | undefined, keys = 2) => {
+      const ride = new Ride(legs['kai-1'], { players: 1, level: 1, tapes: ['graze'] })
+      for (let i = 0; i < 20; i++) ride.tick([keys], [steer])
+      return ride.heroes[0].x
+    }
+    const none = after(0, 0)
+    const [little, half, full] = [0.2, 0.5, 1].map((v) => after(v) - none)
+    expect(little / full).toBeCloseTo(0.2, 1)
+    expect(half / full).toBeCloseTo(0.5, 1)
+    // Keys and the d-pad steer the way they always did.
+    expect(after(undefined)).toBeCloseTo(after(1), 10)
   })
   it('ends the music for a rider who does nothing', () => {
     const ride = new Ride(legs['kai-1'], { players: 1, level: 1, tapes: ['graze'] })

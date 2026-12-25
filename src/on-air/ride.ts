@@ -258,13 +258,14 @@ export class Ride {
     return out
   }
 
-  tick(keys: number[]) {
+  // `steer` is how far each stick is pushed. Without it L and R steer fully.
+  tick(keys: number[], steer: (number | undefined)[] = []) {
     if (this.result) return
     this.t++
     this.race.t = this.t
     const slow = this.slow > 0 ? 0.36 : 1
     if (this.slow > 0) this.slow--
-    for (const h of this.heroes) this.ride(h, keys[h.id] ?? 0, slow)
+    for (const h of this.heroes) this.ride(h, keys[h.id] ?? 0, slow, steer[h.id])
     const active = this.heroes.filter((h) => !h.down)
     if (!active.length) {
       this.result = 'lost'
@@ -293,7 +294,7 @@ export class Ride {
 
   // --- riders -------------------------------------------------------------
 
-  private ride(h: Hero, input: number, dt: number) {
+  private ride(h: Hero, input: number, dt: number, push?: number) {
     const press = input & ~h.key
     h.key = input
     if (h.down) {
@@ -310,7 +311,8 @@ export class Ride {
       }
       return
     }
-    const steer = Number(!!(input & R)) - Number(!!(input & L))
+    const side = Number(!!(input & R)) - Number(!!(input & L))
+    const steer = push === undefined ? side : clamp(push, -1, 1)
     if (h.safe > 0) h.safe--
     if (h.hit > 0) h.hit--
     if (h.flash > 0) h.flash--
@@ -341,7 +343,7 @@ export class Ride {
         const close = this.foes.find((f) => f.phase === 'tell' && f.target === h.id && f.kind !== 'drone')
         h.dodge = dodgeLength
         h.rest = dodgeRest
-        h.dodgeDir = steer || (close ? Math.sign(h.x - close.x) : 0) || (h.x > 0 ? -1 : 1)
+        h.dodgeDir = side || (close ? Math.sign(h.x - close.x) : 0) || (h.x > 0 ? -1 : 1)
         if (Math.abs(h.x + h.dodgeDir * 0.3) > edge) h.dodgeDir *= -1
         this.emit('dodge', h, h)
       } else if (!h.dodge) h.rest = Math.min(48, h.rest + 12)

@@ -1,4 +1,4 @@
-import { clearSeats, pace, padded, padless, playing, readKeys, touchUi } from './controls'
+import { clearSeats, pace, padded, padless, playing, readKeys, readSteer, touchUi } from './controls'
 import { picture } from './faces'
 import { legs, type LegId, type RideLeg } from './levels'
 import { Ride, type Hero, type RideEvent, type Tape } from './ride'
@@ -245,7 +245,7 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
         const keys = readKeys(players)
         // Start on a gamepad opens the pause menu from in there.
         if (paused) return
-        ride.tick(keys)
+        ride.tick(keys, readSteer(players))
         react(ride.drain())
       }
       const due = timers.filter((t) => (t.left -= dt * pace()) <= 0)

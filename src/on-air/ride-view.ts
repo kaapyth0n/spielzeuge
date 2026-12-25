@@ -1,5 +1,6 @@
 import * as T from 'three'
 import atlas from './atlas.json'
+import wind from './wind.json'
 import { lens } from './road/lens'
 import { viaduct, roadFrame } from './road/viaduct'
 import { half } from './road/viaduct-course'
@@ -22,7 +23,7 @@ function load(name: string) {
   if (!t) {
     const slow = new Promise<never>((_, fail) => setTimeout(() => fail(new Error('slow art: ' + name)), 25_000))
     t = Promise.race([new T.TextureLoader().loadAsync(`/on-air/art/${name}.webp`), slow]).then((map) => {
-      map.colorSpace = T.SRGBColorSpace
+      map.colorSpace = name.endsWith('-wind') ? T.NoColorSpace : T.SRGBColorSpace
       map.anisotropy = 4
       map.generateMipmaps = true
       return map
@@ -33,8 +34,11 @@ function load(name: string) {
   }
   return t
 }
-export const loadRideArt = () =>
-  Promise.all([...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'ride-jammer', 'fx-boom'])].map(load))
+const drawings = () => {
+  const names = [...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'ride-jammer', 'fx-boom'])]
+  return [...names, ...names.flatMap((n) => windName(n) ?? [])]
+}
+export const loadRideArt = () => Promise.all(drawings().map(load))
 
 function falloff(kind: 'soft' | 'ring' | 'bar') {
   const c = document.createElement('canvas')
@@ -96,7 +100,9 @@ class Cel {
   readonly mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
   private readonly uv: T.BufferAttribute
   private readonly at: T.BufferAttribute
-  private readonly sheet: Sheet
+  protected readonly sheet: Sheet
+  // The last of the three angles of a rider.
+  drawn = 0
   private last = ''
   constructor(name: string, map: T.Texture, color = 0xffffff) {
     this.sheet = sheets[name]
@@ -113,23 +119,24 @@ class Cel {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 6
   }
-  frame(index: number, flip: boolean, metres: number) {
+  // `more` pixels around the drawing are for a shader that needs them.
+  frame(index: number, flip: boolean, metres: number, more = 0) {
     const key = index + (flip ? 'f' : '') + metres
     if (key === this.last) return
     this.last = key
     const f = this.sheet.frames[index] ?? this.sheet.frames[0]!
     const [x, y, w, h, foot] = f
     const m = flip ? -metres : metres
-    const l = -foot * m,
-      r = (w - foot) * m,
-      t = h * metres
+    const l = (-foot - more) * m,
+      r = (w - foot + more) * m,
+      t = (h + more) * metres
     this.at.array.set([l, 0, 0, r, 0, 0, r, t, 0, l, t, 0])
     this.at.needsUpdate = true
     const { w: W, h: H } = this.sheet
-    const u0 = x / W,
-      u1 = (x + w) / W,
+    const u0 = (x - more) / W,
+      u1 = (x + w + more) / W,
       v0 = 1 - (y + h) / H,
-      v1 = 1 - y / H
+      v1 = 1 - (y - more) / H
     this.uv.array.set([u0, v0, u1, v0, u1, v1, u0, v1])
     this.uv.needsUpdate = true
   }
@@ -137,6 +144,155 @@ class Cel {
     this.mesh.removeFromParent()
     this.mesh.geometry.dispose()
     this.mesh.material.dispose()
+  }
+}
+
+// What the wind and the road do to a rider. The sheets hold one drawing per
+// pose; `scripts/on-air-wind.py` marked the hair, the coat and the tyre on them.
+// The shader lifts the hair off and waves it, rolls the tread, shakes the
+// sleeves and lets the rider bob on the springs.
+type Marks = { roots: number[][]; split?: number; tyre?: number[] }
+const marked = wind as unknown as Record<string, Marks[]>
+const windName = (name: string) => (marked[name]?.some((f) => f.roots.length) ? name + '-wind' : undefined)
+// Hair may swing out of its frame: so many pixels are added around it.
+const room = 30
+const gust = /* glsl */ `
+uniform sampler2D windMap;
+uniform vec2 sheet;
+uniform vec4 box;
+uniform vec3 roots[2];
+uniform float split, hairy, flames;
+uniform vec4 tyre;
+// Phase of the wind, its strength, sideways pull, phase of the wheel.
+uniform vec4 blow;
+uniform vec2 bob;
+vec4 cut(sampler2D m, vec2 p) {
+  vec2 q = step(box.xy, p) * step(p, box.zw);
+  return texture2D(m, vec2(p.x, sheet.y - p.y) / sheet) * q.x * q.y;
+}
+// Where a flying strand at p comes from.
+vec2 strand(vec2 p, vec3 root) {
+  vec2 a = p - root.xy;
+  float d = length(a), u = d / root.z;
+  // The whole mane swings like a flag, the tips later than the root.
+  float swing = (0.3 * sin(blow.x * 0.62 - u * 2.1) + 0.16 * sin(blow.x * 1.07 - u * 3.0)) * blow.y * smoothstep(0.1, 0.9, u);
+  a = mat2(cos(swing), -sin(swing), sin(swing), cos(swing)) * a;
+  p = root.xy + a;
+  vec2 n = vec2(-a.y, a.x) / max(d, 1.0);
+  float w = smoothstep(0.08, 1.05, u);
+  float turn = atan(a.y, a.x);
+  float s = sin(u * 5.4 - blow.x) + 0.55 * sin(u * 9.7 - blow.x * 1.73 + turn * 3.0) + 0.3 * sin(u * 17.0 - blow.x * 2.6 + turn * 7.0);
+  float pull = blow.z * w * w * root.z;
+  return p - n * s * w * blow.y * root.z * 0.1 - vec2(pull, 0.0) - a * w * (0.07 + 0.05 * sin(blow.x * 1.31)) * blow.y;
+}
+vec4 rider(vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * sheet;
+  float high = (box.w - p.y) / (box.w - box.y);
+  // The springs: the wheel stays on the road, the shoulders move.
+  p.y -= bob.x * smoothstep(0.3, 0.75, high);
+  p.x -= bob.y * smoothstep(0.4, 1.0, high);
+  vec2 hair = p;
+  // Sleeves and trouser legs ripple.
+  p.x += sin(p.y * 0.21 + blow.x * 1.9) * blow.y * 0.9 * smoothstep(0.42, 0.55, high) * smoothstep(0.98, 0.8, high);
+  vec2 axis = tyre.xy - tyre.zw;
+  float tall = max(length(axis), 1.0);
+  axis /= tall;
+  vec2 b = p - tyre.zw;
+  float along = dot(b, axis), across = abs(b.x * axis.y - b.y * axis.x);
+  if (flames > 0.5 && across > 44.0 && high < 0.3) {
+    float f = 0.3 - high;
+    p.y = box.w - (box.w - box.y) * (0.3 - f / (0.94 + 0.2 * sin(blow.x * 3.1 + p.x * 0.05)));
+    p.x += sin(p.y * 0.3 - blow.x * 4.0) * f * 14.0;
+  }
+  vec4 c = cut(map, p);
+  if (tall > 2.0) {
+    // The tread runs upwards. Two copies fade into each other, so the
+    // pattern never jumps.
+    float on = smoothstep(33.0, 26.0, across) * smoothstep(0.0, 16.0, along) * smoothstep(tall, tall - 12.0, along);
+    if (on > 0.0) {
+      float reach = 34.0, f = fract(blow.w), g = fract(blow.w + 0.5);
+      float left = tall - 5.0 - along;
+      vec4 one = cut(map, p + axis * min(left, reach * f)), two = cut(map, p + axis * min(left, reach * g));
+      vec4 roll = mix(one, two, abs(1.0 - 2.0 * f));
+      roll.rgb *= 1.0 + 0.22 * sin((along + blow.w * reach) * 0.37);
+      c = mix(c, roll, on * step(0.5, c.a));
+    }
+  }
+  if (hairy > 0.5) {
+    vec2 m = cut(windMap, p).rg;
+    c.rgb *= 1.0 - 0.62 * m.r;
+    c.a *= mix(1.0, m.g, step(box.x, p.x) * step(p.x, box.z) * step(box.y, p.y));
+    vec3 root = split > 0.0 && hair.y > split ? roots[1] : roots[0];
+    vec2 q = strand(hair, root);
+    vec4 h = cut(map, q);
+    h.a *= cut(windMap, q).r;
+    float a = h.a + c.a * (1.0 - h.a);
+    c = vec4((h.rgb * h.a + c.rgb * c.a * (1.0 - h.a)) / max(a, 0.001), a);
+  }
+  return c;
+}
+`
+class Rider extends Cel {
+  private readonly u
+  private readonly name: string
+  private phase = Math.random() * 60
+  private wheel = 0
+  private pull = 0
+  private speed = 0
+  constructor(name: string, maps: Map<string, T.Texture>, color?: number) {
+    super(name, maps.get(name)!, color)
+    this.name = name
+    const { w, h } = sheets[name]
+    const map = windName(name)
+    const u = (this.u = {
+      windMap: { value: map ? maps.get(map)! : null },
+      sheet: { value: new T.Vector2(w, h) },
+      box: { value: new T.Vector4() },
+      roots: { value: [new T.Vector3(0, 0, 1), new T.Vector3(0, 0, 1)] },
+      split: { value: 0 },
+      hairy: { value: map ? 1 : 0 },
+      flames: { value: 0 },
+      tyre: { value: new T.Vector4() },
+      blow: { value: new T.Vector4() },
+      bob: { value: new T.Vector2() },
+    })
+    this.mesh.material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, u)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + gust)
+        .replace('#include <map_fragment>', 'diffuseColor *= rider(vMapUv);')
+    }
+  }
+  frame(index: number, flip: boolean, metres: number) {
+    super.frame(index, flip, metres, room)
+    const [x, y, w, h] = this.sheet.frames[index] ?? this.sheet.frames[0]!
+    const m = marked[this.name][index]
+    this.u.box.value.set(x, y, x + w, y + h)
+    this.u.flames.value = this.name.startsWith('ride-') && RIDERS.includes(this.name) && index === 3 ? 1 : 0
+    this.u.split.value = m.split ?? 0
+    m.roots.forEach((r, i) => this.u.roots.value[i].fromArray(r))
+    if (m.tyre) this.u.tyre.value.fromArray(m.tyre)
+    else this.u.tyre.value.set(0, 0, 0, 0)
+    this.flip = flip ? -1 : 1
+  }
+  private flip = 1
+  // Speed in the units of the rules (1 is cruising), sideways speed on the
+  // road, `rough` for a hard ride. `dt` counts in sixtieths of a second.
+  move(dt: number, v: number, vx: number, rough: number, calm: boolean) {
+    this.speed += (v - this.speed) * Math.min(1, dt * 0.08)
+    const s = Math.max(0, this.speed)
+    this.phase += dt * (0.16 + 0.3 * s)
+    this.wheel += dt * (0.02 + 0.105 * s)
+    // Hair trails behind a swerve and overshoots a little.
+    this.pull += (T.MathUtils.clamp(-vx * 8, -0.26, 0.26) - this.pull) * Math.min(1, dt * 0.09)
+    const force = Math.min(1.5, 0.35 + 0.6 * s) * (calm ? 0.45 : 1)
+    this.u.blow.value.set(this.phase, force, this.pull * this.flip * (calm ? 0.5 : 1), this.wheel)
+    const t = this.phase
+    const shake = calm ? 0 : Math.min(1.4, s) * (0.6 + rough)
+    this.u.bob.value.set(
+      (Math.sin(t * 0.61) * 1.5 + Math.sin(t * 1.37) * 0.9 + Math.sin(t * 5.1) * 0.35) * shake,
+      (Math.sin(t * 0.43) * 1.1 + Math.sin(t * 4.3) * 0.25) * shake
+    )
   }
 }
 
@@ -196,13 +352,7 @@ type Ring = { s: number; x: number; v: number; age: number; color: number; size:
 export type Mark = { x: number; y: number; size: number; left: number; hot: boolean }
 
 export async function createRideView(ride: Ride, options: { low?: boolean } = {}) {
-  const maps = new Map(
-    await Promise.all(
-      [...new Set([...RIDERS, 'ride-gang', 'ride-iskra', 'ride-kai', 'ride-still', 'ride-jammer', 'fx-boom'])].map(
-        async (n) => [n, await load(n)] as const
-      )
-    )
-  )
+  const maps = new Map(await Promise.all(drawings().map(async (n) => [n, await load(n)] as const)))
   const { race } = ride
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const compact = window.innerWidth < 900 || (navigator.hardwareConcurrency || 6) < 5
@@ -246,12 +396,16 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
   function figure(key: string, name: string, color?: number) {
     let cel = cels.get(key)
     if (!cel) {
-      cel = new Cel(name, maps.get(name)!, color)
+      cel = marked[name] ? new Rider(name, maps, color) : new Cel(name, maps.get(name)!, color)
       cels.set(key, cel)
       scene.add(cel.mesh)
     }
     cel.mesh.visible = true
     return cel
+  }
+  function blown(key: string, dt: number, v: number, vx: number, rough: number) {
+    const cel = cels.get(key)
+    if (cel instanceof Rider) cel.move(dt, v, vx, rough, reduced)
   }
   function stand(cel: Cel, s: number, x: number, h: number, tilt: number) {
     spot(cel.mesh.position, s, x, h)
@@ -333,18 +487,21 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
     }
   }
 
-  function leanFrame(lean: number, top = 2): [number, boolean, number] {
-    // Three drawn angles, and a small rotation in between to join them.
+  function leanFrame(cel: Cel, lean: number, top = 2): [number, boolean, number] {
+    // Three drawn angles, and a small rotation in between to join them. A stick
+    // can hold any angle, so near a border the last drawing stays.
     const a = Math.abs(lean),
       flip = lean < 0
-    const index = a < 0.22 ? 0 : a < 0.7 || top < 2 ? 1 : 2
+    const stay = (border: number, index: number) => border + (cel.drawn < index ? 0.05 : -0.05)
+    const index = a < stay(0.22, 1) ? 0 : a < stay(0.7, 2) || top < 2 ? 1 : 2
+    cel.drawn = index
     const drawn = [0, 0.42, 0.95][index]
     return [index, flip, -Math.sign(lean) * (a - drawn) * 0.36]
   }
   const rider = 2.02 / 401
   function hero(h: Hero) {
     const cel = figure('h' + h.id, RIDERS[h.id], RIDERS[h.id] === 'ride-vega' ? tint[h.id] : 0xffffff)
-    let [index, flip, tilt] = leanFrame(h.lean)
+    let [index, flip, tilt] = leanFrame(cel, h.lean)
     if (h.down) {
       index = 5
       tilt = Math.min(1.25, h.lying * 0.03)
@@ -442,7 +599,7 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       return
     }
     const big = f.kind === 'kai' ? 1.16 : f.kind === 'gang' ? 1.06 : 1
-    let [index, flip, tilt] = leanFrame(f.lean, f.kind === 'gang' ? 1 : 2)
+    let [index, flip, tilt] = leanFrame(cel, f.lean, f.kind === 'gang' ? 1 : 2)
     const h = ride.heroes[f.target]
     const left = h.x < f.x
     if (f.kind === 'gang') {
@@ -602,6 +759,8 @@ export async function createRideView(ride: Ride, options: { low?: boolean } = {}
       waves[i].s += waves[i].v * dt
       if (waves[i].age > 26) waves.splice(i, 1)
     }
+    for (const o of ride.heroes) blown('h' + o.id, dt, o.down ? 0.1 : o.v, o.vx, o.hit || o.scrape ? 1.4 : o.air ? 0 : 0.4)
+    for (const f of ride.foes) blown('f' + f.id, dt, f.phase === 'dead' ? 0.2 : f.v, f.vx, f.phase === 'stagger' ? 1.4 : 0.4)
     renderer.setScissorTest(n > 1)
     for (const p of ride.heroes) {
       const x = Math.floor((p.id * w) / n),
