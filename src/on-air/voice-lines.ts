@@ -123,6 +123,7 @@ export const takes = [
     ru: 'Почему они все улыбаются?',
     de: 'Warum lächeln die alle?',
     en: 'Why are they all smiling?',
+    spoken: { ru: 'Почему они́ все улыбаются?' },
   },
   {
     id: 'pro-10',
@@ -214,6 +215,7 @@ export const takes = [
     ru: 'Вернёшь ударные, и город вспомнит ритм. Мотоцикл у гаража. Кира три года сдувала с него пыль.',
     de: 'Hol die Drums zurück, und die Stadt erinnert sich an den Rhythmus. Dein Motorrad steht an der Garage. Kira hat es drei Jahre lang abgestaubt.',
     en: "Bring back the drums and the city will remember the beat. Your bike is by the garage. Kira's been dusting it for three years.",
+    spoken: { ru: 'Вернёшь ударные, и город вспомнит ритм. Мотоцикл у гаража́. Кира три года сдувала с него пыль.' },
   },
 
   // Kira at the garage.
@@ -232,6 +234,7 @@ export const takes = [
     ru: 'Только по мотоциклу?',
     de: 'Nur das Motorrad?',
     en: 'Just the bike?',
+    spoken: { ru: 'Только по мотоци́клу?' },
   },
   {
     id: 'kira-03',
@@ -240,6 +243,7 @@ export const takes = [
     ru: 'Не отвлекай, я работаю. Держи плеер. Без музыки Сигнал достанет тебя за минуту.',
     de: 'Lenk mich nicht ab, ich arbeite. Hier, der Walkman. Ohne Musik kriegt dich das Signal in einer Minute.',
     en: "Don't distract me, I'm working. Take the walkman. Without music the Signal gets you in a minute.",
+    spoken: { ru: 'Не отвлекай, я работаю. Держи́ плеер. Без музыки Сигнал достанет тебя за минуту.' },
   },
   {
     id: 'kira-04',
@@ -267,6 +271,7 @@ export const takes = [
     de: 'Kai ist in Ordnung. Als STILL die Tankstellen dichtgemacht hat, hat er uns Benzin gebracht.',
     en: 'Kai is all right. When STILL shut the gas stations, he brought us fuel.',
     spoken: {
+      ru: 'Кай нормальный парень. Когда «Штиль» закры́л заправки, он привёз нам бензин.',
       de: 'Kai ist in Ordnung. Als „Still“ die Tankstellen dichtgemacht hat, hat er uns Benzin gebracht.',
       en: 'Kai is all right. When "Still" shut the gas stations, he brought us fuel.',
     },
@@ -287,6 +292,7 @@ export const takes = [
     ru: 'Соскучился? Я тоже.',
     de: 'Hast du mich vermisst? Ich dich auch.',
     en: 'Missed me? I missed you too.',
+    spoken: { ru: 'Соску́чился? Я тоже.' },
   },
 
   // Level one, Kai's highway.
@@ -314,6 +320,7 @@ export const takes = [
     ru: 'Вега! Три года ни одного письма. Ребята, поздоровайтесь!',
     de: 'Vega! Drei Jahre und kein einziger Brief. Jungs, sagt Hallo!',
     en: 'Vega! Three years and not one letter. Boys, say hello!',
+    spoken: { ru: 'Вега! Три года ни одного письма́! Ребята, поздоровайтесь!' },
   },
   {
     id: 'l1-05',
@@ -349,6 +356,7 @@ export const takes = [
     ru: 'Ладно, ужин с меня. Съезжай под мост, там короче. И там мои мины. Не благодари!',
     de: 'Na gut, das Essen geht auf mich. Fahr unter der Brücke durch, das ist kürzer. Da liegen auch meine Minen. Gern geschehen!',
     en: "Fine, dinner's on me. Go under the bridge, it's shorter. My mines are down there too. You're welcome!",
+    spoken: { ru: 'Ладно, ужин с меня. Съезжай под мост, там короче. И там мои ми́ны. Не благодари!' },
   },
 
   // The second half of the highway.
@@ -359,6 +367,7 @@ export const takes = [
     ru: 'Полегче с моими парнями, Вега! Их цепи ещё в кредите.',
     de: 'Sei nett zu meinen Jungs, Vega! Die Ketten sind noch nicht abbezahlt.',
     en: "Go easy on my boys, Vega! Those chains aren't paid off yet.",
+    spoken: { ru: 'Полегче с моими парнями, Вега! Их це́пи ещё в кредите.' },
   },
   {
     id: 'l1-12',
@@ -368,6 +377,7 @@ export const takes = [
     de: 'Vor dir fährt ein Konvoi von STILL. Da sitzt niemand drin, also nur zu.',
     en: 'STILL convoy ahead. There is nobody inside, so help yourself.',
     spoken: {
+      ru: 'Впереди́ колонна «Штиля». Водителей там нет, так что не стесняйся.',
       de: 'Vor dir fährt ein Konvoi von „Still“. Da sitzt niemand drin, also nur zu.',
       en: '"Still" convoy ahead. There is nobody inside, so help yourself.',
     },
@@ -398,6 +408,7 @@ export const takes = [
     ru: 'Вега, тебя глушат! Ищи фургон с антенной и тарань!',
     de: 'Vega, sie drehen dir die Musik ab! Ramm den Wagen mit der Antenne!',
     en: 'Vega, they are jamming your music! Ram the van with the antenna!',
+    spoken: { ru: 'Вега, тебя глу́шат! Ищи фургон с антенной и тарань!' },
   },
   { id: 'l1-17', speaker: 'vega', direction: 'Relieved, dry.', ru: 'Вот. Так гораздо лучше.', de: 'So. Viel besser.', en: 'There. Much better.' },
   {
@@ -452,6 +463,7 @@ export const takes = [
     ru: 'Знаешь, почему я не улыбаюсь, как они? Ударные бьют у меня над головой день и ночь.',
     de: 'Weißt du, warum ich nicht lächle wie die anderen? Die Drums schlagen Tag und Nacht über meinem Kopf.',
     en: "You know why I don't smile like the rest of them? The drums beat over my head day and night.",
+    spoken: { ru: 'Знаешь, почему я не улыбаюсь… как — они́? Ударные бьют у меня над головой день и ночь.' },
   },
   {
     id: 'kai-02',
@@ -501,6 +513,7 @@ export const takes = [
     ru: 'Вставай. Я подожду.',
     de: 'Steh auf. Ich warte.',
     en: "Get up. I'll wait.",
+    spoken: { ru: 'Вставай. Я подожду́.' },
   },
   {
     id: 'kai-05',
@@ -575,6 +588,7 @@ export const takes = [
     ru: 'Три года тишины, а ты жалуешься на шум. Садись уже.',
     de: 'Drei Jahre Stille, und du beschwerst dich über Lärm. Setz dich endlich.',
     en: "Three years of silence and you complain about the noise. Sit down already.",
+    spoken: { ru: 'Три года тишины́, а ты жалуешься на шум. Садись уже.' },
   },
   {
     id: 'eve-02',
@@ -641,6 +655,7 @@ export const takes = [
     ru: 'Мне тоже. Давай не сегодня.',
     de: 'Ich auch. Aber nicht heute, ja?',
     en: 'So do I. But not tonight, all right?',
+    spoken: { ru: 'Мне тоже. Дава́й не сегодня.' },
   },
   {
     id: 'eve-a3',
@@ -689,6 +704,7 @@ export const takes = [
     ru: 'Завтра я буду с тобой в эфире. Включишь соло, и я продержу его дольше.',
     de: 'Morgen bin ich mit dir auf Sendung. Wenn du dein Solo spielst, halte ich es länger.',
     en: "Tomorrow I'll be on air with you. When you play your solo, I'll keep it going longer.",
+    spoken: { ru: 'Завтра я буду с тобой в эфире. Включи́шь соло, и я продержу его дольше.' },
   },
 
   // STILL headquarters.

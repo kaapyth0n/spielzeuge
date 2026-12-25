@@ -194,12 +194,17 @@ export class RideHud {
   private goal(ride: Ride, W: number, H: number) {
     const { g } = this
     const boss = ride.boss
-    const w = Math.min(H * 0.62, W * 0.42),
-      x = (W - w) / 2,
+    // On glass the meters are at the top as well, so on an iPad the bar moves
+    // aside, but never under the two buttons in the corner.
+    const beside = this.shown.length === 1 && window.matchMedia('(pointer: coarse)').matches
+    const long = Math.min(H * 0.62, W * 0.42)
+    const meters = Math.max(H * 0.035, W * 0.024) + Math.min(H * 0.5, W * 0.62) + H * 0.04
+    const x = beside ? Math.max((W - long) / 2, meters) : (W - long) / 2,
+      w = beside ? Math.min(long, W - (130 * W) / innerWidth - x) : long,
       y = H * 0.032
     if (boss) {
       const parts = boss.kind === 'kai' ? 3 : 4
-      this.words(tr(names[boss.kind as 'kai' | 'iskra']), W / 2, y + H * 0.004, H * 0.028, names[boss.kind as 'kai'].color, 'center')
+      this.words(tr(names[boss.kind as 'kai' | 'iskra']), x + w / 2, y + H * 0.004, H * 0.028, names[boss.kind as 'kai'].color, 'center')
       g.save()
       g.translate(x, y + H * 0.024)
       g.transform(1, 0, -0.3, 1, 0, 0)

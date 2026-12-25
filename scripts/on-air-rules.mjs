@@ -14,7 +14,7 @@ const load = async (name) =>
     .module
 const { Ride, SOLO, warning } = await load('ride.ts')
 const { legs } = await load('levels.ts')
-const { Side, beats } = await load('side.ts')
+const { Side, beats, speed, kickPx } = await load('side.ts')
 const [L, R, A, B] = [1, 2, 16, 32]
 const wanted = process.argv.slice(2)
 
@@ -165,18 +165,21 @@ function sideBot(sloppy) {
       const dx = s.place(o) - s.x
       if (dx < 0) continue
       if (o.kind === 'biker' || o.kind === 'drone') {
-        if (dx < 118 + slip(o) * 6) k |= A
+        if (dx < kickPx - 14 + slip(o) * 0.7 * speed) k |= A
       } else {
         const high = o.kind === 'cars'
-        const reach = (high ? 84 : o.kind === 'mine' ? 60 : 70) / 8.6 + (high ? 9 : 4)
-        if (s.ground && (o.x - s.x) / 8.6 < reach + slip(o)) {
+        const reach = (high ? 84 : o.kind === 'mine' ? 60 : 70) / speed + (high ? 9 : 5)
+        if (s.ground && (o.x - s.x) / speed < reach + slip(o)) {
           k |= B
           hold = high ? 16 : 4
         }
       }
     }
+    // On the ramp: higher, for the notes.
+    const ramp = s.items.find((o) => o.kind === 'ramp' && !o.gone && o.x > s.x)
+    if (ramp && s.ground && (ramp.x - s.x) / speed < 5 + slip(ramp)) return k | (s.t % 2 ? B : 0)
     const deck = s.ground && !hold && s.deckAt(s.x)
-    if (deck && deck.to - s.x < 30 + slip(deck) * 3 && !s.decks.some((q) => q !== deck && q.from - deck.to < 20 && q.from >= deck.to - 1)) {
+    if (deck && deck.to - s.x < (3.5 + slip(deck) * 0.35) * speed && !s.decks.some((q) => q !== deck && q.from - deck.to < 20 && q.from >= deck.to - 1)) {
       k |= B
       hold = 14
     }

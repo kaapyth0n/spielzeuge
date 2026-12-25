@@ -87,6 +87,7 @@ export const ui = {
     'Dodge at the last moment to open him up. Then ram!'
   ),
   waveHint: t('Удар барабана: {B} на каждую волну', 'Trommelschlag: {B} bei jeder Welle', 'Drum hit: {B} on every wave'),
+  rampHint: t('{B} на трамплине: выше, к нотам', '{B} auf der Rampe: höher, zu den Noten', '{B} on the ramp: higher, to the notes'),
   jumpHint: t('{B}: прыжок. {A}: удар', '{B}: Sprung. {A}: Tritt', '{B}: jump. {A}: kick'),
   walkPad: t('Иди стиком, {A}: поговорить или сесть', 'Geh mit dem Stick, {A}: reden oder aufsteigen', 'Walk with the stick, {A}: talk or get on'),
   walkHint: t('Иди стрелками или нажми на место', 'Geh mit den Pfeilen oder tippe auf eine Stelle', 'Walk with the arrows or tap a place'),

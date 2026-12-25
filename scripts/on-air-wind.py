@@ -6,6 +6,8 @@
 
     uv run scripts/on-air-wind.py [--look <folder>] [names...]
 
+The names are the riders seen from behind and `side`, Vega seen from the side.
+
 Reads public/on-air/art/ride-<name>.webp and leaves it as it is. Writes
 
   ride-<name>-wind.webp  red: hair and coat tails, which ride-view.ts lifts off
@@ -15,6 +17,11 @@ Reads public/on-air/art/ride-<name>.webp and leaves it as it is. Writes
   src/on-air/wind.json   for every frame, in sheet pixels: the roots [x, y,
                          reach] from which hair and coat swing, the line
                          between the two, and the tyre [bottom x, y, top x, y].
+
+For `side` the blue of side-vega-wind.webp marks 255 the spokes and the brake disc
+where nothing stands in front of them, and 128 the flames of the solo.
+side-wheel.webp is the front wheel without the fork. wind.json has the two wheels
+[x, y, inner radius, outer radius] and the box of the hair [x, y, width, height].
 
 --look also writes pictures to check the marks by eye.
 """
@@ -55,6 +62,17 @@ LIGHT = {
     "vega": [(296, 213), (790, 210), (383, 580), (137, 569), (94, 266), (560, 210)],
     "kira": [(298, 222), (784, 217), (375, 587), (133, 570), (100, 248), (560, 207)],
 }
+SIDE = [((150, 200), 0.35, (0.1, 0.9), (0, 0.62))]
+SIDE_ROOTS = [(553, 361), (258, 652), (476, 47), (221, 57), (760, 40), (97, 366)]
+# Rear and front wheel of every pose, measured on the outer edge of the tyre, in frame pixels.
+WHEELS = [
+    ((57.7, 209.6), (291.8, 211.1)), ((106.1, 177.2), (340.5, 178.5)), ((60.4, 251.2), (272.0, 143.0)),
+    ((57.4, 157.4), (260.7, 259.7)), ((58.3, 234.9), (292.0, 236.2)), ((76.8, 231.4), (310.9, 232.6)),
+]  # fmt: skip
+# Inner edge of the tyre, rear and front, and the sector in degrees, clockwise from the
+# right, in which neither exhaust nor fork nor fairing cover the wheel of a level bike.
+RIM = (31.5, 34.0)
+FREE = ((32, 248), (-74, 163))
 # Frames in which the rider has fallen off: nothing rolls there.
 FALLEN = {("gang", 5)}
 
@@ -119,10 +137,111 @@ def red(part, tall):
     return x, y
 
 
+def lift(part, mask):
+    """Soft edges of the hair, and what stays below it because the body is on both sides."""
+    alpha = part[..., 3]
+    labels, count = nd.label((alpha > 0.05) & ~mask)
+    sizes = nd.sum_labels(np.ones_like(mask), labels, range(1, count + 1))
+    close = nd.binary_dilation(mask, iterations=14)
+    for i in np.nonzero(sizes < 300)[0] + 1:  # loose wisps fly along
+        if (close & (labels == i)).any():
+            mask = mask | (labels == i)
+    bare = nd.binary_opening((alpha > 0.5) & ~nd.binary_dilation(mask, iterations=1), disc(2))
+    labels, count = nd.label(bare)
+    sizes = nd.sum_labels(bare, labels, range(1, count + 1))
+    bare = np.isin(labels, np.nonzero(sizes > 300)[0] + 1)
+    before = lambda a, axis: np.logical_or.accumulate(a, axis=axis)
+    after = lambda a, axis: np.flip(before(np.flip(a, axis), axis), axis)
+    below = (before(bare, 0) & after(bare, 0)) | (before(bare, 1) & after(bare, 1))
+    below = nd.binary_opening(below & (alpha > 0.3), disc(3)) | bare
+    near = nd.binary_dilation(mask, iterations=6)
+    lifted = np.clip(nd.gaussian_filter(mask.astype(float), 0.7) * 1.6 - 0.1, 0, 1)
+    return lifted, np.where(near, nd.gaussian_filter(below.astype(float), 0.8), 1)
+
+
+def round_wheel(part, centre, rim):
+    """The front wheel of the level bike. Five spokes, so a hidden part shows elsewhere on it."""
+    size, half = 128, 64
+    yy, xx = np.mgrid[0:size, 0:size] - half + 0.5
+    r, t = np.hypot(xx, yy) * (rim / (half - 2)), np.degrees(np.arctan2(yy, xx))
+    a, b = FREE[1]
+    t = np.where((t - a) % 360 < b - a, t, t + 72)
+    for _ in range(4):
+        t = np.where((t - a) % 360 < b - a, t, t + 72)
+    x, y = centre[0] + r * np.cos(np.radians(t)), centre[1] + r * np.sin(np.radians(t))
+    flat = part.copy()
+    flat[..., :3] *= flat[..., 3:]
+    out = np.dstack([nd.map_coordinates(flat[..., c], [y, x], order=1) for c in range(4)])
+    out[..., :3] /= np.maximum(out[..., 3:], 1e-3)
+    out[..., 3] *= np.clip(half - 1.5 - np.hypot(xx, yy), 0, 1)
+    return np.clip(out, 0, 1)
+
+
+def side(index, look):
+    source = Image.open(ART / "side-vega.webp").convert("RGBA")
+    sheet = np.asarray(source).astype(np.float32) / 255
+    marks = np.dstack([np.zeros(sheet.shape[:2]), np.ones(sheet.shape[:2]), np.zeros(sheet.shape[:2])])
+    frames = []
+    for k, (x, y, w, h, *_) in enumerate(ATLAS["side-vega"]["frames"]):
+        part = sheet[y : y + h, x : x + w]
+        hair = strands(part, SIDE[0], 0, False)
+        lifted, stays = lift(part, hair)
+        ys, xs = np.nonzero(hair)
+        rx, ry = SIDE_ROOTS[k][0] - x, SIDE_ROOTS[k][1] - y
+        reach = np.percentile(np.hypot(xs - rx, ys - ry), 99)
+        hue, sat, val = hsv(part[..., :3])
+        # Only the solo has flames. They lie over the wheel and end at the exhausts.
+        fire = np.zeros((h, w), bool)
+        if k == 1:
+            fire = (hue > 165) & (hue < 200) & (val > 0.4) & (part[..., 3] > 0.02)
+            fire = nd.binary_dilation(nd.binary_closing(fire, disc(2)), iterations=2)
+            fire[:, 97:] = fire[: int(h * 0.5)] = False
+        (ax, ay), (bx, by) = WHEELS[k]
+        pitch = np.degrees(np.arctan2(by - ay, bx - ax))
+        yy, xx = np.mgrid[0:h, 0:w] + 0.5
+        turning, wheels = np.zeros((h, w)), []
+        for j, (cx, cy) in enumerate(WHEELS[k]):
+            r = np.hypot(xx - cx, yy - cy)
+            low, high = FREE[j]
+            free = ((np.degrees(np.arctan2(yy - cy, xx - cx)) - pitch - low) % 360 < high - low) & ~fire
+            free = nd.binary_opening(free, disc(2))
+            turning = np.where(free & (r < RIM[j]) & (r > 12), 1, turning)
+            wheels.append([round(float(n), 1) for n in (x + cx, y + cy, RIM[j], 56)])
+        marks[y : y + h, x : x + w] = np.dstack([lifted, stays, np.where(fire, 0.5, turning)])
+        ys, xs = np.nonzero(lifted)
+        box = [int(x + xs.min()), int(y + ys.min()), int(np.ptp(xs) + 1), int(np.ptp(ys) + 1)]
+        frames.append({"roots": [[*map(float, SIDE_ROOTS[k]), round(float(reach), 1)]], "wheels": wheels, "hair": box})
+    index["side-vega"] = frames
+    Image.fromarray((marks * 255 + 0.5).astype(np.uint8), "RGB").save(ART / "side-vega-wind.webp", lossless=True, method=6)
+    x, y, w, h, *_ = ATLAS["side-vega"]["frames"][0]
+    wheel = Image.fromarray((round_wheel(sheet[y : y + h, x : x + w], WHEELS[0][1], RIM[1]) * 255 + 0.5).astype(np.uint8), "RGBA")
+    wheel.save(ART / "side-wheel.webp", quality=90, method=6)
+    if look:
+        ground = Image.new("RGBA", source.size, (120, 100, 150, 255))
+        under, over = sheet.copy(), sheet.copy()
+        under[..., :3] *= (1 - 0.5 * marks[..., :1])
+        under[..., 3] *= marks[..., 1] * (marks[..., 2] < 0.9)
+        under[..., 2] = np.where(np.abs(marks[..., 2] - 0.5) < 0.1, 1, under[..., 2])
+        over[..., 3] *= marks[..., 0]
+        both = Image.new("RGB", (source.width * 2, source.height))
+        for n, rgba in enumerate((under, over)):
+            shot = Image.alpha_composite(ground, Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA"))
+            pen = ImageDraw.Draw(shot)
+            for f in frames:
+                for a, b, _ in f["roots"]:
+                    pen.ellipse((a - 4, b - 4, a + 4, b + 4), fill="white")
+            both.paste(shot, (n * source.width, 0))
+        both.paste(wheel.resize((256, 256)), (420, 600), wheel.resize((256, 256)))
+        both.save(look / "wind-side.png")
+
+
 def main(args):
     look = Path(args.pop(args.index("--look") + 1)) if "--look" in args else None
-    names = [a for a in args if a != "--look"] or list(SOFT)
+    names = [a for a in args if a != "--look"] or [*SOFT, "side"]
     index = json.loads(INDEX.read_text()) if INDEX.exists() else {}
+    if "side" in names:
+        names.remove("side")
+        side(index, look)
     for name in names:
         source = Image.open(ART / f"ride-{name}.webp").convert("RGBA")
         sheet = np.asarray(source).astype(np.float32) / 255
@@ -141,25 +260,7 @@ def main(args):
                 reach = np.percentile(np.hypot(xs - rx, ys - ry), 99)
                 roots.append([round(float(n), 1) for n in (x + rx, y + ry, reach)])
             if mask.any():
-                # Loose wisps fly along.
-                labels, count = nd.label((alpha > 0.05) & ~mask)
-                sizes = nd.sum_labels(np.ones_like(mask), labels, range(1, count + 1))
-                close = nd.binary_dilation(mask, iterations=14)
-                for i in np.nonzero(sizes < 300)[0] + 1:
-                    if (close & (labels == i)).any():
-                        mask |= labels == i
-                # Hair with the body on both sides of it lies on the body.
-                bare = nd.binary_opening((alpha > 0.5) & ~nd.binary_dilation(mask, iterations=1), disc(2))
-                labels, count = nd.label(bare)
-                sizes = nd.sum_labels(bare, labels, range(1, count + 1))
-                bare = np.isin(labels, np.nonzero(sizes > 300)[0] + 1)
-                before = lambda a, axis: np.logical_or.accumulate(a, axis=axis)
-                after = lambda a, axis: np.flip(before(np.flip(a, axis), axis), axis)
-                below = (before(bare, 0) & after(bare, 0)) | (before(bare, 1) & after(bare, 1))
-                below = nd.binary_opening(below & (alpha > 0.3), disc(3)) | bare
-                near = nd.binary_dilation(mask, iterations=6)
-                lifted[y : y + h, x : x + w] = np.clip(nd.gaussian_filter(mask.astype(float), 0.7) * 1.6 - 0.1, 0, 1)
-                stays[y : y + h, x : x + w] = np.where(near, nd.gaussian_filter(below.astype(float), 0.8), 1)
+                lifted[y : y + h, x : x + w], stays[y : y + h, x : x + w] = lift(part, mask)
             light = (LIGHT[name][k][0] - x, LIGHT[name][k][1] - y) if name in LIGHT else None
             wheel = None if (name, k) in FALLEN else tyre(part, foot, light)
             frames.append({

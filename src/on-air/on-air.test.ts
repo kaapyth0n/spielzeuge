@@ -7,7 +7,8 @@ import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { A, B } from './road/types'
 import { copyOf, fresh, readSave, store } from './save'
-import { beatPx, beats, BPM, Side } from './side'
+import { beatPx, beats, beatTicks, BPM, Side, speed } from './side'
+import { flutter } from './side-bike'
 import { songs } from './sound'
 import { takes } from './voice-lines'
 import { keepWhole } from './zoom'
@@ -162,6 +163,74 @@ describe('rules', () => {
       expect(seen, `ramp at beat ${Math.round(ramp.x / beatPx)}`).toContain('land')
       expect(seen).not.toContain('splash')
     }
+  })
+  it('gives every note over a ramp to a rider who presses B on it', () => {
+    const ramps = new Side(1).items.filter((o) => o.kind === 'ramp')
+    // From ten ticks before the ramp to ten ticks after it, and never.
+    const fly = (ramp: (typeof ramps)[number], press?: number) => {
+      const side = new Side(1)
+      side.x = ramp.x - 30 * speed
+      const mine = side.items.filter((o) => o.kind === 'note' && o.x > ramp.x && o.x < ramp.x + beatPx * 2)
+      const seen: string[] = []
+      while (side.x < ramp.x + beatPx * 2.4) {
+        side.tick(Math.round((side.x - ramp.x) / speed) === press ? B : 0)
+        seen.push(...side.drain().map((e) => e.type))
+      }
+      return { notes: mine.filter((o) => !o.live).length, of: mine.length, seen }
+    }
+    for (const ramp of ramps) {
+      const plain = fly(ramp)
+      expect(plain.of).toBe(6)
+      expect(plain.notes).toBeLessThan(5)
+      expect(plain.seen).not.toContain('boost')
+      for (const press of [-10, -5, -2, 1, 5, 9]) {
+        const high = fly(ramp, press)
+        expect(high.notes, `beat ${Math.round(ramp.x / beatPx)}, B at ${press}`).toBe(6)
+        expect(high.seen.filter((e) => e === 'boost')).toHaveLength(1)
+        expect(high.seen).toContain('land')
+        expect(high.seen).not.toContain('splash')
+      }
+    }
+  })
+  it('is faster in the solo and still ends it on the beat of the song', () => {
+    for (const long of [false, true])
+      for (const at of [6, 21.4, 70.7, 101.3, 150.2]) {
+        const side = new Side(1, 0, 100, long)
+        const ticks = Math.round(at * beatTicks)
+        side.t = ticks
+        side.x = ticks * speed
+        side.drive = 100
+        let fastest = 0
+        let last = side.x
+        side.tick(SOLO)
+        while (side.solo) {
+          last = side.x
+          side.tick(0)
+          fastest = Math.max(fastest, (side.x - last) / speed)
+          expect(side.x - last).toBeGreaterThan(speed * 0.99)
+        }
+        expect(fastest).toBeGreaterThan(1.8)
+        expect(fastest).toBeLessThan(2.1)
+        expect(side.beat - side.t / beatTicks).toBeCloseTo(long ? 12 : 8, 1)
+        expect(side.deckAt(side.x), 'road below').toBeTruthy()
+      }
+  })
+  it('waves the hair in a loop without a seam', () => {
+    const size = 40
+    const sheet = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4).fill(200) }
+    const marks = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4).fill(255) }
+    const pose = { roots: [[36, 20, 34]], wheels: [], hair: [2, 10, 34, 20] }
+    const w = 34 + 52
+    const draw = (phase: number) => {
+      const out = { width: w, height: 72, data: new Uint8ClampedArray(w * 72 * 4) }
+      flutter(sheet, marks, pose, out, [phase], () => [0, 0])
+      return out.data
+    }
+    const [start, end, later] = [draw(0), draw(1), draw(0.3)]
+    const apart = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0)
+    expect(start.some((v) => v > 100)).toBe(true)
+    expect(apart(start, end)).toBeLessThan(2)
+    expect(apart(start, later)).toBeGreaterThan(100)
   })
   it('does not carry idle riders to the finish, however often they try', () => {
     for (const id of ['kai-1', 'kai-2', 'kai-3'] as const)

@@ -621,6 +621,14 @@ Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp 
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
 ```
 
+## steam-poster
+
+Образец: `cover`. Надпись и обрезку добавляет [on-air-steam.py](../../scripts/on-air-steam.py).
+
+```text
+Full bleed vertical poster illustration, portrait format 2:3 (1024x1536), hand-drawn late 80s anime cel style exactly like the reference picture. Redraw the scene of the reference as a tall poster of the same quality: the same adult woman Vega in the white helmet with the red stripe, visor up, turquoise hair flying to the right, scarlet leather jacket, headphones around her neck, small confident smile, on her white and red motorcycle, riding straight towards the viewer out of a huge striped orange and magenta sun, wet night highway, rain, neon city on both sides, far behind her on the right a dark gang biker swinging a chain. She and the whole motorcycle, both hands and the front wheel fit completely into the picture with a small margin on both sides. The top quarter is only dark violet night sky with the upper edge of the sun and a little rain: a title will be placed there. No text, no letters, no logo, no frame.
+```
+
 ## walk-vega
 
 ```text

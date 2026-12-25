@@ -4,9 +4,25 @@ import { A, B, L, R } from './road/types'
 import { fade, hint, pauser, choose, reduced, stage, tr, wait, say } from './shell'
 import { SOLO } from './ride'
 import { sound } from './sound'
+import { SideBike } from './side-bike'
 import { Sprite } from './sprites'
 import { ui } from './text'
 import { Quit } from './ride-scene'
+
+// The tubes of the fist over the club, as the picture has them.
+const tubes = [
+  'M1868.3 352.5L1867.5 324.7C1850 305.8 1840.5 273.3 1840.5 253.3C1840.8 238.3 1850.8 231.3 1864.7 232.2L1867.3 234.3C1868.3 220.8 1880 214.2 1893.3 216L1896.3 214.3C1900 203.3 1908.3 200.3 1916.7 201C1923.7 201.7 1927 205.8 1928.7 208.7C1934.2 201.3 1941.7 198.7 1948.7 199.7C1956.7 201.7 1959.7 208.3 1961 215.8L1965.8 241.3',
+  'M1870.7 237.5L1882.7 273.7C1883.3 282 1876.7 285 1870 285.3C1861.7 285 1857.5 273.3 1852.7 262.5',
+  'M1898 219.7L1909.3 264.2C1910 273.7 1903.3 279.2 1896 279.3C1888.3 278.3 1884.7 275.8 1883.7 273.3',
+  'M1928 211L1937 247.3',
+  'M1910.7 266.7C1914 270 1917.7 271.2 1922.7 271.3',
+  'M1956.7 272.7L1946.7 275.7C1933.3 278.7 1925.3 269.2 1924.2 259.7C1924.2 254.3 1928 252.5 1933.3 251.3L1964.2 244.2C1973.7 243.3 1976 250.8 1977.7 257L1983.3 273.3C1984.3 286.7 1977 295 1971.7 300.3L1951 322L1951.8 351.7',
+  'M1950.3 270.7L1958.3 265.3',
+  'M1953 279L1956.7 284.3',
+  'M1935.8 278.7C1919.2 282 1906.7 294.2 1906.2 307.7',
+  'M1867.5 324C1871.7 325.3 1875.8 326.7 1879.7 327.3C1888.3 328.7 1895.3 325.3 1901.3 321.3',
+  'M1912.7 319.3C1917.5 323 1926.7 326 1934.7 326.5',
+].join('')
 
 // Block 89: one wide painted street. Vega walks it herself, so that every
 // person and the motorcycle have a place in the world.
@@ -45,7 +61,7 @@ export async function block(options: BlockOptions): Promise<string> {
   const back = await picture('bg-block')
   const walk = new Sprite('walk-vega'),
     mount = new Sprite('mount-vega'),
-    side = new Sprite('side-vega'),
+    side = new SideBike(),
     npc = new Sprite('npc'),
     neighbours = new Sprite('crowd')
   await Promise.all([walk.ready, mount.ready, side.ready, npc.ready, neighbours.ready])
@@ -119,6 +135,7 @@ export async function block(options: BlockOptions): Promise<string> {
   }
   window.addEventListener('keydown', onKey)
   pauser(() => void menu())
+  const fist = new Path2D(tubes)
   const scaleNow = () => Math.max(innerHeight / 600, innerWidth / 1500)
 
   function lamp(x: number, y: number, r: number, color: string, gain: number) {
@@ -130,7 +147,7 @@ export async function block(options: BlockOptions): Promise<string> {
     g.fillRect(x - r, y - r, r * 2, r * 2)
     g.globalAlpha = 1
   }
-  function neon(path: (g: CanvasRenderingContext2D) => void, color: string, flicker: number) {
+  function neon(path: Path2D | ((g: CanvasRenderingContext2D) => void), color: string, flicker: number) {
     g.lineCap = g.lineJoin = 'round'
     for (const [w, a] of [
       [16, 0.13],
@@ -140,6 +157,10 @@ export async function block(options: BlockOptions): Promise<string> {
       g.globalAlpha = a * flicker
       g.strokeStyle = w < 4 ? '#fff4fb' : color
       g.lineWidth = w
+      if (path instanceof Path2D) {
+        g.stroke(path)
+        continue
+      }
       g.beginPath()
       path(g)
       g.stroke()
@@ -155,7 +176,7 @@ export async function block(options: BlockOptions): Promise<string> {
       npc.draw(g, close ? 1 : 2, 735, floor - 4, 0.29, { flip: me.x < 735, up })
     }
     if (ride.on) {
-      if (ride.moving) side.draw(g, ride.v > 5 ? 1 : 0, ride.x, floor, bikeScale * 1.27, { up })
+      if (ride.moving) side.draw(g, ride.v > 5 ? 1 : 0, ride.x, floor, bikeScale * 1.27, { up, fire: ride.v > 5 })
       else mount.draw(g, ride.frame, bikeAt, floor, bikeScale, { by: 'middle', up })
       return
     }
@@ -196,17 +217,7 @@ export async function block(options: BlockOptions): Promise<string> {
         on
       )
       lamp(1378, 300, 230, 'rgba(50,240,220,.5)', on)
-      neon((c) => c.roundRect(1846, 214, 134, 88, 26), '#ff4aa8', on)
-      neon((c) => {
-        for (const x of [1880, 1912, 1944]) {
-          c.moveTo(x, 218)
-          c.lineTo(x, 262)
-        }
-        c.moveTo(1866, 304)
-        c.lineTo(1866, 348)
-        c.moveTo(1958, 304)
-        c.lineTo(1958, 348)
-      }, '#ff4aa8', on)
+      neon(fist, '#ff4aa8', on)
       lamp(1912, 280, 260, 'rgba(255,60,160,.5)', on)
       lamp(1380, 660, 200, 'rgba(50,240,220,.4)', on * 0.8)
       lamp(1912, 660, 230, 'rgba(255,60,160,.4)', on * 0.8)
@@ -349,6 +360,7 @@ export async function block(options: BlockOptions): Promise<string> {
     if (ride.moving) {
       ride.v += dt * (3 + ride.v * 1.3)
       ride.x += ride.v * 60 * dt
+      side.move(dt * 60, ride.v / 6, (ride.v * 60 * dt) / (bikeScale * 1.27), 0, reduced)
       sound.motor(Math.min(1.5, ride.v / 8), ride.v > 5)
     }
     const focus = ride.on ? Math.min(ride.x + 60, 2000) : me.x + me.dir * 60

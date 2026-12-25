@@ -3,12 +3,22 @@ import { SOLO } from './ride'
 
 // Under the bridge: a side view where every obstacle stands on a beat of the
 // song. Same rules as on the road: A strikes, B gets out of the way, a move
-// at the last moment fills Drive. The bike never changes speed, so the
-// picture and the music stay together from the first bar to the last.
+// at the last moment fills Drive. The bike keeps its speed, so the picture and
+// the music stay together. Only the solo is faster: it runs a whole number of
+// bars ahead, and after it every obstacle stands on a beat again.
 export const BPM = 106.22
 export const beatTicks = 3600 / BPM
-export const speed = 8.6
+export const speed = 12.9
 export const beatPx = beatTicks * speed
+// A kick reaches this far.
+export const kickPx = speed * 15.3
+// Off a ramp: the start, and how much B on the ramp adds to it.
+const RAMP = { up: 13.8, more: 3.8, pull: 0.55, from: 40 }
+// Height above the road so many ticks after the ramp, with B.
+const flight = (t: number) => RAMP.from + (RAMP.up + RAMP.more) * t - (RAMP.pull * t * t) / 2
+const flightTicks = 64
+// The solo speeds up over this part of its time and slows down over the last one.
+const EDGE = 0.16
 
 export type Kind = 'barrel' | 'cars' | 'mine' | 'pipe' | 'biker' | 'drone' | 'note' | 'ramp'
 export interface Item {
@@ -29,7 +39,7 @@ export interface Deck {
   touched: number
 }
 export interface SideEvent {
-  type: 'jump' | 'land' | 'kick' | 'kill' | 'perfect' | 'hurt' | 'splash' | 'note' | 'full' | 'solo' | 'soloEnd' | 'down' | 'ramp' | 'say' | 'check' | 'smash'
+  type: 'jump' | 'land' | 'kick' | 'kill' | 'perfect' | 'hurt' | 'splash' | 'note' | 'full' | 'solo' | 'soloEnd' | 'down' | 'ramp' | 'boost' | 'say' | 'check' | 'smash'
   x: number
   y: number
   id?: string
@@ -38,7 +48,7 @@ export interface SideEvent {
 // One letter per beat, two beats of silence at most. `_` road, `.` gap,
 // lower case stands on the road one beat long:
 // b barrels, m mine, c crushed cars, p hanging pipe, k biker, d drone,
-// r ramp (lands almost two beats later, so exactly one gap fits behind it), n notes, ~ loose deck
+// r ramp (flies over the one gap behind it by itself, B on the ramp reaches the notes), n notes, ~ loose deck
 const verses = [
   // Learn: jump, then kick, then both.
   '____n_n_b___b___n_b_b___m_n_m___',
@@ -81,17 +91,25 @@ export class Side {
   combo = 0
   jumped = 99
   glide = false
+  // Ticks since the ramp, and whether B was pressed for it.
+  air = 0
+  boosted = false
+  private armed = 0
+  private start = 0
   check: number
   result?: 'won' | 'lost'
   private old = 0
   private events: SideEvent[] = []
   private readonly long: number
+  // Bars that the solo gains on the song, in beats.
+  private readonly gain: number
 
   constructor(level: 0 | 1 | 2, check = 0, volume = 100, longSolo = false) {
     this.level = level
     this.check = check
     this.volume = volume
     this.long = longSolo ? 480 : 360
+    this.gain = longSolo ? 12 : 8
     this.build()
     this.x = checkpoints[check] * beatPx
     this.t = checkpoints[check] * beatTicks
@@ -126,8 +144,9 @@ export class Side {
       else if (c === 'd') put('drone', 46)
       else if (c === 'r') {
         put('ramp', 0, -40)
-        for (let k = 1; k < 7; k++) put('note', 60 + 190 * Math.sin((k / 7) * Math.PI), k * beatPx * 0.36)
-      } else if (c === 'n') for (let k = 0; k < 3; k++) put('note', 58 + 14 * rand(), k * 62)
+        // On the way of a rider who pressed B. Without it she passes below most of them.
+        for (let k = 1; k < 7; k++) put('note', flight((k * flightTicks) / 7) + 50, (k * flightTicks * speed) / 7 - 40)
+      } else if (c === 'n') for (let k = 0; k < 3; k++) put('note', 58 + 14 * rand(), k * 7.2 * speed)
       if (c === 'b' || c === 'c') put('note', c === 'c' ? 226 : 168)
     }
     close((all.length + 20) * beatPx, false, false)
@@ -137,6 +156,22 @@ export class Side {
   }
   get beat() {
     return this.x / beatPx
+  }
+  // Times the usual speed. The solo speeds up and slows down softly.
+  get pace() {
+    if (!this.solo) return 1
+    const u = 1 - this.solo / this.long
+    return 1 + ((this.gain * beatTicks) / this.long) * (Math.min(1, u / EDGE, (1 - u) / EDGE) / (1 - EDGE))
+  }
+  // The place after so many ticks of the solo.
+  private lane(ticks: number) {
+    const u = ticks / this.long
+    const way = u < EDGE ? (u * u) / (2 * EDGE) : u < 1 - EDGE ? u - EDGE / 2 : 1 - EDGE - (1 - u) ** 2 / (2 * EDGE)
+    return this.start + ticks * speed + (this.gain * beatPx * way) / (1 - EDGE)
+  }
+  // Where the song should be, from 0 to 1 within a beat.
+  get phase() {
+    return (this.t / beatTicks) % 1
   }
   get progress() {
     return Math.max(0, Math.min(1, this.beat / beats))
@@ -184,7 +219,7 @@ export class Side {
     this.old = keys
     this.t++
     const was = this.beat
-    this.x += speed
+    this.x = this.solo > 1 ? this.lane(this.long - this.solo + 1) : this.x + speed
     for (const [at, id] of radio) if (was < at && this.beat >= at) this.emit('say', this.x, this.y, id)
     for (const [i, at] of checkpoints.entries())
       if (i > this.check && this.beat >= at) {
@@ -203,9 +238,11 @@ export class Side {
     this.jumped++
     if (this.drive >= 100 && !this.solo && press & SOLO) {
       this.solo = this.long
+      this.start = this.x
       this.emit('solo')
     }
-    if (this.solo) {
+    // The glowing track holds until there is road below again.
+    else if (this.solo > 1 || (this.solo && (this.deckAt(this.x)?.to ?? 0) > this.x + 10 * speed)) {
       this.solo--
       this.drive = (100 * this.solo) / this.long
       if (!this.solo) {
@@ -222,7 +259,12 @@ export class Side {
       } else if (!this.kick) this.rest = Math.min(40, this.rest + 10)
     }
     const deck = this.deckAt(this.x)
-    if (press & B && this.ground) {
+    if (this.armed) this.armed--
+    if (press & B && this.ramp(this.ground ? 11 : 0)) {
+      // A little early or late counts as well.
+      if (this.ground) this.armed = 14
+      else this.boost()
+    } else if (press & B && this.ground) {
       this.vy = 14.4
       this.ground = false
       this.jumped = 0
@@ -230,7 +272,8 @@ export class Side {
     }
     if (!this.ground) {
       // Holding the button floats further.
-      this.vy -= this.glide ? 0.55 : this.vy > 0 && keys & B ? 0.62 : 0.98
+      this.air++
+      this.vy -= this.glide ? RAMP.pull : this.vy > 0 && keys & B ? 0.62 : 0.98
       this.y += this.vy
       const floor = this.solo ? 0 : deck ? 0 : -1e9
       if (this.vy <= 0 && this.y <= floor && this.y > -46) {
@@ -282,12 +325,16 @@ export class Side {
     if (o.kind === 'ramp') {
       if (Math.abs(dx) < 26 && this.y < 30) {
         o.met = true
-        this.y = Math.max(this.y, 40)
-        this.vy = 17.6
+        if (o.gone) return
+        o.gone = 1
+        this.y = Math.max(this.y, RAMP.from)
+        this.vy = RAMP.up
+        this.air = 0
+        this.boosted = false
         this.glide = true
         this.ground = false
-        if (o.gone === 0) this.emit('ramp', px, 0)
-        o.gone = 1
+        this.emit('ramp', px, 0)
+        if (this.armed) this.boost()
       }
       return
     }
@@ -298,7 +345,7 @@ export class Side {
       return
     }
     const enemy = o.kind === 'biker' || o.kind === 'drone'
-    if (enemy && this.kick && dx > -10 && dx < 132 && Math.abs(this.y - o.y) < 120) {
+    if (enemy && this.kick && dx > -10 && dx < kickPx && Math.abs(this.y - o.y) < 120) {
       o.live = false
       if (this.kick > 8) this.perfect(px, o.y + 60)
       else this.praise(8, 3)
@@ -321,6 +368,18 @@ export class Side {
       }
       this.hurt(o.kind === 'biker' ? 22 : 18, px, o.y)
     }
+  }
+  // A ramp so many ticks ahead, or the one she has just left.
+  private ramp(ahead: number) {
+    if (!ahead) return this.glide && !this.boosted && this.air < 12
+    return this.items.some((o) => o.kind === 'ramp' && !o.gone && o.x - this.x > -26 && o.x - this.x < ahead * speed * this.pace)
+  }
+  private boost() {
+    this.boosted = true
+    this.armed = 0
+    this.vy += RAMP.more
+    this.praise(10, 2)
+    this.emit('boost')
   }
   // Where a moving thing is right now. It meets the bike exactly on its beat.
   place(o: Item) {

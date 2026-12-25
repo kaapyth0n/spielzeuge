@@ -1,6 +1,7 @@
 import { pace, playing, readKeys } from './controls'
 import { picture } from './faces'
-import { beats, beatPx, beatTicks, checkpoints, Side, type Item, type SideEvent } from './side'
+import { beats, beatPx, beatTicks, checkpoints, kickPx, Side, speed, type Item, type SideEvent } from './side'
+import { SideBike, tread } from './side-bike'
 import { away, choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
 import { Quit, silenced, type RideResult } from './ride-scene'
 import { RideHud } from './ride-hud'
@@ -13,7 +14,7 @@ import type { LineId } from './voice-lines'
 // Draws the level under the bridge. World units are pixels of a 720 px high
 // picture; the road is at 548.
 const road = 548
-const sprites = { bike: 'side-vega', gang: 'side-gang', deck: 'deck', boom: 'fx-boom' }
+const sprites = { gang: 'side-gang', deck: 'deck', boom: 'fx-boom' }
 
 type Bit = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }
 type Boom = { x: number; y: number; age: number; size: number }
@@ -40,12 +41,12 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   const g = canvas.getContext('2d')!
   const back = await picture('bg-under')
   const art = {
-    bike: new Sprite(sprites.bike),
     gang: new Sprite(sprites.gang),
     deck: new Sprite(sprites.deck),
     boom: new Sprite(sprites.boom),
   }
-  await Promise.all(Object.values(art).map((a) => a.ready))
+  const bike = new SideBike()
+  await Promise.all([bike, ...Object.values(art)].map((a) => a.ready))
   stage.append(canvas)
   root.classList.add('riding')
   const flat = new RideHud(1)
@@ -65,6 +66,9 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     time = 0,
     raf = 0,
     before = 0,
+    seen = s.x,
+    fall = 0,
+    ramps = 0,
     debt = 0,
     paused = false,
     leave = '' as '' | 'menu' | 'again',
@@ -82,7 +86,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     for (const e of events) {
       const fx: Partial<Record<SideEvent['type'], Fx>> = {
         jump: 'dodge', land: 'land', kick: 'strike', kill: 'kill', perfect: 'perfect', hurt: 'hurt', splash: 'smash', note: 'note',
-        full: 'full', solo: 'solo', soloEnd: 'soloEnd', down: 'down', ramp: 'jump', smash: 'smash', check: 'back',
+        full: 'full', solo: 'solo', soloEnd: 'soloEnd', down: 'down', ramp: 'jump', boost: 'perfect', smash: 'smash', check: 'back',
       } // prettier-ignore
       if (fx[e.type]) sound.hit(fx[e.type]!)
       if (e.type === 'say' && !lineBusy) {
@@ -102,7 +106,14 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       } else if (e.type === 'splash') {
         for (let i = 0; i < 34; i++)
           bits.push({ x: e.x + Math.random() * 80 - 40, y: -120, vx: Math.random() * 10 - 2, vy: 8 + Math.random() * 15, age: 0, life: 50, size: 3 + Math.random() * 5, color: '#a9d8ff' })
-      } else if (e.type === 'land') spray(e.x - 30, 4, 7, '#d9c9ff', 5)
+      } else if (e.type === 'land') {
+        spray(e.x - 30, 4, 7, '#d9c9ff', 5)
+        bike.land(Math.min(4.5, 1 - fall * 0.2))
+      } else if (e.type === 'boost') {
+        ramps++
+        hint('')
+        spray(e.x - 40, e.y + 10, 20, '#7df9ff', 9)
+      }
       else if (e.type === 'perfect') {
         flat.pop({ x: 0.36, y: 0.27 }, tr(ui.perfect), '#7df9ff')
         spray(e.x + 60, e.y + 50, 18, '#7df9ff', 9)
@@ -174,7 +185,27 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     }
     if (o.kind === 'barrel') art.deck.draw(g, 4, x, y + 6, 0.27)
     else if (o.kind === 'cars') art.deck.draw(g, 5, x, y + 6, 0.36)
-    else if (o.kind === 'ramp') art.deck.draw(g, 2, x + 20, y + 4, 0.4)
+    else if (o.kind === 'ramp') {
+      art.deck.draw(g, 2, x + 20, y + 4, 0.4)
+      const ahead = (o.x - s.x) / speed
+      if (o.gone || ahead < -2) return
+      // Arrows run up the ramp to the notes. They turn blue when B counts.
+      const now = ahead < 11
+      if (!ramps && ahead < beatTicks * 3 && !s.solo) hint(tr(ui.rampHint), 2.5)
+      g.strokeStyle = now ? '#6ff8ff' : '#ffd23f'
+      g.lineWidth = now ? 9 : 6
+      g.lineJoin = g.lineCap = 'round'
+      for (let i = 0; i < 3; i++) {
+        const up = (time * 1.6 + i / 3) % 1
+        g.globalAlpha = Math.sin(up * Math.PI) * (now ? 1 : 0.75)
+        g.beginPath()
+        g.moveTo(x + 16 + up * 70, y - 62 - up * 96)
+        g.lineTo(x + 46 + up * 70, y - 76 - up * 96)
+        g.lineTo(x + 38 + up * 70, y - 44 - up * 96)
+        g.stroke()
+      }
+      g.globalAlpha = 1
+    }
     else if (o.kind === 'mine') {
       art.gang.draw(g, 5, x, y + 4, 0.3)
       lamp(x, y - 26, 46, 'rgba(255,40,60,.95)', sound.phase() < 0.4 ? 1 : 0.3)
@@ -191,14 +222,21 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     } else if (o.kind === 'biker') {
       const far = o.x - s.x
       const swing = far < beatPx * 0.35 ? 2 : far < beatPx * 1.5 ? 1 : 0
-      art.gang.draw(g, swing, x, y + 6, 0.5)
+      const jolt = reduced ? 0 : Math.sin(time * 27 + o.x) * 0.9
+      art.gang.draw(g, swing, x, y + 6 + jolt, 0.5)
+      g.save()
+      g.translate(x, y + 6 + jolt)
+      g.scale(0.5, 0.5)
+      tread(g, -127, -60, 57, time * -21, -0.5, 4.9)
+      tread(g, 132, -60, 57, time * -21, 0.35, 2.6)
+      g.restore()
       lamp(x - 84, y - 62, 70, 'rgba(255,220,140,.8)', 0.7)
-      ring(x - 10, y - 60, (far / beatPx) * 0.5, far < 132 && far > 0)
+      ring(x - 10, y - 60, (far / beatPx) * 0.5, far < kickPx && far > 0)
     } else if (o.kind === 'drone') {
       const far = o.x - s.x
       art.gang.draw(g, 4, x, y - 26 + Math.sin(time * 4 + o.x) * 6, 0.44, { by: 'centre' })
       lamp(x - 60, y - 24, 46, 'rgba(90,230,255,.9)', 0.7)
-      ring(x, y - 26, (far / beatPx) * 0.5, far < 132 && far > 0)
+      ring(x, y - 26, (far / beatPx) * 0.5, far < kickPx && far > 0)
     }
   }
   // The same closing ring as on the highway, here for the kick.
@@ -224,7 +262,7 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
   function draw(dt: number) {
     const k = canvas.height / 720
     const W = canvas.width / k
-    const home = Math.min(330, W * 0.27)
+    const home = Math.min(300, W * 0.2)
     camera = s.x - home
     const kick = reduced ? 0 : shake * 12
     g.setTransform(k, 0, 0, k, (Math.random() - 0.5) * kick * k, (Math.random() - 0.5) * kick * k)
@@ -293,6 +331,18 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       g.globalAlpha = 1
       g.globalCompositeOperation = 'source-over'
     }
+    // The faster she goes, the more the air is drawn out into lines.
+    const rush = reduced ? 0 : s.pace - 1
+    if (rush > 0.02) {
+      g.fillStyle = '#d8f6ff'
+      for (let i = 0; i < 22; i++) {
+        const long = 120 + ((i * 71) % 5) * 60
+        const lx = W - ((time * (1900 + ((i * 53) % 7) * 220) + i * 347) % (W + long * 2))
+        g.globalAlpha = Math.min(1, rush) * (0.1 + 0.05 * (i % 4))
+        g.fillRect(lx, 40 + ((i * 97) % 490), long * (0.5 + rush), 1 + (i % 3))
+      }
+      g.globalAlpha = 1
+    }
     for (const o of s.items) thing(o, camera)
 
     const x = home,
@@ -322,14 +372,17 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
     lamp(x + tx, y - ty, 60, 'rgba(255,50,50,.9)', 0.8)
     if (s.solo) lamp(x, y - 60, 240, 'rgba(255,70,200,.75)', 0.6 + 0.3 * pulse)
     tilt += ((s.ground ? 0 : -s.vy * 0.006) - tilt) * 0.24
-    const bob = s.ground ? Math.sin(time * 31) * 1.1 : 0
+    const ticks = Math.max(0.01, dt * 60)
+    const way = s.x - seen
+    seen = s.x
+    bike.move(ticks, way / ticks / speed, way / 0.5, s.ground ? 0 : s.vy, reduced)
     if (!(s.safe && s.hurts && s.safe % 8 < 3)) {
       if (s.solo) {
         g.globalAlpha = 0.3
-        for (let i = 1; i < 4; i++) art.bike.draw(g, frame, x - i * 26, y + 8 + bob, 0.5, { turn: tilt })
+        for (let i = 1; i < 4; i++) bike.draw(g, frame, x - i * 26 * s.pace, y + 8, 0.5, { turn: tilt })
         g.globalAlpha = 1
       }
-      art.bike.draw(g, frame, x, y + 8 + bob, 0.5, { turn: tilt })
+      bike.draw(g, frame, x, y + 8, 0.5, { turn: tilt, fire: !!s.solo })
     }
     for (let i = booms.length - 1; i >= 0; i--) {
       const b = booms[i]
@@ -441,13 +494,14 @@ async function attempt(options: { level: 0 | 1 | 2; longSolo?: boolean }, check:
       if (over) return draw(dt)
       debt = Math.min(6 * pace(), debt + dt * 60 * pace())
       // Stay with the song: a tick more or less now and then is invisible.
-      const drift = sound.song === 'under' && sound.running ? ((sound.phase() - (s.beat % 1) + 1.5) % 1) - 0.5 : 0
+      const drift = sound.song === 'under' && sound.running ? ((sound.phase() - s.phase + 1.5) % 1) - 0.5 : 0
       debt += Math.max(-0.08, Math.min(0.08, drift)) * dt * 60 * 1.2
       while (debt >= 1) {
         debt--
         const [keys] = readKeys(1)
         // Start on a gamepad opens the pause menu from in there.
         if (paused) return
+        fall = s.vy
         s.tick(keys)
         react(s.drain())
       }
