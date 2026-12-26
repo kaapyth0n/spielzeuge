@@ -795,3 +795,52 @@ Frames: 1 right heel touches the ground in front, 2 weight comes down, 3 legs pa
 Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
 Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
 ```
+
+## Эскизы к эпизоду 2
+
+Codex, с первого раза, 92–153 секунды на картинку. Образцы: листы Веги `face-vega` и `walk-vega`, лист Кая и сцена `cut-kai`. Это поиск облика, в игру картинки не идут. Кольца и полоска баса на кадре драки наложены отдельно.
+
+### ep2-cast
+
+```text
+Canvas: 16:9 landscape.
+
+Character line-up sheet for a video game, full figures from head to feet, standing side by side on one ground line, same scale, plain flat dark indigo background, soft rim light. The references show the drawing style and two people of the same game (they are NOT in this picture). Four new people, all clearly adults:
+
+1. GROM, 45, a giant of a man, more than a head taller than everybody else and twice as wide, the champion of an underground boxing club and a former ship welder. Shaved head, short grey beard, a kind tired face with a scar through one eyebrow, a small old-fashioned hearing aid behind one ear, old burn scars on forearms and hands, taped fists. He wears a worn dark blue welder's vest over a bare chest, wide boxing shorts, and enormous soft beige felt house slippers. He looks dangerous and a little shy.
+2. MIKA, 32, the ring announcer: slim, elegant, short platinum bob with one magenta strand, dark skin, a glittering midnight blue tailcoat over a white shirt and long trousers, holding a big chrome vintage microphone very close to her lips and one finger raised to her mouth as if whispering. Amused, charming look.
+3. and 4. EL and ER, 28, twin sisters who guard the cloakroom of the club: athletic, identical faces, mirror-symmetric poses back to back, high ponytails, one ponytail to the left and one to the right, one has a cyan bomber jacket, the other a magenta bomber jacket, big over-ear headphones around the neck, loose track trousers, felt house slippers, coat hangers in their hands held like batons. Cheeky smiles.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+### ep2-fight
+
+```text
+Canvas: 16:9 landscape.
+
+A picture that looks exactly like the running game: a side-scrolling beat 'em up from the 1990s, but drawn as lavish cel animation. Strict side view, eye level, no perspective tilt, the figures are about one third of the picture height, their feet stand at slightly different depths on one wide floor.
+
+Place: a huge open freight elevator platform going down a deep round shaft under the harbour at night: a wide floor of riveted steel plates across the whole lower third, a low railing at the back, behind it the wall of the shaft rushing upwards with rusty pipes, cables, steam and rows of magenta and cyan warning lamps, a giant loudspeaker membrane built into the wall.
+
+Figures: in the middle the heroine VEGA exactly as in the references: cyan curly hair, red racing jacket with a white stripe, dark trousers, boots. She lands a straight punch, moving to the right, with a bright cyan speed smear behind her fist. Her opponent on the right is thrown backwards off his feet: a big bald guard in a beige corporate uniform and beige felt house slippers, one slipper flies through the air. On the left behind her a second guard in beige raises a coat stand like a club. Far right a third guard with a round white shield shaped like a pillow. A ring of light runs through the steel floor from the punch, like a sound wave. No blood.
+
+No user interface, no health bars, no numbers.
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+No text, no letters, no logos, no watermark, no borders.
+```
+
+### ep2-ring
+
+```text
+Canvas: 16:9 landscape.
+
+A single cinematic animation cel. An illegal boxing ring deep under a flooded harbour. The ring is round and stands on the cone of a GIGANTIC loudspeaker, ten metres wide, lying on its back in the floor: the floor of the ring is the dust cap and the membrane, and concentric waves run through it. Ropes of thick cable with small magenta lamps around it.
+
+Left, seen three quarters from behind: the heroine VEGA exactly as in the reference, cyan curly hair, red racing jacket with a white stripe, fists up, light on her feet. Right, facing her: GROM, 45, a giant twice as wide as she is, shaved head, short grey beard, a scar through one eyebrow, a small old-fashioned hearing aid, welder's vest over a bare chest, boxing shorts, taped fists, enormous beige felt house slippers; he stamps with one foot and the wave starts under it. He is calm and strong. Between them, further back, on the rope stands MIKA, a slim woman of 32 with dark skin and a platinum bob in a glittering blue tailcoat, WHISPERING into a big chrome vintage microphone with a hand cupped beside her mouth.
+
+All around in the dark hundreds of spectators in perfect silence: they hold up felt slippers and clap with thick mittens. Warm orange light from below, cyan steam above, deep indigo shadows. Epic and slightly absurd, but everybody is dead serious.
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+No text, no letters, no logos, no watermark, no borders.
+```
