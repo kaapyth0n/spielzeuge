@@ -2,6 +2,7 @@ import { cueGlass, pace, playing, readKeys } from './controls'
 import { airs } from './foley'
 import { pulse } from './pulse'
 import { picture } from './faces'
+import { hands, remember } from './hands'
 import { A, B, D, U } from './road/types'
 import { BPM, beatPx, beatTicks, GAP, RAIL, reach, SHIFT, Side, speed, starts, finish, type Cue, type Item, type SideEvent } from './side'
 import { RAIL_POSE, SideBike, SLIDE_POSE, tread } from './side-bike'
@@ -31,24 +32,6 @@ type Bit = { x: number; y: number; vx: number; vy: number; age: number; life: nu
 type Boom = { x: number; y: number; age: number; size: number }
 // A ring that was answered: it bursts, or falls into the water.
 type Wave = { x: number; y: number; age: number; color: string; good: boolean; exact: boolean }
-
-// How late the hands, the headphones and the screen of this player usually are,
-// in ticks. Measured while playing, kept on the device.
-const HANDS = 'on-air.hands'
-function hands() {
-  try {
-    return Number(localStorage.getItem(HANDS)) || 0
-  } catch {
-    return 0
-  }
-}
-function remember(shift: number) {
-  try {
-    localStorage.setItem(HANDS, shift.toFixed(2))
-  } catch {
-    // Private mode: measured again next time.
-  }
-}
 
 export interface SideOptions {
   level: 0 | 1 | 2

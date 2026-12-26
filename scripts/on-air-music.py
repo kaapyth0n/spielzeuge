@@ -4,13 +4,14 @@
 # ///
 """Turn the Suno recordings into the game music of ON AIR.
 
-    uv run scripts/on-air-music.py <folder with the WAV files> [anthem] [drums] [base] [chase] [under] [kai]
+    uv run scripts/on-air-music.py <folder with the WAV files> [anthem] [drums] [base] [chase] [under] [kai] [brawl]
 
 Expected files (see docs/on-air/README.md for the song links):
 
     song-kais-highway.wav   song-block-89.wav
     song-chains-in-the-rain.wav
     song-pillar-lights.wav  P-drums.wav         the song and its drum stem
+    song-quiet-hour-brawl.wav  Q-bass.wav       the song and its bass stem
     A-drums.wav  A-bass.wav  A-vocals.wav ...   the 12 stems of "Stay On Air"
 
 Suno plays "Stay On Air" and "Block 89" like a human: the tempo wanders by up
@@ -335,8 +336,21 @@ def kai(src):
     save("kai", trim(x), "160k")
 
 
+def brawl(src):
+    """"Quiet Hour Brawl" without its bass, and the bass alone.
+
+    In the fight the bass sounds only on the beats that the player hits, so both
+    files must fit together to the sample. The song keeps time by itself."""
+    first, beat = 0.0034, 60 / 109
+    song, bass = load(src / "song-quiet-hour-brawl.wav"), load(src / "Q-bass.wav")
+    cut = slice(round(first * SR), round((first + 304 * beat) * SR))
+    gain = 10 ** ((-16 - loudness(song[:, cut])) / 20)
+    save("brawl", trim((song - bass)[:, cut] * gain), "160k")
+    save("brawl-bass", trim(bass[:, cut].mean(0, keepdims=True) * gain), "96k")
+
+
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
-    for make in [f for f in (anthem, drums, base, chase, under, kai) if not sys.argv[2:] or f.__name__ in sys.argv[2:]]:
+    for make in [f for f in (anthem, drums, base, chase, under, kai, brawl) if not sys.argv[2:] or f.__name__ in sys.argv[2:]]:
         print(make.__name__)
         make(folder)

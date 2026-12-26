@@ -81,6 +81,22 @@ export function keepScore(save: Save, stage: number, percent: number) {
   save.side.best[stage] = real.side.best[stage] = percent
   store(real)
 }
+// The test room of episode two stands beside the story and needs no save.
+const ROOM = 'on-air.room'
+export function bestRoom() {
+  try {
+    return whole(Number(localStorage.getItem(ROOM)), 100)
+  } catch {
+    return 0
+  }
+}
+export function keepRoom(percent: number) {
+  try {
+    if (percent > bestRoom()) localStorage.setItem(ROOM, String(percent))
+  } catch {
+    // Then the next round is the best one.
+  }
+}
 export function store(save: Save) {
   if (copies.has(save)) return
   try {

@@ -844,3 +844,125 @@ All around in the dark hundreds of spectators in perfect silence: they hold up f
 Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
 No text, no letters, no logos, no watermark, no borders.
 ```
+
+## Пробная комната эпизода 2
+
+Codex, 26 декабря 2026 года, все листы с первого раза. Вега и охранник на двух листах каждый: второй лист получает первый как образец, иначе тапочки и костюм меняются. Лист режется обычным `on-air-art.py`, имена ниже это имена в игре.
+
+### brawl-vega
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The references show the heroine, her face, her clothes and the drawing style of the game.
+
+Sprite sheet for a side-scrolling beat 'em up: a strict grid of 3 columns and 2 rows, six equal cells, every figure completely inside its own cell with free space around it, nothing crosses into another cell. Strict side view, she faces to the RIGHT in every cell, the same scale in every cell, the supporting foot stands on the same ground line of the cell.
+VEGA, an adult athletic woman, about seven and a half heads tall, exactly as in the references: turquoise shaggy mullet hair, headphones around the neck, scarlet leather jacket with a white stripe along the sleeve, black high-neck top, black riding trousers, black gloves. Over her black buckled boots she has pulled on huge soft beige felt house slippers, several sizes too big: they are clearly visible in every cell.
+
+Poses, left to right, top to bottom. Strong clear silhouettes, each one very different from the others:
+1 fighting stance: knees soft, both fists up in front of the chin, weight on the back leg, upright.
+2 the same fighting stance at the lowest point of a bounce: knees deeper, shoulders lower, hair lifted.
+3 a long straight punch to the RIGHT, front knee bent, back leg stretched, the arm fully extended.
+4 a spinning backfist to the RIGHT, the body turned, hair whirling, the arm fully extended at head height.
+5 a high side kick to the RIGHT, the leg fully stretched at head height, body leaning back, standing on one leg.
+6 a finishing throw: she has just hurled somebody to the RIGHT, both arms thrown forward, body bent forward, one foot off the ground.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+### brawl-moves
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The first reference is the finished first sheet of this heroine: the same woman, the same line, the same colours, the same scale and the same huge slippers. Draw the second sheet that belongs to it.
+
+Sprite sheet for a side-scrolling beat 'em up: a strict grid of 3 columns and 2 rows, six equal cells, every figure completely inside its own cell with free space around it, nothing crosses into another cell. Strict side view, she faces to the RIGHT in every cell, the same scale in every cell, the supporting foot stands on the same ground line of the cell.
+VEGA, an adult athletic woman, about seven and a half heads tall, exactly as in the references: turquoise shaggy mullet hair, headphones around the neck, scarlet leather jacket with a white stripe along the sleeve, black high-neck top, black riding trousers, black gloves. Over her black buckled boots she has pulled on huge soft beige felt house slippers, several sizes too big: they are clearly visible in every cell.
+
+Poses, left to right, top to bottom. Strong clear silhouettes, each one very different from the others:
+1 ducking under a punch: very low, knees bent deeply, head and shoulders dipped forward, one hand close to the floor, hair flying up behind her, a cheeky smile.
+2 running to the RIGHT, long stride, the RIGHT leg in front, arms pumping, slippers flapping.
+3 running to the RIGHT, the legs passing each other, one knee up, body leaning forward.
+4 hit in the stomach by a blow from the right: body folded, sliding back to the LEFT, both slippers still on the floor, eyes shut.
+5 sitting on the floor, beaten and stunned, one hand on the floor, headphones slipped, one slipper lying beside her.
+6 rocking out: legs wide apart, playing an invisible electric guitar with full passion, head thrown back, hair flying.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+### brawl-guard
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The reference is a scene of the game with three such guards and shows the drawing style.
+
+Sprite sheet for a side-scrolling beat 'em up: a strict grid of 3 columns and 2 rows, six equal cells, every figure completely inside its own cell with free space around it, nothing crosses into another cell. Strict side view, he faces to the LEFT in every cell, the same scale in every cell, the feet stand on the same ground line of the cell.
+THE GUARD, a big heavy man of 45 from the reference: bald, thick neck, beige corporate suit jacket and beige trousers, white shirt, dark tie, small blank white badge, beige felt house slippers on his feet. Dead serious.
+
+Poses, left to right, top to bottom. Strong clear silhouettes, each one very different from the others:
+1 waiting: heavy stance, fists low, looking to the LEFT.
+2 sneaking forward to the LEFT on tiptoe in his slippers, arms slightly spread.
+3 winding up: right fist drawn far back behind his head, body coiled, chest open, huge clear warning pose.
+4 the blow: a big swinging punch to the LEFT, arm fully extended, tie flying.
+5 hit in the face from the left: head thrown back to the RIGHT, arms loose, one slipper leaving his foot.
+6 dizzy: knees weak, arms hanging, eyes crossed, tie over the shoulder.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+### brawl-falls
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The first reference is the finished first sheet of this guard: the same man, the same line, the same colours and the same scale. Draw the second sheet that belongs to it.
+
+Sprite sheet for a side-scrolling beat 'em up: a strict grid of 3 columns and 2 rows, six equal cells, every figure completely inside its own cell with free space around it, nothing crosses into another cell. Strict side view, he faces to the LEFT in every cell, the same scale in every cell, the feet stand on the same ground line of the cell.
+THE GUARD, a big heavy man of 45 from the reference: bald, thick neck, beige corporate suit jacket and beige trousers, white shirt, dark tie, small blank white badge, beige felt house slippers on his feet. Dead serious.
+
+Poses, left to right, top to bottom. Strong clear silhouettes, each one very different from the others:
+1 thrown through the air, flying to the RIGHT feet first, body horizontal, arms and legs spread, both slippers coming off, utterly surprised.
+2 lying flat on his back on the floor, arms spread, bare feet, tie over his face, small and flat silhouette.
+3 hit in the stomach from the left: folded forward over the blow, cheeks blown up, eyes wide.
+4 walking to the LEFT, the RIGHT leg in front, fists up like a boxer, very serious.
+5 walking to the LEFT, the legs passing each other, fists up like a boxer, very serious.
+6 polite and embarrassed: standing upright, one finger on his lips, asking for silence.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+### brawl-coats
+
+```text
+Canvas: 3:2 landscape, 1536x1024.
+
+The reference is the room of the game and shows the drawing style.
+
+Sprite sheet with furniture of this cloakroom: a strict grid of 3 columns and 2 rows, six equal cells, every object completely inside its own cell with free space around it, nothing crosses into another cell. Strict side view at eye level, no perspective.
+1 a rolling metal coat rack full of dark heavy coats and leather jackets.
+2 the same coat rack knocked over, coats flying off it.
+3 a pair of soft beige felt house slippers seen from the side.
+4 one single beige felt house slipper upside down.
+5 a small round table with a brass bell, a lamp with a warm shade and a stack of number tags without numbers.
+6 the same small table broken in two, the lamp falling.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange.
+Background: perfectly flat uniform pure green #00FF00 everywhere, no gradient, no shadow on the ground, no grid lines, no glow spilling onto the green. No text, no letters, no logos, no watermark, no borders.
+```
+
+### bg-cloakroom
+
+```text
+Canvas: as wide as possible, 3:1 landscape if possible, at least 2:1.
+
+Ultra wide panorama for a side-scrolling beat 'em up, strict side view, eye level, no vanishing point. The cloakroom of an illegal underground fight club below a harbour at night. The whole lower 42 percent of the picture is ONE flat wide open floor of worn dark parquet with a long beige felt runner and soft reflections, completely empty: no objects, no people. Behind it the back wall from left to right: a heavy steel entrance door with rivets, a long dark wooden cloakroom counter with a brass bell and rows of empty brass hooks and round number tags without numbers, rails full of dark coats and jackets, hundreds of felt slippers sorted in wooden pigeonholes up to the ceiling, an old loudspeaker wrapped in cloth and rope, a red velvet curtain, an iron lift gate with warm light behind it at the far right. Magenta neon tube along the ceiling, cyan light from the lift, small warm lamps. Quiet, elegant, slightly absurd.
+
+Style: hand-inked cel animation from a late 1980s Japanese cyberpunk OVA, crisp dark ink lines, hard two-tone cel shadows, airbrushed light, rich saturated night palette of indigo, magenta, cyan and warm orange. Beautiful painted anime background, readable light.
+No people, no text, no letters, no numbers, no logos, no watermark, no borders.
+```

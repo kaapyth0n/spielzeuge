@@ -60,6 +60,17 @@ table('Заезды в одиночку', ['', 'попыток', 'побед', '
   return [id, l.length, won.length, share(won.length, over.length), share(first.filter((e) => e.end === 'won').length, first.length), quit.length, m('hurts'), m('perfects'), m('solos'), won.length ? clock(middle(won.map((e) => e.seconds))) : '–']
 }))
 table('Под мостом', ['', 'прошли', 'мелодия', 'ошибок'], [...by(of('stage'), (e) => `уровень ${e.n} · ${levels[e.level]}`)].sort().map(([id, l]) => [id, l.length, `${middle(l.map((e) => e.percent))} %`, middle(l.map((e) => e.slips))]))
+// The test room of episode two. The one question is whether they play it again.
+const fights = of('brawl')
+if (fights.length) {
+  const people = [...by(fights, (e) => e.visit)].map(([, l]) => l)
+  console.log(`\nЭпизод 2, гардероб: заходило ${people.length}, играли снова после победы ${share(people.filter((l) => l.findIndex((e) => e.end === 'won') >= 0 && l.findIndex((e) => e.end === 'won') < l.length - 1).length, people.filter((l) => l.some((e) => e.end === 'won')).length)}`)
+}
+table('Гардероб', ['', 'попыток', 'побед', 'бросили', 'дошли до волны', 'бас', 'пропущено', 'подряд', 'время победы'], [...by(fights, (e) => levels[e.level])].sort().map(([id, l]) => {
+  const won = l.filter((e) => e.end === 'won'), over = l.filter((e) => e.end === 'won' || e.end === 'lost')
+  const m = (k) => middle(over.map((e) => e[k] ?? 0))
+  return [id, l.length, share(won.length, over.length), l.filter((e) => e.end === 'quit').length, middle(l.map((e) => e.at)), `${m('percent')} %`, m('hurts'), m('flow'), won.length ? clock(middle(won.map((e) => e.seconds))) : '–']
+}))
 table('Выбор', ['', 'ответы'], [...by(of('pick'), (e) => e.what)].map(([id, l]) => [id, tally(l, (e) => e.value)]))
 if (of('easier').length) console.log(`\nПросили удары слабее: ${of('easier').length}`)
 if (of('friends').length) console.log(`Заездов с друзьями: ${of('friends').length}`)

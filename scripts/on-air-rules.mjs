@@ -7,7 +7,8 @@
 // fight against somebody behind the camera is no fight. Prints one table row
 // per leg, level and bot. `under` is the beat runner below the bridge: there a
 // precise bot has to pass every stage, and one that is 100 to 150 ms late must
-// not, except on the easiest level.
+// not, except on the easiest level. `brawl` is the test room of episode two:
+// how many of 200 first tries each bot wins there.
 import { runnerImport } from 'vite'
 import { fileURLToPath } from 'node:url'
 
@@ -19,6 +20,7 @@ const { legs } = await load('levels.ts')
 const { songs } = await load('sound.ts')
 const { Side, starts, speed } = await load('side.ts')
 const { L, R, D, A, B } = await load('road/types.ts')
+const { bots: fighters, rate } = await load('brawl-bots.ts')
 const wanted = process.argv.slice(2)
 
 // Reacts `late` ticks after a warning starts, like a person who has seen it.
@@ -226,6 +228,24 @@ if (!wanted.length || wanted.includes('under'))
       row.push(`all five, ${longSolo ? 'long ' : ''}solo: ${s.result} ${(s.clock / 60) | 0}s slips ${s.slips}`)
     }
     console.log(`under L${level}\n  ` + row.join('\n  '))
+  }
+// Between these shares of the first tries each bot has to win.
+const share = {
+  careful: [[100, 100], [100, 100], [95, 100]],
+  average: [[100, 100], [85, 100], [15, 55]],
+  beginner: [[95, 100], [35, 65], [0, 5]],
+  masher: [[0, 0], [0, 0], [0, 0]],
+}
+if (!wanted.length || wanted.includes('brawl'))
+  for (const level of [0, 1, 2]) {
+    const row = Object.keys(fighters).map((bot) => {
+      const r = rate(bot, level)
+      const [from, to] = share[bot][level]
+      const good = r.won >= from && r.won <= to
+      if (!good) failed++
+      return `${good ? '' : '!!! '}${bot.padEnd(10)}won ${r.won.toFixed(0).padStart(3)}%  ${r.seconds.toFixed(0).padStart(3)}s  bass ${r.percent.toFixed(0)}%  hurts ${r.hurts.toFixed(1)}  ranks ${r.ranks.map((n) => n.toFixed(0)).join('/')}`
+    })
+    console.log(`brawl L${level}\n  ` + row.join('\n  '))
   }
 console.log(failed ? `${failed} problems` : 'ok')
 process.exitCode = failed ? 1 : 0

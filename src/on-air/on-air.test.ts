@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { browserLang } from '../languages'
 import atlas from './atlas.json'
+import { beatTicks as fightTicks, BPM as FIGHT, Brawl, guards, SERIES, TELL, waves, windows, type BrawlEvent } from './brawl'
+import { bots, fight, pilot, rate } from './brawl-bots'
 import { bendOf, clearSeats, padless, padMask, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
@@ -16,6 +18,7 @@ import { counting, letterOf, pulse, setCounting } from './pulse'
 // @ts-expect-error The server is plain JavaScript.
 import { clean } from '../../server/pulse/shape.mjs'
 import { recorded, songs } from './sound'
+import { ui } from './text'
 import { takes } from './voice-lines'
 import { keepWhole } from './zoom'
 
@@ -685,6 +688,132 @@ describe('rules', () => {
       return JSON.stringify([ride.heroes, ride.foes])
     }
     expect(run()).toBe(run())
+  })
+})
+
+// The test room of episode two: a hit on the beat is the bass of the song.
+describe('fight', () => {
+  // Presses a key so many ticks beside a beat, and tells what came of it.
+  const at = (s: Brawl, beat: number, key: number, off = 0) => {
+    const events: BrawlEvent[] = []
+    const run = (until: number, keys: number) => {
+      while (s.beat * fightTicks < until && !s.result) {
+        s.tick(keys)
+        events.push(...s.drain())
+      }
+    }
+    run(beat * fightTicks + off - 0.5, 0)
+    s.tick(key)
+    events.push(...s.drain())
+    run((beat + 0.45) * fightTicks, 0)
+    return events
+  }
+  const types = (events: BrawlEvent[]) => events.map((e) => e.type)
+  // The first guard stands before her, and nobody strikes before beat 15.
+  const ready = (level: 0 | 1 | 2 = 1) => {
+    const s = new Brawl({ level })
+    while (s.beat < 12.6) s.tick(0)
+    s.drain()
+    return s
+  }
+
+  it('opens the bass for a hit on the beat, early or late', () => {
+    for (const off of [-6, 0, 6]) {
+      const s = ready()
+      const events = at(s, 13, A, off)
+      const swing = events.find((e) => e.type === 'swing')!
+      // The bass and the blow belong to the beat, not to the finger.
+      expect(Math.abs(swing.ahead * fightTicks + off), String(off)).toBeLessThan(1.6)
+      expect(types(events)).toContain('land')
+      expect(s.marks.get(13)).toBe(off ? 'hit' : 'exact')
+    }
+  })
+  it('takes the next beat away after a press beside the beat', () => {
+    const s = ready()
+    expect(types(at(s, 13, A, windows.hit[1] + 5))).toContain('slip')
+    expect(types(at(s, 14, A))).not.toContain('swing')
+    expect(types(at(s, 15, B))).toContain('dodge')
+  })
+  it('ends four hits in a row with a throw', () => {
+    const s = ready()
+    // The dodge in between belongs to the row, it only does not count.
+    const kinds = [A, A, B, A, A].map((key, i) => at(s, 13 + i, key).find((e) => e.type === 'swing')?.n)
+    expect(kinds).toEqual([1, 2, undefined, 3, SERIES])
+    expect(s.foes[0].thrown).toBe(true)
+  })
+  it('announces every blow two beats ahead, one guard at a time', () => {
+    const s = new Brawl({ level: 2 })
+    const told = new Map<number, number>()
+    const struck: number[] = []
+    let ticks = 0
+    const play = pilot(bots.careful, 3)
+    while (!s.result && s.t < 9000) {
+      s.tick(play(s))
+      if (s.fighting && s.hero.solo < 0) ticks++
+      for (const e of s.drain()) {
+        if (e.type === 'tell') {
+          expect(told.has(e.foe!.due!)).toBe(false)
+          expect(e.ahead).toBeGreaterThan(TELL - 0.1)
+          told.set(e.foe!.due!, e.foe!.id)
+        }
+        if (e.type === 'blow') struck.push(Math.round(s.beat))
+      }
+    }
+    expect(s.result).toBe('won')
+    // About every fifth beat asks for a dodge, or there is nothing to decide.
+    expect(ticks / fightTicks / struck.length).toBeLessThan(5.6)
+    for (const beat of struck) expect(told.has(beat)).toBe(true)
+  })
+  it('hurts whoever hits instead of dodging, and gives volume for a dodge', () => {
+    for (const [key, type] of [[A, 'hurt'], [B, 'dodge']] as const) {
+      const s = ready()
+      while (!s.foes.some((f) => f.mood === 'tell')) s.tick(0)
+      s.hero.volume = 60
+      const events = at(s, s.foes[0].due!, key)
+      expect(types(events)).toContain(type)
+      expect(s.hero.volume > 60).toBe(key === B)
+    }
+  })
+  it('keeps the promise of a ring', () => {
+    // He strikes on beats 15 and 19. On 18 a throw would be due, but his fist
+    // is up already: it comes down first, and she throws him after the dodge.
+    const play = (s: Brawl, keys: number[]) => keys.map((key, i) => at(s, 14 + i, key).find((e) => e.type === 'swing')?.n)
+    const s = ready()
+    expect(play(s, [A, B, A, A, A])).toEqual([1, undefined, 2, 3, SERIES - 1])
+    expect([s.foes[0].mood, s.foes[0].due]).toEqual(['tell', 19])
+    expect(types(at(s, 19, B))).toContain('dodge')
+    expect(at(s, 20, A).find((e) => e.type === 'swing')?.n).toBe(SERIES)
+    // And if he is gone all the same, the dodge was still the right answer.
+    const other = ready()
+    play(other, [A, B, A, A, A])
+    other.foes[0].mood = 'gone'
+    expect(types(at(other, 19, B))).toContain('dodge')
+    expect(other.marks.get(19)).toBe('dodge')
+  })
+  it('goes on in the wave where she fell, with the same score', () => {
+    const lost = fight(bots.beginner, 2, 1)
+    expect(lost.result).toBe('lost')
+    const s = new Brawl({ level: 2, past: lost, wave: lost.wave, beat: 44 })
+    expect([s.wave, s.hero.volume, s.hurts, s.out]).toEqual([lost.wave, 100, lost.hurts, waves.slice(0, lost.wave).reduce((n, w) => n + w.sides.length, 0)])
+  })
+  it('is won by care, not by hammering', () => {
+    expect(rate('careful', 1, 40).won).toBe(100)
+    expect(rate('average', 1, 40).won).toBeGreaterThan(85)
+    const beginner = rate('beginner', 1, 100).won
+    expect(beginner).toBeGreaterThan(30)
+    expect(beginner).toBeLessThan(70)
+    for (const level of [0, 1, 2] as const) expect(rate('masher', level, 20).won).toBe(0)
+    expect(rate('beginner', 0, 40).won).toBeGreaterThan(95)
+  })
+  it('has the song and the words that the rules count on', () => {
+    const { bpm, first, tape, file, bass, round } = songs.brawl
+    expect([bpm, first, round]).toEqual([FIGHT, 0, true])
+    // The song and its bass have to be equally long, or they would drift apart
+    // where the tape begins again. 160 and 96 kbit/s, see scripts/on-air-music.py.
+    const seconds = [[file, 20_000], [bass, 12_000]].map(([f, rate]) => readFileSync(new URL(`../../public${f}`, import.meta.url)).length / Number(rate))
+    for (const n of seconds) expect(Math.abs(n - (tape * 240) / bpm)).toBeLessThan(0.3)
+    expect(ui.brawlWaves).toHaveLength(waves.length)
+    expect(guards).toBe(16)
   })
 })
 

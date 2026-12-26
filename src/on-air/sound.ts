@@ -19,6 +19,9 @@ type Song = {
   // Kept in memory as a whole, so many bars long. Such a song can start at any
   // beat, to the millisecond, see `wind`, and jump on a beat, see `leap`.
   tape?: number
+  // The bass alone, as long as the tape to the sample. It stays closed until
+  // somebody plays it, see `bass`.
+  bass?: string
   // After the last bar comes the first one again.
   round?: boolean
   // Semitones from A, where the notes of the game are written down.
@@ -39,6 +42,8 @@ export const songs = {
   // The runner under the bridge stands on these beats, see BPM in side.ts.
   under: { bpm: 106.22, first: 0, file: '/on-air/music/under.mp3', tape: 76, gain: 0.62 },
   kai: { bpm: 140.995, first: 0, file: '/on-air/music/kai.mp3', tape: 110, round: true, key: -5, gain: 0.62 },
+  // The fight in the cloakroom, see BPM in brawl.ts. Vega is the bass.
+  brawl: { bpm: 109, first: 0, file: '/on-air/music/brawl.mp3', bass: '/on-air/music/brawl-bass.mp3', tape: 76, round: true, gain: 0.66 },
 } satisfies Record<string, Song>
 export type SongId = keyof typeof songs
 export type Fx =
@@ -46,6 +51,7 @@ export type Fx =
   | 'full' | 'solo' | 'soloEnd' | 'note' | 'smash' | 'jump' | 'land' | 'mine' | 'wave' | 'down' | 'back'
   | 'punch' | 'stray' | 'mark' | 'clean' | 'touch' | 'phase' | 'jam' | 'clear' | 'select' | 'move' | 'back-out' | 'step' | 'door' | 'crash' | 'cut' | 'ignite' | 'tick'
   | 'splash' | 'crowd' | 'ring' | 'chord' | 'fluff' | 'stab' | 'final' | 'blast' | 'fall'
+  | 'thump' | 'tumble' | 'rack' | 'table' | 'squeak' | 'swish' | 'slap' | 'bell'
 
 // What has a recording, how loud it is and what the synthesizer adds below it.
 // Notes stay synthetic: they have to fit the key of the song.
@@ -72,6 +78,11 @@ export const recorded: Partial<Record<Fx, { as?: string; gain: number; thud?: nu
   step: { as: 'steps', gain: 0.48 },
   ignite: { gain: 0.55 },
   crowd: { gain: 0.44 },
+  thump: { gain: 0.6, thud: 0.34 },
+  tumble: { gain: 0.6, thud: 0.3 },
+  rack: { gain: 0.6 },
+  table: { gain: 0.6 },
+  swish: { gain: 0.3 },
 }
 
 // Notes and hits stay in the key of the song that is playing.
@@ -114,6 +125,9 @@ export class Sound {
     // Silence at the start of a decoded file.
     head?: number
     bus: GainNode
+    // Where the tape goes in, and the tap of its bass.
+    into: AudioNode
+    low?: GainNode
     // What the scene asked for, also while the parts are still loading.
     want: Partial<Record<Stem, number>>
   }
@@ -229,9 +243,29 @@ export class Sound {
     }
     return b
   }
+  // A song in memory. Its bass goes onto a third track of the same tape, so the
+  // two can never drift apart, however often the song jumps.
+  private reel(song: Song) {
+    if (!song.bass) return this.buffer(song.file!)
+    let b = this.buffers.get(song.file! + '+')
+    if (!b) {
+      b = Promise.all([this.buffer(song.file!), this.buffer(song.bass)]).then(([rest, bass]) => {
+        this.buffers.delete(song.file!)
+        this.buffers.delete(song.bass!)
+        if (!rest) this.buffers.delete(song.file! + '+')
+        if (!rest || !bass) return rest
+        const all = this.ctx!.createBuffer(3, rest.length, rest.sampleRate)
+        for (const side of [0, 1]) all.copyToChannel(rest.getChannelData(side), side)
+        all.copyToChannel(bass.getChannelData(0).subarray(0, rest.length), 2)
+        return all
+      })
+      this.buffers.set(song.file! + '+', b)
+    }
+    return b
+  }
   async prepare(id: SongId) {
     const song: Song = songs[id]
-    if (this.ctx && song.tape) await this.buffer(song.file!)
+    if (this.ctx && song.tape) await this.reel(song)
     if (this.ctx && song.stems) await Promise.all(song.stems.map((s) => this.buffer(`/on-air/music/${id}-${s}.mp3`)))
   }
   get song() {
@@ -256,12 +290,43 @@ export class Sound {
     const bus = ctx.createGain()
     bus.gain.value = 0.0001
     bus.connect(this.music)
-    const now = (this.now = { id, started: ctx.currentTime, from: 240 / song.bpm, stems: new Map<string, GainNode>(), sources: [], bus, want: { ...stems } } as NonNullable<
+    const now = (this.now = { id, started: ctx.currentTime, from: 240 / song.bpm, stems: new Map<string, GainNode>(), sources: [], bus, ...this.tap(song, bus), want: { ...stems } } as NonNullable<
       Sound['now']
     >)
     if (song.tape) await this.wind(id, 0)
     else await this.fill(now, !!stems)
     if (this.now === now) bus.gain.setTargetAtTime(song.gain, ctx.currentTime, Math.max(0.01, fade / 3))
+  }
+  // The way of the tape to the speakers. A third track gets a gate of its own.
+  private tap(song: Song, bus: GainNode): { into: AudioNode; low?: GainNode } {
+    if (!song.bass) return { into: bus }
+    const ctx = this.ctx!
+    const into = ctx.createChannelSplitter(3),
+      sides = ctx.createChannelMerger(2),
+      low = ctx.createGain()
+    for (const side of [0, 1]) into.connect(sides, side, side)
+    low.gain.value = 0
+    into.connect(low, 2)
+    sides.connect(bus)
+    low.connect(bus)
+    return { into, low }
+  }
+  // Opens the bass of the song on the beat `ahead` beats from now for the ear,
+  // and closes it right before the next one. Too late for its start, it opens at
+  // once: in this song the kick has the first sixteenth, the bass the other three.
+  bass(ahead: number, beats = 1, level = 1.2) {
+    const { now, ctx } = this
+    if (!now?.low || !ctx) return
+    const length = 60 / songs[now.id].bpm
+    const at = ctx.currentTime - this.lag
+    const from = Math.max(ctx.currentTime, at + ahead * length - 0.012)
+    const to = at + (ahead + beats) * length - 0.016
+    if (to <= from) return
+    const { gain } = now.low
+    // Two beats in a row make one long note, without a hole in between.
+    gain.cancelScheduledValues(from)
+    gain.setTargetAtTime(level, from, 0.004)
+    gain.setTargetAtTime(0, to, 0.006)
   }
   // Starts a song that is kept in memory at one of its beats, `after` seconds
   // from now for the ear. Answers false as long as there is nothing to hear.
@@ -274,13 +339,13 @@ export class Sound {
       const bus = ctx.createGain()
       bus.gain.value = song.gain
       bus.connect(this.music)
-      this.now = { id, started: ctx.currentTime, from: 0, stems: new Map(), sources: [], bus, want: {} }
+      this.now = { id, started: ctx.currentTime, from: 0, stems: new Map(), sources: [], bus, ...this.tap(song, bus), want: {} }
     }
     const now = this.now
     // Read before the wait: whoever asks last decides where the tape starts.
     const turn = (this.winding = {})
     const due = ctx.currentTime + after
-    const buffer = await this.buffer(song.file!)
+    const buffer = await this.reel(song)
     if (!buffer || this.now !== now || this.winding !== turn) return false
     // Late, because the file had to come first: the tape is that much further on.
     const at = Math.max(ctx.currentTime + 0.01, due - this.lag)
@@ -293,7 +358,7 @@ export class Sound {
     const node = ctx.createBufferSource()
     node.buffer = buffer
     const edge = ctx.createGain()
-    node.connect(edge).connect(now.bus)
+    node.connect(edge).connect(now.into)
     now.started = at
     now.from = (beat * 60) / song.bpm + at - (due - this.lag)
     // Some browsers leave the silence in that every MP3 starts with.
@@ -334,7 +399,7 @@ export class Sound {
     const node = ctx.createBufferSource()
     node.buffer = old.node.buffer
     const edge = ctx.createGain()
-    node.connect(edge).connect(now.bus)
+    node.connect(edge).connect(now.into)
     // The change is over right before the drum, so its attack stays whole.
     const from = to * length + (now.head ?? 0)
     const early = Math.min(0.018, from)
@@ -368,7 +433,7 @@ export class Sound {
   // Drops a long song from the memory.
   forget(id: SongId) {
     const song: Song = songs[id]
-    if (song.tape) this.buffers.delete(song.file!)
+    if (song.tape) for (const key of [song.file!, song.file! + '+']) this.buffers.delete(key)
   }
   // Seconds between the clock of the browser and the ear. A wireless
   // headphone takes much longer than the speaker.
@@ -943,6 +1008,24 @@ export class Sound {
     } else if (name === 'move') o('square', hz(64), hz(64), 0.045, 0.05)
     else if (name === 'back-out') o('square', hz(64), hz(57), 0.1, 0.07)
     else if (name === 'tick') o('square', 1700, 1500, 0.02, 0.05)
+    else if (name === 'thump') {
+      this.thud(0.7 * power, pan)
+      n(1500, 200, 0.12, 0.5 * power, 0.7, pan, 0, 'lowpass')
+    } else if (name === 'tumble') {
+      this.thud(0.8 * power, pan)
+      n(500, 90, 0.3, 0.5, 0.6, pan, 0.05, 'lowpass')
+    } else if (name === 'rack' || name === 'table') {
+      this.thud(0.8, pan)
+      for (let i = 0; i < 9; i++) o('square', 1200 + Math.random() * 2600, 900, 0.07, 0.05, pan, 0.03 + Math.random() * 0.45)
+    } else if (name === 'squeak') o('sine', 720, 1250, 0.16, 0.12, pan)
+    else if (name === 'swish') n(500, 3200, 0.12, 0.22 * power, 1.1, pan)
+    else if (name === 'slap') {
+      // The string of a bass, pulled and let go against the neck.
+      const f = hz([45, 57, 52, 55][Math.floor(power) % 4] + key)
+      o('sawtooth', f * 2, f * 2, 0.2, 0.3, pan)
+      o('square', f * 4, f * 4, 0.07, 0.16, pan)
+      n(3800, 1500, 0.035, 0.6, 1.6, pan)
+    } else if (name === 'bell') for (const [i, k] of [1, 2.76, 5.4].entries()) o('sine', 1975 * k, 1975 * k, 1.1 - i * 0.3, 0.16 - i * 0.05, pan)
     else if (name === 'step') n(420 + Math.random() * 160, 160, 0.07, 0.17, 1.2, pan, 0, 'lowpass')
     else if (name === 'door') {
       this.thud(0.34)

@@ -29,5 +29,10 @@
  "amb-rain": {"seconds": 30, "takes": [21, 22, 23], "text": "Steady soft rain falling on asphalt at night.", "loop": 20, "use": [21]},
  "amb-roof": {"seconds": 24.0, "takes": [1], "text": "Endless even background on a high roof at night: soft wind, steel antenna cables hum and tick now and then, the big city breathes far below. Wide stereo, calm. No birds, no sirens, no music, no voices.", "loop": 14, "use": [1]},
  "amb-street": {"seconds": 20, "takes": [11, 12, 13], "text": "A quiet city alley at night after rain, water drips, a neon sign buzzes close by.", "loop": 14, "use": [12]},
- "amb-studio": {"seconds": 20.0, "takes": [11, 12, 13], "text": "The quiet hum of old tube radio equipment in a small room while a tape reel turns.", "loop": 14, "use": [13]}
+ "amb-studio": {"seconds": 20.0, "takes": [11, 12, 13], "text": "The quiet hum of old tube radio equipment in a small room while a tape reel turns.", "loop": 14, "use": [13]},
+ "thump": {"seconds": 1.0, "takes": [11, 12, 13, 14], "text": "A boxer's glove hits a heavy leather punching bag once. Deep dry thump.", "use": [12, 11, 14]},
+ "tumble": {"seconds": 1.4, "takes": [11, 12, 13, 14], "text": "A heavy man falls on a wooden parquet floor.", "use": [11, 12]},
+ "rack": {"seconds": 2.2, "takes": [11, 12, 13, 14], "text": "A metal clothes rail full of coats crashes to the floor, hangers rattle.", "use": [12, 13]},
+ "table": {"seconds": 2.0, "takes": [11, 12, 13, 14], "text": "A small wooden table breaks and a brass desk bell falls on the floor.", "use": [11, 14]},
+ "swish": {"seconds": 0.8, "takes": [11, 12, 13, 14], "text": "A fast fist cuts through the air. Short whoosh.", "use": [13, 14]}
 }

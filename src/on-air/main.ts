@@ -2,6 +2,7 @@ import '../no-zoom'
 import './style.css'
 import { chosenLang, LANGS, LANG_LABEL, type Lang } from '../languages'
 import { bindControls, letter, padded, touchUi } from './controls'
+import { brawlRoom } from './brawl-scene'
 import { Drama } from './drama'
 import { bars, choose, fade, hint, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
 import { forget, Quit, rideScene } from './ride-scene'
@@ -184,6 +185,7 @@ async function menu() {
         ...(going ? [{ label: tr(ui.resume), note: tr(ui.scenes[save!.at]), value: 'go' }] : []),
         { label: tr(ui.start), value: 'new' },
         ...(save && save.open.length > 1 ? [{ label: tr(ui.episodes), value: 'scenes' }] : []),
+        { label: tr(ui.brawlMenu), note: tr(ui.brawlNote), value: 'brawl' },
         { label: tr(ui.together), value: 'friends' },
         { label: tr(ui.settings), value: 'settings' },
         ...LANGS.map((l) => ({ label: LANG_LABEL[l], value: `lang:${l}`, lang: l })),
@@ -194,6 +196,17 @@ async function menu() {
     else if (pick === 'settings') await settings()
     else if (pick === 'friends') {
       if (await friends()) return
+    }
+    else if (pick === 'brawl') {
+      await closeTitle()
+      return brawlRoom({
+        level: save?.level ?? 1,
+        onLevel: (level) => {
+          if (!save) return
+          save.level = level
+          store(save)
+        },
+      })
     }
     else if (pick === 'go') {
       await closeTitle()
@@ -249,7 +262,7 @@ for (;;) {
   skipper()
   pauser()
   bars(false)
-  root.classList.remove('riding', 'many')
+  root.classList.remove('riding', 'many', 'fight')
   sound.motor(0, false, false)
   sound.air()
   sound.whisper(0)
@@ -257,6 +270,7 @@ for (;;) {
   // Long songs take a lot of memory, and a tablet has little of it.
   sound.forget('chase')
   sound.forget('kai')
+  sound.forget('brawl')
   document.querySelectorAll('#stage > *, #hud > *').forEach((el) => el.remove())
   await fade(1, 0.2)
 }

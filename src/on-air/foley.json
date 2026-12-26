@@ -102,6 +102,10 @@
   "files": 2,
   "v": "ae3f30"
  },
+ "rack": {
+  "files": 2,
+  "v": "1bbc4c"
+ },
  "ram": {
   "files": 2,
   "v": "0d4b76"
@@ -130,6 +134,22 @@
  "strike": {
   "files": 2,
   "v": "763457"
+ },
+ "swish": {
+  "files": 2,
+  "v": "ace6c5"
+ },
+ "table": {
+  "files": 2,
+  "v": "182b5a"
+ },
+ "thump": {
+  "files": 3,
+  "v": "8297c6"
+ },
+ "tumble": {
+  "files": 2,
+  "v": "9814d0"
  },
  "wave": {
   "files": 1,

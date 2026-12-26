@@ -176,6 +176,46 @@ export const ui = {
     t('Погоня за Искрой', 'Jagd auf Iskra', 'Chasing Iskra'),
     t('Бой с Каем', 'Kampf gegen Kai', 'The fight with Kai'),
   ],
+  // Episode two: the test room.
+  brawlMenu: t('Эпизод 2, в работе', 'Episode 2, in Arbeit', 'Episode 2, in the works'),
+  brawlNote: t('Пробная драка в гардеробе', 'Probekampf in der Garderobe', 'A test fight in the cloakroom'),
+  brawlEpisode: t('Эпизод 2. Тихий час', 'Episode 2. Mittagsruhe', 'Episode 2. Nap Time'),
+  brawlRoom: t('Гардероб', 'Garderobe', 'Cloakroom'),
+  brawlWaves: [
+    t('А где сменка?', 'Wo sind die Hausschuhe?', 'Where are your indoor shoes?'),
+    t('У нас тихий час', 'Hier ist Mittagsruhe', 'It is nap time in here'),
+    t('Без номерка не выдаём', 'Ohne Marke keine Jacke', 'No ticket, no coat'),
+    t('Кто здесь топает?', 'Wer trampelt hier?', 'Who is stomping around?'),
+    t('Все шестеро к доске!', 'Alle sechs an die Tafel!', 'All six of you, to the board!'),
+  ],
+  brawlHush: t('тссс!', 'pssst!', 'shhh!'),
+  brawlHit: t('{A} в такт: удар включает бас', '{A} im Takt: Dein Schlag ist der Bass', '{A} on the beat: your punch is the bass'),
+  brawlDodge: t('Голубое кольцо: уклонись, {B}', 'Blauer Ring: ausweichen mit {B}', 'Blue ring: dodge with {B}'),
+  brawlSide: t('Направление и {A}: удар в ту сторону', 'Richtung und {A}: Schlag zu dieser Seite', 'Direction and {A}: strike that way'),
+  brawlThrow: t('Четыре удара подряд: бросок', 'Vier Treffer in Folge: Wurf', 'Four hits in a row: a throw'),
+  brawlRhythm: t(
+    'Не части: одно нажатие на долю, когда кольцо сожмётся',
+    'Nicht hämmern: einmal pro Schlag, wenn der Ring sich schließt',
+    'No mashing: one press per beat, when the ring closes'
+  ),
+  brawlAgain: t('Начать комнату заново', 'Raum neu starten', 'Restart this room'),
+  brawlDone: t('Гардероб спит', 'Die Garderobe schläft', 'The cloakroom is asleep'),
+  brawlHarder: t('Сложнее', 'Schwerer', 'Harder'),
+  brawlBass: t('Сыграно баса', 'Bass gespielt', 'Bass played'),
+  brawlFlow: t('Долей подряд', 'Schläge in Folge', 'Beats in a row'),
+  bass: t('БАС', 'BASS', 'BASS'),
+  silentBrawl: t(
+    'Громкость упала до нуля. Уклоняйся от голубых колец: это возвращает музыку. Продолжишь с этого же места.',
+    'Die Lautstärke ist auf null. Weich den blauen Ringen aus, das bringt die Musik zurück. Es geht an derselben Stelle weiter.',
+    'Your volume dropped to zero. Dodge the blue rings to win music back. You go on from the same place.'
+  ),
+  // The three kinds of tape.
+  ranks: [t('Норма', 'Normal', 'Normal'), t('Хром', 'Chrom', 'Chrome'), t('Металл', 'Metall', 'Metal')],
+  rankHints: [
+    t('Для «Хрома» нужно 75 % баса', 'Für „Chrom“ brauchst du 75 % Bass', 'Chrome needs 75 % of the bass'),
+    t('Для «Металла» нужно 92 % и не больше одного пропущенного удара', 'Für „Metall“ brauchst du 92 % und höchstens einen Treffer', 'Metal needs 92 % and no more than one hit taken'),
+    t('Лучше кассет не бывает', 'Bessere Kassetten gibt es nicht', 'Tapes do not get better than this'),
+  ],
   years: t('Три года спустя', 'Drei Jahre später', 'Three years later'),
   chapterOne: t('Эпизод 1', 'Episode 1', 'Episode 1'),
   kaiRoad: t('Шоссе Кая', 'Kais Autobahn', "Kai's Highway"),
