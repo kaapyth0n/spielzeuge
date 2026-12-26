@@ -89,6 +89,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #menu.title { align-content: end; justify-content: start; padding: 0 0 max(6vh, 28px) max(5.5vw, 26px); }
 #menu.title .list { width: min(360px, 78vw); }
 #menu.title .padless { position: fixed; right: max(3vw, 18px); bottom: max(6vh, 28px); width: min(420px, 36vw); }
+/* The languages stand beside the sound switch, each under its own name. */
+#menu .langs { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 52px); display: flex; background: rgba(11, 5, 28, 0.62); border: 1px solid rgba(255, 255, 255, 0.24); }
+#menu .langs button { height: 42px; padding: 0 13px; font: 700 17px/1 var(--wide); text-transform: capitalize; }
+#menu .langs button[aria-pressed='true'] { color: #13062b; background: var(--cyan); }
+#menu .langs button:focus { outline: 3px solid #fff; outline-offset: -1px; }
 #menu.panel { place-content: center; background: rgba(6, 2, 18, 0.76); backdrop-filter: blur(6px); }
 #stage:has(.silenced) ~ #menu.panel { background: linear-gradient(90deg, rgba(6, 2, 18, 0.88), rgba(6, 2, 18, 0.5) 60%, rgba(6, 2, 18, 0.15)); backdrop-filter: none; place-content: center start; padding-left: max(8vw, 28px); }
 #stage:has(.board) ~ #menu.panel { background: none; backdrop-filter: none; place-content: end center; padding-bottom: max(5vh, 14px); }

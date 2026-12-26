@@ -1,3 +1,4 @@
+import { browserLang, chosenLang, DEFAULT_LANG, type Lang } from '../languages'
 import type { Tape } from './ride'
 
 export const order = ['prologue', 'base', 'highway', 'under', 'kai', 'evening'] as const
@@ -62,6 +63,10 @@ export function loadSave() {
     return
   }
 }
+// A link or an earlier choice decides about the language, then the browser.
+// Whoever has played before there was a choice on the title knows the game in
+// Russian and keeps it.
+export const firstLang = (): Lang => chosenLang() ?? (loadSave() ? DEFAULT_LANG : browserLang())
 // An old scene or a ride with friends plays with a copy. Nothing that happens
 // there is written down, except for a better score.
 const copies = new WeakMap<Save, Save>()

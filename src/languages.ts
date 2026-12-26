@@ -200,7 +200,8 @@ export function isLang(value: unknown): value is Lang {
   return value === 'ru' || value === 'de' || value === 'en'
 }
 
-export function loadLang(): Lang {
+/** The language that was asked for: by the link, or by an earlier choice. */
+export function chosenLang(): Lang | undefined {
   const query = new URLSearchParams(window.location.search).get('lang')
   if (isLang(query)) return query
 
@@ -216,8 +217,29 @@ export function loadLang(): Lang {
   } catch {
     // private mode
   }
+  return undefined
+}
 
-  return DEFAULT_LANG
+export const loadLang = (): Lang => chosenLang() ?? DEFAULT_LANG
+
+/** The first language of the browser that the games speak, or else English. */
+export function browserLang(wanted: readonly string[] = navigator.languages ?? [navigator.language]): Lang {
+  for (const tag of wanted) {
+    const short = tag.split('-')[0].toLowerCase()
+    if (isLang(short)) return short
+  }
+  return 'en'
+}
+
+/**
+ * Somebody picks a language. The address says it as well: a copied link opens in
+ * the same language, and an old `?lang=` cannot bring back another one.
+ */
+export function pickLang(lang: Lang): void {
+  saveLang(lang)
+  const url = new URL(window.location.href)
+  url.searchParams.set('lang', lang)
+  window.history.replaceState(window.history.state, '', url)
 }
 
 export function saveLang(lang: Lang): void {

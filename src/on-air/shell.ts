@@ -1,7 +1,8 @@
-import { loadLang, saveLang, type Lang } from '../languages'
+import { pickLang, type Lang } from '../languages'
 import { lines, type LineId, type Speaker } from './voice-lines'
 import { names, ui } from './text'
 import { label, padless, pads, type Button } from './controls'
+import { firstLang } from './save'
 import { sound } from './sound'
 
 // The frame around the game: captions, choices, black screens, pause.
@@ -13,13 +14,13 @@ root.innerHTML = `<div id="stage"></div><div id="hud"></div><div id="bars"><i></
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
 export const stage = $('#stage')
 export const hud = $('#hud')
-export let lang: Lang = loadLang()
+export let lang: Lang = firstLang()
 export const tr = (t: Record<Lang, string>) => t[lang]
 const heard = new Set<() => void>()
 export const onLang = (f: () => void) => heard.add(f)
 export function setLang(next: Lang) {
   lang = next
-  saveLang(next)
+  pickLang(next)
   frame()
   for (const f of heard) f()
 }
@@ -141,7 +142,8 @@ export function hint(text: string, seconds = 5, riders = [0], count = 1) {
 
 // --- buttons ---------------------------------------------------------------
 
-export type Item = { label: string; note?: string; value: string; kind?: string; off?: boolean; id?: string }
+// An item with a language stands in the row of languages, not in the list.
+export type Item = { label: string; note?: string; value: string; kind?: string; off?: boolean; id?: string; lang?: Lang }
 // Only one menu can be open. A newer one closes the older one properly.
 let drop: (() => void) | undefined
 // Shows a list and waits for a click, a key or a gamepad button. With `pad` it
@@ -157,6 +159,10 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
     if (options.text) box.append(Object.assign(document.createElement('p'), { textContent: options.text }))
     const list = document.createElement('div')
     list.className = 'list'
+    const langs = document.createElement('div')
+    langs.className = 'langs'
+    langs.setAttribute('role', 'group')
+    langs.setAttribute('aria-label', tr(ui.language))
     for (const item of items) {
       const b = document.createElement('button')
       b.className = item.kind ?? ''
@@ -167,15 +173,20 @@ export function choose(items: Item[], options: { title?: string; text?: string; 
       // A tap meant for the line before must not answer the question.
       b.addEventListener('click', () => performance.now() - born > 260 && finish(item.value))
       b.addEventListener('pointerenter', () => b.focus({ preventScroll: true }))
-      list.append(b)
+      if (item.lang) {
+        b.lang = item.lang
+        b.setAttribute('aria-pressed', String(item.lang === lang))
+        langs.append(b)
+      } else list.append(b)
     }
     box.append(list)
+    if (langs.childElementCount) box.append(langs)
     const lost = Object.assign(document.createElement('p'), { className: 'padless', textContent: tr(ui.padless), hidden: !padless() })
     // Only the title has the link: elsewhere it would throw away the ride.
-    if (options.kind === 'title') lost.append(' ', Object.assign(document.createElement('a'), { href: '/on-air/deck/', textContent: tr(ui.deckPage) }))
+    if (options.kind === 'title') lost.append(' ', Object.assign(document.createElement('a'), { href: `/on-air/deck/?lang=${lang}`, textContent: tr(ui.deckPage) }))
     if (options.pad) box.append(lost)
     menu.replaceChildren(box)
-    const all = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    const all = [...box.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
     all[0]?.focus({ preventScroll: true })
     let at = 0
     const move = (d: number) => {

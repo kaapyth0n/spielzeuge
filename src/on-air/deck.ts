@@ -1,4 +1,5 @@
-import { LANG_LABEL, LANGS, loadLang, saveLang, type Lang } from '../languages'
+import { LANG_LABEL, LANGS, pickLang, type Lang } from '../languages'
+import { firstLang } from './save'
 import './deck.css'
 
 // How to put the game into Steam on a Steam Deck. The work is done by
@@ -76,18 +77,18 @@ function draw(lang: Lang) {
     b.setAttribute('aria-label', LANG_LABEL[l])
     b.setAttribute('aria-pressed', String(l === lang))
     b.addEventListener('click', () => {
-      saveLang(l)
+      pickLang(l)
       draw(l)
     })
     nav.append(b)
   }
   const [desk, paste, library, layout] = c.steps
   root.replaceChildren(
-    make('header', {}, make('a', { href: '/on-air/' }, c.back), nav),
+    make('header', {}, make('a', { href: `/on-air/?lang=${lang}` }, c.back), nav),
     make('h1', {}, c.title),
     make('p', {}, c.intro),
     make('ol', {}, make('li', {}, desk), make('li', {}, paste, code, button), make('li', {}, library), make('li', {}, layout)),
     make('p', { className: 'small' }, c.why)
   )
 }
-draw(loadLang())
+draw(firstLang())

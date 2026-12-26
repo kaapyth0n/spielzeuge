@@ -1,13 +1,14 @@
 // @ts-expect-error Node runtime APIs are provided by Vitest, not the browser type target.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { browserLang } from '../languages'
 import atlas from './atlas.json'
 import { bendOf, clearSeats, padless, padMask, seat } from './controls'
 import { legs } from './levels'
 import { Ride, SOLO } from './ride'
 import { A, B } from './road/types'
 import { airs, entries, loudness } from './foley'
-import { copyOf, fresh, keepScore, readSave, store } from './save'
+import { copyOf, firstLang, fresh, keepScore, readSave, store } from './save'
 import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, SHIFT, beatPx, Side, speed, starts, type Cue } from './side'
 import { flutter } from './side-bike'
 import { respect } from './finale'
@@ -838,5 +839,30 @@ describe('page zoom', () => {
     expect(log).toHaveLength(8)
     expect(log.at(-1)).toBe(usual)
     vi.useRealTimers()
+  })
+})
+
+describe('the first language', () => {
+  it('comes from the browser, and is English where the games speak none of its languages', () => {
+    expect(browserLang(['en-US', 'ru'])).toBe('en')
+    expect(browserLang(['fr-FR', 'de-AT', 'en'])).toBe('de')
+    expect(browserLang(['uk', 'ru-RU'])).toBe('ru')
+    expect(browserLang(['fr'])).toBe('en')
+  })
+  it('gives way to the link and to an earlier choice, and nobody who has played before loses Russian', () => {
+    const open = (search: string, stored: Record<string, string>) => {
+      vi.stubGlobal('window', { location: { search }, localStorage: { getItem: (k: string) => stored[k] ?? null, setItem() {} } })
+      vi.stubGlobal('localStorage', { getItem: (k: string) => stored[k] ?? null })
+      vi.stubGlobal('navigator', { languages: ['en-GB'] })
+      const lang = firstLang()
+      vi.unstubAllGlobals()
+      return lang
+    }
+    const played = { 'on-air.save': JSON.stringify(fresh()) }
+    expect(open('', {})).toBe('en')
+    expect(open('', played)).toBe('ru')
+    expect(open('', { ...played, 'spielzeuge.lang': 'de' })).toBe('de')
+    expect(open('?lang=ru', { 'spielzeuge.lang': 'de' })).toBe('ru')
+    expect(open('?lang=xx', {})).toBe('en')
   })
 })

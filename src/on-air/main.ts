@@ -1,6 +1,6 @@
 import '../no-zoom'
 import './style.css'
-import { LANGS, LANG_LABEL } from '../languages'
+import { chosenLang, LANGS, LANG_LABEL, type Lang } from '../languages'
 import { bindControls, letter, padded, touchUi } from './controls'
 import { Drama } from './drama'
 import { bars, choose, fade, hint, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
@@ -134,7 +134,6 @@ async function openTitle() {
   root.append(el)
   const home = document.createElement('a')
   home.id = 'homelink'
-  home.href = '/'
   home.textContent = '← ' + tr(ui.home)
   root.append(home)
   await wait(0.15)
@@ -175,7 +174,10 @@ async function menu() {
   theme()
   for (;;) {
     document.querySelector('#logo p')!.textContent = tr(ui.subtitle)
-    document.querySelector('#homelink')!.textContent = '← ' + tr(ui.home)
+    const home = document.querySelector<HTMLAnchorElement>('#homelink')!
+    home.textContent = '← ' + tr(ui.home)
+    // Who came with a link in English finds the other games in English, too.
+    home.href = chosenLang() ? `/?lang=${lang}` : '/'
     const going = save && (save.open.length > 1 || save.finished)
     const pick = await choose(
       [
@@ -184,10 +186,12 @@ async function menu() {
         ...(save && save.open.length > 1 ? [{ label: tr(ui.episodes), value: 'scenes' }] : []),
         { label: tr(ui.together), value: 'friends' },
         { label: tr(ui.settings), value: 'settings' },
+        ...LANGS.map((l) => ({ label: LANG_LABEL[l], value: `lang:${l}`, lang: l })),
       ],
       { kind: 'title', pad: true }
     )
-    if (pick === 'settings') await settings()
+    if (pick.startsWith('lang:')) setLang(pick.slice(5) as Lang)
+    else if (pick === 'settings') await settings()
     else if (pick === 'friends') {
       if (await friends()) return
     }

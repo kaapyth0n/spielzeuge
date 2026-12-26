@@ -28,7 +28,7 @@ Start page: choose a toy. The first toy is **Kuckuck**. The second is **Чуня
 
 **Тамагочи Связь** is Matryona’s fourth game, from her drawing of two tamagotchis joined by a dashed line. Each tamagotchi holds a pet (a chick, a kitten, a monkey, a little banana…). Wishes are answered with her gestures: swipe up to feed or toss the ball, swipe from right to left to sweep two poops away, and for sleep the screen goes black. A pet that wants nothing walks to the right; then the child draws the dashed link from antenna to antenna and the pets visit each other to dance, sing, swing on gymnastic rings, do hairdos, give gifts, bend wire bows and hug. Friendship hearts unlock new eggs. Sky Post takes the residents to three illustrated islands to deliver letters, collect postcards and unlock a playable balloon orchestra. [Design, activities and checks](docs/tamagochi.md).
 
-Language is shared across the catalog and every toy (`localStorage` key `spielzeuge.lang`). Default: Russian. Change it with the quiet corner lamp control (tap to cycle, hold for a sheet) or `?lang=ru|de|en`. Собачка, Слайм Чек, Мороженка, Песенки, Больница кошечки, Лошадка and Тамагочи Связь also have visible RU/DE/EN selectors in their top corners.
+Language is shared across the catalog and every toy (`localStorage` key `spielzeuge.lang`). Default: Russian. DEAD AIR takes the language of the browser on the first visit. Change it with the quiet corner lamp control (tap to cycle, hold for a sheet) or `?lang=ru|de|en`. Собачка, Слайм Чек, Мороженка, Песенки, Больница кошечки, Лошадка, Тамагочи Связь and DEAD AIR also have visible language selectors in their top corners.
 
 ## Required for every game
 
