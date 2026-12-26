@@ -1,0 +1,6 @@
+{
+  "name": "on-air-pulse",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node pulse.mjs" }
+}

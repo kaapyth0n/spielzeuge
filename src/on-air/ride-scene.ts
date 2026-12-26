@@ -5,6 +5,7 @@ import { Ride, type Hero, type RideEvent, type Tape } from './ride'
 import { createRideView, type RideView } from './ride-view'
 import { RideHud } from './ride-hud'
 import { airs } from './foley'
+import { pulse } from './pulse'
 import { away, bars, choose, fade, hint, pauser, reduced, root, say, silence, stage, tr, wait } from './shell'
 import { songs, sound, type Fx, type When } from './sound'
 import { ui } from './text'
@@ -52,6 +53,8 @@ const place: Partial<Record<RideEvent['type'], When>> = {
   clear: 'next',
   ring: 'next',
 }
+// Which try of a ride this is, until it is won. Only for the statistics.
+const tries: Record<string, number> = {}
 const seen = new Set<string>()
 const once = (id: string) => !seen.has(id) && !!seen.add(id)
 // A new story starts with a new pupil.
@@ -79,6 +82,7 @@ export async function silenced(options: Pick<RideOptions, 'level' | 'onLevel'>, 
   back.remove()
   if (answer === 'menu') throw new Quit()
   if (answer === 'easier') {
+    pulse('easier', { level: options.level })
     options.level = Math.max(0, options.level - 1) as 0 | 1 | 2
     options.onLevel?.(options.level)
   }
@@ -346,6 +350,14 @@ async function attempt(id: LegId, leg: RideLeg, options: RideOptions, carry?: Ri
   Object.assign(window, { ride, view })
   const end = await finish
   over = true
+  tries[id] = (tries[id] ?? 0) + 1
+  const sum = (f: 'hurts' | 'perfects' | 'kills') => ride.heroes.reduce((n, h) => n + h[f], 0)
+  if (!options.beside)
+    pulse('ride', {
+      leg: id, level: options.level, players, end, try: tries[id], seconds: (ride.finale?.since ?? ride.t) / 60,
+      hurts: sum('hurts'), perfects: sum('perfects'), kills: sum('kills'), solos,
+    }) // prettier-ignore
+  if (end === 'won') tries[id] = 0
   hint('')
   playing(false)
   pauser()

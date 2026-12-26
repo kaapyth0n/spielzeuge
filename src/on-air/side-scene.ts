@@ -1,5 +1,6 @@
 import { cueGlass, pace, playing, readKeys } from './controls'
 import { airs } from './foley'
+import { pulse } from './pulse'
 import { picture } from './faces'
 import { A, B, D, U } from './road/types'
 import { BPM, beatPx, beatTicks, GAP, RAIL, reach, SHIFT, Side, speed, starts, finish, type Cue, type Item, type SideEvent } from './side'
@@ -145,7 +146,10 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
   function announce(n: number, done?: number) {
     const last = done === undefined ? undefined : s.score(done)
     const clean = !!last && last.percent === 100
-    if (last) options.onScore?.(done!, last.percent)
+    if (last) {
+      options.onScore?.(done!, last.percent)
+      pulse('stage', { n: done! + 1, level: options.level, percent: last.percent, slips: last.slips })
+    }
     if (clean) sound.hit('clean')
     const worth = last ? `${clean ? tr(ui.clean) + ' ' : ''}♪ ${last.got}/${last.of}` : ''
     if (n < places.length && (options.until ?? n) >= n) banner = { small: worth, big: `${n + 1}. ${tr(ui.stages[n])}`, gold: clean, age: 0 }
@@ -960,6 +964,10 @@ async function attempt(options: SideOptions, mark: number, told: Set<string>, pa
     Object.assign(window, { side: s, drift: () => (sound.beat ?? NaN) - s.songBeat })
   })
   over = true
+  pulse('ride', {
+    leg: 'under', level: options.level, players: 1, end: s.result ?? (leave === 'again' ? 'again' : 'quit'), at: s.stage + 1,
+    seconds: s.clock / 60, hurts: s.slips, perfects: s.exacts,
+  }) // prettier-ignore
   hint('')
   sound.hold()
   sound.under = 0.5

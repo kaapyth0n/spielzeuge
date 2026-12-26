@@ -3,6 +3,8 @@
 #   /opt/spielzeuge:/srv/spielzeuge:ro
 
 spielzeuge.kapitonov.su {
+	@pulse path /on-air/pulse /on-air/pulse/health
+	reverse_proxy @pulse spielzeuge-pulse:8791
 	@kvisti path /kvisti/wire /kvisti/health
 	reverse_proxy @kvisti spielzeuge-kvisti:8790
 	@radio path /dead-air/wire /dead-air/health

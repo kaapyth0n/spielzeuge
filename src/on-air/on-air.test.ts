@@ -11,6 +11,9 @@ import { copyOf, fresh, keepScore, readSave, store } from './save'
 import { beatTicks, BPM, finish, LEAD, marksOf, PART, reach, SHIFT, beatPx, Side, speed, starts, type Cue } from './side'
 import { flutter } from './side-bike'
 import { respect } from './finale'
+import { counting, letterOf, pulse, setCounting } from './pulse'
+// @ts-expect-error The server is plain JavaScript.
+import { clean } from '../../server/pulse/shape.mjs'
 import { recorded, songs } from './sound'
 import { takes } from './voice-lines'
 import { keepWhole } from './zoom'
@@ -49,6 +52,55 @@ function ending(id: 'kai' | 'iskra' | 'kai-1', players: number, at: number, pres
 }
 const files = new Set(Object.keys(import.meta.glob('/public/on-air/art/*.webp')).map((f) => f.split('/').pop()))
 
+describe('anonymous statistics', () => {
+  const page = (hostname: string, nav: object = {}, store: Record<string, string> = {}) => {
+    const sent: string[] = []
+    vi.stubGlobal('location', { hostname })
+    vi.stubGlobal('navigator', { sendBeacon: (_: string, text: string) => sent.push(text), ...nav })
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => void (store[k] = v),
+      removeItem: (k: string) => delete store[k],
+    })
+    return sent
+  }
+  it('writes only what the server takes, and nothing about the player', () => {
+    const letter = letterOf('ride', { leg: 'kai-1', level: 1, end: 'won', seconds: 61.7, old: false, at: undefined, hurts: -2 })
+    expect(clean(letter)).toEqual({ visit: expect.stringMatching(/^[0-9a-f]{8}$/), event: 'ride', leg: 'kai-1', level: 1, end: 'won', seconds: 62, old: 0, hurts: 0 })
+    // Every field name in the source fits, too.
+    const calls = [...source.matchAll(/pulse\('([a-z]+)'(?:, \{([^}]*)\})?/g)]
+    expect(calls.length).toBeGreaterThan(8)
+    for (const [, event, body = ''] of calls) {
+      const keys = [...body.replace(/\([^)]*\)/g, '').matchAll(/(?:^|,)\s*([A-Za-z]+)/g)].map((m) => m[1])
+      expect(clean(JSON.stringify({ visit: '00000000', event, ...Object.fromEntries(keys.map((k) => [k, 1])) })), event + keys).toBeTruthy()
+    }
+  })
+  it('counts only on the real page, and not whoever asked for peace', () => {
+    try {
+      for (const [host, nav, store, count] of [
+        ['spielzeuge.kapitonov.su', {}, {}, 1],
+        ['localhost', {}, {}, 0],
+        ['spielzeuge.kapitonov.su', { webdriver: true }, {}, 0],
+        ['spielzeuge.kapitonov.su', { globalPrivacyControl: true }, {}, 0],
+        ['spielzeuge.kapitonov.su', { doNotTrack: '1' }, {}, 0],
+        ['spielzeuge.kapitonov.su', {}, { 'on-air.quiet': '1' }, 0],
+      ] as const) {
+        const sent = page(host, nav, { ...store })
+        pulse('open')
+        expect(sent.length, host + JSON.stringify([nav, store])).toBe(count)
+      }
+      const sent = page('spielzeuge.kapitonov.su')
+      setCounting(false)
+      pulse('open')
+      expect([counting(), sent.length]).toEqual([false, 0])
+      setCounting(true)
+      pulse('open')
+      expect([counting(), sent.length]).toEqual([true, 1])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
 describe('save', () => {
   it('comes back the way it was written', () => {
     const save = { ...fresh(2), at: 'kai' as const, open: ['prologue' as const, 'kai' as const], tape: 'ram' as const, finished: false }

@@ -5,6 +5,7 @@ import { rideScene, type RideOptions } from './ride-scene'
 import { places, sideScene } from './side-scene'
 import { songs, sound } from './sound'
 import { names, ui } from './text'
+import { pulse } from './pulse'
 import { copyOf, keepScore, order, store, type Save, type SceneId } from './save'
 
 // --- prologue ---------------------------------------------------------------
@@ -192,6 +193,7 @@ export async function pickTape(save: Save) {
     { kind: 'panel', title: tr(ui.tapeTitle) }
   )
   save.tape = pick === 'ram' ? 'ram' : 'graze'
+  pulse('pick', { what: 'tape', value: save.tape })
   store(save)
 }
 
@@ -520,6 +522,7 @@ async function evening(save: Save) {
     { wait: 0.6 },
   ])
   Object.assign(save.answers, answers)
+  for (const [what, value] of Object.entries(answers)) pulse('pick', { what, value })
   save.longSolo = true
   store(save)
   sound.hush(1.2)
@@ -537,6 +540,13 @@ async function evening(save: Save) {
 }
 
 const scenes: Record<SceneId, (save: Save) => Promise<void>> = { prologue, base, highway, under, kai, evening }
+// How many people get into a scene, and how many out of it at the other end.
+async function counted(id: SceneId, save: Save, old: boolean) {
+  const since = performance.now()
+  pulse('scene', { id, step: 'in', level: save.level, old })
+  await scenes[id](save)
+  pulse('scene', { id, step: 'out', level: save.level, old, seconds: (performance.now() - since) / 1000 })
+}
 // Plays from one scene to the end of the episode.
 export async function play(save: Save, from: SceneId = save.at) {
   // Watching an old scene again changes nothing in the story. Only whoever
@@ -544,7 +554,7 @@ export async function play(save: Save, from: SceneId = save.at) {
   let copy: Save | undefined
   for (const id of order.slice(order.indexOf(from))) {
     if (order.indexOf(id) < order.indexOf(save.at)) {
-      await scenes[id]((copy ??= copyOf(save)))
+      await counted(id, (copy ??= copyOf(save)), true)
       continue
     }
     if (copy) Object.assign(save, { tape: copy.tape, level: copy.level })
@@ -552,7 +562,7 @@ export async function play(save: Save, from: SceneId = save.at) {
     save.at = id
     if (!save.open.includes(id)) save.open.push(id)
     store(save)
-    await scenes[id](save)
+    await counted(id, save, !!save.finished)
   }
   save.finished = true
   store(save)

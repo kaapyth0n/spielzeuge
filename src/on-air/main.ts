@@ -1,7 +1,7 @@
 import '../no-zoom'
 import './style.css'
 import { LANGS, LANG_LABEL } from '../languages'
-import { bindControls, letter } from './controls'
+import { bindControls, letter, padded, touchUi } from './controls'
 import { Drama } from './drama'
 import { bars, choose, fade, hint, lang, pauser, root, setLang, silence, skipper, stage, tr, wait } from './shell'
 import { forget, Quit, rideScene } from './ride-scene'
@@ -9,6 +9,7 @@ import { sound } from './sound'
 import { copyOf, fresh, loadSave, order, store, type Save, type SceneId } from './save'
 import { pickTape, play, practise } from './story'
 import { names, ui } from './text'
+import { counting, pulse, setCounting } from './pulse'
 import { keepWhole } from './zoom'
 import type { LegId } from './levels'
 
@@ -24,12 +25,14 @@ async function settings() {
         { label: `${tr(ui.sound)}: ${tr(sound.muted ? ui.off : ui.on)}`, value: 'sound', id: 'sound' },
         { label: `${tr(ui.language)}: ${LANG_LABEL[lang]}`, value: 'lang' },
         { label: tr(ui.level), note: tr(ui.levels[level]), value: 'level' },
+        { label: `${tr(ui.counting)}: ${tr(counting() ? ui.on : ui.off)}`, note: tr(ui.countingText), value: 'counting' },
         { label: tr(ui.back), value: 'back' },
       ],
       { kind: 'panel', title: tr(ui.settings), cancel: 'back' }
     )
     if (pick === 'back') return
     if (pick === 'sound') document.querySelector<HTMLElement>('#mute')!.click()
+    if (pick === 'counting') setCounting(!counting())
     if (pick === 'lang') setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length])
     if (pick === 'level') {
       save ??= fresh()
@@ -60,6 +63,7 @@ async function friends() {
   void sound.play(road === 'kai' ? 'kai' : 'chase')
   await closeTitle()
   const players = Number(many)
+  pulse('friends', { players })
   const { result } = await rideScene(road as LegId, {
     players,
     level: mine.level,
@@ -153,8 +157,11 @@ const theme = () => {
   void sound.play('base', { night: 1, beat: save?.drums ? 1 : 0 }, 1.5)
 }
 // Browsers allow music only after the first touch.
+let opened = false
 const first = () => {
   sound.wake()
+  if (!opened) pulse('open', { lang, by: padded() ? 'pad' : touchUi() ? 'touch' : 'keys', back: !!save })
+  opened = true
   if (title && !sound.song) theme()
 }
 // Safari counts a touch only when the finger leaves the glass.
@@ -227,6 +234,7 @@ for (;;) {
   } catch (e) {
     if (!(e instanceof Quit)) {
       console.error(e)
+      pulse('broken')
       hint(tr(ui.broken), 8)
       await wait(1)
     }

@@ -1,0 +1,14 @@
+services:
+  pulse:
+    build: .
+    container_name: spielzeuge-pulse
+    restart: unless-stopped
+    mem_limit: 96m
+    read_only: true
+    cap_drop: [ALL]
+    volumes: [./data:/data]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true
+    name: deploy_default

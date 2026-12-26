@@ -26,6 +26,12 @@ export const ui = {
   sound: t('Звук', 'Ton', 'Sound'),
   on: t('вкл', 'an', 'on'),
   off: t('выкл', 'aus', 'off'),
+  counting: t('Анонимная статистика', 'Anonyme Statistik', 'Anonymous statistics'),
+  countingText: t(
+    'Где проиграли и сколько это заняло. Кто играет, не записываем.',
+    'Wo jemand verliert und wie lange es dauert. Wer spielt, wird nicht gespeichert.',
+    'Where people lose and how long it takes. Not who is playing.'
+  ),
   language: t('Язык', 'Sprache', 'Language'),
   level: t('Сложность', 'Schwierigkeit', 'Difficulty'),
   levels: [
